@@ -31,7 +31,7 @@ Areas and their ID prefixes:
 | `screens.md` | `SCR` | Home, Progress and its drill-down, Settings, Credits, the dev playground |
 | `storage.md` | `STO` | IndexedDB, saving, export and import, reset, the loaded data files |
 | `data-pipeline.md` | `DAT` | `npm run build:data`: fetching maptap's list, matching, regions, emitting `public/data/` |
-| `tooling.md` | `TLG` | the spec checker itself |
+| `tooling.md` | `TLG` | the spec checker itself, and `npm run verify` around it |
 
 A contract file can be split further (`contracts/engine-srs.md`) but keeps its area's prefix.
 

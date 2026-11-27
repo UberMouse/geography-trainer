@@ -1,6 +1,7 @@
 # Tooling (TLG)
 
-The spec checker, `npm run spec:check`. Its rules are listed in `spec/README.md`.
+The spec checker, `npm run spec:check`, and the gate around it, `npm run verify`. The checker's
+rules are listed in `spec/README.md`.
 
 ### TLG-01 The checker reads the spec's tiers
 Up: PRD-15
@@ -52,4 +53,48 @@ Scenario: verify stops on broken tracing
   Given spec:check fails
   When npm run verify runs
   Then it stops before the typecheck
+```
+
+### TLG-05 verify:fast leaves out the slow e2e runs
+Up: PRD-15
+
+*Why:* the full e2e suite runs every spec on a desktop and a phone browser and takes most of a
+verify; iterating needs a quicker check, and the merge gate stays the full one.
+
+```gherkin
+Scenario: the fast verify runs the e2e specs on the desktop browser, without the slow journeys
+  When npm run verify:fast runs
+  Then it runs spec:check, the typecheck, lint and the unit tests as npm run verify does
+    And then npm run test:e2e:fast instead of npm run test:e2e
+    And test:e2e:fast runs only the desktop project, leaving out the tests tagged @slow
+```
+
+### TLG-06 A tree that passed is not verified again
+Up: PRD-15
+
+```gherkin
+Scenario: a clean tree that already passed is skipped
+  Given npm run verify passed on a clean working tree
+  When npm run verify or npm run verify:fast runs again on the same tree
+  Then it runs no check and exits 0, saying the tree already passed
+
+Scenario: a fast pass does not stand in for the full verify
+  Given only npm run verify:fast passed on a clean working tree
+  When npm run verify runs on the same tree
+  Then it runs every check
+
+Scenario: an uncommitted or forced run is never skipped
+  Given the working tree has modified, staged or untracked files, or --force is given
+  When npm run verify runs
+  Then it runs every check, and a pass on a dirty tree is not remembered
+```
+
+### TLG-07 verify waits for one build slot
+Up: PRD-15
+
+```gherkin
+Scenario: the whole run takes one slot of the machine's build semaphore
+  When npm run verify runs
+  Then it waits for one build slot before its first check
+    And its checks run one at a time inside that slot, none waiting for another
 ```
