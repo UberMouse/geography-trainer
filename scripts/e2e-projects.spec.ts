@@ -37,16 +37,19 @@ describe('[TLG-09] the phone project runs the @mobile tests', () => {
     expect(mobile!.use?.isMobile).toBe(true);
   });
 
-  it('tags @mobile every test that runs only at phone width', () => {
+  it('tags @mobile every test that checks something only on a phone', () => {
+    // Skips unless on a phone, or branches on it: `if (isMobile`, `isMobile &&`, `isMobile ?`.
+    const PHONE_ONLY = /test\.skip\(\s*!isMobile\b|\bif\s*\(\s*isMobile\b|\bisMobile\s*(&&|\?)/;
     const phoneOnly: string[] = [];
+    const untagged: string[] = [];
     for (const name of readdirSync(E2E).filter((f) => f.endsWith('.spec.ts'))) {
       for (const t of playwrightTests(name, readFileSync(join(E2E, name), 'utf8'))) {
-        if (/test\.skip\(\s*!isMobile\b/.test(t.body)) {
-          phoneOnly.push(name);
-          expect(t.options, `${name}: ${t.title}`).toMatch(/'@mobile'/);
-        }
+        if (!PHONE_ONLY.test(t.body)) continue;
+        phoneOnly.push(t.title);
+        if (!/'@mobile'/.test(t.options)) untagged.push(`${name}: ${t.title}`);
       }
     }
     expect(phoneOnly.length).toBeGreaterThan(0);
+    expect(untagged).toEqual([]);
   });
 });

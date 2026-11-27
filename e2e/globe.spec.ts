@@ -336,7 +336,7 @@ const offFit = async (page: Page) => {
   return Math.abs((await hook.zoom(page)) - fit);
 };
 
-test('[GLB-04, GLB-C08, GLB-C14] the globe opens on the whole sphere at 0°, 20°N and zooms out no further', async ({
+test('[GLB-04, GLB-C08, GLB-C14] the globe opens on the whole sphere at 0°, 20°N and zooms out no further', { tag: '@mobile' }, async ({
   page,
   isMobile,
 }) => {

@@ -47,10 +47,16 @@ describe('[TLG-08] verify runs the e2e tests for the change', () => {
     'package-lock.json',
     'e2e/sessionHelpers.ts',
     'e2e/fixtures/eox-tile.jpg',
+    'src/components/GlobeLayout.module.css',
+    'src/data/loaders.ts',
+    'src/index.css',
+    'public/data/places.json',
+    'package.json',
+    'tsconfig.app.json',
   ])('a change to shared code (%s) runs the whole suite', (file) => {
     expect(selectE2e([edit('spec/features/session.md', [3], SPEC), edit(file, [1])])).toEqual({
       all: true,
-      reason: file,
+      reason: `shared code changed (${file})`,
     });
   });
 

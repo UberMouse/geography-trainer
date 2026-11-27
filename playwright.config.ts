@@ -26,6 +26,8 @@ export default defineConfig({
   webServer: {
     command: server,
     url: baseURL,
+    // The bundle builds before the server starts: allow for that on a busy machine.
+    timeout: 180_000,
     reuseExistingServer: false,
   },
   projects: [

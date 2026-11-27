@@ -535,7 +535,7 @@ This skill ends in a **reviewed branch**, not a question.
   ```
   The body: *What* (one paragraph), *How to review* (the heart of the change first, `refactor`
   commits named as no-behaviour-change), *Review coverage* (copied from the per-task records in
-  state.json, any UNREVIEWED task listed by id), *Verification* (§4's result),
+  state.json, any UNREVIEWED task listed by id), *Verification* (§5's `npm run verify` result, with the e2e selection it logged),
   *Screenshots* (or N/A), *Follow-ups*. End it with the PR attribution lines from the session's
   system reminder.
 - **Without a remote**: merge your own finished work (CLAUDE.md *Git*). Once §5's

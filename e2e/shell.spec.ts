@@ -176,7 +176,7 @@ test('[STO-18] region files load only when a page needs one, and only its countr
   expect(new Set(fetched)).toEqual(new Set(['france']));
 });
 
-test('[GLB-13, GLB-C12] leaving a page for one that sets nothing leaves the globe bare, the camera where it was', async ({
+test('[GLB-13, GLB-C12] leaving a page for one that sets nothing leaves the globe bare, the camera where it was', { tag: '@mobile' }, async ({
   page,
   isMobile,
 }) => {

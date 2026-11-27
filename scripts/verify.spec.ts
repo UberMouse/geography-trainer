@@ -102,8 +102,10 @@ describe('[TLG-04] verify runs spec:check first', () => {
     expect(npmCalls(r.calls)).toEqual(CHANGE.slice(0, 3));
   });
 
-  it('is what npm run verify runs', () => {
+  it('is what npm run verify runs, and its spec:check step is the checker', () => {
     expect(pkg.scripts.verify).toBe('scripts/verify.sh');
+    // Only the await-setup wrapper (it waits for a worktree's node_modules install) may come before the checker.
+    expect(pkg.scripts['spec:check']).toMatch(/^(scripts\/await-setup\.sh )?tsx scripts\/spec-check\/index\.ts$/);
   });
 });
 

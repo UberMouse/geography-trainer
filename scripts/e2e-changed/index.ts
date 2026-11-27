@@ -7,31 +7,42 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { changedLines, grepFor, selectE2e, type ChangedFile } from './select';
+import { changedLines, grepFor, needsLines, needsText, selectE2e, type ChangedFile, type Selection } from './select';
 
-const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trimEnd();
+// The data files are single lines over 1 MB: never let a diff's size be what fails the gate.
+const git = (...args: string[]) =>
+  execFileSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).trimEnd();
 const log = (msg: string) => console.error(`[e2e-changed] ${msg}`);
 
-const root = git('rev-parse', '--show-toplevel');
-const base = git('merge-base', 'HEAD', process.env.E2E_BASE ?? 'main');
+function select(): Selection {
+  const ref = process.env.E2E_BASE ?? 'main';
+  let base: string;
+  try {
+    base = git('merge-base', 'HEAD', ref);
+  } catch {
+    return { all: true, reason: `no merge-base with ${ref}` };
+  }
+  const root = git('rev-parse', '--show-toplevel');
+  const tracked = git('diff', '--name-only', '--no-renames', base).split('\n').filter(Boolean);
+  const untracked = git('ls-files', '--others', '--exclude-standard').split('\n').filter(Boolean);
+  // Only spec files are read by line and only spec and e2e spec files by text, so no other
+  // file (the data files among them) is diffed or read.
+  const read = (file: string) => (needsText(file) ? readFileSync(join(root, file), 'utf8') : '');
+  const changes: ChangedFile[] = [
+    ...tracked.map((file): ChangedFile => {
+      if (!existsSync(join(root, file))) return { file, lines: [], text: null };
+      const lines = needsLines(file) ? changedLines(git('diff', '-U0', '--no-renames', base, '--', file)) : [];
+      return { file, lines, text: read(file) };
+    }),
+    ...untracked.map((file): ChangedFile => ({ file, lines: 'all', text: read(file) })),
+  ];
+  return selectE2e(changes);
+}
 
-const tracked = git('diff', '--name-only', '--no-renames', base).split('\n').filter(Boolean);
-const untracked = git('ls-files', '--others', '--exclude-standard').split('\n').filter(Boolean);
-
-const changes: ChangedFile[] = [
-  ...tracked.map((file) => {
-    const path = join(root, file);
-    if (!existsSync(path)) return { file, lines: [], text: null };
-    const lines = changedLines(git('diff', '-U0', '--no-renames', base, '--', file));
-    return { file, lines, text: readFileSync(path, 'utf8') };
-  }),
-  ...untracked.map((file) => ({ file, lines: 'all' as const, text: readFileSync(join(root, file), 'utf8') })),
-];
-
-const selection = selectE2e(changes);
+const selection = select();
 const args = ['test', ...process.argv.slice(2)];
 if (selection.all) {
-  log(`shared code changed (${selection.reason}): the whole suite`);
+  log(`${selection.reason}: the whole suite`);
 } else {
   log(
     selection.ids.length
@@ -41,4 +52,6 @@ if (selection.all) {
   args.push('--grep', grepFor(selection.ids));
 }
 const run = spawnSync('playwright', args, { stdio: 'inherit' });
+if (run.error) log(`could not start playwright: ${run.error.message}`);
+else if (run.signal) log(`playwright was killed by ${run.signal}`);
 process.exit(run.status ?? 1);

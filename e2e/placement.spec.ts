@@ -30,7 +30,7 @@ async function noHorizontalScroll(page: Page) {
   expect(fits).toBe(true);
 }
 
-test('[PLC-01, PLC-03, PLC-18, PLC-20] from a fresh profile, Home offers the placement test and the test ends in a result', async ({
+test('[PLC-01, PLC-03, PLC-18, PLC-20] from a fresh profile, Home offers the placement test and the test ends in a result', { tag: '@mobile' }, async ({
   page,
   isMobile,
 }) => {
@@ -77,7 +77,7 @@ test('[PLC-18, PLC-20] Finish now ends the test after one answer, at 390 px with
   await noHorizontalScroll(page);
 });
 
-test('[PLC-23] a test-out page for an item that is not mastered is not available', async ({ page, isMobile }) => {
+test('[PLC-23] a test-out page for an item that is not mastered is not available', { tag: '@mobile' }, async ({ page, isMobile }) => {
   await page.goto('/placement/germany');
   await expect(page.getByText('This test is not available.')).toBeVisible(WAIT);
   await expect(page.getByRole('link', { name: 'Back to the country' })).toHaveAttribute(
@@ -185,7 +185,7 @@ test('[GLB-36, PLC-19] leaving a test by a bar link keeps its saved answers, sto
   expect((await saved()).meta).toBe(0);
 });
 
-test("[PLC-02, PLC-06, PLC-18, PLC-20, PLC-22, SCR-18] a test-out of Texas's places: a close miss is noted, focus follows, and the finished test hides its link", async ({
+test("[PLC-02, PLC-06, PLC-18, PLC-20, PLC-22, SCR-18] a test-out of Texas's places: a close miss is noted, focus follows, and the finished test hides its link", { tag: '@mobile' }, async ({
   page,
   isMobile,
 }, testInfo) => {

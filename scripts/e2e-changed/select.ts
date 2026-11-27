@@ -9,14 +9,25 @@ import { parseSpecFile, tierOfFile } from '../spec-check/spec';
 export const SHARED: RegExp[] = [
   /^src\/maps\//,
   /^src\/storage\//,
+  /^src\/components\//,
+  /^src\/data\//,
   /^src\/App\.tsx$/,
   /^src\/main\.tsx$/,
+  /^src\/index\.css$/,
+  /^public\//,
   /^index\.html$/,
   /^vite\.config\.ts$/,
   /^playwright\.config\.ts$/,
+  /^package\.json$/,
   /^package-lock\.json$/,
+  /^tsconfig[^/]*\.json$/,
   /^e2e\/(?!.*\.spec\.ts$)/,
 ];
+
+/** Whether the selection reads a file's changed lines: only spec files'. */
+export const needsLines = (file: string) => file.startsWith('spec/');
+/** Whether the selection reads a file's text: spec files' and e2e specs'. */
+export const needsText = (file: string) => needsLines(file) || /^e2e\/.*\.spec\.ts$/.test(file);
 
 export interface ChangedFile {
   file: string;
@@ -30,7 +41,7 @@ export type Selection = { all: true; reason: string } | { all: false; ids: strin
 
 export function selectE2e(changes: ChangedFile[]): Selection {
   const shared = changes.find((c) => SHARED.some((re) => re.test(c.file)));
-  if (shared) return { all: true, reason: shared.file };
+  if (shared) return { all: true, reason: `shared code changed (${shared.file})` };
 
   const ids = new Set<string>();
   for (const c of changes) {
