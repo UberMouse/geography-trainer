@@ -72,8 +72,8 @@ Scenario: the fast verify runs only the smoke e2e tests
 Up: PRD-15
 
 A wider verify covers a narrower one: `verify:full` covers `verify` and `verify:fast`, and
-`verify` covers `verify:fast`. A `verify` pass counts only against the same `main` commit, as
-the e2e tests it ran were picked by the diff from there (TLG-08).
+`verify` covers `verify:fast`. A `verify` pass counts only against the same merge-base with
+`main`, as the e2e tests it ran were picked by the diff from there (TLG-08).
 
 ```gherkin
 Scenario: a clean tree that already passed is skipped
@@ -86,9 +86,9 @@ Scenario: a narrower pass does not stand in for a wider verify
   When npm run verify runs on the same tree
   Then it runs every check
 
-Scenario: a verify pass is for the main it was compared with
+Scenario: a verify pass is for the merge-base it was compared with
   Given npm run verify passed on a clean working tree
-  When main moves on and npm run verify runs again on the same tree
+  When npm run verify runs again on the same tree, with a different merge-base with main
   Then it runs every check
 
 Scenario: an uncommitted or forced run is never skipped
