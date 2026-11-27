@@ -112,8 +112,10 @@ Up: PRD-15
 
 The change is the diff from the branch's merge-base with `main` to the working tree, untracked
 files included. Shared code is what every page runs on: `src/maps/`, `src/storage/`,
-`src/App.tsx`, `src/main.tsx`, `index.html`, `vite.config.ts`, `playwright.config.ts`,
-`package-lock.json`, and any file under `e2e/` that is not a spec (helpers, fixtures).
+`src/components/`, `src/data/`, `src/App.tsx`, `src/main.tsx`, `src/index.css`, `public/` (the
+data files among it), `index.html`, `vite.config.ts`, `playwright.config.ts`, `package.json`,
+`package-lock.json`, the `tsconfig*.json` files, and any file under `e2e/` that is not a spec
+(helpers, fixtures).
 
 ```gherkin
 Scenario: a change outside the shared code runs the e2e tests it names
@@ -144,5 +146,6 @@ Scenario: the e2e projects
   When the e2e suite runs
   Then the desktop project runs every test
     And the mobile project (a Pixel 7) runs only the tests tagged @mobile
-    And every test that runs only at phone width is tagged @mobile
+    And every test that checks something only on a phone is tagged @mobile:
+      one that skips unless isMobile, or branches on isMobile with if, && or ?
 ```
