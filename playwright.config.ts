@@ -5,6 +5,18 @@ import { defineConfig, devices } from '@playwright/test';
 const port = Number(process.env.E2E_PORT ?? 5199);
 const baseURL = `http://localhost:${port}`;
 
+// The specs run against a development-mode bundle (`import.meta.env.DEV` stays true, so the test
+// hooks and the playground are in it) served by `vite preview`. A fresh browser context per test
+// loads that one bundle instead of the dev server transforming and serving hundreds of modules
+// (about 10% off a run when measured), and the run has no dependency re-optimisation reload.
+// The build takes seconds. `E2E_SERVER=dev` runs the specs against the dev server instead.
+const outDir = '.cache/e2e-dist';
+const server =
+  process.env.E2E_SERVER === 'dev'
+    ? `npm run dev -- --port ${port} --strictPort`
+    : `NODE_ENV=development vite build --mode development --outDir ${outDir} --emptyOutDir --logLevel warn` +
+      ` && vite preview --outDir ${outDir} --port ${port} --strictPort`;
+
 export default defineConfig({
   testDir: 'e2e',
   // A run holds one build slot (scripts/slot.sh), so it stays a bounded load on the machine;
@@ -12,7 +24,7 @@ export default defineConfig({
   workers: 4,
   use: { baseURL },
   webServer: {
-    command: `npm run dev -- --port ${port} --strictPort`,
+    command: server,
     url: baseURL,
     reuseExistingServer: false,
   },

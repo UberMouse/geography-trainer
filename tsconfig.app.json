@@ -13,7 +13,9 @@
     "noFallthroughCasesInSwitch": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": ".cache/tsc/app.tsbuildinfo"
   },
   "include": ["src"]
 }

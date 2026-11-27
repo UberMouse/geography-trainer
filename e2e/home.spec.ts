@@ -51,7 +51,7 @@ test('[SCR-01, SCR-03] a fresh Home shows empty numbers and Start', async ({ pag
   await expect(page.getByRole('link', { name: /^Start/ })).toHaveAttribute('href', '/session');
 });
 
-test('[SCR-01] a session round shows up in Home after a reload', async ({ page, isMobile }) => {
+test('[SCR-01] a session round shows up in Home after a reload', { tag: '@slow' }, async ({ page, isMobile }) => {
   await page.goto('/');
   await expect(newToday(page)).toHaveText('0 of 15 new today', WAIT);
   await expect(learning(page)).toHaveText('0');
@@ -66,7 +66,7 @@ test('[SCR-01] a session round shows up in Home after a reload', async ({ page, 
   expect(Number(await learning(page).innerText())).toBeGreaterThan(0);
 });
 
-test('[SCR-20, SCR-21] exported progress imports into a fresh browser', async ({ page, browser, isMobile }) => {
+test('[SCR-20, SCR-21] exported progress imports into a fresh browser', { tag: '@slow' }, async ({ page, browser, isMobile }) => {
   await answerQuestions(page, isMobile, 3);
   await page.goto('/');
   const before = await numbers(page);

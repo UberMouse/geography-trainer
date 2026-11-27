@@ -172,7 +172,7 @@ test.describe('L1 highlighted → name', () => {
     await expect(page.getByText('Which region of the United States is highlighted?')).toBeVisible();
   });
 
-  test('[EXR-18, EXR-13, EXR-C07] a right answer after the slow limit is correct but slow', async ({
+  test('[EXR-18, EXR-13, EXR-C07] a right answer after the slow limit is correct but slow', { tag: '@slow' }, async ({
     page,
   }) => {
     await openExercise(page, 'item=country:france&rung=1');

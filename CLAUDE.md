@@ -27,23 +27,34 @@ These scripts are the contract every skill and agent relies on: keep their names
 |---|---|
 | `npm run dev` | Vite dev server |
 | `npm run build` | production build into `dist/` |
-| `npm run typecheck` | `tsc --noEmit` over the app, the scripts and the specs |
-| `npm run lint` | eslint over the repo (never `--fix` in a check) |
+| `npm run typecheck` | `tsc --noEmit` over the app, the scripts and the specs (incremental, cached in `.cache/tsc/`) |
+| `npm run lint` | eslint over the repo (never `--fix` in a check; cached in `.cache/eslint/`) |
 | `npm test` | `vitest run`, every unit spec |
-| `npm run test:e2e` | `playwright test` (it starts the dev server itself) |
+| `npm run test:e2e` | `playwright test` on the desktop and phone projects (it builds a dev-mode bundle into `.cache/e2e-dist/` and serves it; `E2E_SERVER=dev` uses the dev server) |
+| `npm run test:e2e:fast` | the e2e specs on the desktop project only, without the tests tagged `@slow` |
 | `npm run spec:check` | every spec entry is linked and tested (or `Verified:`), and every test cites a spec ID that exists |
-| `npm run verify` | spec:check, typecheck, lint, test, test:e2e, stopping at the first failure |
+| `npm run verify` | spec:check, typecheck, lint, test, test:e2e, stopping at the first failure, in one build slot. Skipped when this exact clean tree already passed (`--force` reruns) |
+| `npm run verify:fast` | verify with test:e2e:fast in place of test:e2e: for iterating, never the merge gate |
 | `npm run build:data` | regenerate `public/data/` from maptap's list (network; rarely run) |
 
 Filtered runs: `npm test -- <paths>`, `npm run test:e2e -- <spec> --grep '<name>'`,
 `npm run lint -- <files>`.
 
-The heavy scripts (build, typecheck, lint, test, test:e2e, build:data) wait for a slot from the
+Most of a verify is the e2e suite: every page load starts MapLibre's globe on software WebGL
+(the machine has no GPU), a few seconds each, and every spec runs on two projects. So tag an
+e2e test `{ tag: '@slow' }` when it plays through a round or several questions; `verify:fast`
+leaves those out. `scripts/verify.sh` remembers a passing clean tree by its hash in
+`<git common dir>/verify-pass/`, shared by every worktree, so verifying a tree again (a branch
+fresh off a verified `main`, or `main` after a fast-forward) costs nothing. Its log lines match
+`^\[verify\]`.
+
+The heavy scripts (build, typecheck, lint, test, test:e2e, build:data, verify) wait for a slot from the
 machine-wide build semaphore (`kx-build-slot`, from the user's dotfiles) via `scripts/slot.sh`,
 which just runs the command where `kx-build-slot` isn't installed (CI). Vitest and Playwright
 are capped at 4 workers each. So run checks through these npm scripts, never bare
 `npx vitest`/`npx playwright`/`npx eslint`/`npx tsc`, which would skip the queue. A wait
-before output starts is a queued job, not a hang.
+before output starts is a queued job, not a hang. `verify` takes one slot for its whole run,
+and the steps inside it pass straight through instead of queueing again.
 
 ## Layout and rules
 

@@ -46,7 +46,8 @@ The scripts are defined in `package.json`; CLAUDE.md lists them.
 
 | Check | Command |
 |---|---|
-| everything (the conductor's gate) | `npm run verify` |
+| everything (the conductor's merge gate) | `npm run verify` |
+| everything, e2e on desktop without `@slow` tests (the conductor's pre-review check) | `npm run verify:fast` |
 | types | `npm run typecheck` |
 | lint | `npm run lint` (all), `npm run lint -- <files>` (some); never `--fix` |
 | unit tests | `npm test` (all), `npm test -- <paths>` (some) |
@@ -57,8 +58,10 @@ Use these npm scripts, never bare `npx`: each waits for a build slot (`scripts/s
 parallel worktrees don't overload the machine. A quiet stretch before output starts is the job
 queueing for a slot, not a hang.
 
-`npm run verify` stops at the first failing step: say which step failed and that the later ones
-did not run. Vitest and Playwright print their failures in full; Playwright also writes
+`npm run verify` and `verify:fast` stop at the first failing step: say which step failed and that
+the later ones did not run. Each step logs `[verify] <step> ok (<n>s)`; a run that prints
+`[verify] tree … already passed` ran nothing, because that exact clean tree passed before: report
+it as a pass that was skipped, not as a fresh run. Vitest and Playwright print their failures in full; Playwright also writes
 `playwright-report/` and `test-results/` with traces, which you can name in the report.
 
 ## Report

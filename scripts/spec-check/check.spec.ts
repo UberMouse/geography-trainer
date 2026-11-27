@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { check } from './check';
 import { parseSpecFile, tierOfFile, tierOfId } from './spec';
@@ -169,16 +168,5 @@ describe('[TLG-03] spec:check fails on broken tracing', () => {
     const text = check([...parseSpecFile('spec/00-product.md', PRODUCT, 0), ...bad], []).errors.join('\n');
     expect(text).toMatch(/SES-01 Verified: kind must be one of/);
     expect(text).toMatch(/SES-02 Verified: needs a reason/);
-  });
-});
-
-describe('[TLG-04] verify runs spec:check first', () => {
-  it('starts npm run verify with spec:check, before the typecheck', () => {
-    const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
-      scripts: Record<string, string>;
-    };
-    // Only the await-setup wrapper (it waits for a worktree's node_modules install) may come before the checker.
-    expect(pkg.scripts['spec:check']).toMatch(/^(scripts\/await-setup\.sh )?tsx scripts\/spec-check\/index\.ts$/);
-    expect(pkg.scripts.verify).toMatch(/^npm run spec:check && npm run typecheck && /);
   });
 });

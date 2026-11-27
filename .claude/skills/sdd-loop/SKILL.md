@@ -30,16 +30,17 @@ planning gates."
                      CRITERIA = the spec diff + tracing ─► one COLD READ by an agent without
                      this conversation
   1. Setup         worktree + preflight (clean tree, rebase on main while nothing has landed,
-                     npm ci if the lockfile moved, verify green); record BASE + branch; state.json;
+                     npm ci if the lockfile moved, verify green: free when main's tree passed); record
+                     BASE + branch; state.json;
                      commit the spec edit first, as `docs(spec): …`
   2. Split         DEFAULT: one task. Split only if genuinely separable (2-4, primitives-first);
                      each tagged refactor | behaviour, refactors first
   3. SDD loop      per task, sequentially:
                      implement ─► ⟨spec-review ∥ quality-review⟩ ─► one combined fix
                        ─►(re-review what the fix addressed)*─► task done, committed
-  4. Verify        `npm run verify` exits 0
+  4. Verify        `npm run verify:fast` exits 0 (the full verify is §5's last step)
   5. Branch review /code-review high on the branch ─► fix every CONFIRMED finding
-                     ─► decide every PLAUSIBLE one (fix / skip) ─► re-verify ─► screenshots
+                     ─► decide every PLAUSIBLE one (fix / skip) ─► full `npm run verify` ─► screenshots
   6. Ship          commit; PR (ready, not draft) when a GitHub remote exists, else
                      fast-forward local main to the branch yourself; report
 ```
@@ -329,6 +330,7 @@ git diff --name-only main...HEAD                    # nothing ⇒ no task code y
 git rebase main                                     #   (origin/main with a remote)
 git diff --name-only "$OLD" main -- package-lock.json   # any hit ⇒ npm ci
 npm run verify                                      # must exit 0 before any task is dispatched;
+                                                    #   skipped at once when main's tree already passed;
                                                     #   red on main ⇒ stop and report: not this run's to fix
 # BASE is set ONCE, on the first run; a resume reads it back. Re-taking HEAD after a task has
 # committed would drop that task from the §5 branch review.
@@ -343,8 +345,8 @@ the preflight and before the first dispatch, on its own (no code). When a spec e
 committed or in the tree as the preflight runs, `npm run verify` stops at its first step,
 `spec:check`, and that is expected. Run `npm run spec:check` and confirm its only errors are
 "not cited by any test" for the IDs the edit adds or changes, and "unknown ID" for tests citing
-IDs it retires. Then run the rest of the checks
-(`npm run typecheck && npm run lint && npm test && npm run test:e2e`) as the green baseline.
+IDs it retires. Then run the rest of the checks,
+`scripts/verify.sh --no-spec-check` (one build slot, never remembered), as the green baseline.
 Any other spec:check error means the edit is malformed: fix the edit.
 
 Once task code is on the branch, do not rebase unprompted; report the behind-count instead.
@@ -458,8 +460,11 @@ is the durable state.
 ## 4. Verify
 
 ```bash
-npm run verify   # typecheck + lint + vitest + playwright; must exit 0
+npm run verify:fast   # spec:check + typecheck + lint + vitest + desktop e2e without @slow; must exit 0
 ```
+
+This is the fast tier: it is green-before-review, not the merge gate. The full `npm run verify`
+(every e2e spec on desktop and phone) runs once, at the end of §5, on the finished branch.
 
 Run it through the `build-and-test-runner` subagent (`model` explicit) when you want the output
 read for you; dispatch it from the worktree and put the worktree's absolute path in the prompt.
@@ -482,7 +487,7 @@ Skill(code-review, args: "high <BRANCH>")
 It reviews the branch's diff against `main` and reports its findings (each `CONFIRMED` or
 `PLAUSIBLE`, with file, line and a failure scenario).
 
-- **Zero findings**: go to the screenshots paragraph below, then §6.
+- **Zero findings**: go to the full verify below, then the screenshots, then §6.
 - Otherwise adjudicate: **fix every `CONFIRMED` finding** (skip one only when the cited code
   proves it wrong, with that evidence), and **decide every `PLAUSIBLE` finding yourself**: read
   the cited code, then promote it (fix it with the confirmed ones) or skip it with a one-line
@@ -504,8 +509,11 @@ Fix them in groups:
 If a finding cannot be fixed without a refactor beyond its own scope, **do not force a bad fix**:
 mark it *deferred* and list it under *Follow-ups* in the final report.
 
-Then **re-run §4**; the fixes are code too. Re-run this section only when a fix added or
-changed behaviour.
+Re-run this section only when a fix added or changed behaviour.
+
+**Then run the full `npm run verify`**, findings or not: it is the merge gate, and §4 ran only
+the fast tier. It must exit 0 before §6. A fix after it means running it again (a tree it
+already passed is skipped, so a re-run costs nothing when nothing changed).
 
 **Capture screenshots here.** Any visible change gets screenshots of it, at a phone width and a
 desktop width, from the finished, fixed branch (the `run` skill drives the dev server and the
@@ -527,8 +535,8 @@ This skill ends in a **reviewed branch**, not a question.
   state.json, any UNREVIEWED task listed by id), *Verification* (§4's result),
   *Screenshots* (or N/A), *Follow-ups*. End it with the PR attribution lines from the session's
   system reminder.
-- **Without a remote**: merge your own finished work (CLAUDE.md *Git*). Once §4 and §5 are
-  green, leave the worktree (`ExitWorktree`, `keep`: a worktree-isolated session cannot run git
+- **Without a remote**: merge your own finished work (CLAUDE.md *Git*). Once §5's full
+  `npm run verify` has passed on the branch, leave the worktree (`ExitWorktree`, `keep`: a worktree-isolated session cannot run git
   in the main checkout), check the main checkout is clean and on `main`, and run
   `git merge --ff-only <branch>` there. If `main` moved and the merge is not a fast-forward, or
   the main checkout is dirty, stop and report instead of rebasing or merging another way.

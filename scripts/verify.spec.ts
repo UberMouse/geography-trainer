@@ -1,0 +1,177 @@
+import { spawnSync } from 'node:child_process';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+// scripts/verify.sh, run in a throwaway git repo: a stub scripts/slot.sh and a fake `npm` on the
+// PATH log each call instead of running the real checks, and `FAIL_STEPS` names the steps the
+// fake npm fails.
+
+const VERIFY = fileURLToPath(new URL('./verify.sh', import.meta.url));
+
+const SLOT_STUB = `#!/usr/bin/env bash
+echo "slot $1" >> "$VERIFY_TEST_LOG"
+shift
+exec "$@"
+`;
+
+const NPM_STUB = `#!/usr/bin/env bash
+echo "npm $*" >> "$VERIFY_TEST_LOG"
+[[ " $FAIL_STEPS " == *" $3 "* ]] && exit 1
+exit 0
+`;
+
+let dir: string;
+let repo: string;
+let log: string;
+
+function sh(cmd: string, args: string[]) {
+  const r = spawnSync(cmd, args, { cwd: repo, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')}: ${r.stderr}`);
+}
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'verify-spec-'));
+  repo = join(dir, 'repo');
+  log = join(dir, 'calls.log');
+  mkdirSync(join(repo, 'scripts'), { recursive: true });
+  mkdirSync(join(dir, 'bin'));
+  copyFileSync(VERIFY, join(repo, 'scripts/verify.sh'));
+  writeFileSync(join(repo, 'scripts/slot.sh'), SLOT_STUB);
+  writeFileSync(join(dir, 'bin/npm'), NPM_STUB);
+  for (const f of [join(repo, 'scripts/verify.sh'), join(repo, 'scripts/slot.sh'), join(dir, 'bin/npm')])
+    chmodSync(f, 0o755);
+  writeFileSync(join(repo, 'README'), 'a\n');
+  sh('git', ['init', '-q']);
+  sh('git', ['add', '-A']);
+  sh('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'init']);
+});
+
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+/** Runs verify.sh with `args`; returns its exit code, stderr and the calls it made (then clears them). */
+function verify(args: string[] = [], failSteps: string[] = []) {
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
+    VERIFY_TEST_LOG: log,
+    FAIL_STEPS: failSteps.join(' '),
+  };
+  delete env.VERIFY_IN_SLOT;
+  delete env.VERIFY_FORCE;
+  delete env.KX_BUILD_SLOT_HELD;
+  const r = spawnSync('scripts/verify.sh', args, { cwd: repo, env, encoding: 'utf8' });
+  let calls: string[] = [];
+  try {
+    calls = readFileSync(log, 'utf8').trim().split('\n').filter(Boolean);
+  } catch {
+    // no calls made
+  }
+  rmSync(log, { force: true });
+  return { status: r.status, stderr: r.stderr, calls };
+}
+
+const run = (step: string) => `npm run -s ${step}`;
+const FULL = ['spec:check', 'typecheck', 'lint', 'test', 'test:e2e'].map(run);
+const FAST = ['spec:check', 'typecheck', 'lint', 'test', 'test:e2e:fast'].map(run);
+const npmCalls = (calls: string[]) => calls.filter((c) => c.startsWith('npm '));
+
+describe('[TLG-04] verify runs spec:check first', () => {
+  it('stops after a failing spec:check, before the typecheck', () => {
+    const r = verify([], ['spec:check']);
+    expect(r.status).toBe(1);
+    expect(npmCalls(r.calls)).toEqual([run('spec:check')]);
+  });
+
+  it('runs the checks in order, stopping at the first failure', () => {
+    expect(npmCalls(verify().calls)).toEqual(FULL);
+    rmSync(join(repo, '.git/verify-pass'), { recursive: true, force: true });
+    const r = verify([], ['lint']);
+    expect(r.status).toBe(1);
+    expect(npmCalls(r.calls)).toEqual(FULL.slice(0, 3));
+  });
+
+  it('is what npm run verify runs', () => {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    expect(pkg.scripts.verify).toBe('scripts/verify.sh');
+  });
+});
+
+describe('[TLG-05] verify:fast leaves out the slow e2e runs', () => {
+  it('runs the same checks, then test:e2e:fast in place of test:e2e', () => {
+    const r = verify(['--fast']);
+    expect(r.status).toBe(0);
+    expect(npmCalls(r.calls)).toEqual(FAST);
+  });
+
+  it('test:e2e:fast runs the desktop project without @slow tests, inside a build slot', () => {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    expect(pkg.scripts['verify:fast']).toBe('scripts/verify.sh --fast');
+    expect(pkg.scripts['test:e2e:fast']).toBe(
+      'scripts/slot.sh e2e playwright test --project=desktop --grep-invert @slow',
+    );
+  });
+});
+
+describe('[TLG-06] a tree that passed is not verified again', () => {
+  it('skips a clean tree that already passed, for verify and for verify:fast', () => {
+    expect(verify().status).toBe(0);
+    for (const args of [[], ['--fast']]) {
+      const r = verify(args);
+      expect(r.status).toBe(0);
+      expect(r.calls).toEqual([]);
+      expect(r.stderr).toMatch(/^\[verify\] tree [0-9a-f]+ already passed a full verify/m);
+    }
+  });
+
+  it('does not let a fast pass stand in for the full verify', () => {
+    expect(verify(['--fast']).status).toBe(0);
+    expect(verify(['--fast']).calls).toEqual([]);
+    expect(npmCalls(verify().calls)).toEqual(FULL);
+  });
+
+  it('runs every check on a dirty tree, and does not remember that pass', () => {
+    writeFileSync(join(repo, 'new-file'), 'x\n');
+    expect(npmCalls(verify().calls)).toEqual(FULL);
+    expect(npmCalls(verify().calls)).toEqual(FULL);
+    rmSync(join(repo, 'new-file'));
+    // Back to the committed tree, which no run has passed while clean.
+    expect(npmCalls(verify().calls)).toEqual(FULL);
+  });
+
+  it('runs every check with --force', () => {
+    expect(verify().status).toBe(0);
+    expect(npmCalls(verify(['--force']).calls)).toEqual(FULL);
+  });
+
+  it('does not remember a failed run', () => {
+    expect(verify([], ['test:e2e']).status).toBe(1);
+    expect(npmCalls(verify().calls)).toEqual(FULL);
+  });
+
+  it('remembers a pass per tree: a new commit is verified afresh', () => {
+    expect(verify().status).toBe(0);
+    writeFileSync(join(repo, 'README'), 'b\n');
+    sh('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qam', 'change']);
+    expect(npmCalls(verify().calls)).toEqual(FULL);
+  });
+});
+
+describe('[TLG-07] verify waits for one build slot', () => {
+  it('takes one slot before its first check, and runs every check inside it', () => {
+    expect(verify().calls).toEqual(['slot verify-full', ...FULL]);
+    rmSync(join(repo, '.git/verify-pass'), { recursive: true, force: true });
+    expect(verify(['--fast']).calls).toEqual(['slot verify-fast', ...FAST]);
+  });
+
+  it('takes no slot when the tree already passed', () => {
+    verify();
+    expect(verify().calls).toEqual([]);
+  });
+});
