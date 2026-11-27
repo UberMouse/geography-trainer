@@ -55,32 +55,40 @@ Scenario: verify stops on broken tracing
   Then it stops before the typecheck
 ```
 
-### TLG-05 verify:fast leaves out the slow e2e runs
+### TLG-05 verify:fast runs the smoke e2e tests
 Up: PRD-15
 
-*Why:* the full e2e suite runs every spec on a desktop and a phone browser and takes most of a
-verify; iterating needs a quicker check, and the merge gate stays the full one.
+*Why:* the whole e2e suite takes most of a verify. Between tasks a quick check is enough: every
+other check, and a few e2e tests that show the app still starts and works end to end.
 
 ```gherkin
-Scenario: the fast verify runs the e2e specs on the desktop browser, without the slow journeys
+Scenario: the fast verify runs only the smoke e2e tests
   When npm run verify:fast runs
   Then it runs spec:check, the typecheck, lint and the unit tests as npm run verify does
-    And then npm run test:e2e:fast instead of npm run test:e2e
-    And test:e2e:fast runs only the desktop project, leaving out the tests tagged @slow
+    And then npm run test:e2e:smoke, which runs only the tests tagged @smoke
 ```
 
 ### TLG-06 A tree that passed is not verified again
 Up: PRD-15
 
+A wider verify covers a narrower one: `verify:full` covers `verify` and `verify:fast`, and
+`verify` covers `verify:fast`. A `verify` pass counts only against the same `main` commit, as
+the e2e tests it ran were picked by the diff from there (TLG-08).
+
 ```gherkin
 Scenario: a clean tree that already passed is skipped
-  Given npm run verify passed on a clean working tree
-  When npm run verify or npm run verify:fast runs again on the same tree
+  Given npm run verify:full passed on a clean working tree
+  When npm run verify:full, npm run verify or npm run verify:fast runs again on the same tree
   Then it runs no check and exits 0, saying the tree already passed
 
-Scenario: a fast pass does not stand in for the full verify
+Scenario: a narrower pass does not stand in for a wider verify
   Given only npm run verify:fast passed on a clean working tree
   When npm run verify runs on the same tree
+  Then it runs every check
+
+Scenario: a verify pass is for the main it was compared with
+  Given npm run verify passed on a clean working tree
+  When main moves on and npm run verify runs again on the same tree
   Then it runs every check
 
 Scenario: an uncommitted or forced run is never skipped
@@ -97,4 +105,44 @@ Scenario: the whole run takes one slot of the machine's build semaphore
   When npm run verify runs
   Then it waits for one build slot before its first check
     And its checks run one at a time inside that slot, none waiting for another
+```
+
+### TLG-08 verify runs the e2e tests for the change
+Up: PRD-15
+
+The change is the diff from the branch's merge-base with `main` to the working tree, untracked
+files included. Shared code is what every page runs on: `src/maps/`, `src/storage/`,
+`src/App.tsx`, `src/main.tsx`, `index.html`, `vite.config.ts`, `playwright.config.ts`,
+`package-lock.json`, and any file under `e2e/` that is not a spec (helpers, fixtures).
+
+```gherkin
+Scenario: a change outside the shared code runs the e2e tests it names
+  Given the change touches no shared code
+  When npm run verify runs
+  Then its e2e step runs the tests tagged @smoke
+    And every test citing the ID of a spec entry the change adds or edits
+    And every test citing an ID that a test in an e2e spec file the change adds or edits cites
+
+Scenario: a change to shared code runs the whole suite
+  Given the change touches shared code
+  When npm run verify runs
+  Then its e2e step runs the whole suite
+
+Scenario: verify:full always runs the whole suite
+  When npm run verify:full runs
+  Then its e2e step is npm run test:e2e, the whole suite
+```
+
+### TLG-09 The phone project runs the @mobile tests
+Up: PRD-15
+
+*Why:* most specs behave the same on a phone; the ones about touch and the phone layout are the
+ones the phone project is for.
+
+```gherkin
+Scenario: the e2e projects
+  When the e2e suite runs
+  Then the desktop project runs every test
+    And the mobile project (a Pixel 7) runs only the tests tagged @mobile
+    And every test that runs only at phone width is tagged @mobile
 ```
