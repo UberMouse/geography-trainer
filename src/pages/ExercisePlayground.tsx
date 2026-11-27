@@ -80,15 +80,14 @@ function Picker({
     () => (needsRegions ? loadRegions(country.id) : Promise.resolve(undefined)),
   );
 
-  const set = (changes: Record<string, string>) =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        for (const [k, v] of Object.entries(changes)) next.set(k, v);
-        return next;
-      },
-      { replace: true },
-    );
+  // Start from the URL as it is now: setParams' updater gets the params of the last render, so
+  // a second change made before the first has rendered (a Tier pick, then a Rung pick) would
+  // write the first one back.
+  const set = (changes: Record<string, string>) => {
+    const next = new URLSearchParams(window.location.search);
+    for (const [k, v] of Object.entries(changes)) next.set(k, v);
+    setParams(next, { replace: true });
+  };
 
   /** The first item of `tier` in country `countryId`, from data that is always loaded. */
   const firstItem = (tier: Tier, countryId: string): string => {
