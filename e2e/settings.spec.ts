@@ -77,7 +77,7 @@ test('[SCR-21, SCR-23] import and reset each ask in a dialog; reset needs "reset
   await expect(page.getByRole('link', { name: 'Take the placement test' })).toBeVisible();
 });
 
-test('[SCR-26] Settings does not scroll horizontally on a phone', async ({ page, isMobile }) => {
+test('[SCR-26] Settings does not scroll horizontally on a phone', { tag: '@mobile' }, async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phone width only');
   await page.goto('/settings');
   await expect(page.getByLabel('New items per day')).toBeVisible(WAIT);

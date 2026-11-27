@@ -24,7 +24,7 @@ const MODE = { 1: 'highlight', 3: 'bare' } as const;
 const mode = (page: Page) => page.locator('[data-mode]');
 const options = (page: Page) => page.getByRole('group', { name: 'Options' }).getByRole('button');
 
-test('[SES-10] from Home, a session asks L1, L2 and L3 on the globe, with the reveal’s km and score', { tag: '@slow' }, async ({
+test('[SES-10] from Home, a session asks L1, L2 and L3 on the globe, with the reveal’s km and score', async ({
   page,
   isMobile,
 }) => {
@@ -62,7 +62,7 @@ test('[SES-10] from Home, a session asks L1, L2 and L3 on the globe, with the re
   expect([...seen].sort()).toEqual([1, 2, 3]);
 });
 
-test('[SES-11] a correct, unhurried L1 answer brings the same item back at L2 within the next 4 questions', { tag: '@slow' }, async ({
+test('[SES-11] a correct, unhurried L1 answer brings the same item back at L2 within the next 4 questions', async ({
   page,
   isMobile,
 }) => {
@@ -83,7 +83,7 @@ test('[SES-11] a correct, unhurried L1 answer brings the same item back at L2 wi
   expect(seenAtL2).toBe(true);
 });
 
-test('[SES-13, SES-22, SES-25] a round ends in a summary, and progress survives a reload', { tag: '@slow' }, async ({ page, isMobile }) => {
+test('[SES-13, SES-22, SES-25] a round ends in a summary, and progress survives a reload', async ({ page, isMobile }) => {
   await page.goto('/session');
   const first = await current(page);
   for (let i = 0; i < 25 && !(await summary(page).isVisible()); i++) {
@@ -107,7 +107,7 @@ test('[SES-13, SES-22, SES-25] a round ends in a summary, and progress survives 
   expect(again.rung === 1 && again.itemId === first.itemId).toBe(false);
 });
 
-test('[SES-25] a reload mid-round carries on at the next question, with the round counted as before', { tag: '@slow' }, async ({
+test('[SES-25] a reload mid-round carries on at the next question, with the round counted as before', async ({
   page,
   isMobile,
 }) => {
@@ -127,7 +127,7 @@ test('[SES-25] a reload mid-round carries on at the next question, with the roun
   expect(await current(page)).toEqual(before);
 });
 
-test('[SES-25, SES-C05] a reload on a summary with questions left keeps its unlock line, and Keep going starts the next round afresh', { tag: '@slow' }, async ({
+test('[SES-25, SES-C05] a reload on a summary with questions left keeps its unlock line, and Keep going starts the next round afresh', async ({
   page,
   isMobile,
 }, testInfo) => {
@@ -170,7 +170,7 @@ test('[SES-25, SES-C05] a reload on a summary with questions left keeps its unlo
   await expect(unlock).toHaveCount(0);
 });
 
-test('[SES-10] a missed tap is incorrect, with its km and a low score', { tag: '@slow' }, async ({ page, isMobile }) => {
+test('[SES-10] a missed tap is incorrect, with its km and a low score', async ({ page, isMobile }) => {
   await page.goto('/session');
   let q = await current(page);
   await answer(page, isMobile, q);
@@ -246,7 +246,7 @@ test('[SES-23, SES-C05, SES-C07] a country mastered behind a shut gate gets its 
   ).toBeVisible();
 });
 
-test('[SES-19] at phone width, all 4 options of an L1 question show without scrolling', async ({
+test('[SES-19] at phone width, all 4 options of an L1 question show without scrolling', { tag: '@mobile' }, async ({
   page,
   isMobile,
 }) => {
@@ -301,7 +301,7 @@ test('[SES-20] without WebGL an L1 question can still be answered', async ({ pag
 
 const counter = (page: Page) => page.getByText(/^Question \d+ · \d+ of \d+ done$/);
 
-test('[SES-18] Next moves focus to the new question', async ({ page, isMobile }) => {
+test('[SES-18] Next moves focus to the new question', { tag: '@smoke' }, async ({ page, isMobile }) => {
   await page.goto('/');
   await page.getByRole('link', { name: /^Start/ }).click();
   await answer(page, isMobile, await current(page));
@@ -313,7 +313,7 @@ test('[SES-18] Next moves focus to the new question', async ({ page, isMobile })
 const left = (page: Page) => page.getByRole('link', { name: /^Continue \(\d+ left\)$/ });
 
 for (const how of ['its Back to Home link', 'the app bar']) {
-  test(`[SES-27, SES-28, SCR-03, SCR-C06, GLB-36] leaving after 3 answers by ${how} keeps the round, and Home's Continue carries on`, { tag: '@slow' }, async ({
+  test(`[SES-27, SES-28, SCR-03, SCR-C06, GLB-36] leaving after 3 answers by ${how} keeps the round, and Home's Continue carries on`, async ({
     page,
     isMobile,
   }) => {

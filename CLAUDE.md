@@ -30,22 +30,25 @@ These scripts are the contract every skill and agent relies on: keep their names
 | `npm run typecheck` | `tsc --noEmit` over the app, the scripts and the specs (incremental, cached in `.cache/tsc/`) |
 | `npm run lint` | eslint over the repo (never `--fix` in a check; cached in `.cache/eslint/`) |
 | `npm test` | `vitest run`, every unit spec |
-| `npm run test:e2e` | `playwright test` on the desktop and phone projects (it builds a dev-mode bundle into `.cache/e2e-dist/` and serves it; `E2E_SERVER=dev` uses the dev server) |
-| `npm run test:e2e:fast` | the e2e specs on the desktop project only, without the tests tagged `@slow` |
+| `npm run test:e2e` | `playwright test`, the whole suite: every test on desktop, the `@mobile` ones on a Pixel 7 (it builds a dev-mode bundle into `.cache/e2e-dist/` and serves it; `E2E_SERVER=dev` uses the dev server) |
+| `npm run test:e2e:smoke` | the `@smoke` e2e tests only |
+| `npm run test:e2e:changed` | the e2e tests the change needs: `@smoke`, plus the tests citing the spec entries and e2e specs the diff from `main` touches; the whole suite when it touches shared code (`scripts/e2e-changed/select.ts` lists it) |
 | `npm run spec:check` | every spec entry is linked and tested (or `Verified:`), and every test cites a spec ID that exists |
-| `npm run verify` | spec:check, typecheck, lint, test, test:e2e, stopping at the first failure, in one build slot. Skipped when this exact clean tree already passed (`--force` reruns) |
-| `npm run verify:fast` | verify with test:e2e:fast in place of test:e2e: for iterating, never the merge gate |
+| `npm run verify` | the merge gate: spec:check, typecheck, lint, test, then test:e2e:changed, stopping at the first failure, in one build slot. Skipped when this exact clean tree already passed (`--force` reruns) |
+| `npm run verify:fast` | verify with test:e2e:smoke as its e2e step: between tasks, never the merge gate |
+| `npm run verify:full` | verify with the whole e2e suite (test:e2e) |
 | `npm run build:data` | regenerate `public/data/` from maptap's list (network; rarely run) |
 
 Filtered runs: `npm test -- <paths>`, `npm run test:e2e -- <spec> --grep '<name>'`,
 `npm run lint -- <files>`.
 
 Most of a verify is the e2e suite: every page load starts MapLibre's globe on software WebGL
-(the machine has no GPU), a few seconds each, and every spec runs on two projects. So tag an
-e2e test `{ tag: '@slow' }` when it plays through a round or several questions; `verify:fast`
-leaves those out. `scripts/verify.sh` remembers a passing clean tree by its hash in
-`<git common dir>/verify-pass/`, shared by every worktree, so verifying a tree again (a branch
-fresh off a verified `main`, or `main` after a fast-forward) costs nothing. Its log lines match
+(the machine has no GPU), a few seconds each. So the gates run only what they need. Tag an
+e2e test `{ tag: '@mobile' }` when it is about touch or the phone layout (a test that skips
+unless `isMobile` must be; a unit spec checks it), and `'@smoke'` only for the few that show
+the app starts and works end to end. `scripts/verify.sh` remembers a passing clean tree by its hash in
+`<git common dir>/verify-pass/`, shared by every worktree, so verifying the same tree again costs
+nothing (a `verify` pass counts only for the merge-base with `main` it was compared with). Its log lines match
 `^\[verify\]`.
 
 The heavy scripts (build, typecheck, lint, test, test:e2e, build:data, verify) wait for a slot from the

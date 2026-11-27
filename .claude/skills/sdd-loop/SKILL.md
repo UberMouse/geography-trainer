@@ -30,7 +30,7 @@ planning gates."
                      CRITERIA = the spec diff + tracing ─► one COLD READ by an agent without
                      this conversation
   1. Setup         worktree + preflight (clean tree, rebase on main while nothing has landed,
-                     npm ci if the lockfile moved, verify green: free when main's tree passed); record
+                     npm ci if the lockfile moved, verify green: on a fresh branch its e2e step is the smoke tests); record
                      BASE + branch; state.json;
                      commit the spec edit first, as `docs(spec): …`
   2. Split         DEFAULT: one task. Split only if genuinely separable (2-4, primitives-first);
@@ -38,9 +38,9 @@ planning gates."
   3. SDD loop      per task, sequentially:
                      implement ─► ⟨spec-review ∥ quality-review⟩ ─► one combined fix
                        ─►(re-review what the fix addressed)*─► task done, committed
-  4. Verify        `npm run verify:fast` exits 0 (the full verify is §5's last step)
+  4. Verify        `npm run verify:fast` exits 0 (smoke e2e; `npm run verify` is §5's last step)
   5. Branch review /code-review high on the branch ─► fix every CONFIRMED finding
-                     ─► decide every PLAUSIBLE one (fix / skip) ─► full `npm run verify` ─► screenshots
+                     ─► decide every PLAUSIBLE one (fix / skip) ─► `npm run verify` (merge gate) ─► screenshots
   6. Ship          commit; PR (ready, not draft) when a GitHub remote exists, else
                      fast-forward local main to the branch yourself; report
 ```
@@ -330,7 +330,7 @@ git diff --name-only main...HEAD                    # nothing ⇒ no task code y
 git rebase main                                     #   (origin/main with a remote)
 git diff --name-only "$OLD" main -- package-lock.json   # any hit ⇒ npm ci
 npm run verify                                      # must exit 0 before any task is dispatched;
-                                                    #   skipped at once when main's tree already passed;
+                                                    #   on a branch fresh off main its e2e step is @smoke;
                                                     #   red on main ⇒ stop and report: not this run's to fix
 # BASE is set ONCE, on the first run; a resume reads it back. Re-taking HEAD after a task has
 # committed would drop that task from the §5 branch review.
@@ -460,11 +460,14 @@ is the durable state.
 ## 4. Verify
 
 ```bash
-npm run verify:fast   # spec:check + typecheck + lint + vitest + desktop e2e without @slow; must exit 0
+npm run verify:fast   # spec:check + typecheck + lint + vitest + the @smoke e2e tests; must exit 0
 ```
 
-This is the fast tier: it is green-before-review, not the merge gate. The full `npm run verify`
-(every e2e spec on desktop and phone) runs once, at the end of §5, on the finished branch.
+This is the fast tier: it is green-before-review, not the merge gate. `npm run verify` runs once,
+at the end of §5, on the finished branch: its e2e step is the tests the change needs (the
+smoke tests, the tests citing the IDs its spec edit touches, every test in an e2e spec it
+edits), or the whole suite when it touches shared code. While a task iterates, run the e2e
+tests for it filtered (`npm run test:e2e -- <spec> --grep '<name>'`).
 
 Run it through the `build-and-test-runner` subagent (`model` explicit) when you want the output
 read for you; dispatch it from the worktree and put the worktree's absolute path in the prompt.
@@ -487,7 +490,7 @@ Skill(code-review, args: "high <BRANCH>")
 It reviews the branch's diff against `main` and reports its findings (each `CONFIRMED` or
 `PLAUSIBLE`, with file, line and a failure scenario).
 
-- **Zero findings**: go to the full verify below, then the screenshots, then §6.
+- **Zero findings**: go to `npm run verify` below, then the screenshots, then §6.
 - Otherwise adjudicate: **fix every `CONFIRMED` finding** (skip one only when the cited code
   proves it wrong, with that evidence), and **decide every `PLAUSIBLE` finding yourself**: read
   the cited code, then promote it (fix it with the confirmed ones) or skip it with a one-line
@@ -511,8 +514,8 @@ mark it *deferred* and list it under *Follow-ups* in the final report.
 
 Re-run this section only when a fix added or changed behaviour.
 
-**Then run the full `npm run verify`**, findings or not: it is the merge gate, and §4 ran only
-the fast tier. It must exit 0 before §6. A fix after it means running it again (a tree it
+**Then run `npm run verify`**, findings or not: it is the merge gate, and §4 ran only the
+smoke tier. It must exit 0 before §6. A fix after it means running it again (a tree it
 already passed is skipped, so a re-run costs nothing when nothing changed).
 
 **Capture screenshots here.** Any visible change gets screenshots of it, at a phone width and a
@@ -535,7 +538,7 @@ This skill ends in a **reviewed branch**, not a question.
   state.json, any UNREVIEWED task listed by id), *Verification* (§4's result),
   *Screenshots* (or N/A), *Follow-ups*. End it with the PR attribution lines from the session's
   system reminder.
-- **Without a remote**: merge your own finished work (CLAUDE.md *Git*). Once §5's full
+- **Without a remote**: merge your own finished work (CLAUDE.md *Git*). Once §5's
   `npm run verify` has passed on the branch, leave the worktree (`ExitWorktree`, `keep`: a worktree-isolated session cannot run git
   in the main checkout), check the main checkout is clean and on `main`, and run
   `git merge --ff-only <branch>` there. If `main` moved and the merge is not a fast-forward, or

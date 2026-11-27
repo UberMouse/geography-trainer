@@ -30,6 +30,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', use: { ...devices['Pixel 7'], defaultBrowserType: 'chromium' } },
+    // The phone project runs the tests about touch and the phone layout (TLG-09).
+    { name: 'mobile', grep: /@mobile/, use: { ...devices['Pixel 7'], defaultBrowserType: 'chromium' } },
   ],
 });

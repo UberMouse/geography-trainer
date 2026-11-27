@@ -94,7 +94,7 @@ test('[SCR-09, SCR-10, SCR-12] the Progress page shows the mastered country and 
 });
 
 for (const path of ['/', '/progress']) {
-  test(`[SCR-06] tapping a country on the globe on ${path} goes to its page`, async ({ page, isMobile }) => {
+  test(`[SCR-06] tapping a country on the globe on ${path} goes to its page`, { tag: '@mobile' }, async ({ page, isMobile }) => {
     await page.goto(path);
     await progressShowing(page, 'germany');
     await tapGlobe(page, isMobile, GERMANY);

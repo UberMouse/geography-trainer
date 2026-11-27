@@ -67,7 +67,7 @@ function arcMidpoint(a: LngLat, b: LngLat): LngLat {
 }
 
 test.describe('L1 highlighted → name', () => {
-  test('[EXR-01, EXR-06, EXR-08, EXR-15, EXR-16] choosing the item is correct, and the globe then names it without moving', async ({
+  test('[EXR-01, EXR-06, EXR-08, EXR-15, EXR-16] choosing the item is correct, and the globe then names it without moving', { tag: '@smoke' }, async ({
     page,
   }) => {
     await openExercise(page, 'item=country:france&rung=1');
@@ -172,7 +172,7 @@ test.describe('L1 highlighted → name', () => {
     await expect(page.getByText('Which region of the United States is highlighted?')).toBeVisible();
   });
 
-  test('[EXR-18, EXR-13, EXR-C07] a right answer after the slow limit is correct but slow', { tag: '@slow' }, async ({
+  test('[EXR-18, EXR-13, EXR-C07] a right answer after the slow limit is correct but slow', async ({
     page,
   }) => {
     await openExercise(page, 'item=country:france&rung=1');
@@ -260,7 +260,7 @@ test.describe('L1 highlighted → name', () => {
 });
 
 test.describe('L2 and L3 name → tap', () => {
-  test('[EXR-01, EXR-07, EXR-14, EXR-15] L3: a tap on the answer point, confirmed, is correct with maptap 100', async ({
+  test('[EXR-01, EXR-07, EXR-14, EXR-15] L3: a tap on the answer point, confirmed, is correct with maptap 100', { tag: ['@smoke', '@mobile'] }, async ({
     page,
     isMobile,
   }) => {

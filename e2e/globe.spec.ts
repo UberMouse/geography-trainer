@@ -31,7 +31,7 @@ test('[GLB-29, GLB-C16] wide screens put a 320px panel left of the globe, and th
   expect(vp.scrollWidth).toBeLessThanOrEqual(vp.width);
 });
 
-test('[GLB-30, GLB-C16] phone width puts the globe above the panel, all inside the viewport', async ({
+test('[GLB-30, GLB-C16] phone width puts the globe above the panel, all inside the viewport', { tag: '@mobile' }, async ({
   page,
   isMobile,
 }) => {
@@ -137,13 +137,13 @@ async function pickMode(page: Page, mode: string) {
   await page.getByRole('option', { name: mode, exact: true }).click();
 }
 
-test('[GLB-02, GLB-03] the globe loads stubbed EOX imagery and credits EOX', async ({ page, eoxRequests }) => {
+test('[GLB-02, GLB-03] the globe loads stubbed EOX imagery and credits EOX', { tag: '@smoke' }, async ({ page, eoxRequests }) => {
   await readyGlobe(page);
   expect(eoxRequests.some((url) => EOX_TILE.test(url))).toBe(true);
   await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('EOX');
 });
 
-test('[GLB-14, GLB-C11] a tap on Paris puts Paris in the last-tap readout', async ({ page, isMobile }) => {
+test('[GLB-14, GLB-C11] a tap on Paris puts Paris in the last-tap readout', { tag: '@mobile' }, async ({ page, isMobile }) => {
   const { lastTap } = await readyGlobe(page);
   await expect(lastTap).toHaveText('none');
   await tapAt(page, isMobile, await hook.project(page, [2.35, 48.85]));
@@ -170,7 +170,7 @@ test('[GLB-07] with EOX never answering, the borders still draw and a tap still 
   await expect(page.locator('[data-ready="true"]')).toHaveCount(0);
 });
 
-test('[GLB-15, GLB-17] a drag spins the globe and is not a tap', async ({ page, isMobile }) => {
+test('[GLB-15, GLB-17] a drag spins the globe and is not a tap', { tag: '@mobile' }, async ({ page, isMobile }) => {
   const { box, lastTap } = await readyGlobe(page);
   const before = await hook.center(page);
   const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
@@ -199,7 +199,7 @@ test('[GLB-17] wheel zooms the globe in', async ({ page, isMobile }) => {
   await expect.poll(() => hook.zoom(page)).toBeGreaterThan(before);
 });
 
-test('[GLB-15, GLB-17] a two-finger pinch zooms the globe in', async ({ page, isMobile }) => {
+test('[GLB-15, GLB-17] a two-finger pinch zooms the globe in', { tag: '@mobile' }, async ({ page, isMobile }) => {
   test.skip(!isMobile, 'touch only');
   const { box, lastTap } = await readyGlobe(page);
   const before = await hook.zoom(page);
@@ -220,7 +220,7 @@ test('[GLB-15, GLB-17] a two-finger pinch zooms the globe in', async ({ page, is
   await expect(lastTap).toHaveText('none');
 });
 
-test('[GLB-16, GLB-C08] a double click or double tap is two taps, not a zoom', async ({ page, isMobile }) => {
+test('[GLB-16, GLB-C08] a double click or double tap is two taps, not a zoom', { tag: '@mobile' }, async ({ page, isMobile }) => {
   const { lastTap } = await readyGlobe(page);
   const before = await hook.zoom(page);
   const { x, y } = await hook.project(page, [2.35, 48.85]);
@@ -252,7 +252,7 @@ test('[GLB-09, GLB-C15] each mode draws its own layers', async ({ page }) => {
   await expect.poll(() => hook.layerIds(page)).toContain('gt-highlight-fill');
 });
 
-test('[GLB-15, GLB-C11] a tap in the space beside the globe is not a tap', async ({ page, isMobile }) => {
+test('[GLB-15, GLB-C11] a tap in the space beside the globe is not a tap', { tag: '@mobile' }, async ({ page, isMobile }) => {
   const { box, lastTap } = await readyGlobe(page);
   // The slot's top-left corner: the sphere is a disc in the middle, with a margin around it.
   await tapAt(page, isMobile, { x: box.x + 8, y: box.y + 8 });
@@ -260,7 +260,7 @@ test('[GLB-15, GLB-C11] a tap in the space beside the globe is not a tap', async
   await expect(lastTap).toHaveText('none');
 });
 
-test('[GLB-15, GLB-C11] a tap on a reveal marker is not a tap on the globe', async ({ page, isMobile }) => {
+test('[GLB-15, GLB-C11] a tap on a reveal marker is not a tap on the globe', { tag: '@mobile' }, async ({ page, isMobile }) => {
   const { lastTap } = await readyGlobe(page);
   await tapAt(page, isMobile, await hook.project(page, [2.35, 48.85]));
   await expect(lastTap).not.toHaveText('none');

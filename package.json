@@ -18,8 +18,10 @@
     "format": "prettier --write .",
     "build:data": "scripts/slot.sh build-data tsx scripts/build-data/index.ts",
     "spec:check": "scripts/await-setup.sh tsx scripts/spec-check/index.ts",
-    "test:e2e:fast": "scripts/slot.sh e2e playwright test --project=desktop --grep-invert @slow",
-    "verify:fast": "scripts/verify.sh --fast"
+    "verify:fast": "scripts/verify.sh --fast",
+    "test:e2e:smoke": "scripts/slot.sh e2e playwright test --grep @smoke",
+    "test:e2e:changed": "scripts/slot.sh e2e tsx scripts/e2e-changed/index.ts",
+    "verify:full": "scripts/verify.sh --full"
   },
   "dependencies": {
     "@mantine/core": "9.8.2",

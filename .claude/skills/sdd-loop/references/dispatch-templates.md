@@ -39,8 +39,8 @@ The scripts are defined in `package.json` (CLAUDE.md lists them). Per task, noth
 Run them through these npm scripts, never bare `npx`: each script waits for a build slot
 (`scripts/slot.sh`), which is what keeps parallel worktrees from overloading the machine.
 
-`npm run verify:fast` (§4) and `npm run verify` (everything, every spec, §5) are the conductor's
-gates, not a task's.
+`npm run verify:fast` (§4, smoke e2e) and `npm run verify` (§5, the change's e2e tests) are the
+conductor's gates, not a task's.
 
 ## Fix modes: the Implementer template doubles as the fix agent
 
@@ -54,7 +54,7 @@ commit rule. `<KIND>` stays the kind of the task whose code the fix touches: a f
 | **B. Branch-review finding, stage-only** | §5 step 2 | the finding text + its resolution, inline, for one file group | **replace step 3** with: `STAGE only (git add <specific files>), do NOT commit — the conductor reviews the staged diff and commits.` |
 
 A fix agent runs the gate for the files it changed and nothing wider; the conductor runs
-`npm run verify:fast` on the committed tree (§4) and the full `npm run verify` after §5.
+`npm run verify:fast` on the committed tree (§4) and `npm run verify` after §5.
 
 ## Implementer (also the fix agent)
 

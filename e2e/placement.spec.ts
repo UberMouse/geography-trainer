@@ -30,7 +30,7 @@ async function noHorizontalScroll(page: Page) {
   expect(fits).toBe(true);
 }
 
-test('[PLC-01, PLC-03, PLC-18, PLC-20] from a fresh profile, Home offers the placement test and the test ends in a result', { tag: '@slow' }, async ({
+test('[PLC-01, PLC-03, PLC-18, PLC-20] from a fresh profile, Home offers the placement test and the test ends in a result', async ({
   page,
   isMobile,
 }) => {

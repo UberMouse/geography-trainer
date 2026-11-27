@@ -43,7 +43,7 @@ async function answerQuestions(page: Page, isMobile: boolean, count: number) {
   return ids;
 }
 
-test('[SCR-01, SCR-03] a fresh Home shows empty numbers and Start', async ({ page }) => {
+test('[SCR-01, SCR-03] a fresh Home shows empty numbers and Start', { tag: '@smoke' }, async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Geography Trainer' })).toBeVisible();
   await expect(newToday(page)).toHaveText('0 of 15 new today', WAIT);
@@ -51,7 +51,7 @@ test('[SCR-01, SCR-03] a fresh Home shows empty numbers and Start', async ({ pag
   await expect(page.getByRole('link', { name: /^Start/ })).toHaveAttribute('href', '/session');
 });
 
-test('[SCR-01] a session round shows up in Home after a reload', { tag: '@slow' }, async ({ page, isMobile }) => {
+test('[SCR-01] a session round shows up in Home after a reload', async ({ page, isMobile }) => {
   await page.goto('/');
   await expect(newToday(page)).toHaveText('0 of 15 new today', WAIT);
   await expect(learning(page)).toHaveText('0');
@@ -66,7 +66,7 @@ test('[SCR-01] a session round shows up in Home after a reload', { tag: '@slow' 
   expect(Number(await learning(page).innerText())).toBeGreaterThan(0);
 });
 
-test('[SCR-20, SCR-21] exported progress imports into a fresh browser', { tag: '@slow' }, async ({ page, browser, isMobile }) => {
+test('[SCR-20, SCR-21] exported progress imports into a fresh browser', async ({ page, browser, isMobile }) => {
   await answerQuestions(page, isMobile, 3);
   await page.goto('/');
   const before = await numbers(page);
@@ -202,7 +202,7 @@ test('[SCR-25, SCR-C11] a Home that fails to load offers Retry', async ({ page }
   await expect(newToday(page)).toHaveText('0 of 15 new today', WAIT);
 });
 
-test('[SCR-26] Home does not scroll horizontally on a phone', async ({ page, isMobile }) => {
+test('[SCR-26] Home does not scroll horizontally on a phone', { tag: '@mobile' }, async ({ page, isMobile }) => {
   test.skip(!isMobile, 'phone width only');
   await page.goto('/');
   await numbers(page);

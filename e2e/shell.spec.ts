@@ -21,7 +21,7 @@ const PAGES = [
 /** Pages whose globe is hidden at phone width. */
 const NO_PHONE_GLOBE = ['/settings', '/credits'];
 
-test('[GLB-01] client-side links between pages keep the same globe', async ({ page }) => {
+test('[GLB-01] client-side links between pages keep the same globe', { tag: '@smoke' }, async ({ page }) => {
   // Five pages, each loading its data and drawing on the globe: slow on a loaded machine.
   test.setTimeout(120_000);
   await page.goto('/');
@@ -41,7 +41,7 @@ test('[GLB-01] client-side links between pages keep the same globe', async ({ pa
 });
 
 for (const { path, heading } of PAGES) {
-  test(`[GLB-29, GLB-30, GLB-31, GLB-C16] ${path}: the column sits beside the globe, or below it at phone width, and nothing scrolls sideways`, async ({
+  test(`[GLB-29, GLB-30, GLB-31, GLB-C16] ${path}: the column sits beside the globe, or below it at phone width, and nothing scrolls sideways`, { tag: '@mobile' }, async ({
     page,
     isMobile,
   }) => {
@@ -72,7 +72,7 @@ for (const { path, heading } of PAGES) {
   });
 }
 
-test('[GLB-31, GLB-04] the globe hidden on Settings at phone width is the same map, resized when it shows again', async ({
+test('[GLB-31, GLB-04] the globe hidden on Settings at phone width is the same map, resized when it shows again', { tag: '@mobile' }, async ({
   page,
   isMobile,
 }) => {
@@ -109,7 +109,7 @@ test('[GLB-31, GLB-04] the globe hidden on Settings at phone width is the same m
   await expect.poll(camera).toEqual(before);
 });
 
-test('[GLB-03, GLB-C08] the attribution is the compact ⓘ button at phone width, in full on wide screens', async ({
+test('[GLB-03, GLB-C08] the attribution is the compact ⓘ button at phone width, in full on wide screens', { tag: '@mobile' }, async ({
   page,
   isMobile,
 }) => {
@@ -229,7 +229,7 @@ test('[GLB-21, GLB-20] a deep link frames its country once the globe opens, and 
 /** Saba: stored as a point, so Home's globe shows it as a dot. */
 const SABA: [number, number] = [-63.237, 17.633];
 
-test('[GLB-18, GLB-C11] on Home a tap on a dot, or a fingertip from it at sea, selects it; one well clear does not', async ({
+test('[GLB-18, GLB-C11] on Home a tap on a dot, or a fingertip from it at sea, selects it; one well clear does not', { tag: '@mobile' }, async ({
   page,
   isMobile,
 }) => {
