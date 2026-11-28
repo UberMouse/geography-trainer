@@ -134,8 +134,8 @@ Scenario: a change to shared code runs the whole suite
   Then its e2e step runs the whole suite
 
 Scenario: a change to the app that edits no spec runs the whole suite
-  Given the change touches a file under src/
-    And it touches no file under spec/
+  Given the change touches a file under src/ that is not a unit spec (*.spec.ts)
+    And it touches no spec file with entries (spec/README.md has none)
   When npm run verify runs
   Then its e2e step runs the whole suite
 
