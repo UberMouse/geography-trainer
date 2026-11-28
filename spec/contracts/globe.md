@@ -10,13 +10,17 @@ Up: GLB-02, GLB-03, GLB-39
 
 `imageryStyle()` in `src/maps/globeLayers.ts`: a MapLibre v8 style with no glyphs, no sprite
 and two sources of the same EOX tiles: the detailed imagery, and a coarse backdrop under it
-that never asks for a tile deeper than `BACKDROP_MAXZOOM`. The world has 64 tiles at that
-zoom and the opening view loads most of the hemisphere it shows, so wherever the detailed
-tiles are still loading the backdrop is usually already there, stretched. Where it is not,
-its tile still comes first: MapLibre fetches every source's tiles through one queue, at most 16
-at a time, and updates the sources in the style's order, so the backdrop is listed first and
-asks before the detailed tiles of the same view. Both send the same tile URLs, which EOX lets
-the browser cache, and the same attribution, which the credit shows once.
+that never asks for a tile deeper than `BACKDROP_MAXZOOM`. One backdrop tile at that zoom
+covers about 5,000 km at the equator (64 cover the world), so once the globe has shown a spot
+at that zoom or deeper, a pan or zoom around it finds the backdrop already loaded and stretches
+it over the detailed tiles still loading. A wide screen's opening view loads that zoom for most
+of the hemisphere it shows; a phone's opens a zoom coarser, so there the first view of a spot
+waits one fetch for its backdrop tile. That tile is one of a few against the detailed view's
+dozens, and it asks first: MapLibre fetches every source's tiles through one queue (16 at a
+time, 8 new per frame while the map moves) and updates the sources in the style's order, so
+the backdrop is listed first and queues ahead of the detailed tiles of the same update. Both
+send the same tile URLs, which EOX lets the browser cache, and the same attribution, which the
+credit shows once.
 
 | Part | Value |
 |---|---|
