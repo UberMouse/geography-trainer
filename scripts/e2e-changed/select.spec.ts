@@ -107,6 +107,23 @@ describe('[TLG-08] verify runs the e2e tests for the change', () => {
     },
   );
 
+  it('a change to app code beside spec/README.md (no entries) still runs the whole suite', () => {
+    expect(selectE2e([edit('src/pages/Session.tsx', [10]), edit('spec/README.md', [1])])).toEqual({
+      all: true,
+      reason: 'app code changed with no spec edit (src/pages/Session.tsx)',
+    });
+  });
+
+  it('a change to only a unit spec does not run the whole suite', () => {
+    const unit = edit('src/engine/srs.spec.ts', [1], "it('[SES-10] x', () => {});\n");
+    expect(selectE2e([unit])).toEqual({ all: false, ids: [] });
+    // Beside app code, the reason names the app file, not the unit spec.
+    expect(selectE2e([unit, edit('src/engine/srs.ts', [2])])).toEqual({
+      all: true,
+      reason: 'app code changed with no spec edit (src/engine/srs.ts)',
+    });
+  });
+
   it('a change to app code with a spec edit still selects by ID', () => {
     expect(
       selectE2e([edit('src/pages/Session.tsx', [10]), edit('spec/features/session.md', [3], SPEC)]),

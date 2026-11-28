@@ -19,10 +19,10 @@ const server =
 
 export default defineConfig({
   testDir: 'e2e',
-  // A run holds one build slot (scripts/slot.sh), so it stays a bounded load on the machine;
-  // its browsers inherit that slot instead of each taking their own. Every test goes to the next
-  // free worker, whichever file it is in (TLG-10).
+  // Every test goes to the next free worker, whichever file it is in (TLG-10).
   fullyParallel: true,
+  // A run holds one build slot (scripts/slot.sh), so it stays a bounded load on the machine;
+  // its browsers inherit that slot instead of each taking their own.
   workers: 4,
   use: { baseURL },
   webServer: {

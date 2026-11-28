@@ -1,6 +1,7 @@
 /**
- * Which e2e tests a change needs (TLG-08): the whole suite when it touches shared code or app code with no spec edit, else the
- * @smoke tests plus the tests citing the IDs it touches. Pure: the CLI (index.ts) reads git.
+ * Which e2e tests a change needs (TLG-08): the whole suite when it touches shared code or app
+ * code with no spec edit, else the @smoke tests plus the tests citing the IDs it touches.
+ * Pure: the CLI (index.ts) reads git.
  */
 import { citedIds, findTests } from '../spec-check/tests';
 import { parseSpecFile, tierOfFile } from '../spec-check/spec';
@@ -43,9 +44,10 @@ export function selectE2e(changes: ChangedFile[]): Selection {
   const shared = changes.find((c) => SHARED.some((re) => re.test(c.file)));
   if (shared) return { all: true, reason: `shared code changed (${shared.file})` };
 
-  // Some app code changed and no spec did: nothing says which tests it affects.
-  const app = changes.find((c) => c.file.startsWith('src/'));
-  if (app && !changes.some((c) => c.file.startsWith('spec/'))) {
+  // Some app code (not a unit spec) changed and no spec file with entries did: nothing says
+  // which tests it affects.
+  const app = changes.find((c) => c.file.startsWith('src/') && !/\.spec\.tsx?$/.test(c.file));
+  if (app && !changes.some((c) => tierOfFile(c.file) !== null)) {
     return { all: true, reason: `app code changed with no spec edit (${app.file})` };
   }
 
