@@ -1,5 +1,5 @@
 import { writeMasteredTexas } from './placementHelpers';
-import { importProgress } from './sessionHelpers';
+import { startWithProgress } from './sessionHelpers';
 import { appBar, expect, test, type Page } from './test';
 
 const WAIT = { timeout: 30_000 };
@@ -218,8 +218,7 @@ test.describe('[GLB-38, GLB-C18] the tab title names the page', () => {
   test('a test-out is titled with its heading, and Test out after its load fails', async ({ page }, testInfo) => {
     const file = testInfo.outputPath('mastered-texas.json');
     await writeMasteredTexas(file);
-    await importProgress(page, file);
-    await page.goto('/placement/united-states/united-states.texas');
+    await startWithProgress(page, file, '/placement/united-states/united-states.texas');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText("Test out of Texas's places", WAIT);
     await expect(page).toHaveTitle("Test out of Texas's places · Geography Trainer");
 

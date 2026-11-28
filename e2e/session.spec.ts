@@ -3,7 +3,7 @@ import { hook, viewport } from './globeHook';
 import {
   answer,
   current,
-  importProgress,
+  startWithProgress,
   next,
   question,
   seedSummarySavedRun,
@@ -133,7 +133,7 @@ test('[SES-25, SES-C05] a reload on a summary with questions left keeps its unlo
 }, testInfo) => {
   const file = testInfo.outputPath('us-mastered-with-few-due.json');
   await writeMasteredUnitedStatesWithFewDue(file);
-  await importProgress(page, file);
+  await startWithProgress(page, file);
   // Round one ended at its summary with three questions left: seeded, not played through.
   await seedSummarySavedRun(page);
   await page.goto('/session');
@@ -195,7 +195,7 @@ test('[SES-10] a missed tap is incorrect, with its km and a low score', async ({
 test('[SES-24, SES-18] test-out opens from the link on a round summary', async ({ page, isMobile }, testInfo) => {
   const file = testInfo.outputPath('us-one-pass-from-mastery.json');
   await writeUnitedStatesOnePassFromMastery(file);
-  await importProgress(page, file);
+  await startWithProgress(page, file);
 
   await page.getByRole('link', { name: /^Start/ }).click();
   const q = await current(page);
@@ -221,7 +221,7 @@ test('[SES-23, SES-C05, SES-C07] a country mastered behind a shut gate gets its 
 }, testInfo) => {
   const file = testInfo.outputPath('us-then-gate-opener.json');
   const { secondId } = await writeUnitedStatesThenGateOpener(file);
-  await importProgress(page, file);
+  await startWithProgress(page, file);
 
   await page.getByRole('link', { name: /^Start/ }).click();
   const first = await current(page);
@@ -419,7 +419,7 @@ test('[SES-27, SCR-03] leaving on a summary keeps it, with its unlock line and T
 }, testInfo) => {
   const file = testInfo.outputPath('us-mastered-with-few-due.json');
   await writeMasteredUnitedStatesWithFewDue(file);
-  await importProgress(page, file);
+  await startWithProgress(page, file);
   await seedSummarySavedRun(page);
   await page.goto('/session');
   await expect(summary(page)).toHaveText('Round done: 20 of 20 right', WAIT);
@@ -472,7 +472,7 @@ test('[SES-21, SES-22, SES-23] the last round waits for the next session, then n
 }, testInfo) => {
   const file = testInfo.outputPath('us-one-pass-from-mastery.json');
   await writeUnitedStatesOnePassFromMastery(file);
-  await importProgress(page, file);
+  await startWithProgress(page, file);
 
   await page.getByRole('link', { name: /^Start/ }).click();
   await answer(page, isMobile, await current(page));
@@ -501,7 +501,7 @@ test("[SCR-03, SCR-C06] Start after the day's last summary builds a fresh sessio
 }, testInfo) => {
   const file = testInfo.outputPath('us-one-pass-from-mastery.json');
   await writeUnitedStatesOnePassFromMastery(file);
-  await importProgress(page, file);
+  await startWithProgress(page, file);
   await page.getByRole('link', { name: /^Start/ }).click();
   await answer(page, isMobile, await current(page));
   await next(page);
@@ -526,7 +526,7 @@ test('[SES-27, SES-C05] a summary reopened after its test-out was finished shows
 }, testInfo) => {
   const file = testInfo.outputPath('us-mastered-with-few-due.json');
   await writeMasteredUnitedStatesWithFewDue(file);
-  await importProgress(page, file);
+  await startWithProgress(page, file);
   await seedSummarySavedRun(page);
   await page.goto('/session');
   await expect(summary(page)).toHaveText('Round done: 20 of 20 right', WAIT);
@@ -559,7 +559,7 @@ test('[SES-25, SES-C05] a reload on the last summary of the day keeps its unlock
 }, testInfo) => {
   const file = testInfo.outputPath('us-one-pass-from-mastery.json');
   await writeUnitedStatesOnePassFromMastery(file);
-  await importProgress(page, file);
+  await startWithProgress(page, file);
 
   await page.getByRole('link', { name: /^Start/ }).click();
   await answer(page, isMobile, await current(page));
@@ -593,7 +593,7 @@ test('[SES-25, SES-C05, SES-C07] a reload mid-round keeps what the round has mas
 }, testInfo) => {
   const file = testInfo.outputPath('texas-one-pass-from-mastery.json');
   await writeTexasOnePassFromMastery(file);
-  await importProgress(page, file);
+  await startWithProgress(page, file);
 
   await page.getByRole('link', { name: /^Start/ }).click();
   const first = await current(page);

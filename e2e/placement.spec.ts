@@ -3,7 +3,7 @@ import { writeMasteredTexas, writeTexasPlacesPlaced } from './placementHelpers';
 import {
   answer,
   current,
-  importProgress,
+  startWithProgress,
   next,
   question,
   tapGlobe,
@@ -191,11 +191,9 @@ test("[PLC-02, PLC-06, PLC-18, PLC-20, PLC-22, SCR-18] a test-out of Texas's pla
 }, testInfo) => {
   const file = testInfo.outputPath('mastered-texas.json');
   await writeMasteredTexas(file);
-  await importProgress(page, file);
-
   const drill = '/progress/united-states/united-states.texas';
+  await startWithProgress(page, file, drill);
   const link = page.getByRole('link', { name: "Test out of Texas's places" });
-  await page.goto(drill);
   await link.click(WAIT);
   await expect(page).toHaveURL(/\/placement\/united-states\/united-states\.texas$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText("Test out of Texas's places", WAIT);
@@ -235,9 +233,7 @@ test("[PLC-18, PLC-20] a country's test-out quits and finishes back to the count
 }, testInfo) => {
   const file = testInfo.outputPath('mastered-us.json');
   await writeMasteredUnitedStatesGateOpen(file);
-  await importProgress(page, file);
-
-  await page.goto('/placement/united-states');
+  await startWithProgress(page, file, '/placement/united-states');
   await expect(question(page, TEST_ID)).toBeVisible(WAIT);
   await expect(page.getByRole('link', { name: 'Quit to United States' })).toHaveAttribute(
     'href',
@@ -256,9 +252,7 @@ test("[PLC-21] a region's test-out with nothing left to test links back to the r
 }, testInfo) => {
   const file = testInfo.outputPath('placed-texas.json');
   await writeTexasPlacesPlaced(file);
-  await importProgress(page, file);
-
-  await page.goto('/placement/united-states/united-states.texas');
+  await startWithProgress(page, file, '/placement/united-states/united-states.texas');
   await expect(page.getByText(/^There is nothing left to test: all of Texas's places/)).toBeVisible(WAIT);
   await expect(question(page, TEST_ID)).toHaveCount(0);
   const back = page.getByRole('link', { name: 'Back to Texas' });

@@ -78,6 +78,8 @@ export interface GlobeTestHook {
   instanceId(): number;
   /** The HTML markers now on the globe, in the order they were added. */
   markers(): MarkerReading[];
+  /** A camera movement is in progress (MapLibre's isMoving). */
+  moving(): boolean;
   /** In progress mode, its fills (id → colour) and dots; null in any other mode. */
   progress(): { fills: Record<string, string>; dots: ProgressDot[] } | null;
 }
@@ -335,6 +337,7 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, ref }: G
           },
           center: () => map.getCenter().toArray() as LngLat,
           zoom: () => map.getZoom(),
+          moving: () => map.isMoving(),
           minZoom: () => map.getMinZoom(),
           jumpTo: (at, zoom) => map.jumpTo({ center: at, zoom }),
           layerIds: () =>

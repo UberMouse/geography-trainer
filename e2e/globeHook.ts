@@ -19,6 +19,7 @@ interface GlobeHook {
   layerIds(): string[];
   instanceId(): number;
   markers(): MarkerReading[];
+  moving(): boolean;
   progress(): ProgressReading | null;
 }
 
@@ -51,6 +52,8 @@ export const hook = {
     page.evaluate(() => (globalThis as unknown as HookWindow).__globe.instanceId()),
   markers: (page: Page) =>
     page.evaluate(() => (globalThis as unknown as HookWindow).__globe.markers()),
+  moving: (page: Page) =>
+    page.evaluate(() => (globalThis as unknown as HookWindow).__globe.moving()),
   progress: (page: Page) =>
     page.evaluate(
       () => (globalThis as unknown as Partial<HookWindow>).__globe?.progress() ?? null,

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { GATE_WAVE1_MASTERED_COUNTRIES, MC_FAST_MS } from '../src/engine/config';
 import { globeHooked, hook, type LngLat } from './globeHook';
-import { appBar, expect, type Page } from './test';
+import { expect, type Page } from './test';
 
 // Shared by the Session and Home specs: answering questions the way a learner would.
 
@@ -77,15 +77,35 @@ export async function answer(page: Page, isMobile: boolean, q: Question, { miss 
 
 export const next = (page: Page) => page.getByRole('button', { name: 'Next' }).click();
 
-/** Imports the progress file at `path` from Settings, replacing what is there, then goes Home. */
-export async function importProgress(page: Page, path: string) {
-  await page.goto('/settings');
-  await expect(page.getByLabel('New items per day')).toBeVisible(WAIT);
-  await page.getByLabel('Import progress').setInputFiles(path);
-  await page.getByRole('button', { name: 'Replace' }).click();
-  await expect(page.getByRole('status')).toHaveText('Progress imported.', WAIT);
-  await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
-  await expect(page.getByTestId('today-new')).toBeVisible(WAIT);
+const IMPORTED_FLAG = 'e2e-progress-imported';
+
+/**
+ * Has the app import `parsed` (a progress file's contents) before it first renders (STO-C12), on
+ * the test's first page load only: a reload keeps the progress made since.
+ */
+export async function importAtStart(page: Page, parsed: unknown) {
+  await page.addInitScript(
+    ([flag, file]) => {
+      const g = globalThis as unknown as {
+        sessionStorage: { getItem(k: string): string | null; setItem(k: string, v: string): void };
+        __importProgress?: unknown;
+      };
+      if (g.sessionStorage.getItem(flag)) return;
+      g.sessionStorage.setItem(flag, '1');
+      g.__importProgress = file;
+    },
+    [IMPORTED_FLAG, parsed] as const,
+  );
+}
+
+/**
+ * Starts the test on `url` with the progress file at `path` stored, in one page load. On Home it
+ * waits for the numbers; elsewhere the caller waits for what it came for.
+ */
+export async function startWithProgress(page: Page, path: string, url = '/') {
+  await importAtStart(page, JSON.parse(readFileSync(path, 'utf8')));
+  await page.goto(url);
+  if (url === '/') await expect(page.getByTestId('today-new')).toBeVisible(WAIT);
 }
 
 const DAY = 24 * 60 * 60 * 1000;

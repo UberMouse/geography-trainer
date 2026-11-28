@@ -3,7 +3,8 @@ import { appBar, expect, test, type Page } from './test';
 import {
   answer,
   current,
-  importProgress,
+  importAtStart,
+  startWithProgress,
   next,
   question,
   summary,
@@ -139,7 +140,7 @@ test('[SCR-03, SCR-05] once the only question is answered, Home has nothing to s
 }, testInfo) => {
   const file = testInfo.outputPath('one-question.json');
   await writeUnitedStatesOnePassFromMastery(file);
-  await importProgress(page, file);
+  await startWithProgress(page, file);
   await expect(page.getByRole('link', { name: 'Start (1 to study)' })).toBeVisible(WAIT);
   // Items studied in a session: the placement offer is gone.
   await expect(page.getByRole('link', { name: 'Take the placement test' })).toHaveCount(0);
@@ -155,13 +156,48 @@ test('[SCR-03, SCR-05] once the only question is answered, Home has nothing to s
   await expect(page.getByRole('link', { name: /^Start/ })).toHaveCount(0);
 });
 
+test('[STO-C12] a test starts from a progress file in one page load, and a reload keeps what was answered since', async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  const file = testInfo.outputPath('one-question.json');
+  await writeUnitedStatesOnePassFromMastery(file);
+  await startWithProgress(page, file);
+  await expect(page.getByRole('link', { name: 'Start (1 to study)' })).toBeVisible(WAIT);
+
+  await page.getByRole('link', { name: /^Start/ }).click();
+  await answer(page, isMobile, await current(page));
+  await next(page);
+  await expect(summary(page)).toBeVisible(WAIT);
+  await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
+
+  // The reload does not import the file again: the answered question stays answered.
+  await page.goto('/');
+  await page.reload();
+  await expect(page.getByText('There is nothing to study right now.')).toBeVisible(WAIT);
+});
+
+test('[STO-C12] a file that fails validation logs an error and the app starts with its progress', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  await importAtStart(page, { format: 'not-a-progress-file' });
+  await page.goto('/');
+  await expect(page.getByTestId('today-new')).toBeVisible(WAIT);
+  await expect(page.getByRole('link', { name: 'Take the placement test' })).toBeVisible();
+  expect(errors.some((text) => text.includes('Importing the progress at start failed'))).toBe(true);
+});
+
 const DAY = 24 * 60 * 60 * 1000;
 
 test("[SCR-04] Home's numbers follow the clock when the tab gains focus", async ({ page }, testInfo) => {
   // The United States mastered, its review due in 30 days.
   const file = testInfo.outputPath('mastered-us.json');
   await writeMasteredUnitedStates(file);
-  await importProgress(page, file);
+  await startWithProgress(page, file);
   const due = page.getByTestId('today-due');
   await expect(due).toHaveText('0');
 
@@ -177,7 +213,7 @@ test("[SCR-04, SCR-C03] Home's numbers refresh within a minute", async ({ page }
   const file = testInfo.outputPath('mastered-us.json');
   await writeMasteredUnitedStates(file);
   await page.clock.install();
-  await importProgress(page, file);
+  await startWithProgress(page, file);
   const due = page.getByTestId('today-due');
   await expect(due).toHaveText('0');
 

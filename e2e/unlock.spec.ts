@@ -4,7 +4,7 @@ import { globeReady, hook, type LngLat } from './globeHook';
 import {
   answer,
   current,
-  importProgress,
+  startWithProgress,
   next,
   question,
   summary,
@@ -41,7 +41,7 @@ test.describe.configure({ timeout: 240_000 });
 test("[CUR-08] a mastered country's regions are asked in the next session", async ({ page, isMobile }, testInfo) => {
   const file = testInfo.outputPath('mastered-us.json');
   await writeMasteredUnitedStatesNoNewCountry(file);
-  await importProgress(page, file);
+  await startWithProgress(page, file);
 
   await page.getByRole('link', { name: /^Start/ }).click();
   let region: Awaited<ReturnType<typeof current>> | null = null;
@@ -72,7 +72,7 @@ test("[CUR-08] a mastered country's regions are asked in the next session", asyn
 test('[SCR-09, SCR-10, SCR-12] the Progress page shows the mastered country and its map shape', async ({ page }, testInfo) => {
   const file = testInfo.outputPath('mastered-us.json');
   await writeMasteredUnitedStates(file);
-  await importProgress(page, file);
+  await startWithProgress(page, file);
 
   await appBar(page).getByRole('link', { name: 'Progress' }).click();
   await expect(page.getByRole('heading', { name: 'Progress', level: 1 })).toBeVisible(WAIT);
@@ -194,9 +194,7 @@ test('[SCR-11] a country can be opened from the Go to a country control using on
 test('[SCR-14] the United States page shows it mastered and its regions as new', async ({ page }, testInfo) => {
   const file = testInfo.outputPath('mastered-us.json');
   await writeMasteredUnitedStatesGateOpen(file);
-  await importProgress(page, file);
-
-  await page.goto('/progress/united-states');
+  await startWithProgress(page, file, '/progress/united-states');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('United States', WAIT);
   await expect(page.getByTestId('drill-state')).toHaveText('(Mastered)');
   const list = page.getByTestId('drill-list');
@@ -209,9 +207,7 @@ test('[SCR-14] the United States page shows it mastered and its regions as new',
 test("[SCR-14, SCR-18] a mastered country's regions wait for the gate", async ({ page }, testInfo) => {
   const file = testInfo.outputPath('mastered-us.json');
   await writeMasteredUnitedStates(file);
-  await importProgress(page, file);
-
-  await page.goto('/progress/united-states');
+  await startWithProgress(page, file, '/progress/united-states');
   await expect(page.getByTestId('drill-state')).toHaveText('(Mastered)', WAIT);
   const rows = page.getByTestId('drill-list').locator('li');
   await expect(rows.first()).toBeVisible(WAIT);
@@ -228,9 +224,7 @@ test("[SCR-14, SCR-18] a mastered country's regions wait for the gate", async ({
 test('[SCR-18] the mastered United States page links to test out of its regions', async ({ page }, testInfo) => {
   const file = testInfo.outputPath('mastered-us.json');
   await writeMasteredUnitedStatesGateOpen(file);
-  await importProgress(page, file);
-
-  await page.goto('/progress/united-states');
+  await startWithProgress(page, file, '/progress/united-states');
   await page.getByRole('link', { name: "Test out of United States's regions" }).click();
   await expect(page).toHaveURL(/\/placement\/united-states$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
@@ -399,9 +393,7 @@ test("[PLC-03, EXR-02, EXR-24] a test-out of the United States's regions asks ea
 }, testInfo) => {
   const file = testInfo.outputPath('mastered-us-regions.json');
   await writeMasteredUnitedStatesGateOpen(file);
-  await importProgress(page, file);
-
-  await page.goto('/placement/united-states');
+  await startWithProgress(page, file, '/placement/united-states');
   const q = await current(page, 'placement-question');
   expect(q.rung).toBe(3);
   expect(q.itemId).toMatch(/^region:united-states\./);
