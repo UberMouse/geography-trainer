@@ -117,6 +117,9 @@ data files among it), `index.html`, `vite.config.ts`, `playwright.config.ts`, `p
 `package-lock.json`, the `tsconfig*.json` files, and any file under `e2e/` that is not a spec
 (helpers, fixtures).
 
+*Why* a change to `src/` with no spec edit runs everything: it is a refactor, or a fix whose tests
+cite IDs it does not touch, so no ID names the e2e tests it could break.
+
 ```gherkin
 Scenario: a change outside the shared code runs the e2e tests it names
   Given the change touches no shared code
@@ -130,6 +133,12 @@ Scenario: a change to shared code runs the whole suite
   When npm run verify runs
   Then its e2e step runs the whole suite
 
+Scenario: a change to the app that edits no spec runs the whole suite
+  Given the change touches a file under src/
+    And it touches no file under spec/
+  When npm run verify runs
+  Then its e2e step runs the whole suite
+
 Scenario: verify:full always runs the whole suite
   When npm run verify:full runs
   Then its e2e step is npm run test:e2e, the whole suite
@@ -139,13 +148,28 @@ Scenario: verify:full always runs the whole suite
 Up: PRD-15
 
 *Why:* most specs behave the same on a phone; the ones about touch and the phone layout are the
-ones the phone project is for.
+ones the phone project is for. Its scale factor is 1 because the globe renders on software WebGL:
+the Pixel 7's own 2.625 (capped at 2 by the globe) draws about four times the pixels per frame, and
+no test reads the device pixel ratio (the cap is unit-tested, GLB-C08).
 
 ```gherkin
 Scenario: the e2e projects
   When the e2e suite runs
   Then the desktop project runs every test
-    And the mobile project (a Pixel 7) runs only the tests tagged @mobile
+    And the mobile project (a Pixel 7, at a device scale factor of 1) runs only the tests tagged @mobile
     And every test that checks something only on a phone is tagged @mobile:
       one that skips unless isMobile, or branches on isMobile with if, && or ?
+```
+
+### TLG-10 The e2e tests are spread across workers one by one
+Up: PRD-15
+
+*Why:* spread file by file, the file with the most slow tests runs alone at the end while the
+other workers sit idle.
+
+```gherkin
+Scenario: tests of one file run on several workers at once
+  When the e2e suite runs
+  Then each test is handed to the next free worker, whichever file it is in
+    And no test relies on another test of its file having run before it
 ```

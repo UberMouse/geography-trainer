@@ -237,6 +237,7 @@ window.__globe: {
   zoom(): number;
   minZoom(): number;
   jumpTo(at: LngLat, zoom: number): void;          // stops any flight
+  moving(): boolean;                               // a camera movement is in progress (MapLibre's isMoving)
   layerIds(): string[];                            // our gt- layers, bottom to top
   instanceId(): number;                            // one number per map created
   markers(): { kind: 'pin' | 'name' | 'reveal'; text: string; lngLat: LngLat }[];  // in the order added

@@ -176,3 +176,16 @@ Up: STO-09
 item id's prefix `country:`, `region:` or `place:`; other prefixes are ignored. A placement seed
 that was never answered is not counted. Settings uses it to compare the stored progress with an
 import file's before replacing.
+
+### STO-C12 The test-only progress import at start
+Up: STO-09
+
+Dev builds only (`import.meta.env.DEV`), so the e2e specs can start a test with stored progress
+in one page load instead of going through Settings. `src/main.tsx`, before the app first renders:
+when `window.__importProgress` holds a parsed progress file (STO-C03), it is deleted from
+`window` and passed to `progressStore.importProgress` (STO-C07), and the app renders once that
+settles. An import that rejects (a file that fails validation, or a failed write) is logged with
+`console.error` and the app renders with the progress it had. Without the global the app starts as
+it always does. Production builds never read it. `e2e/sessionHelpers.ts` sets it with an init
+script that sets it only on the test's first page load (a `sessionStorage` flag marks it done), so
+a reload in the test keeps the progress made since.
