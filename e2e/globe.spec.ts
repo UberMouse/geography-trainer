@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { Route } from '@playwright/test';
 import { globeReady, hook, viewport } from './globeHook';
-import { EOX_ROUTE, expect, test, type Page } from './test';
+import { EOX_ROUTE, expect, FIXTURE_TILE, test, type Page } from './test';
 
 const EOX_TILE = /\/s2cloudless-2025_3857\/default\/GoogleMapsCompatible\/\d+\/\d+\/\d+\.jpg/;
 
@@ -172,12 +172,10 @@ test('[GLB-07] with EOX never answering, the borders still draw and a tap still 
   await expect(page.locator('[data-ready="true"]')).toHaveCount(0);
 });
 
-const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 /** A flat green tile, told apart at a glance from the fixture tile and the dark blue sphere. */
-const COARSE_TILE = fixture('eox-tile-coarse.jpg');
+const COARSE_TILE = fileURLToPath(new URL('./fixtures/eox-tile-coarse.jpg', import.meta.url));
 const COARSE_RGB = [46, 158, 68];
-/** The flat colour of the fixture tile every other test gets (`fixtures/eox-tile.jpg`). */
-const DETAIL_TILE = fixture('eox-tile.jpg');
+/** `FIXTURE_TILE`'s flat colour, 16 or more per channel from the sphere's `#0b2545`. */
 const DETAIL_RGB = [27, 60, 91];
 
 /** The page's colour at a point, as `[r, g, b]`: a 1px screenshot, decoded by the browser. */
@@ -203,7 +201,8 @@ async function pixelAt(page: Page, { x, y }: { x: number; y: number }) {
   }, png.toString('base64'));
 }
 
-const near = (rgb: number[], want: number[]) => rgb.every((c, i) => Math.abs(c - want[i]!) <= 12);
+// Flat tiles render within a point or two of their colour; 6 keeps well clear of the sphere.
+const near = (rgb: number[], want: number[]) => rgb.every((c, i) => Math.abs(c - want[i]!) <= 6);
 
 test('[GLB-39] a jump onto new ground shows coarse imagery until the detail arrives', async ({
   page,
@@ -212,7 +211,7 @@ test('[GLB-39] a jump onto new ground shows coarse imagery until the detail arri
   // has loaded, and are held after that, until released.
   const held: Route[] = [];
   let holding = false;
-  const detail = (route: Route) => route.fulfill({ path: DETAIL_TILE, contentType: 'image/jpeg' });
+  const detail = (route: Route) => route.fulfill({ path: FIXTURE_TILE, contentType: 'image/jpeg' });
   await page.unroute(EOX_ROUTE);
   await page.route(EOX_ROUTE, (route) => {
     const z = Number(/GoogleMapsCompatible\/(\d+)\//.exec(route.request().url())![1]);
@@ -229,7 +228,8 @@ test('[GLB-39] a jump onto new ground shows coarse imagery until the detail arri
   await expect.poll(async () => near(await pixelAt(page, at), COARSE_RGB)).toBe(true);
   expect(held.length).toBeGreaterThan(0);
   holding = false;
-  await Promise.all(held.splice(0).map(detail));
+  // A held request MapLibre gave up on (an evicted tile) can no longer be answered.
+  await Promise.all(held.splice(0).map((route) => detail(route).catch(() => {})));
   await expect.poll(async () => near(await pixelAt(page, at), DETAIL_RGB)).toBe(true);
 });
 
