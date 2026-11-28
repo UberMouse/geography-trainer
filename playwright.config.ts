@@ -20,7 +20,9 @@ const server =
 export default defineConfig({
   testDir: 'e2e',
   // A run holds one build slot (scripts/slot.sh), so it stays a bounded load on the machine;
-  // its browsers inherit that slot instead of each taking their own.
+  // its browsers inherit that slot instead of each taking their own. Every test goes to the next
+  // free worker, whichever file it is in (TLG-10).
+  fullyParallel: true,
   workers: 4,
   use: { baseURL },
   webServer: {
@@ -32,7 +34,12 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    // The phone project runs the tests about touch and the phone layout (TLG-09).
-    { name: 'mobile', grep: /@mobile/, use: { ...devices['Pixel 7'], defaultBrowserType: 'chromium' } },
+    // The phone project runs the tests about touch and the phone layout (TLG-09), at a device
+    // scale factor of 1 so the software WebGL globe renders fewer pixels.
+    {
+      name: 'mobile',
+      grep: /@mobile/,
+      use: { ...devices['Pixel 7'], defaultBrowserType: 'chromium', deviceScaleFactor: 1 },
+    },
   ],
 });

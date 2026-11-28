@@ -27,6 +27,13 @@ function playwrightTests(file: string, text: string) {
   return found;
 }
 
+describe('[TLG-10] the e2e tests are spread across workers one by one', () => {
+  it('schedules every test on its own, over four workers', () => {
+    expect(config.fullyParallel).toBe(true);
+    expect(config.workers).toBe(4);
+  });
+});
+
 describe('[TLG-09] the phone project runs the @mobile tests', () => {
   it('runs every test on desktop, and only @mobile ones on the Pixel 7', () => {
     const projects = config.projects ?? [];
@@ -35,6 +42,8 @@ describe('[TLG-09] the phone project runs the @mobile tests', () => {
     expect(desktop!.grep).toBeUndefined();
     expect(mobile!.grep).toEqual(/@mobile/);
     expect(mobile!.use?.isMobile).toBe(true);
+    expect(mobile!.use?.hasTouch).toBe(true);
+    expect(mobile!.use?.deviceScaleFactor).toBe(1);
   });
 
   it('tags @mobile every test that checks something only on a phone', () => {

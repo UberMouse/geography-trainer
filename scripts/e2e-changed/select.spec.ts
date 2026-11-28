@@ -88,15 +88,33 @@ describe('[TLG-08] verify runs the e2e tests for the change', () => {
     });
   });
 
-  it('picks nothing beyond @smoke for other changes: app code outside the shared paths, docs, deletions', () => {
+  it('picks nothing beyond @smoke for other changes: docs, deletions', () => {
+    expect(selectE2e([edit('docs/notes.md', [1]), edit('e2e/gone.spec.ts', [], null)])).toEqual({
+      all: false,
+      ids: [],
+    });
+  });
+
+  it.each(['src/engine/srs.ts', 'src/pages/Session.tsx'])(
+    'a change to app code (%s) with no spec edit runs the whole suite',
+    (file) => {
+      expect(selectE2e([edit('docs/notes.md', [1]), edit(file, [10])])).toEqual({
+        all: true,
+        reason: `app code changed with no spec edit (${file})`,
+      });
+      // Even beside an e2e spec edit: the IDs it cites don't cover the app change.
+      expect(selectE2e([edit(file, [10]), edit('e2e/area.spec.ts', [3], E2E)]).all).toBe(true);
+    },
+  );
+
+  it('a change to app code with a spec edit still selects by ID', () => {
     expect(
-      selectE2e([
-        edit('src/pages/Session.tsx', [10]),
-        edit('docs/notes.md', [1]),
-        edit('e2e/gone.spec.ts', [], null),
-        edit('src/engine/srs.spec.ts', [1], "it('[SES-10] x', () => {});"),
-      ]),
-    ).toEqual({ all: false, ids: [] });
+      selectE2e([edit('src/pages/Session.tsx', [10]), edit('spec/features/session.md', [3], SPEC)]),
+    ).toEqual({ all: false, ids: ['SES-10'] });
+  });
+
+  it('a change to only an e2e spec still selects by ID', () => {
+    expect(selectE2e([edit('e2e/area.spec.ts', [3], E2E)]).all).toBe(false);
   });
 
   it('greps for @smoke, plus each ID as a whole ID', () => {
