@@ -18,6 +18,7 @@ import {
   fittedZoom,
   FOV_DEG,
   greatCircle,
+  IMAGERY_MINZOOM,
   imageryStyle,
   LOWEST_ZOOM,
   MAX_ZOOM,
@@ -113,6 +114,18 @@ describe('[GLB-02, GLB-C07] imageryStyle', () => {
       ['imagery-backdrop', 'imagery-backdrop'],
       ['imagery', 'imagery'],
     ]);
+  });
+
+  it('hides the detailed imagery below zoom 2.5, where it would cover with the backdrop tiles', () => {
+    const style = imageryStyle();
+    expect(IMAGERY_MINZOOM).toBe(2.5);
+    expect(style.layers.find((l) => l.id === 'imagery')?.minzoom).toBe(2.5);
+    expect(style.layers.find((l) => l.id === 'imagery-backdrop')?.minzoom).toBeUndefined();
+    // A 256px raster source covers the view at round(zoom + 1): the backdrop's zoom or less
+    // exactly below the limit.
+    const covering = (zoom: number) => Math.round(zoom + 1);
+    expect(covering(IMAGERY_MINZOOM - 0.01)).toBeLessThanOrEqual(BACKDROP_MAXZOOM);
+    expect(covering(IMAGERY_MINZOOM)).toBeGreaterThan(BACKDROP_MAXZOOM);
   });
 
   it('[GLB-03] credits EOX with a link to s2maps.eu', () => {

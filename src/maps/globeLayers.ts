@@ -58,6 +58,12 @@ const REVEAL_PATH = '#ffffff';
  * of a hemisphere loaded by the opening view) keeps a pan onto new ground off the blue sphere.
  */
 export const BACKDROP_MAXZOOM = 3;
+/**
+ * Below this zoom the detailed imagery would cover the view with the backdrop's own tiles
+ * (a 256px raster source covers at `round(zoom + 1)`), so its layer hides and only the backdrop
+ * loads and draws them, not both.
+ */
+export const IMAGERY_MINZOOM = BACKDROP_MAXZOOM - 0.5;
 
 const eoxSource = (maxzoom: number): RasterSourceSpecification => ({
   type: 'raster',
@@ -81,7 +87,7 @@ export function imageryStyle(): GlobeStyle {
     layers: [
       { id: 'sphere', type: 'background', paint: { 'background-color': SPHERE_COLOUR } },
       { id: 'imagery-backdrop', type: 'raster', source: 'imagery-backdrop' },
-      { id: 'imagery', type: 'raster', source: 'imagery' },
+      { id: 'imagery', type: 'raster', source: 'imagery', minzoom: IMAGERY_MINZOOM },
     ],
     sky: { 'atmosphere-blend': 0 },
   };
