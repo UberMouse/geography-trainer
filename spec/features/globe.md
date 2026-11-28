@@ -25,7 +25,23 @@ Scenario: the globe is satellite imagery and nothing else
   Then it is a 3D sphere of EOX's Sentinel-2 cloudless 2025 imagery
     And it carries no labels, place names or vector basemap
     And the space around the sphere is near black
-    And where an imagery tile is missing, the sphere shows dark blue
+    And where no imagery has loaded for a spot, coarse or detailed, the sphere shows dark blue
+```
+
+### GLB-39 Coarse imagery stands in while the detail loads
+Up: PRD-08
+
+*Why:* MapLibre falls back only to a coarser tile it already has, and while a detailed tile is
+still loading it fetches none, so panning onto new ground showed the blue sphere until the
+detail came in.
+
+```gherkin
+Scenario: a pan or zoom onto new ground shows coarse imagery, not the blue sphere
+  Given the globe has never shown a spot
+    And its coarse imagery loads but its detailed imagery has not arrived yet
+  When the globe pans and zooms in to that spot
+  Then the spot shows the coarse imagery, blurred, rather than the dark blue sphere
+    And the detailed imagery replaces it once it arrives
 ```
 
 ### GLB-03 The imagery is credited on the globe

@@ -6,18 +6,24 @@ MapLibre and run in Node. The app shell is `src/App.tsx`, `src/main.tsx`,
 `src/components/GlobeLayout.tsx` and `src/components/Footer.tsx`.
 
 ### GLB-C07 The imagery style
-Up: GLB-02, GLB-03
+Up: GLB-02, GLB-03, GLB-39
 
 `imageryStyle()` in `src/maps/globeLayers.ts`: a MapLibre v8 style with no glyphs, no sprite
-and one source.
+and two sources of the same EOX tiles: the detailed imagery, and a coarse backdrop under it
+that never asks for a tile deeper than `BACKDROP_MAXZOOM`. The world has 64 tiles at that
+zoom and the opening view loads most of the hemisphere it shows, so wherever the detailed
+tiles are still loading the backdrop is usually already there, stretched. Both send the same
+tile URLs, which EOX lets the browser cache, and the same attribution, which the credit shows
+once.
 
 | Part | Value |
 |---|---|
 | `projection` | `{ type: 'globe' }` |
-| source `imagery` | raster, `tileSize` 256, `maxzoom` 14 |
+| source `imagery` | raster, `EOX_TILES`, `tileSize` 256, `maxzoom` 14, `EOX_ATTRIBUTION` |
+| source `imagery-backdrop` | the same, with `maxzoom` `BACKDROP_MAXZOOM` 3 |
 | tiles (`EOX_TILES`) | `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg` |
 | attribution (`EOX_ATTRIBUTION`) | `Sentinel-2 cloudless – <a href="https://s2maps.eu">https://s2maps.eu</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025)` |
-| layers | `sphere` (background, `SPHERE_COLOUR` `#0b2545`), then `imagery` (raster) |
+| layers | `sphere` (background, `SPHERE_COLOUR` `#0b2545`), then `imagery-backdrop` (raster, source `imagery-backdrop`), then `imagery` (raster, source `imagery`) |
 | `sky` | `{ 'atmosphere-blend': 0 }` |
 | space behind the globe (`SPACE_COLOUR`) | `#05070d`, the globe element's background |
 
