@@ -12,13 +12,16 @@ Up: GLB-02, GLB-03, GLB-39
 and two sources of the same EOX tiles: the detailed imagery, and a coarse backdrop under it
 that never asks for a tile deeper than `BACKDROP_MAXZOOM`. The world has 64 tiles at that
 zoom and the opening view loads most of the hemisphere it shows, so wherever the detailed
-tiles are still loading the backdrop is usually already there, stretched. Both send the same
-tile URLs, which EOX lets the browser cache, and the same attribution, which the credit shows
-once.
+tiles are still loading the backdrop is usually already there, stretched. Where it is not,
+its tile still comes first: MapLibre fetches every source's tiles through one queue, at most 16
+at a time, and updates the sources in the style's order, so the backdrop is listed first and
+asks before the detailed tiles of the same view. Both send the same tile URLs, which EOX lets
+the browser cache, and the same attribution, which the credit shows once.
 
 | Part | Value |
 |---|---|
 | `projection` | `{ type: 'globe' }` |
+| sources, in order | `imagery-backdrop`, then `imagery` |
 | source `imagery` | raster, `EOX_TILES`, `tileSize` 256, `maxzoom` 14, `EOX_ATTRIBUTION` |
 | source `imagery-backdrop` | the same, with `maxzoom` `BACKDROP_MAXZOOM` 3 |
 | tiles (`EOX_TILES`) | `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg` |
