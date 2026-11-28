@@ -22,6 +22,13 @@ the backdrop is listed first and queues ahead of the detailed tiles of the same 
 send the same tile URLs, which EOX lets the browser cache, and the same attribution, which the
 credit shows once.
 
+Where the two would ask for the same tiles (a covering tile zoom of `BACKDROP_MAXZOOM` or less:
+a phone's opening view, or any globe zoomed out that far), only the backdrop draws: the
+`imagery` layer's `minzoom` hides it there, and MapLibre loads no tiles for a source whose
+layers are all hidden. A 256px raster source covers the view at `round(zoom + 1)`, so that is
+every zoom below `BACKDROP_MAXZOOM - 0.5`. *Why:* drawing and uploading every tile twice on a
+phone's opening view cost half as much again of the page's work while it loaded.
+
 | Part | Value |
 |---|---|
 | `projection` | `{ type: 'globe' }` |
@@ -30,7 +37,7 @@ credit shows once.
 | source `imagery-backdrop` | the same, with `maxzoom` `BACKDROP_MAXZOOM` 3 |
 | tiles (`EOX_TILES`) | `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg` |
 | attribution (`EOX_ATTRIBUTION`) | `Sentinel-2 cloudless – <a href="https://s2maps.eu">https://s2maps.eu</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025)` |
-| layers | `sphere` (background, `SPHERE_COLOUR` `#0b2545`), then `imagery-backdrop` (raster, source `imagery-backdrop`), then `imagery` (raster, source `imagery`) |
+| layers | `sphere` (background, `SPHERE_COLOUR` `#0b2545`), then `imagery-backdrop` (raster, source `imagery-backdrop`), then `imagery` (raster, source `imagery`, `minzoom` `IMAGERY_MINZOOM` 2.5) |
 | `sky` | `{ 'atmosphere-blend': 0 }` |
 | space behind the globe (`SPACE_COLOUR`) | `#05070d`, the globe element's background |
 
