@@ -9,6 +9,7 @@ import type { CountryFeature, RegionFeature } from '../data/loaders';
 import type { Place } from '../engine/types';
 import { ensureArea, type LngLat } from './geo';
 import {
+  BACKDROP_MAXZOOM,
   borderLines,
   EOX_ATTRIBUTION,
   EOX_TILES,
@@ -86,7 +87,7 @@ describe('[GLB-02, GLB-C07] imageryStyle', () => {
     expect(style.projection).toEqual({ type: 'globe' });
     expect(style.glyphs).toBeUndefined();
     expect(style.sprite).toBeUndefined();
-    expect(Object.keys(style.sources)).toEqual(['imagery']);
+    expect(Object.keys(style.sources)).toEqual(['imagery-backdrop', 'imagery']);
     expect(style.sources.imagery).toEqual({
       type: 'raster',
       tiles: [
@@ -97,7 +98,21 @@ describe('[GLB-02, GLB-C07] imageryStyle', () => {
       attribution: EOX_ATTRIBUTION,
     });
     expect(EOX_TILES).toContain('{z}/{y}/{x}.jpg');
-    expect(style.layers.map((l) => l.type)).toEqual(['background', 'raster']);
+    expect(style.layers.map((l) => l.type)).toEqual(['background', 'raster', 'raster']);
+  });
+
+  it('[GLB-39] has a coarse backdrop of the same tiles, capped at zoom 3, under the imagery', () => {
+    const style = imageryStyle();
+    expect(BACKDROP_MAXZOOM).toBe(3);
+    expect(style.sources['imagery-backdrop']).toEqual({
+      ...style.sources.imagery,
+      maxzoom: 3,
+    });
+    expect(style.layers.map((l) => [l.id, 'source' in l ? l.source : undefined])).toEqual([
+      ['sphere', undefined],
+      ['imagery-backdrop', 'imagery-backdrop'],
+      ['imagery', 'imagery'],
+    ]);
   });
 
   it('[GLB-03] credits EOX with a link to s2maps.eu', () => {

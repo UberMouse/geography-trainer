@@ -9,7 +9,12 @@ import type {
   Point,
   Position,
 } from 'geojson';
-import type { AddLayerObject, CustomLayerInterface, MapOptions } from 'maplibre-gl';
+import type {
+  AddLayerObject,
+  CustomLayerInterface,
+  MapOptions,
+  RasterSourceSpecification,
+} from 'maplibre-gl';
 import type { CountryFeature, RegionFeature } from '../data/loaders';
 import type { Place } from '../engine/types';
 import { mainPart, type AreaFeature, type IdentifiedFeature, type LngLat } from './geo';
@@ -47,22 +52,35 @@ const PLACE_DOT = '#ff922b';
 const REVEAL_TARGET = '#40c057';
 const REVEAL_PATH = '#ffffff';
 
+/**
+ * The coarse backdrop never asks for a tile deeper than this. MapLibre stands in only a coarser
+ * tile it already has for one still loading, so the backdrop (64 tiles for the whole world, most
+ * of a hemisphere loaded by the opening view) keeps a pan onto new ground off the blue sphere.
+ */
+export const BACKDROP_MAXZOOM = 3;
+
+const eoxSource = (maxzoom: number): RasterSourceSpecification => ({
+  type: 'raster',
+  tiles: [EOX_TILES],
+  tileSize: 256,
+  maxzoom,
+  attribution: EOX_ATTRIBUTION,
+});
+
 /** Imagery only: no vector basemap, labels, glyphs or sprite. */
 export function imageryStyle(): GlobeStyle {
   return {
     version: 8,
     projection: { type: 'globe' },
+    // The backdrop first: MapLibre updates sources in this order through one shared request
+    // queue, so its tile for a new view asks before the detailed ones.
     sources: {
-      imagery: {
-        type: 'raster',
-        tiles: [EOX_TILES],
-        tileSize: 256,
-        maxzoom: 14,
-        attribution: EOX_ATTRIBUTION,
-      },
+      'imagery-backdrop': eoxSource(BACKDROP_MAXZOOM),
+      imagery: eoxSource(14),
     },
     layers: [
       { id: 'sphere', type: 'background', paint: { 'background-color': SPHERE_COLOUR } },
+      { id: 'imagery-backdrop', type: 'raster', source: 'imagery-backdrop' },
       { id: 'imagery', type: 'raster', source: 'imagery' },
     ],
     sky: { 'atmosphere-blend': 0 },

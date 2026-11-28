@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+import type { Route } from '@playwright/test';
 import { globeReady, hook, viewport } from './globeHook';
 import { EOX_ROUTE, expect, test, type Page } from './test';
 
@@ -168,6 +170,67 @@ test('[GLB-07] with EOX never answering, the borders still draw and a tap still 
   await tapAt(page, isMobile, await hook.project(page, [2.35, 48.85]));
   await expect(lastTap).not.toHaveText('none');
   await expect(page.locator('[data-ready="true"]')).toHaveCount(0);
+});
+
+const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
+/** A flat green tile, told apart at a glance from the fixture tile and the dark blue sphere. */
+const COARSE_TILE = fixture('eox-tile-coarse.jpg');
+const COARSE_RGB = [46, 158, 68];
+/** The flat colour of the fixture tile every other test gets (`fixtures/eox-tile.jpg`). */
+const DETAIL_TILE = fixture('eox-tile.jpg');
+const DETAIL_RGB = [27, 60, 91];
+
+/** The page's colour at a point, as `[r, g, b]`: a 1px screenshot, decoded by the browser. */
+async function pixelAt(page: Page, { x, y }: { x: number; y: number }) {
+  const clip = { x: Math.round(x), y: Math.round(y), width: 1, height: 1 };
+  const png = await page.screenshot({ clip });
+  return page.evaluate(async (b64) => {
+    // The e2e specs have no DOM types.
+    const g = globalThis as unknown as {
+      fetch(url: string): Promise<{ blob(): Promise<unknown> }>;
+      createImageBitmap(blob: unknown): Promise<unknown>;
+      OffscreenCanvas: new (w: number, h: number) => {
+        getContext(kind: '2d'): {
+          drawImage(image: unknown, x: number, y: number): void;
+          getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+        };
+      };
+    };
+    const blob = await (await g.fetch(`data:image/png;base64,${b64}`)).blob();
+    const context = new g.OffscreenCanvas(1, 1).getContext('2d');
+    context.drawImage(await g.createImageBitmap(blob), 0, 0);
+    return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  }, png.toString('base64'));
+}
+
+const near = (rgb: number[], want: number[]) => rgb.every((c, i) => Math.abs(c - want[i]!) <= 12);
+
+test('[GLB-39] a jump onto new ground shows coarse imagery until the detail arrives', async ({
+  page,
+}) => {
+  // Tiles at zoom 3 or coarser answer in green. Deeper ones answer too until the opening view
+  // has loaded, and are held after that, until released.
+  const held: Route[] = [];
+  let holding = false;
+  const detail = (route: Route) => route.fulfill({ path: DETAIL_TILE, contentType: 'image/jpeg' });
+  await page.unroute(EOX_ROUTE);
+  await page.route(EOX_ROUTE, (route) => {
+    const z = Number(/GoogleMapsCompatible\/(\d+)\//.exec(route.request().url())![1]);
+    if (z <= 3) return route.fulfill({ path: COARSE_TILE, contentType: 'image/jpeg' });
+    if (!holding) return detail(route);
+    held.push(route);
+  });
+  await readyGlobe(page);
+  holding = true;
+  // Inland Queensland, on the far side from the opening view, so no tile of it has loaded.
+  const spot: [number, number] = [144, -22];
+  await hook.jumpTo(page, spot, 8);
+  const at = await hook.project(page, spot);
+  await expect.poll(async () => near(await pixelAt(page, at), COARSE_RGB)).toBe(true);
+  expect(held.length).toBeGreaterThan(0);
+  holding = false;
+  await Promise.all(held.splice(0).map(detail));
+  await expect.poll(async () => near(await pixelAt(page, at), DETAIL_RGB)).toBe(true);
 });
 
 test('[GLB-15, GLB-17] a drag spins the globe and is not a tap', { tag: '@mobile' }, async ({ page, isMobile }) => {
