@@ -134,7 +134,7 @@ Scenario: a change to shared code runs the whole suite
   Then its e2e step runs the whole suite
 
 Scenario: a change to the app that edits no spec runs the whole suite
-  Given the change touches a file under src/ that is not a unit spec (*.spec.ts)
+  Given the change touches a file under src/ that is not a unit spec (*.spec.ts or *.spec.tsx)
     And it touches no spec file with entries (spec/README.md has none)
   When npm run verify runs
   Then its e2e step runs the whole suite
@@ -169,7 +169,7 @@ other workers sit idle.
 
 ```gherkin
 Scenario: tests of one file run on several workers at once
-  When the e2e suite runs
+  When the e2e suite runs on its 4 workers
   Then each test is handed to the next free worker, whichever file it is in
     And no test relies on another test of its file having run before it
 ```
