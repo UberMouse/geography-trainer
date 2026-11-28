@@ -294,7 +294,8 @@ test('[GLB-16, GLB-C08] a double click or double tap is two taps, not a zoom', {
     await page.mouse.dblclick(x, y);
   }
   await expect(lastTap).not.toHaveText('none');
-  // A double-click zoom would have started easing by now.
+  // A double-click zoom would be easing by now. Elapsed time is what this checks: nothing
+  // happening has no signal to wait for.
   await page.waitForTimeout(500);
   expect(await hook.zoom(page)).toBe(before);
 });
@@ -427,7 +428,8 @@ test('[GLB-04, GLB-C08, GLB-C14] the globe opens on the whole sphere at 0Â°, 20Â
     await page.mouse.move(cx, cy);
     await page.mouse.wheel(0, 600);
   }
-  // A zoom out would have eased by now.
+  // A zoom out would have eased by now. Elapsed time is what this checks: nothing happening has
+  // no signal to wait for.
   await page.waitForTimeout(500);
   expect(await offFit(page)).toBeLessThan(0.02);
 });

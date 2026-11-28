@@ -70,7 +70,8 @@ test('[SCR-06, SCR-15, SCR-17] a tap on Home opens a country, a tap there its re
     .poll(async () => Object.keys((await hook.progress(page))?.fills ?? {}), WAIT)
     .toEqual(['germany.bayern']);
   await tapGlobe(page, isMobile, BAYERN);
-  // Give a wrong selection time to navigate before checking it did not.
+  // Give a wrong selection time to navigate before checking it did not: no signal marks that
+  // nothing happened, so elapsed time is what this checks.
   await page.waitForTimeout(1_000);
   await expect(page).toHaveURL(/\/progress\/germany\/germany\.bayern$/);
 });

@@ -12,7 +12,25 @@ export const FIXTURE_TILE = fileURLToPath(new URL('./fixtures/eox-tile.jpg', imp
  * shell shows the globe on every page, and no test touches EOX. `eoxRequests` lists the tile URLs
  * the page asked for.
  */
-export const test = base.extend<{ eoxRequests: string[] }>({
+export const test = base.extend<{ eoxRequests: string[]; e2eClock: void }>({
+  // `performance.now()` plus an offset the test advances (`advanceClock`), so a slow answer
+  // does not wait in real time. The offset starts at 0 on every page load.
+  e2eClock: [
+    async ({ page }, use) => {
+      await page.addInitScript(() => {
+        let offset = 0;
+        const real = performance.now.bind(performance);
+        performance.now = () => real() + offset;
+        (globalThis as unknown as { __e2eClock: unknown }).__e2eClock = {
+          advance(ms: number) {
+            offset += ms;
+          },
+        };
+      });
+      await use();
+    },
+    { auto: true },
+  ],
   eoxRequests: [
     async ({ page }, use) => {
       const requests: string[] = [];
@@ -28,3 +46,13 @@ export const test = base.extend<{ eoxRequests: string[] }>({
 
 /** The app bar at the top of every page's column (GLB-C17). */
 export const appBar = (page: Page) => page.getByRole('navigation', { name: 'Main' });
+
+/** Moves the page's `performance.now()` forward by `ms`, as if that long had passed. */
+export const advanceClock = (page: Page, ms: number) =>
+  page.evaluate(
+    (n) =>
+      (globalThis as unknown as { __e2eClock: { advance(ms: number): void } }).__e2eClock.advance(
+        n,
+      ),
+    ms,
+  );

@@ -251,6 +251,7 @@ test('[GLB-18, GLB-C11] on Home a tap on a dot, or a fingertip from it at sea, s
   await expect(page).toHaveURL(/\/progress\/saba$/);
   // 30 px west: clear of the dot.
   await tapNear(-30);
+  // A tap on nothing opens nothing: no signal marks that, so elapsed time is what this checks.
   await page.waitForTimeout(300);
   await expect(page).toHaveURL(/\/$/);
 });

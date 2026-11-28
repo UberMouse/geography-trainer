@@ -399,6 +399,7 @@ test('[SES-28] leaving mid-question leaves no pin or reveal on the globe, and Ho
   await expect.poll(() => hook.markers(page)).toEqual([]);
   expect((await hook.layerIds(page)).filter((id) => id.startsWith('gt-reveal'))).toEqual([]);
   await tapGlobe(page, isMobile, q.answer);
+  // No signal marks that the tap did nothing, so elapsed time is what this checks.
   await page.waitForTimeout(500);
   expect((await hook.markers(page)).filter((m) => m.kind === 'pin')).toEqual([]);
 });

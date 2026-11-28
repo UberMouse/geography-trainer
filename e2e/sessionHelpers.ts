@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { GATE_WAVE1_MASTERED_COUNTRIES, MC_FAST_MS } from '../src/engine/config';
 import { globeHooked, hook, type LngLat } from './globeHook';
-import { expect, type Page } from './test';
+import { advanceClock, expect, type Page } from './test';
 
 // Shared by the Session and Home specs: answering questions the way a learner would.
 
@@ -62,8 +62,8 @@ export const antipode = ([lng, lat]: LngLat): LngLat => [lng > 0 ? lng - 180 : l
  */
 export async function answer(page: Page, isMobile: boolean, q: Question, { miss = false, slow = false } = {}) {
   if (q.rung === 1) {
-    // A learner thinking it over: deliberate time, not a wait for the app.
-    if (slow) await page.waitForTimeout(MC_FAST_MS + 250);
+    // A learner thinking it over: the page's clock moves on, no real waiting.
+    if (slow) await advanceClock(page, MC_FAST_MS + 250);
     await page
       .getByRole('group', { name: 'Options' })
       .getByRole('button', { name: q.name, exact: true })

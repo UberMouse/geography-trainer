@@ -1,6 +1,6 @@
 import { globeHooked, hook, viewport, type LngLat } from './globeHook';
 import { antipode, tap, tapGlobe } from './sessionHelpers';
-import { expect, test, type Locator, type Page } from './test';
+import { advanceClock, expect, test, type Locator, type Page } from './test';
 
 // Each test loads the world's map data and draws on the globe: slow on a loaded machine.
 test.describe.configure({ timeout: 90_000 });
@@ -178,7 +178,7 @@ test.describe('L1 highlighted → name', () => {
     await openExercise(page, 'item=country:france&rung=1');
     await expect(options(page)).toHaveCount(4);
     // Past the slow limit (12 s, `MC_SLOW_MS`), timed from when the question first showed.
-    await page.waitForTimeout(12_500);
+    await advanceClock(page, 12_500);
     await option(page, 'France').click();
     await expect(verdict(page)).toHaveText(/^Correct · slow/);
     await expect(page.getByTestId('last-rating')).toHaveText('Hard');

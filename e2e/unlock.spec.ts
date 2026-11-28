@@ -172,7 +172,8 @@ test("[GLB-18] a tap where a dot on the far side projects to does not open the d
   const slot = (await page.getByTestId('globe-slot').boundingBox())!;
   expect(x > slot.x && x < slot.x + slot.width && y > slot.y && y < slot.y + slot.height).toBe(true);
   await tap(page, isMobile, x, y);
-  // Give a wrong selection time to navigate before checking it did not.
+  // Give a wrong selection time to navigate before checking it did not: no signal marks that
+  // nothing happened, so elapsed time is what this checks.
   await page.waitForTimeout(1_000);
   await expect(page).not.toHaveURL(new RegExp(`/progress/${dot.id}$`));
 });
@@ -353,7 +354,7 @@ test("[SCR-06, SCR-08] Home's globe shows progress by country, and Home links to
   await expect(page).toHaveURL(/\/progress$/);
 });
 
-test('[GLB-04, SCR-06] a world view whose globe shrinks mid-flight lands with the whole sphere in view', async ({
+test('[GLB-04, GLB-C15, SCR-06] a world view whose globe shrinks mid-flight lands with the whole sphere in view', async ({
   page,
 }) => {
   await page.goto('/');
@@ -364,15 +365,9 @@ test('[GLB-04, SCR-06] a world view whose globe shrinks mid-flight lands with th
   await appBar(page).getByRole('link', { name: 'Progress' }).click();
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: size.width, height: size.height - 200 });
-  // Settled: the camera reads the same twice, 300 ms apart.
-  const camera = () => Promise.all([hook.zoom(page), hook.center(page)]).then(String);
-  await expect
-    .poll(async () => {
-      const before = await camera();
-      await page.waitForTimeout(300);
-      return before === (await camera());
-    }, WAIT)
-    .toBe(true);
+  // The flight has left the zoom it started from (moving() is false until it begins), then landed.
+  await expect.poll(() => hook.zoom(page), WAIT).not.toBe(5);
+  await expect.poll(() => hook.moving(page), WAIT).toBe(false);
   // At the fit (minZoom is the fit at the equator; MapLibre allows log2 cos lat below it).
   const lat = (await hook.center(page))[1];
   const fit = (await hook.minZoom(page)) + Math.log2(Math.cos((lat * Math.PI) / 180));

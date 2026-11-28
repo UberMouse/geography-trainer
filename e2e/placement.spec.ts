@@ -125,6 +125,7 @@ test('[PLC-19] Quit in the middle of a question leaves Home with no pin, and tap
   expect((await hook.layerIds(page)).filter((id) => id.startsWith('gt-reveal'))).toEqual([]);
   // The question's tap handler went with it.
   await tapGlobe(page, isMobile, q.answer);
+  // No signal marks that the tap did nothing, so elapsed time is what this checks.
   await page.waitForTimeout(500);
   expect((await hook.markers(page)).filter((m) => m.kind === 'pin')).toEqual([]);
 });
