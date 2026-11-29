@@ -593,3 +593,19 @@ Scenario: the Quit link
     And no pin or reveal is left on the globe, and taps on Home's globe drop no pin
     And the round is kept (SES-27)
 ```
+
+### SES-29 The session page is headed Study
+Up: PRD-06, PRD-17
+
+*Why:* the page had no main heading, so following a link to it put focus on the column (GLB-37)
+and nothing named the page.
+
+```gherkin
+Scenario: the page's heading
+  When the learner opens the session
+  Then its main heading says Study, from while it loads
+    And it stays when the load fails, when there is nothing to study, and through every question,
+      reveal and summary
+  When the learner got there by following a link
+  Then focus is on that heading (GLB-37)
+```
