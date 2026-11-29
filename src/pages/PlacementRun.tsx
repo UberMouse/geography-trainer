@@ -15,7 +15,7 @@ import {
   type PlacementState,
 } from '../engine/placement';
 import { usePageTitle } from '../components/usePageTitle';
-import { localDayKey, seedFromPlacement, type ItemProgress } from '../engine/srs';
+import { localDayKey, seedFromPlacement, type ProgressMap } from '../engine/srs';
 import Exercise from '../exercises/Exercise';
 import type { ExerciseItem, ExerciseResult } from '../exercises/types';
 import { targetPoint } from '../maps/geo';
@@ -38,7 +38,7 @@ export interface PlacementRunProps {
   /** The exercise item of every pool item, built when the data loaded. */
   items: ReadonlyMap<string, ExerciseItem>;
   /** The progress the pool was drawn from: items with a row are never seeded. */
-  progress: Readonly<Record<string, ItemProgress>>;
+  progress: ProgressMap;
   /** The tier of the pool, for the result wording. */
   tier: PlacementTier;
   /** The page title, shown above the test. */

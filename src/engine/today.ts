@@ -3,9 +3,7 @@
 import { DAILY_NEW_CAP } from './config';
 import type { Curriculum } from './curriculum';
 import { buildSession, dueQuestions } from './session';
-import { isMastered, isStudied, localDayKey, type ItemProgress } from './srs';
-
-type Progress = Readonly<Record<string, ItemProgress>>;
+import { isMastered, isStudied, localDayKey, type ProgressMap } from './srs';
 
 export interface TodayNumbers {
   due: number;
@@ -19,7 +17,7 @@ export interface TodayNumbers {
 /** Curriculum items whose progress was first answered as new on today's local day. */
 export function introducedToday(
   curriculum: Curriculum,
-  progress: Progress,
+  progress: ProgressMap,
   now: Date,
   tzOffsetMinutes: number,
 ): number {
@@ -34,7 +32,7 @@ export function introducedToday(
 
 export function todayNumbers(
   curriculum: Curriculum,
-  progress: Progress,
+  progress: ProgressMap,
   now: Date,
   tzOffsetMinutes: number,
   dailyCap: number = DAILY_NEW_CAP,

@@ -3,7 +3,7 @@
 
 import { countryItemId, gateOpen, regionItemId, unlockedBy, type Curriculum } from '../engine/curriculum';
 import { canTestOut, isStudied } from '../engine/placement';
-import { isMastered, type ItemProgress } from '../engine/srs';
+import { isMastered, type ProgressMap } from '../engine/srs';
 import type { Country } from '../engine/types';
 import { placementKey } from '../storage/placementKeys';
 import type { PlacementTier } from './placementView';
@@ -37,7 +37,7 @@ export type TestOutRoute =
 export function resolveTestOutRoute(
   curriculum: Curriculum,
   countries: readonly Country[],
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   countryId: string,
   regionId?: string,
 ): TestOutRoute {
@@ -90,7 +90,7 @@ export const testOutLabel = (name: string, tier: TestOutTier): string => `Test o
  */
 export const showsTestOutLink = (
   curriculum: Curriculum,
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   finishedTests: ReadonlySet<string>,
   itemId: string,
 ): boolean => !finishedTests.has(placementKey(itemId)) && canTestOut(curriculum, progress, itemId);

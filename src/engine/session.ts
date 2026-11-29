@@ -2,7 +2,7 @@
 
 import { DAILY_NEW_CAP, SESSION_MAX_RUN } from './config';
 import { newItems, unlockedItems, type Curriculum } from './curriculum';
-import { dueRung, isIntroduced, nextDue, type ItemProgress, type Rung } from './srs';
+import { dueRung, isIntroduced, nextDue, type ProgressMap, type Rung } from './srs';
 
 export interface SessionQuestion {
   itemId: string;
@@ -11,7 +11,7 @@ export interface SessionQuestion {
 
 export interface SessionInput {
   curriculum: Curriculum;
-  progress: Readonly<Record<string, ItemProgress>>;
+  progress: ProgressMap;
   now: Date;
   /**
    * New items already introduced today: the number of progress records whose `introducedAt` falls on

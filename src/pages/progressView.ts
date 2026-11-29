@@ -12,7 +12,7 @@ import {
   type Tier,
   type TierCount,
 } from '../engine/curriculum';
-import type { ItemProgress } from '../engine/srs';
+import type { ProgressMap } from '../engine/srs';
 import type { Country } from '../engine/types';
 
 /** The state names as shown to the user, in legend order. */
@@ -104,7 +104,7 @@ export interface CountryLook {
  * `masteredCountries` is as for `itemState`. */
 export function itemLook(
   curriculum: Curriculum,
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   itemId: string,
   masteredCountries?: number,
 ): CountryLook {
@@ -128,7 +128,7 @@ export const lookOrLocked =
 /** Each country's state and fill, for the countries that are in the curriculum. */
 export function countryLooks(
   curriculum: Curriculum,
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   countries: readonly Country[],
 ): Map<string, CountryLook> {
   const looks = new Map<string, CountryLook>();

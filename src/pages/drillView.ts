@@ -12,7 +12,7 @@ import {
   type ItemState,
   type Tier,
 } from '../engine/curriculum';
-import { isIntroduced, isMastered, type ItemProgress } from '../engine/srs';
+import { isIntroduced, isMastered, type ProgressMap } from '../engine/srs';
 import type { Country } from '../engine/types';
 import { frameTest, type AreaFeature, type LngLat } from '../maps/geo';
 import { STATE_LABELS } from './progressView';
@@ -72,7 +72,7 @@ export interface ChildRow {
  */
 function unlockText(
   curriculum: Curriculum,
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   item: CurriculumItem,
   name: string,
 ): { text: string; masteredCountries: number } {
@@ -101,7 +101,7 @@ function unlockText(
  */
 export function childRows(
   curriculum: Curriculum,
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   itemId: string,
   names: ReadonlyMap<string, string>,
 ): ChildRow[] {

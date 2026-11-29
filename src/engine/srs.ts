@@ -43,6 +43,9 @@ export interface ItemProgress {
   introducedAt: number | null;
 }
 
+/** Every item's progress by item id. */
+export type ProgressMap = Readonly<Record<string, ItemProgress>>;
+
 /**
  * How a placement test left an item: `passed` (answered correctly), `close` (a close miss),
  * `failed` (tested and missed far off), `likelyKnown` (untested, very likely known: an L3 review

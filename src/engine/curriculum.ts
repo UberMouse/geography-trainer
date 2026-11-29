@@ -8,7 +8,7 @@ import {
   GATE_WAVE1_MIN_PLACES,
   GATE_WAVE2_MASTERED_COUNTRIES,
 } from './config';
-import { isIntroduced, isMastered, isStudied, type ItemProgress } from './srs';
+import { isIntroduced, isMastered, isStudied, type ProgressMap } from './srs';
 import type { Country, Place, Region } from './types';
 
 export type Tier = 'country' | 'region' | 'place';
@@ -208,7 +208,7 @@ export function buildCurriculum(
 }
 
 /** Country items that are mastered; progress rows for other ids are ignored. */
-export function masteredCountryCount(curriculum: Curriculum, progress: Readonly<Record<string, ItemProgress>>): number {
+export function masteredCountryCount(curriculum: Curriculum, progress: ProgressMap): number {
   let n = 0;
   for (const id in progress) {
     const p = progress[id];
@@ -220,7 +220,7 @@ export function masteredCountryCount(curriculum: Curriculum, progress: Readonly<
 /** `masteredCountryCount`, counted on the first call and reused after; `given` when passed. */
 function countOnce(
   curriculum: Curriculum,
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   given?: number,
 ): () => number {
   let count = given;
@@ -241,7 +241,7 @@ export function countryGate(curriculum: Curriculum, countryItemId: string): numb
  * not a country item. */
 export function gateOpen(
   curriculum: Curriculum,
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   countryItemId: string,
 ): boolean {
   return masteredCountryCount(curriculum, progress) >= countryGate(curriculum, countryItemId);
@@ -252,7 +252,7 @@ export function gateOpen(
  * returns `masteredCountryCount`; it is called only for a mastered country's child. */
 function isUnlocked(
   curriculum: Curriculum,
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   item: CurriculumItem,
   masteredCountries: () => number,
 ): boolean {
@@ -272,7 +272,7 @@ function isUnlocked(
  */
 export function unlockedItems(
   curriculum: Curriculum,
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   opts: UnlockOptions = {},
 ): CurriculumItem[] {
   const out: CurriculumItem[] = [];
@@ -310,7 +310,7 @@ function compareNew(curriculum: Curriculum) {
  * (descending), then id. */
 export function newItems(
   curriculum: Curriculum,
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   opts: UnlockOptions = {},
 ): CurriculumItem[] {
   return unlockedItems(curriculum, progress, opts)
@@ -340,8 +340,6 @@ export interface TierCount {
   /** Mastered. */
   learned: number;
 }
-
-type ProgressMap = Readonly<Record<string, ItemProgress>>;
 
 function itemOrThrow(curriculum: Curriculum, itemId: string): CurriculumItem {
   const item = curriculum.items.get(itemId);

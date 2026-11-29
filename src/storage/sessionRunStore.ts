@@ -5,7 +5,7 @@
 
 import type { SessionQuestion } from '../engine/session';
 import type { SessionRun } from '../engine/sessionRun';
-import { isMastered, type ItemProgress } from '../engine/srs';
+import { isMastered, type ProgressMap } from '../engine/srs';
 
 const KEY = 'geography-trainer:session-run';
 
@@ -59,7 +59,7 @@ function isRun(r: unknown): r is SessionRun {
 export function parseSavedRun(
   text: string | null,
   dayKey: string,
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   isKnown: (itemId: string) => boolean,
 ): SavedSession | null {
   if (text === null) return null;
@@ -89,7 +89,7 @@ export function parseSavedRun(
 /** The saved run for today, if it can still be resumed (see `parseSavedRun`). */
 export function loadSessionRun(
   dayKey: string,
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   isKnown: (itemId: string) => boolean,
 ): SavedSession | null {
   try {

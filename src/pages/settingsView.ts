@@ -1,7 +1,7 @@
 // Plain helpers for the Settings page (the daily limit, export and import, reset), kept out of the
 // component so they can be unit-tested.
 
-import { localDayKey, type ItemProgress } from '../engine/srs';
+import { localDayKey, type ProgressMap } from '../engine/srs';
 import { DAILY_NEW_CAP_MAX, DAILY_NEW_CAP_MIN, isValidDailyNewCap } from '../storage/settings';
 import { startedByTier, validateProgressFile, type ProgressFile, type TierCounts } from '../storage/progressFile';
 
@@ -25,7 +25,7 @@ export type ImportCheck =
 /** Reads a picked file's text: an error message, or the summary to confirm a replace with. */
 export function checkImportText(
   text: string,
-  current: Readonly<Record<string, ItemProgress>>,
+  current: ProgressMap,
   tzOffsetMinutes: number,
 ): ImportCheck {
   let parsed: unknown;

@@ -10,7 +10,7 @@ import { GATE_WAVE1_MASTERED_COUNTRIES, GATE_WAVE2_MASTERED_COUNTRIES } from '..
 import { itemsDone, type SessionRun } from '../engine/sessionRun';
 import type { SessionQuestion } from '../engine/session';
 import { dueQuestions } from '../engine/session';
-import { applyAnswer, createProgress, isMastered, localDayKey, type ItemProgress } from '../engine/srs';
+import { applyAnswer, createProgress, isMastered, localDayKey, type ItemProgress, type ProgressMap } from '../engine/srs';
 import type { ExerciseResult } from '../exercises/types';
 import type { AnswerEntry } from '../storage/repo';
 import { loadSessionRun, type SavedSession } from '../storage/sessionRunStore';
@@ -121,7 +121,7 @@ export function resumable(
  */
 export function keptRun(
   curriculum: Curriculum,
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   now: Date,
 ): SavedSession | null {
   const dayKey = localDayKey(now, -now.getTimezoneOffset());
@@ -179,7 +179,7 @@ export function withGateRecheck(round: RoundMastery, isTestable: (itemId: string
  */
 export function unlockLines(
   curriculum: Curriculum,
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   masteredIds: readonly string[],
   nameOf: (itemId: string) => string,
 ): { id: string; text: string }[] {
@@ -214,7 +214,7 @@ export function unlockLines(
  */
 export function gateOpenedLines(
   curriculum: Curriculum,
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   masteredIds: readonly string[],
 ): { id: string; text: string; opened: number }[] {
   const now = masteredCountryCount(curriculum, progress);

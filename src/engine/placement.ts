@@ -26,7 +26,7 @@ import {
 } from './config';
 import { gateOpen, unlockedBy, type Curriculum, type Tier } from './curriculum';
 import { isPass } from './grading';
-import { isMastered, isStudied, seedFromPlacement, type ItemProgress, type PlacementOutcome } from './srs';
+import { isMastered, isStudied, seedFromPlacement, type ItemProgress, type ProgressMap, type PlacementOutcome } from './srs';
 
 export interface PlacementItem {
   itemId: string;
@@ -247,8 +247,6 @@ export function finishPlacement(state: PlacementState): PlacementResult {
   }
   return { estimate, outcomes, confidence };
 }
-
-type ProgressMap = Readonly<Record<string, ItemProgress>>;
 
 /**
  * The items to test, in curriculum order, `level` being the item's difficulty and `area` the

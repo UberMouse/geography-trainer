@@ -3,7 +3,7 @@
 import { isStudied, placementPool } from '../engine/placement';
 import type { Curriculum } from '../engine/curriculum';
 import { itemsDone } from '../engine/sessionRun';
-import type { ItemProgress } from '../engine/srs';
+import type { ProgressMap } from '../engine/srs';
 import type { SavedSession } from '../storage/sessionRunStore';
 import { COUNTRIES_SCOPE, placementKey } from '../storage/placementKeys';
 
@@ -11,7 +11,7 @@ import { COUNTRIES_SCOPE, placementKey } from '../storage/placementKeys';
  * Whether Home offers the placement test: while no item has been studied (`isStudied`: a
  * placement seed alone is not studied) and some country is left to place.
  */
-export const offersPlacement = (curriculum: Curriculum, progress: Readonly<Record<string, ItemProgress>>): boolean =>
+export const offersPlacement = (curriculum: Curriculum, progress: ProgressMap): boolean =>
   !Object.values(progress).some(isStudied) && placementPool(curriculum, progress, 'countries').length > 0;
 
 /**
@@ -20,7 +20,7 @@ export const offersPlacement = (curriculum: Curriculum, progress: Readonly<Recor
  */
 export const showsPlacementOffer = (
   curriculum: Curriculum,
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   finishedTests: ReadonlySet<string>,
 ): boolean =>
   !finishedTests.has(placementKey(COUNTRIES_SCOPE)) && offersPlacement(curriculum, progress);

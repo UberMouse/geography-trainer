@@ -2,7 +2,7 @@
 
 import { GATE_WAVE2_MASTERED_COUNTRIES } from './config';
 import { countryItemId } from './curriculum';
-import type { ItemProgress } from './srs';
+import type { ItemProgress, ProgressMap } from './srs';
 import type { Country } from './types';
 
 /**
@@ -20,7 +20,7 @@ export const gateFillers = (n: number = GATE_WAVE2_MASTERED_COUNTRIES): Country[
 /** `progress` plus every country of `fillers` mastered, each a copy of `mastered` (a mastered
  * row) under the filler's item id. */
 export function withFillersMastered(
-  progress: Readonly<Record<string, ItemProgress>>,
+  progress: ProgressMap,
   mastered: ItemProgress,
   fillers: readonly Country[] = gateFillers(),
 ): Record<string, ItemProgress> {
