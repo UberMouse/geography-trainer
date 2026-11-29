@@ -5,7 +5,12 @@ import {
   buildCurriculum,
   countryGate,
   gateOpen,
+  countryItemId,
+  itemKey,
   itemState,
+  itemTier,
+  placeItemId,
+  regionItemId,
   masteredCountryCount,
   masteredShare,
   newItems,
@@ -827,5 +832,33 @@ describe('[CUR-C03] difficulty constants', () => {
   it('bands into 8 levels, weighing the mean place level by 0.4', () => {
     expect(DIFFICULTY_LEVELS).toBe(8);
     expect(DIFFICULTY_MEAN_LEVEL_WEIGHT).toBe(0.4);
+  });
+});
+
+describe('[CUR-C04] item id readers', () => {
+  it('reads back the tier and key each builder put in', () => {
+    expect(itemTier(countryItemId('fr'))).toBe('country');
+    expect(itemKey(countryItemId('fr'))).toBe('fr');
+    expect(itemTier(regionItemId('fr.idf'))).toBe('region');
+    expect(itemKey(regionItemId('fr.idf'))).toBe('fr.idf');
+    expect(itemTier(placeItemId('paris'))).toBe('place');
+    expect(itemKey(placeItemId('paris'))).toBe('paris');
+  });
+
+  it('splits at the first colon', () => {
+    expect(itemKey('region:fr.idf')).toBe('fr.idf');
+    expect(itemKey('place:a:b')).toBe('a:b');
+    expect(itemTier('place:a:b')).toBe('place');
+  });
+
+  it('gives undefined and the whole string when there is no colon', () => {
+    expect(itemTier('country')).toBeUndefined();
+    expect(itemKey('country')).toBe('country');
+    expect(itemKey('')).toBe('');
+  });
+
+  it('gives undefined for an unknown prefix', () => {
+    expect(itemTier('foo:bar')).toBeUndefined();
+    expect(itemTier(':bar')).toBeUndefined();
   });
 });

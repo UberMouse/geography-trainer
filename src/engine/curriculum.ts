@@ -50,9 +50,25 @@ export interface UnlockOptions {
   placeTypes?: ReadonlySet<string> | undefined;
 }
 
-export const countryItemId = (id: string) => `country:${id}`;
-export const regionItemId = (id: string) => `region:${id}`;
-export const placeItemId = (id: string) => `place:${id}`;
+/** A namespaced item id as the builders make it. Fields and parameters stay `string`: it is assignable to one. */
+export type ItemId = `${Tier}:${string}`;
+
+export const countryItemId = (id: string): ItemId => `country:${id}`;
+export const regionItemId = (id: string): ItemId => `region:${id}`;
+export const placeItemId = (id: string): ItemId => `place:${id}`;
+
+const TIERS: readonly string[] = ['country', 'region', 'place'] satisfies Tier[];
+
+/** The tier an item id names: the text before its first `:` when that is a tier, else undefined. */
+export function itemTier(id: string): Tier | undefined {
+  const prefix = id.slice(0, id.indexOf(':'));
+  return id.includes(':') && TIERS.includes(prefix) ? (prefix as Tier) : undefined;
+}
+
+/** An item id without its tier prefix: everything after the first `:`, the whole id when it has none. */
+export function itemKey(id: string): string {
+  return id.slice(id.indexOf(':') + 1);
+}
 
 /** An item while the tree is being built: `children` and `difficulty` still change. */
 type DraftItem = { -readonly [K in keyof CurriculumItem]: CurriculumItem[K] } & { children: string[] };
