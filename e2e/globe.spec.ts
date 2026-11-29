@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { Route } from '@playwright/test';
 import { globeReady, hook, viewport } from './globeHook';
+import { HOLD_RING_DELAY_MS } from '../src/maps/globeOptions';
 import { pointer, PAST_HOLD_MS, touchSession } from './press';
 import { EOX_ROUTE, expect, FIXTURE_TILE, test, type Page } from './test';
 
@@ -559,45 +560,79 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     isMobile,
   }) => {
     const { box } = await readyGlobe(page);
+    // Sampled in the page from the ring's mount, so a slow round-trip cannot miss the hidden stretch.
+    await page.evaluate(`(() => {
+      const w = globalThis;
+      w.__ringLog = [];
+      let watching = false;
+      const sample = () => {
+        const el = document.querySelector('[data-testid="hold-ring"]');
+        if (!el) { watching = false; return; }
+        w.__ringLog.push(getComputedStyle(el).visibility);
+        requestAnimationFrame(sample);
+      };
+      new MutationObserver(() => {
+        if (watching || !document.querySelector('[data-testid="hold-ring"]')) return;
+        watching = true;
+        sample();
+      }).observe(document.body, { childList: true, subtree: true });
+    })()`);
     const finger = await pointer(page, isMobile);
     await finger.down(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(ring(page)).toHaveCount(1);
-    await expect(ring(page)).toHaveCSS('visibility', 'hidden');
     await expect(ring(page)).toBeVisible();
-    await expect(ring(page)).toHaveCSS('visibility', 'visible');
     await finger.up();
+    const log = await page.evaluate<string[]>(`globalThis.__ringLog`);
+    expect(log[0]).toBe('hidden');
+    expect(log).toContain('visible');
   });
 
-  test('[GLB-41, GLB-C20] a press that becomes a drag at once shows no ring, and the globe turns', { tag: '@mobile' }, async ({
+  test('[GLB-41, GLB-C20] a press that becomes a drag at once shows no ring, and the globe turns', async ({
     page,
     isMobile,
   }) => {
+    // The press, a rendered frame and the drag must all fall inside HOLD_RING_DELAY_MS, which two
+    // round-trips to the browser cannot promise; so desktop's mouse events are sent from the page.
+    test.skip(isMobile, 'synthetic mouse events: desktop only');
     const { box } = await readyGlobe(page);
     const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
     const before = await hook.center(page);
-    // Watch every frame from before the press for a ring that is ever visible.
-    await page.evaluate(() => {
-      const w = globalThis as unknown as {
-        document: { querySelectorAll(s: string): ArrayLike<unknown> };
-        getComputedStyle(e: unknown): { visibility: string };
-        requestAnimationFrame(f: () => void): void;
-        __ringSeen?: boolean;
+    const result = await page.evaluate<{ moveAt: number; mountedFrames: number; everVisible: boolean }>(`(async () => {
+      const target = document.elementFromPoint(${cx}, ${cy});
+      const ringEl = () => document.querySelector('[data-testid="hold-ring"]');
+      const send = (kind, x, y, buttons) => {
+        const at = { clientX: x, clientY: y, bubbles: true, pointerId: 1, button: 0, buttons };
+        target.dispatchEvent(new PointerEvent('pointer' + kind, at));
+        target.dispatchEvent(new MouseEvent('mouse' + kind, at));
       };
-      w.__ringSeen = false;
-      const watch = () => {
-        for (const el of Array.from(w.document.querySelectorAll('[data-testid="hold-ring"]')))
-          if (w.getComputedStyle(el).visibility === 'visible') w.__ringSeen = true;
-        w.requestAnimationFrame(watch);
+      const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+      const start = performance.now();
+      send('down', ${cx}, ${cy}, 1);
+      let mountedFrames = 0;
+      let everVisible = false;
+      const look = () => {
+        const el = ringEl();
+        if (!el) return;
+        mountedFrames += 1;
+        if (getComputedStyle(el).visibility === 'visible') everVisible = true;
       };
-      watch();
-    });
-    const finger = await pointer(page, isMobile);
-    await finger.down(cx, cy);
-    await finger.moveTo(cx + 40, cy + 20);
-    await page.waitForTimeout(PAST_HOLD_MS);
-    await finger.up();
+      // Until a frame has drawn the ring, so a ring with no delay would be seen.
+      while (!ringEl() && performance.now() - start < ${HOLD_RING_DELAY_MS / 2}) await frame();
+      look();
+      await frame();
+      look();
+      const moveAt = performance.now() - start;
+      send('move', ${cx + 40}, ${cy + 20}, 1);
+      look();
+      await frame();
+      look();
+      send('up', ${cx + 40}, ${cy + 20}, 0);
+      return { moveAt, mountedFrames, everVisible };
+    })()`);
+    expect(result.moveAt, 'the drag must start inside the delay, or the test proves nothing').toBeLessThan(HOLD_RING_DELAY_MS);
+    expect(result.mountedFrames, 'the ring must be in the page for a frame, or the test proves nothing').toBeGreaterThan(0);
+    expect(result.everVisible).toBe(false);
+    await expect(ring(page)).toHaveCount(0);
     await expect.poll(() => hook.center(page)).not.toEqual(before);
-    expect(await page.evaluate(() => (globalThis as unknown as { __ringSeen?: boolean }).__ringSeen)).toBe(false);
   });
 
   test('[GLB-41] letting go before the ring fills is a tap and no hold', { tag: '@mobile' }, async ({ page, isMobile }) => {
