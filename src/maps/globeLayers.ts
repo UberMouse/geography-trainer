@@ -96,8 +96,8 @@ export function imageryStyle(): GlobeStyle {
   };
 }
 
-/** An HTML marker on the globe: MapLibre's default pin, or a name as text. */
-export type GlobeMarker = { kind: 'pin'; at: LngLat } | { kind: 'name'; at: LngLat; text: string };
+/** An HTML marker on the globe: a name as text. */
+export type GlobeMarker = { kind: 'name'; at: LngLat; text: string };
 
 /** What the globe draws on top of the imagery. Pass a memoised object: a new one redraws. */
 export type GlobeMode =

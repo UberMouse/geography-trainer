@@ -658,20 +658,11 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHold, 
     if (!map || !markers?.length) return;
     const shown = shownMarkers.current;
     const added = markers.map((m) => {
-      let marker: maplibregl.Marker;
-      if (m.kind === 'pin') {
-        marker = new maplibregl.Marker();
-        // A tap on the pin is a tap on the globe beneath it, so the pin can be moved by a tap
-        // that lands on it.
-        marker.getElement().style.pointerEvents = 'none';
-        shown.set(marker, { kind: 'pin', text: '' });
-      } else {
-        const element = document.createElement('div');
-        element.className = classes.name!;
-        element.textContent = m.text;
-        marker = new maplibregl.Marker({ element, anchor: 'top', offset: NAME_MARKER_OFFSET });
-        shown.set(marker, { kind: 'name', text: m.text });
-      }
+      const element = document.createElement('div');
+      element.className = classes.name!;
+      element.textContent = m.text;
+      const marker = new maplibregl.Marker({ element, anchor: 'top', offset: NAME_MARKER_OFFSET });
+      shown.set(marker, { kind: 'name', text: m.text });
       return marker.setLngLat(m.at).addTo(map);
     });
     return () =>

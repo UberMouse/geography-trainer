@@ -4,7 +4,7 @@ export type LngLat = [number, number];
 
 /** A marker as the hook reports it (see `MarkerReading` in `src/maps/Globe.tsx`). */
 export interface MarkerReading {
-  kind: 'pin' | 'name' | 'reveal';
+  kind: 'name' | 'reveal';
   text: string;
   lngLat: LngLat;
 }

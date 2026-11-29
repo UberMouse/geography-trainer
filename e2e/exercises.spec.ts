@@ -20,7 +20,6 @@ const option = (page: Page, name: string) =>
 const verdict = (page: Page) => page.getByRole('status');
 const confirm = (page: Page) => page.getByRole('button', { name: 'Confirm' });
 const ring = (page: Page) => page.getByTestId('hold-ring');
-const pins = async (page: Page) => (await hook.markers(page)).filter((m) => m.kind === 'pin');
 const mode = (page: Page) => page.locator('[data-mode]');
 
 /** The item's answer point, as the playground shows it. */
@@ -270,14 +269,13 @@ test.describe('L2 and L3 name → tap', () => {
   }) => {
     await openExercise(page, 'item=country:france&rung=3');
     await expect(mode(page)).toHaveAttribute('data-mode', 'bare');
-    // No Confirm button and no pin at any point: the hold alone answers.
+    // No Confirm button and no marker while unanswered: the hold alone answers.
     await expect(confirm(page)).toHaveCount(0);
-    expect(await pins(page)).toEqual([]);
+    expect(await hook.markers(page)).toEqual([]);
     const answer = await itemAnswer(page);
     await holdGlobe(page, isMobile, answer);
     await expect(verdict(page)).toHaveText(/^Correct/);
     await expect(confirm(page)).toHaveCount(0);
-    expect(await pins(page)).toEqual([]);
     await expect(page.getByTestId('reveal-km')).toHaveText('inside the border');
     await expect(page.getByTestId('reveal-score')).toHaveText('100');
     await expect(page.getByTestId('last-score')).toHaveText('100');
@@ -354,7 +352,6 @@ test.describe('L2 and L3 name → tap', () => {
     await expect(page.getByText(HOLD_HINT)).toHaveCount(0);
     await expect(page.getByTestId('last-km')).toHaveText(km!);
     await expect(verdict(page)).toHaveText(/^Incorrect/);
-    expect(await pins(page)).toEqual([]);
   });
 
   test('[EXR-07, EXR-08] a short tap shows the hint and grades nothing; the hint stays until the answer', async ({
@@ -362,15 +359,15 @@ test.describe('L2 and L3 name → tap', () => {
     isMobile,
   }) => {
     await openExercise(page, 'item=country:france&rung=3');
-    // Unanswered: no pin and no hint until the first short tap.
+    // Unanswered: no marker and no hint until the first short tap.
     await expect(page.getByText(HOLD_HINT)).toHaveCount(0);
-    expect(await pins(page)).toEqual([]);
+    expect(await hook.markers(page)).toEqual([]);
     await tapGlobe(page, isMobile, [10, 50]);
     await expect(page.getByText(HOLD_HINT)).toBeVisible();
-    // Nothing graded or reported, and no pin dropped.
+    // Nothing graded or reported, and no marker.
     await expect(verdict(page)).toBeEmpty();
     await expect(page.getByTestId('last-correct')).toHaveText('–');
-    expect(await pins(page)).toEqual([]);
+    expect(await hook.markers(page)).toEqual([]);
     await expect(confirm(page)).toHaveCount(0);
     // A second tap changes nothing.
     await tapGlobe(page, isMobile, [20, 45]);
