@@ -475,7 +475,7 @@ test.describe('L2 and L3 name → tap', () => {
     await expect(verdict(page)).toBeEmpty();
   });
 
-  test('[EXR-17, EXR-C07] a key that is not Next leaves the answered question as it is: another button, a link, a field, an svg in a button, a repeat, Ctrl, Alt or Meta', async ({
+  test('[EXR-17, EXR-C07] a key that is not Next leaves the answered question as it is: another button, a link, a field, a textarea, a select, an svg in a button, a repeat, Ctrl, Alt or Meta', async ({
     page,
     isMobile,
   }) => {
@@ -494,6 +494,8 @@ test.describe('L2 and L3 name → tap', () => {
         button: make('<button>other</button>'),
         link: make('<a href="#x">link</a>'),
         input: make('<input />'),
+        textarea: make('<textarea></textarea>'),
+        select: make('<select><option>a</option></select>'),
         editable: make('<div contenteditable="true">text</div>'),
         svg: make('<button><svg width="10" height="10"><circle r="4" /></svg></button>').querySelector('svg'),
       };

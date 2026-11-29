@@ -2,10 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { isNextKey } from './nextKey';
 import { HOLD_HINT } from './holdHint';
 
-/** A target that is inside `selector`'s element, or inside none of the special ones. */
-const inside = (matches: string | null) => ({
-  closest: (selector: string) => (matches !== null && selector.split(', ').includes(matches) ? {} : null),
-});
+/** A target inside none of the elements that keep Space and Enter for themselves. */
+const plainTarget = { closest: () => null };
 
 const press = (over: Partial<Parameters<typeof isNextKey>[0]> = {}) =>
   isNextKey({
@@ -14,7 +12,7 @@ const press = (over: Partial<Parameters<typeof isNextKey>[0]> = {}) =>
     ctrlKey: false,
     altKey: false,
     metaKey: false,
-    target: inside(null) as unknown as EventTarget,
+    target: plainTarget as unknown as EventTarget,
     ...over,
   });
 

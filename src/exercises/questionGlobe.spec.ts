@@ -306,7 +306,7 @@ describe('[EXR-C06] camera distances', () => {
 });
 
 describe('[EXR-C03] questionMarkers', () => {
-  it('[EXR-07, EXR-08] has no marker while unanswered: no pin', () => {
+  it('[EXR-07, EXR-08] has no marker while unanswered', () => {
     expect(questionMarkers(place, false)).toEqual([]);
   });
 
@@ -317,7 +317,7 @@ describe('[EXR-C03] questionMarkers', () => {
     ]);
   });
 
-  it('[EXR-15] names the target at its answer point once answered, and no pin', () => {
+  it('[EXR-15] names the target at its answer point once answered, and nothing else', () => {
     expect(questionMarkers(place, true)).toEqual([
       { kind: 'name', at: [2, 47], text: 'N1' },
     ]);
