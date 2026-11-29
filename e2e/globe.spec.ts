@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { Route } from '@playwright/test';
 import { globeReady, hook, viewport } from './globeHook';
+import { pointer, PAST_HOLD_MS, touchSession } from './press';
 import { EOX_ROUTE, expect, FIXTURE_TILE, test, type Page } from './test';
 
 const EOX_TILE = /\/s2cloudless-2025_3857\/default\/GoogleMapsCompatible\/\d+\/\d+\/\d+\.jpg/;
@@ -110,16 +111,6 @@ async function readyGlobe(page: Page) {
   await globeReady(page);
   const box = (await tab.slot.boundingBox())!;
   return { ...tab, box, lastTap: page.getByTestId('globe-last-tap') };
-}
-
-/** Touch through CDP, so two fingers can move at once (Playwright's touchscreen only taps). */
-async function touchSession(page: Page) {
-  const cdp = await page.context().newCDPSession(page);
-  return (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) =>
-    cdp.send('Input.dispatchTouchEvent', {
-      type,
-      touchPoints: points.map(([x, y], id) => ({ x, y, id })),
-    });
 }
 
 const tapAt = (page: Page, isMobile: boolean, { x, y }: { x: number; y: number }) =>
@@ -531,31 +522,6 @@ test('[GLB-20, GLB-C13] fitting a country frames its main part', async ({ page }
     })
     .toBe(true);
 });
-
-/** One finger (phone) or the mouse's main button (desktop), pressed and moved under the test's control. */
-async function pointer(page: Page, isMobile: boolean) {
-  const touch = isMobile ? await touchSession(page) : null;
-  return {
-    down: async (x: number, y: number) => {
-      if (touch) await touch('touchStart', [[x, y]]);
-      else {
-        await page.mouse.move(x, y);
-        await page.mouse.down();
-      }
-    },
-    moveTo: async (x: number, y: number) => {
-      if (touch) await touch('touchMove', [[x, y]]);
-      else await page.mouse.move(x, y, { steps: 4 });
-    },
-    up: async () => {
-      if (touch) await touch('touchEnd', []);
-      else await page.mouse.up();
-    },
-  };
-}
-
-/** Longer than HOLD_MS, so a hold that was going to fire has. */
-const PAST_HOLD_MS = 900;
 
 const ring = (page: Page) => page.getByTestId('hold-ring');
 
