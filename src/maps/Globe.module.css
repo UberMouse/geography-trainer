@@ -8,3 +8,20 @@
   font-weight: 600;
   white-space: nowrap;
 }
+
+.frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* The message when WebGL is off: a plain <p>, so its own margin must go. */
+.noWebgl {
+  margin: 0;
+  padding: 16px;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+}

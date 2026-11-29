@@ -42,7 +42,6 @@ import {
 export interface GlobeHandle {
   /** Fly to frame the feature's main part. */
   fitFeature(feature: AreaFeature): void;
-  flyTo(at: LngLat, zoom: number): void;
   /** Fly to centre `at`, showing about `km` of ground across the globe's shorter side. */
   flyToSpan(at: LngLat, km: number): void;
   /** Fly to frame both points (and `feature`'s main part, when given), never closer than
@@ -459,7 +458,6 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, ref }: G
     return {
       fitFeature: (feature) =>
         move((map) => map.fitBounds(featureBounds(feature), { padding: FIT_PADDING })),
-      flyTo: (at, zoom) => move((map) => map.flyTo({ center: at, zoom })),
       flyToSpan: (at, km) =>
         move((map) => map.flyTo({ center: at, zoom: spanZoom(km, shortSide(), at[1]) })),
       fitPoints: (a, b, feature) =>
@@ -480,16 +478,17 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, ref }: G
   }, []);
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', background: SPACE_COLOUR }}>
+    <div className={classes.frame} style={{ background: SPACE_COLOUR }}>
       {failed ? (
-        <p role="alert" style={{ padding: 16, margin: 0 }}>
+        <p role="alert" className={classes.noWebgl}>
           {NO_WEBGL}
         </p>
       ) : null}
       <div
         ref={containerRef}
+        className={classes.canvas}
         data-mode={import.meta.env.DEV ? mode.kind : undefined}
-        style={{ position: 'absolute', inset: 0, visibility: failed ? 'hidden' : undefined }}
+        style={{ visibility: failed ? 'hidden' : undefined }}
       />
     </div>
   );
