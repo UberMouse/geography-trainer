@@ -509,6 +509,14 @@ describe('[SES-10, SES-13, SES-15] sessionPageReducer', () => {
     expect(state.progress).toBe(progress);
   });
 
+  it('nextRound also clears a pending answered run and the failure flag', () => {
+    const waiting = { ...initial, answeredRun: skipped, recordFailed: true, round, progress };
+    const state = sessionPageReducer(waiting, { type: 'nextRound', run: other });
+    expect(state.run).toBe(other);
+    expect(state.answeredRun).toBeNull();
+    expect(state.recordFailed).toBe(false);
+  });
+
   it('nextRound empties the round and sets the run, and keeps the progress', () => {
     const before = { ...initial, round, progress };
     const state = sessionPageReducer(before, { type: 'nextRound', run: other });

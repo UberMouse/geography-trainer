@@ -175,6 +175,8 @@ function Runner({ data }: { data: SessionData }) {
   }
 
   const onAnswer = (result: ExerciseResult) => {
+    // Reads this render's progress, which is current: each question takes one answer (`useQuestion`)
+    // and its exercise remounts per position.
     const now = new Date();
     let after;
     let progressAfter: ProgressMap = state.progress;

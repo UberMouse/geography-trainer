@@ -251,6 +251,7 @@ export interface SessionPageState {
   answeredRun: SessionRun | null;
   /** True when the current question's answer could not be recorded and the question is skipped. */
   recordFailed: boolean;
+  /** What this round has mastered, saved with the run, so a reload on a summary or mid-round keeps it. */
   round: RoundMastery;
   progress: ProgressMap;
 }
@@ -285,6 +286,6 @@ export function sessionPageReducer(state: SessionPageState, action: SessionPageA
     case 'next':
       return { ...state, run: state.answeredRun ?? state.run, answeredRun: null, recordFailed: false };
     case 'nextRound':
-      return { ...state, round: { mastered: [], testable: [] }, run: action.run };
+      return { ...state, round: { mastered: [], testable: [] }, run: action.run, answeredRun: null, recordFailed: false };
   }
 }
