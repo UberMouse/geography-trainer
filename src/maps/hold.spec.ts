@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createHold } from './hold';
+import { createHold, holdEnds } from './hold';
 import type { LngLat } from './geo';
 
 function setup() {
@@ -79,5 +79,23 @@ describe('[GLB-41, GLB-C20] hold state machine', () => {
     elapse();
     expect(fired).toEqual([]);
     expect(rings.at(-1)).toBeNull();
+  });
+});
+
+describe('[GLB-41] the shown settings end a live hold', () => {
+  const mode = { kind: 'bare' };
+  const onHold = () => {};
+
+  it('another page or question taking the globe (a new mode object) ends it', () => {
+    expect(holdEnds({ mode, onHold }, { mode: { kind: 'bare' }, onHold })).toBe(true);
+  });
+
+  it('the page no longer listening for holds ends it', () => {
+    expect(holdEnds({ mode, onHold }, { mode, onHold: undefined })).toBe(true);
+  });
+
+  it('a new onHold function with the same mode does not; the latest is called', () => {
+    expect(holdEnds({ mode, onHold }, { mode, onHold: () => {} })).toBe(false);
+    expect(holdEnds({ mode, onHold: undefined }, { mode, onHold })).toBe(false);
   });
 });

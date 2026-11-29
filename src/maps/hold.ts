@@ -63,3 +63,18 @@ export function createHold(deps: HoldDeps): Hold {
     cancel,
   };
 }
+
+/** What a page shows the globe for holds: its mode (compared by identity) and its `onHold`. */
+export interface HoldSettings {
+  mode: object;
+  onHold: ((at: LngLat) => void) | undefined;
+}
+
+/**
+ * Whether a live hold ends as the shown settings go from `prev` to `next` (GLB-41): the page stops
+ * listening, or another page or question takes the globe (a new `mode`). A new `onHold` function
+ * from the same caller is not a change: the latest is the one called.
+ */
+export function holdEnds(prev: HoldSettings, next: HoldSettings): boolean {
+  return prev.mode !== next.mode || (prev.onHold !== undefined && next.onHold === undefined);
+}

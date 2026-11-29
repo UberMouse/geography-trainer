@@ -47,7 +47,7 @@ import {
   START,
   WIDE_SCREEN,
 } from './globeOptions';
-import { createHold, type Hold } from './hold';
+import { createHold, holdEnds, type Hold, type HoldSettings } from './hold';
 
 export interface GlobeHandle {
   /** Fly to frame the feature's main part. */
@@ -554,10 +554,11 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHold, 
   const [ring, setRing] = useState<RingAt | null>(null);
   const holdRef = useRef<Hold | null>(null);
   // A page that stops listening for holds, or another page's mode, ends a hold under way.
-  const holds = onHold !== undefined;
+  const heldSettings = useRef<HoldSettings>({ mode, onHold });
   useEffect(() => {
-    holdRef.current?.cancel();
-  }, [mode, holds]);
+    if (holdEnds(heldSettings.current, { mode, onHold })) holdRef.current?.cancel();
+    heldSettings.current = { mode, onHold };
+  }, [mode, onHold]);
   const applied = useRef({ mode: EMPTY, reveal: EMPTY });
   // The HTML markers now on the map, for the test hook.
   const shownMarkers = useRef(new Map<maplibregl.Marker, Omit<MarkerReading, 'lngLat'>>());

@@ -644,7 +644,25 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
   });
 
-  test('[GLB-41] a press beside the sphere starts no ring', { tag: '@mobile' }, async ({ page, isMobile }) => {
+  test('[GLB-41] changing the mode during a hold takes the ring away and reports no hold', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'drives the mode control by keyboard while the mouse button is down');
+    const { box } = await readyGlobe(page);
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await expect(ring(page)).toBeVisible();
+    await page.getByRole('combobox', { name: 'Mode' }).focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-mode]')).not.toHaveAttribute('data-mode', 'countryBorders');
+    await expect(ring(page)).toHaveCount(0);
+    await page.waitForTimeout(PAST_HOLD_MS);
+    await page.mouse.up();
+    await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
+  });
+
+  test('[GLB-41] a press beside the sphere starts no ring',{ tag: '@mobile' }, async ({ page, isMobile }) => {
     const { box } = await readyGlobe(page);
     const finger = await pointer(page, isMobile);
     await finger.down(box.x + 8, box.y + 8);
@@ -743,5 +761,6 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     await expect(ring(page)).toHaveCount(0);
     await finger.up();
     await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
+    await expect(page.getByTestId('globe-selected')).not.toHaveText('none');
   });
 });
