@@ -57,7 +57,10 @@ export function createProgressStore(repository: ProgressRepo): ProgressStore {
   const whenSeedsSettled = async () => {
     await Promise.allSettled([...seeding]);
   };
-  /** Waits for the answer queue, then for the writes in flight. */
+  /**
+   * Waits for the answer queue, then for the writes in flight (seeds and the like); unlike
+   * `whenSeedsSettled`, which waits for the writes in flight alone.
+   */
   const whenQuiet = async () => {
     await answers.whenSettled();
     await whenSeedsSettled();

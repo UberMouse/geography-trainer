@@ -28,7 +28,10 @@ export interface ProgressRepo {
   seedProgress(rows: ItemProgress[]): Promise<void>;
   /** The stored settings; a missing or invalid stored value reads as its default. */
   loadSettings(): Promise<Settings>;
-  /** Stores the daily limit. Throws without writing when it is not an integer from 5 to 50. */
+  /**
+   * Stores the daily limit. Throws without writing when it is not an integer from
+   * `DAILY_NEW_CAP_MIN` to `DAILY_NEW_CAP_MAX`.
+   */
   saveDailyNewCap(value: number): Promise<void>;
   /** Marker keys of the finished placement tests. */
   loadFinishedTests(): Promise<string[]>;
@@ -58,7 +61,10 @@ export function createRepo(name: string = DB_NAME): ProgressRepo {
     await db.progress.bulkAdd(rows.filter((_, i) => !stored[i]));
   }
 
-  /** Inside a transaction on `progress`, `answers` and `meta`: empties progress and answers and deletes the placement markers. */
+  /**
+   * Inside a transaction on `progress`, `answers` and `meta`: empties progress and answers and
+   * deletes the placement markers.
+   */
   async function clearAll() {
     await db.progress.clear();
     await db.answers.clear();

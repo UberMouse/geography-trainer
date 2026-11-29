@@ -181,9 +181,10 @@ export function startedByTier(progress: Iterable<ItemProgress>): TierCounts {
   const counts: TierCounts = { countries: 0, regions: 0, places: 0 };
   for (const row of progress) {
     if (!isStudied(row)) continue;
-    if (itemTier(row.itemId) === 'country') counts.countries += 1;
-    else if (itemTier(row.itemId) === 'region') counts.regions += 1;
-    else if (itemTier(row.itemId) === 'place') counts.places += 1;
+    const tier = itemTier(row.itemId);
+    if (tier === 'country') counts.countries += 1;
+    else if (tier === 'region') counts.regions += 1;
+    else if (tier === 'place') counts.places += 1;
   }
   return counts;
 }

@@ -13,7 +13,7 @@ export interface Settings {
   dailyNewCap: number;
 }
 
-/** An integer from 5 to 50. */
+/** An integer from `DAILY_NEW_CAP_MIN` to `DAILY_NEW_CAP_MAX`. */
 export function isValidDailyNewCap(value: unknown): value is number {
   return (
     typeof value === 'number' && Number.isInteger(value) && value >= DAILY_NEW_CAP_MIN && value <= DAILY_NEW_CAP_MAX
