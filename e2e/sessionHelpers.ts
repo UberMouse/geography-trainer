@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { GATE_WAVE1_MASTERED_COUNTRIES, MC_FAST_MS } from '../src/engine/config';
 import { globeHooked, hook, type LngLat } from './globeHook';
-import { advanceClock, expect, type Page } from './test';
+import { advanceClock, expect, type ConsoleMessage, type Page } from './test';
 
 // Shared by the Session and Home specs: answering questions the way a learner would.
 
@@ -104,7 +104,24 @@ export async function importAtStart(page: Page, parsed: unknown) {
  */
 export async function startWithProgress(page: Page, path: string, url = '/') {
   await importAtStart(page, JSON.parse(readFileSync(path, 'utf8')));
-  await page.goto(url);
+  // src/main.tsx logs this and renders anyway when the import fails.
+  let failed = false;
+  const onConsole = (msg: ConsoleMessage) => {
+    if (msg.type() === 'error' && msg.text().includes('Importing the progress at start failed'))
+      failed = true;
+  };
+  page.on('console', onConsole);
+  try {
+    await page.goto(url);
+    // The app renders only once the boot import settles.
+    await expect(
+      page.locator('#root > *').first(),
+      `the app rendered after the boot import of ${path}`,
+    ).toBeAttached(WAIT);
+  } finally {
+    page.off('console', onConsole);
+  }
+  if (failed) throw new Error(`The boot import of the progress file ${path} failed`);
   if (url === '/') await expect(page.getByTestId('today-new')).toBeVisible(WAIT);
 }
 

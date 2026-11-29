@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { test as base, type Page } from '@playwright/test';
 
-export { expect, type Locator, type Page } from '@playwright/test';
+export { expect, type ConsoleMessage, type Locator, type Page } from '@playwright/test';
 
 export const EOX_ROUTE = 'https://tiles.maps.eox.at/**';
 /** The tile every EOX request gets by default: a flat `#1b3c5b`. */
@@ -47,12 +47,20 @@ export const test = base.extend<{ eoxRequests: string[]; e2eClock: void }>({
 /** The app bar at the top of every page's column (GLB-C17). */
 export const appBar = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 
-/** Moves the page's `performance.now()` forward by `ms`, as if that long had passed. */
+/**
+ * Moves the page's `performance.now()` forward by `ms`, as if that long had passed. Every reader
+ * moves with it: a MapLibre flight or fade in progress jumps to its end, and React's scheduler
+ * sees the time pass.
+ */
 export const advanceClock = (page: Page, ms: number) =>
-  page.evaluate(
-    (n) =>
-      (globalThis as unknown as { __e2eClock: { advance(ms: number): void } }).__e2eClock.advance(
-        n,
-      ),
-    ms,
-  );
+  page.evaluate(async (n) => {
+    // A question's start time is stamped in a passive effect: let it run before advancing, or
+    // the start time would already include the advance.
+    const g = globalThis as unknown as {
+      requestAnimationFrame(cb: () => void): void;
+      __e2eClock: { advance(ms: number): void };
+    };
+    await new Promise<void>((done) => g.requestAnimationFrame(() => g.requestAnimationFrame(done)));
+    await new Promise((done) => setTimeout(done, 0));
+    g.__e2eClock.advance(n);
+  }, ms);

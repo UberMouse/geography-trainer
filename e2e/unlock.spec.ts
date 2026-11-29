@@ -369,9 +369,14 @@ test('[GLB-04, GLB-C15, SCR-06] a world view whose globe shrinks mid-flight land
   await expect.poll(() => hook.zoom(page), WAIT).not.toBe(5);
   await expect.poll(() => hook.moving(page), WAIT).toBe(false);
   // At the fit (minZoom is the fit at the equator; MapLibre allows log2 cos lat below it).
-  const lat = (await hook.center(page))[1];
-  const fit = (await hook.minZoom(page)) + Math.log2(Math.cos((lat * Math.PI) / 180));
-  expect(await hook.zoom(page)).toBeCloseTo(fit, 2);
+  await expect
+    .poll(async () => {
+      const still = !(await hook.moving(page));
+      const lat = (await hook.center(page))[1];
+      const fit = (await hook.minZoom(page)) + Math.log2(Math.cos((lat * Math.PI) / 180));
+      return still && Math.abs((await hook.zoom(page)) - fit) < 0.005;
+    }, WAIT)
+    .toBe(true);
 });
 
 test('[SCR-26] Home and Progress do not scroll sideways', async ({ page }) => {
