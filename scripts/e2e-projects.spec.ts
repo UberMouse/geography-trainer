@@ -62,3 +62,59 @@ describe('[TLG-09] the phone project runs the @mobile tests', () => {
     expect(untagged).toEqual([]);
   });
 });
+
+/** What a test tagged @nogl may not do (TLG-11): read or wait for the globe, tap it, check the layout. */
+const GLOBE_OR_LAYOUT = [
+  'hook.',
+  'globeHooked',
+  'globeReady',
+  'tapGlobe',
+  'tapNear',
+  'progressShowing',
+  'answer(',
+  'answerQuestions',
+  'answerCurrent',
+  'answerToSummary',
+  'noHorizontalScroll',
+  'scrollWidth',
+  'boundingBox',
+  'viewportSize',
+  'setViewportSize',
+];
+
+/** The banned strings (and `'@smoke'`) a test's `{ options, body }` has: empty means @nogl may tag it. */
+function noGlViolations(t: { options: string; body: string }) {
+  const found = GLOBE_OR_LAYOUT.filter((banned) => t.body.includes(banned));
+  if (/'@smoke'/.test(t.options)) found.push('@smoke');
+  return found;
+}
+
+describe('[TLG-11] only tests that never look at the globe are tagged @nogl', () => {
+  it('finds what a @nogl test may not do', () => {
+    const [ok] = playwrightTests(
+      'ok.spec.ts',
+      `test('a form', { tag: '@nogl' }, async ({ page }) => { await page.goto('/settings'); });`,
+    );
+    const [bad] = playwrightTests(
+      'bad.spec.ts',
+      `test('taps', { tag: ['@nogl', '@smoke'] }, async ({ page }) => { await globeReady(page); await hook.progress(page); });`,
+    );
+    expect(noGlViolations(ok!)).toEqual([]);
+    expect(noGlViolations(bad!)).toEqual(['hook.', 'globeReady', '@smoke']);
+  });
+
+  it('tags @nogl no test that reads the globe, taps it, checks the layout or is @smoke', () => {
+    const wrong: string[] = [];
+    let tagged = 0;
+    for (const name of readdirSync(E2E).filter((f) => f.endsWith('.spec.ts'))) {
+      for (const t of playwrightTests(name, readFileSync(join(E2E, name), 'utf8'))) {
+        if (!/'@nogl'/.test(t.options)) continue;
+        tagged++;
+        const found = noGlViolations(t);
+        if (found.length) wrong.push(`${name}: ${t.title}: ${found.join(', ')}`);
+      }
+    }
+    expect(tagged).toBeGreaterThan(0);
+    expect(wrong).toEqual([]);
+  });
+});

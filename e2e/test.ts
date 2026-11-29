@@ -12,7 +12,15 @@ export const FIXTURE_TILE = fileURLToPath(new URL('./fixtures/eox-tile.jpg', imp
  * shell shows the globe on every page, and no test touches EOX. `eoxRequests` lists the tile URLs
  * the page asked for.
  */
-export const test = base.extend<{ eoxRequests: string[]; e2eClock: void }>({
+export const test = base.extend<{ eoxRequests: string[]; e2eClock: void; noWebgl: void }>({
+  // A test tagged `@nogl` never looks at the globe (TLG-11): its browser has no WebGL.
+  noWebgl: [
+    async ({ page }, use, testInfo) => {
+      if (testInfo.tags.includes('@nogl')) await disableWebgl(page);
+      await use();
+    },
+    { auto: true },
+  ],
   // `performance.now()` plus an offset the test advances (`advanceClock`), so a slow answer
   // does not wait in real time. The offset starts at 0 on every page load.
   e2eClock: [
@@ -43,6 +51,25 @@ export const test = base.extend<{ eoxRequests: string[]; e2eClock: void }>({
     { auto: true },
   ],
 });
+
+/**
+ * Makes every page of `page` fail to get a WebGL context, as a browser without WebGL does
+ * (GLB-05): `getContext` answers null for the WebGL kinds and works as before for the rest.
+ */
+export const disableWebgl = (page: Page) =>
+  page.addInitScript(() => {
+    const canvas = (
+      globalThis as unknown as {
+        HTMLCanvasElement: { prototype: { getContext(kind: string): unknown } };
+      }
+    ).HTMLCanvasElement.prototype;
+    const getContext = canvas.getContext;
+    canvas.getContext = function (this: unknown, kind: string, ...rest: unknown[]) {
+      return kind.startsWith('webgl') || kind === 'experimental-webgl'
+        ? null
+        : getContext.call(this, kind, ...(rest as []));
+    };
+  });
 
 /** The app bar at the top of every page's column (GLB-C17). */
 export const appBar = (page: Page) => page.getByRole('navigation', { name: 'Main' });

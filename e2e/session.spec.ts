@@ -15,7 +15,7 @@ import {
   writeUnitedStatesOnePassFromMastery,
   writeUnitedStatesThenGateOpener,
 } from './sessionHelpers';
-import { appBar, expect, test, type Page } from './test';
+import { appBar, disableWebgl, expect, test, type Page } from './test';
 
 // A session loads the world's map data and draws on the globe: slow on a loaded machine.
 test.describe.configure({ timeout: 240_000 });
@@ -270,19 +270,7 @@ test('[SES-19] at phone width, all 4 options of an L1 question show without scro
 });
 
 test('[SES-20] without WebGL an L1 question can still be answered', async ({ page }) => {
-  await page.addInitScript(() => {
-    const canvas = (
-      globalThis as unknown as {
-        HTMLCanvasElement: { prototype: { getContext(kind: string): unknown } };
-      }
-    ).HTMLCanvasElement.prototype;
-    const getContext = canvas.getContext;
-    canvas.getContext = function (this: unknown, kind: string, ...rest: unknown[]) {
-      return kind.startsWith('webgl') || kind === 'experimental-webgl'
-        ? null
-        : getContext.call(this, kind, ...(rest as []));
-    };
-  });
+  await disableWebgl(page);
   const errors: Error[] = [];
   page.on('pageerror', (error) => errors.push(error));
   await page.goto('/session');
@@ -347,7 +335,7 @@ for (const how of ['its Back to Home link', 'the app bar']) {
   });
 }
 
-test('[SES-28, SES-27, SES-C05] quitting a new session before answering keeps it: Home offers Continue, at question 1', async ({
+test('[SES-28, SES-27, SES-C05] quitting a new session before answering keeps it: Home offers Continue, at question 1', { tag: '@nogl' }, async ({
   page,
 }) => {
   await page.goto('/session');
@@ -415,7 +403,7 @@ test('[SES-27, SES-28] leaving on a reveal carries on at the next question', asy
   expect((await current(page)).itemId).not.toBe(first.itemId);
 });
 
-test('[SES-27, SCR-03] leaving on a summary keeps it, with its unlock line and Test out link', async ({
+test('[SES-27, SCR-03] leaving on a summary keeps it, with its unlock line and Test out link', { tag: '@nogl' }, async ({
   page,
 }, testInfo) => {
   const file = testInfo.outputPath('us-mastered-with-few-due.json');
@@ -543,7 +531,7 @@ test('[SES-27, SES-C05] a summary reopened after its test-out was finished shows
   await expect(page.getByRole('link', { name: 'Test out' })).toHaveCount(0);
 });
 
-test('[SES-21] a session whose data fails to load offers Retry, which starts it', async ({ page }) => {
+test('[SES-21] a session whose data fails to load offers Retry, which starts it', { tag: '@nogl' }, async ({ page }) => {
   const route = '**/data/places.json';
   await page.route(route, (r) => r.fulfill({ status: 500, body: '' }));
   await page.goto('/session');

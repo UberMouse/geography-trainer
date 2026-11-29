@@ -1,6 +1,6 @@
 import { globeHooked, globeReady, hook, viewport } from './globeHook';
 import { answer, current } from './sessionHelpers';
-import { appBar, expect, test, type Page } from './test';
+import { appBar, disableWebgl, expect, test, type Page } from './test';
 
 // The app shell: one globe for every page, beside (or below) the page's column.
 
@@ -129,19 +129,7 @@ test('[GLB-03, GLB-C08] the attribution is the compact ⓘ button at phone width
 });
 
 test('[GLB-05] without WebGL the globe says so in its area and the column still works', async ({ page }) => {
-  await page.addInitScript(() => {
-    const canvas = (
-      globalThis as unknown as {
-        HTMLCanvasElement: { prototype: { getContext(kind: string): unknown } };
-      }
-    ).HTMLCanvasElement.prototype;
-    const getContext = canvas.getContext;
-    canvas.getContext = function (this: unknown, kind: string, ...rest: unknown[]) {
-      return kind.startsWith('webgl') || kind === 'experimental-webgl'
-        ? null
-        : getContext.call(this, kind, ...(rest as []));
-    };
-  });
+  await disableWebgl(page);
   const errors: Error[] = [];
   page.on('pageerror', (error) => errors.push(error));
   await page.goto('/');
@@ -153,6 +141,14 @@ test('[GLB-05] without WebGL the globe says so in its area and the column still 
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('[TLG-11] a test tagged @nogl runs with WebGL off', { tag: '@nogl' }, async ({ page }) => {
+  await page.goto('/');
+  await expect(globeSlot(page).getByRole('alert')).toHaveText(
+    "This browser can't draw the globe: WebGL is off or unsupported.",
+  );
+  expect(await page.evaluate(() => '__globe' in globalThis)).toBe(false);
 });
 
 const REGION_FILE = /\/data\/regions\/([^/]+)\.topo\.json$/;
