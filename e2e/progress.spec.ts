@@ -21,7 +21,7 @@ async function progressShowing(page: Page, id: string) {
   return (await hook.progress(page))!;
 }
 
-test('[SCR-07, SCR-09, SCR-11, SCR-12] a fresh Progress page: counts, legend, the country picker, nothing started', async ({
+test('[SCR-07, SCR-09, SCR-11, SCR-12] a fresh Progress page: counts, legend, the country picker, nothing started', { tag: '@nogl' }, async ({
   page,
 }) => {
   await page.goto('/progress');

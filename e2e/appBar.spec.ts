@@ -26,7 +26,7 @@ test.describe('[GLB-36, GLB-C17] the app bar', () => {
     ['/placement', []],
   ];
   for (const [path, current] of pages) {
-    test(`${path} shows the bar with ${current[0] ?? 'no link'} current`, async ({ page }) => {
+    test(`${path} shows the bar with ${current[0] ?? 'no link'} current`, { tag: '@nogl' }, async ({ page }) => {
       await page.goto(path);
       await expect(link(page, 'Geography Trainer')).toHaveAttribute('href', '/');
       await expect(link(page, 'Progress')).toHaveAttribute('href', '/progress');
@@ -35,7 +35,7 @@ test.describe('[GLB-36, GLB-C17] the app bar', () => {
     });
   }
 
-  test('a failed load still shows the bar, and its links work', async ({ page }) => {
+  test('a failed load still shows the bar, and its links work', { tag: '@nogl' }, async ({ page }) => {
     await page.route('**/data/countries.topo.json', (route) => route.fulfill({ status: 500, body: '' }));
     for (const path of ['/progress', '/progress/united-states', '/session']) {
       await page.goto(path);
@@ -82,7 +82,7 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
     await page.setViewportSize({ width: 390, height: 400 });
   });
 
-  test("following a bar link from a scrolled column shows the new page's top with focus on its heading", async ({
+  test("following a bar link from a scrolled column shows the new page's top with focus on its heading", { tag: '@nogl' }, async ({
     page,
   }) => {
     await page.goto('/credits');
@@ -98,7 +98,7 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
     expect(await column.evaluate((el) => el.scrollTop)).toBe(0);
   });
 
-  test('a page with no heading gets focus on the column instead', async ({ page }) => {
+  test('a page with no heading gets focus on the column instead', { tag: '@nogl' }, async ({ page }) => {
     await page.goto('/');
     const start = page.getByRole('link', { name: /^Start/ });
     await expect(start).toBeVisible(WAIT);
@@ -116,7 +116,7 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
     expect(await column.evaluate((el) => el.scrollTop)).toBe(0);
   });
 
-  test('the bar link to the page already shown moves nothing', async ({ page }) => {
+  test('the bar link to the page already shown moves nothing', { tag: '@nogl' }, async ({ page }) => {
     await page.goto('/settings');
     const input = page.getByLabel('New items per day');
     await expect(input).toHaveValue('15', WAIT);
@@ -136,7 +136,7 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).not.toBeFocused();
   });
 
-  test('opening an unknown address redirects without moving focus, and a bar link then still does', async ({
+  test('opening an unknown address redirects without moving focus, and a bar link then still does', { tag: '@nogl' }, async ({
     page,
   }) => {
     await page.goto('/no-such-page');
@@ -147,7 +147,7 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeFocused();
   });
 
-  test('[GLB-C17] a plain click on the current link, trailing slash or not, is cancelled; a modifier click is not', async ({
+  test('[GLB-C17] a plain click on the current link, trailing slash or not, is cancelled; a modifier click is not', { tag: '@nogl' }, async ({
     page,
   }) => {
     await page.goto('/progress/');
@@ -181,7 +181,7 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
     expect(await clicked(['Meta'])).toBe(false);
   });
 
-  test('opening the app does not move focus', async ({ page }) => {
+  test('opening the app does not move focus', { tag: '@nogl' }, async ({ page }) => {
     await page.goto('/progress');
     await expect(page.getByRole('heading', { level: 1, name: 'Progress' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Progress' })).not.toBeFocused();
@@ -202,20 +202,20 @@ test.describe('[GLB-38, GLB-C18] the tab title names the page', () => {
     ['/progress/no-such-country', 'Not found · Geography Trainer'],
   ];
   for (const [path, title] of titles) {
-    test(`${path} is titled ${title}`, async ({ page }) => {
+    test(`${path} is titled ${title}`, { tag: '@nogl' }, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveTitle(title, WAIT);
     });
   }
 
-  test('a drill-down is titled Progress after its load fails', async ({ page }) => {
+  test('a drill-down is titled Progress after its load fails', { tag: '@nogl' }, async ({ page }) => {
     await page.route('**/data/countries.topo.json', (route) => route.fulfill({ status: 500, body: '' }));
     await page.goto('/progress/united-states');
     await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible(WAIT);
     await expect(page).toHaveTitle('Progress · Geography Trainer');
   });
 
-  test('a test-out is titled with its heading, and Test out after its load fails', async ({ page }, testInfo) => {
+  test('a test-out is titled with its heading, and Test out after its load fails', { tag: '@nogl' }, async ({ page }, testInfo) => {
     const file = testInfo.outputPath('mastered-texas.json');
     await writeMasteredTexas(file);
     await startWithProgress(page, file, '/placement/united-states/united-states.texas');
@@ -228,7 +228,7 @@ test.describe('[GLB-38, GLB-C18] the tab title names the page', () => {
     await expect(page).toHaveTitle('Test out · Geography Trainer');
   });
 
-  test('following a link to another page changes the title', async ({ page }) => {
+  test('following a link to another page changes the title', { tag: '@nogl' }, async ({ page }) => {
     await page.goto('/');
     await link(page, 'Settings').click();
     await expect(page).toHaveTitle('Settings · Geography Trainer');

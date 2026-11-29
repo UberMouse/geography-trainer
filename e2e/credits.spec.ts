@@ -1,6 +1,6 @@
 import { appBar, expect, test } from './test';
 
-test('[SCR-27] the footer opens the Credits page', async ({ page }) => {
+test('[SCR-27] the footer opens the Credits page', { tag: '@nogl' }, async ({ page }) => {
   await page.goto('/');
   await page.getByRole('contentinfo').getByRole('link', { name: 'Credits' }).click();
   await expect(page).toHaveURL(/\/credits$/);

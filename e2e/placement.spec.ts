@@ -248,7 +248,7 @@ test("[PLC-18, PLC-20] a country's test-out quits and finishes back to the count
   await expect(page.getByRole('heading', { level: 1 })).toContainText('United States', WAIT);
 });
 
-test("[PLC-21] a region's test-out with nothing left to test links back to the region's page", async ({
+test("[PLC-21] a region's test-out with nothing left to test links back to the region's page", { tag: '@nogl' }, async ({
   page,
 }, testInfo) => {
   const file = testInfo.outputPath('placed-texas.json');

@@ -3,7 +3,7 @@ import { WAIT, writeMasteredUnitedStates } from './sessionHelpers';
 
 test.describe.configure({ timeout: 120_000 });
 
-test('[SCR-19] the daily limit is saved and Home uses it', async ({ page }) => {
+test('[SCR-19] the daily limit is saved and Home uses it', { tag: '@nogl' }, async ({ page }) => {
   await page.goto('/settings');
   const input = page.getByLabel('New items per day');
   await expect(input).toHaveValue('15', WAIT);
@@ -33,7 +33,7 @@ test('[SCR-19] an out-of-range limit shows an alert and saves nothing', async ({
   await expect(page.getByTestId('today-new')).toHaveText('0 of 15 new today', WAIT);
 });
 
-test('[SCR-21, SCR-23] import and reset each ask in a dialog; reset needs "reset" typed, then clears the progress', async ({ page }, testInfo) => {
+test('[SCR-21, SCR-23] import and reset each ask in a dialog; reset needs "reset" typed, then clears the progress', { tag: '@nogl' }, async ({ page }, testInfo) => {
   const file = testInfo.outputPath('progress.json');
   await writeMasteredUnitedStates(file);
   await page.goto('/settings');

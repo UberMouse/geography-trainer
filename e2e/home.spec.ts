@@ -112,7 +112,7 @@ test('[SCR-21] a file that is not JSON shows an alert and changes nothing', asyn
   expect(await numbers(page)).toEqual(before);
 });
 
-test('[SCR-05, SCR-07, SCR-08, SCR-C03] a fresh Home offers the placement test, shows its legend and links on', async ({
+test('[SCR-05, SCR-07, SCR-08, SCR-C03] a fresh Home offers the placement test, shows its legend and links on', { tag: '@nogl' }, async ({
   page,
 }) => {
   await page.goto('/');
@@ -177,7 +177,7 @@ test('[STO-C12] a test starts from a progress file in one page load, and a reloa
   await expect(page.getByText('There is nothing to study right now.')).toBeVisible(WAIT);
 });
 
-test('[STO-C12] a file that fails validation logs an error and the app starts with its progress', async ({
+test('[STO-C12] a file that fails validation logs an error and the app starts with its progress', { tag: '@nogl' }, async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -193,7 +193,7 @@ test('[STO-C12] a file that fails validation logs an error and the app starts wi
 
 const DAY = 24 * 60 * 60 * 1000;
 
-test("[SCR-04] Home's numbers follow the clock when the tab gains focus", async ({ page }, testInfo) => {
+test("[SCR-04] Home's numbers follow the clock when the tab gains focus", { tag: '@nogl' }, async ({ page }, testInfo) => {
   // The United States mastered, its review due in 30 days.
   const file = testInfo.outputPath('mastered-us.json');
   await writeMasteredUnitedStates(file);
@@ -209,7 +209,7 @@ test("[SCR-04] Home's numbers follow the clock when the tab gains focus", async 
   await expect(due).toHaveText('1', WAIT);
 });
 
-test("[SCR-04, SCR-C03] Home's numbers refresh within a minute", async ({ page }, testInfo) => {
+test("[SCR-04, SCR-C03] Home's numbers refresh within a minute", { tag: '@nogl' }, async ({ page }, testInfo) => {
   const file = testInfo.outputPath('mastered-us.json');
   await writeMasteredUnitedStates(file);
   await page.clock.install();

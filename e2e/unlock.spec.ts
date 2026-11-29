@@ -178,7 +178,7 @@ test("[GLB-18] a tap where a dot on the far side projects to does not open the d
   await expect(page).not.toHaveURL(new RegExp(`/progress/${dot.id}$`));
 });
 
-test('[SCR-11] a country can be opened from the Go to a country control using only the keyboard', async ({
+test('[SCR-11] a country can be opened from the Go to a country control using only the keyboard', { tag: '@nogl' }, async ({
   page,
 }) => {
   await page.goto('/progress');
@@ -192,7 +192,7 @@ test('[SCR-11] a country can be opened from the Go to a country control using on
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Germany', WAIT);
 });
 
-test('[SCR-14] the United States page shows it mastered and its regions as new', async ({ page }, testInfo) => {
+test('[SCR-14] the United States page shows it mastered and its regions as new', { tag: '@nogl' }, async ({ page }, testInfo) => {
   const file = testInfo.outputPath('mastered-us.json');
   await writeMasteredUnitedStatesGateOpen(file);
   await startWithProgress(page, file, '/progress/united-states');
@@ -205,7 +205,7 @@ test('[SCR-14] the United States page shows it mastered and its regions as new',
   await expect(list.locator('li[data-state="new"]')).toHaveCount(await list.locator('li').count());
 });
 
-test("[SCR-14, SCR-18] a mastered country's regions wait for the gate", async ({ page }, testInfo) => {
+test("[SCR-14, SCR-18] a mastered country's regions wait for the gate", { tag: '@nogl' }, async ({ page }, testInfo) => {
   const file = testInfo.outputPath('mastered-us.json');
   await writeMasteredUnitedStates(file);
   await startWithProgress(page, file, '/progress/united-states');
@@ -222,7 +222,7 @@ test("[SCR-14, SCR-18] a mastered country's regions wait for the gate", async ({
   await expect(page.getByRole('link', { name: /Test out of/ })).toHaveCount(0);
 });
 
-test('[SCR-18] the mastered United States page links to test out of its regions', async ({ page }, testInfo) => {
+test('[SCR-18] the mastered United States page links to test out of its regions', { tag: '@nogl' }, async ({ page }, testInfo) => {
   const file = testInfo.outputPath('mastered-us.json');
   await writeMasteredUnitedStatesGateOpen(file);
   await startWithProgress(page, file, '/progress/united-states');
@@ -240,7 +240,7 @@ test('[SCR-18] the mastered United States page links to test out of its regions'
   await expect(page.getByRole('link', { name: /Test out of/ })).toHaveCount(0);
 });
 
-test('[SCR-14] a country whose parent is not mastered lists its regions as locked', async ({ page }) => {
+test('[SCR-14] a country whose parent is not mastered lists its regions as locked', { tag: '@nogl' }, async ({ page }) => {
   await page.goto('/progress/germany');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Germany', WAIT);
   const rows = page.getByTestId('drill-list').locator('li');
@@ -299,7 +299,7 @@ test('[SCR-15] a country without regions draws its places as dots', async ({ pag
   await expect.poll(async () => (await hook.progress(page))?.dots.length, WAIT).toBe(expected);
 });
 
-test('[SCR-16] outlying regions and places are named under the map', async ({ page }) => {
+test('[SCR-16] outlying regions and places are named under the map', { tag: '@nogl' }, async ({ page }) => {
   await page.goto('/progress/united-states');
   const off = page.getByTestId('off-map');
   await expect(off).toContainText('Not on this map', WAIT);
@@ -324,7 +324,7 @@ test('[CUR-05, SCR-15] a country outline stays neutral when a place shares the c
   expect(cyprus?.colour).not.toBe(NEUTRAL_DOT);
 });
 
-test('[SCR-13] an unknown country or region shows not found with a link back', async ({ page }) => {
+test('[SCR-13] an unknown country or region shows not found with a link back', { tag: '@nogl' }, async ({ page }) => {
   await page.goto('/progress/atlantis');
   await expect(page.getByText('There is nothing to show at this address.')).toBeVisible(WAIT);
   await page.getByRole('link', { name: 'Back to the world' }).click();
