@@ -329,7 +329,7 @@ function installTestHook(
   latest: Latest,
   instanceId: number,
 ) {
-  // Ready once the camera has settled after that jump and the first tiles are in.
+  // Ready once the camera has settled after the opening jump and the first tiles are in.
   const markReady = () => {
     if (map.isMoving()) map.once('idle', markReady);
     else container.dataset.ready = 'true';

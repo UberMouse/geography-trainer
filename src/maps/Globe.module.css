@@ -21,7 +21,7 @@
   padding: 16px;
 }
 
-.canvas {
+.frame > .canvas {
   position: absolute;
   inset: 0;
 }
