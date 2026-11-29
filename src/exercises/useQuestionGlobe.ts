@@ -59,6 +59,13 @@ export function useQuestionGlobe({
   const tap = reveal?.tap?.at;
   useEffect(() => {
     if (!tap) return undefined;
-    return afterPress(() => moveCamera(camera, revealCamera(item, tap)));
+    let cancelWait = () => {};
+    const cancelPress = afterPress(() => {
+      cancelWait = camera.whenStill(() => moveCamera(camera, revealCamera(item, tap)));
+    });
+    return () => {
+      cancelPress();
+      cancelWait();
+    };
   }, [afterPress, camera, item, tap]);
 }

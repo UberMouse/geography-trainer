@@ -37,6 +37,11 @@ export function GlobeProvider({ children }: { children: ReactNode }) {
         fitPoints: (a, b, feature) => handle.current?.fitPoints(a, b, feature),
         worldView: (at) => handle.current?.worldView(at),
         stop: () => handle.current?.stop(),
+        whenStill: (fn) => {
+          if (handle.current) return handle.current.whenStill(fn);
+          fn();
+          return () => {};
+        },
       },
       show,
       clear,

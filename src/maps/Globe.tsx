@@ -61,6 +61,9 @@ export interface GlobeHandle {
   worldView(at?: LngLat): void;
   /** Stop a camera flight where it has reached (and drop one held for the opening jump). */
   stop(): void;
+  /** Run `fn` now if no camera movement is in progress, else once the current one ends (a drag
+   * and its glide included); returns a function that cancels it. */
+  whenStill(fn: () => void): () => void;
 }
 
 /** What the test hook reports of a marker: `reveal` for the reveal's tap and answer pins. */
@@ -707,6 +710,15 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHold, 
       stop: () => {
         camera.current.held = null;
         mapRef.current?.stop();
+      },
+      whenStill: (fn) => {
+        const map = mapRef.current;
+        if (!map?.isMoving()) {
+          fn();
+          return () => {};
+        }
+        map.once('moveend', fn);
+        return () => void map.off('moveend', fn);
       },
     };
   }, []);

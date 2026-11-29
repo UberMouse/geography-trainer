@@ -42,7 +42,9 @@ export function createAfterPress(target: EventTarget) {
  * `afterPress(fn)` runs `fn` now if no pointer is down, else once the last one is released or
  * cancelled; it returns a function that cancels it (`createAfterPress`). A camera flight started
  * under a press is cut short by MapLibre while the press lasts, and a hold's answer comes while
- * the learner still presses, so the reveal's flight waits for the release (EXR-C03).
+ * the learner still presses, so the reveal's flight waits for the release (EXR-C03). A drag the
+ * learner makes after the answer is still moving the globe at the release, so the flight then also
+ * waits for the globe to stand still (`GlobeHandle.whenStill`).
  */
 export function useAfterPress() {
   const tracker = useRef<ReturnType<typeof createAfterPress> | null>(null);

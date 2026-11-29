@@ -1,7 +1,7 @@
 import { HOLD_HINT } from '../src/exercises/holdHint';
 import { globeHooked, hook, viewport, type LngLat } from './globeHook';
 import { PAST_HOLD_MS, pointer } from './press';
-import { antipode, holdGlobe, tap, tapGlobe } from './sessionHelpers';
+import { AIM_ZOOM, antipode, holdGlobe, tap, tapGlobe } from './sessionHelpers';
 import { advanceClock, expect, test, type Locator, type Page } from './test';
 
 // Each test loads the world's map data and draws on the globe: slow on a loaded machine.
@@ -325,6 +325,35 @@ test.describe('L2 and L3 name → tap', () => {
       expect(x).toBeLessThan(slot.x + slot.width);
       expect(y).toBeGreaterThan(slot.y);
       expect(y).toBeLessThan(slot.y + slot.height);
+    }
+  });
+
+  test('[EXR-C03, EXR-16] L2: a drag made after the hold answered, released, still lets the reveal fly, which then frames the tap and the country', async ({
+    page,
+    isMobile,
+  }) => {
+    await openExercise(page, 'item=country:france&rung=2');
+    const moscow: LngLat = [37.6, 55.75];
+    await hook.jumpTo(page, moscow, AIM_ZOOM);
+    const { x, y } = await hook.project(page, moscow);
+    const finger = await pointer(page, isMobile);
+    await finger.down(x, y);
+    await expect(ring(page)).toBeVisible();
+    await expect(verdict(page)).toHaveText(/^Incorrect · it is /, { timeout: 10_000 });
+    // Still pressing: a drag, whose last move and release arrive together.
+    const away = x > page.viewportSize()!.width / 2 ? -1 : 1;
+    await finger.moveTo(x + away * 100, y + 30);
+    await Promise.all([finger.moveTo(x + away * 200, y + 60, 2), finger.up()]);
+    const view = await settled(page);
+    expect(near(view.center, moscow, 10)).toBe(false);
+    expect(near(view.center, await itemAnswer(page), 10)).toBe(false);
+    const slot = (await page.getByTestId('globe-slot').boundingBox())!;
+    for (const at of [moscow, await itemAnswer(page)]) {
+      const p = await hook.project(page, at);
+      expect(p.x).toBeGreaterThan(slot.x);
+      expect(p.x).toBeLessThan(slot.x + slot.width);
+      expect(p.y).toBeGreaterThan(slot.y);
+      expect(p.y).toBeLessThan(slot.y + slot.height);
     }
   });
 

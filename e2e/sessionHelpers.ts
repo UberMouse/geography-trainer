@@ -40,7 +40,7 @@ export async function current(page: Page, testId = 'session-question'): Promise<
 }
 
 /** The zoom a tap is aimed at: about a km a pixel, so a tap lands inside a small target. */
-const AIM_ZOOM = 6;
+export const AIM_ZOOM = 6;
 
 /**
  * Taps `at` on the app's globe, aimed with the test hook: the camera first jumps there (stopping

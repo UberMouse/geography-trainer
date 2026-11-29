@@ -23,9 +23,9 @@ export async function pointer(page: Page, isMobile: boolean) {
         await page.mouse.down();
       }
     },
-    moveTo: async (x: number, y: number) => {
+    moveTo: async (x: number, y: number, steps = 4) => {
       if (touch) await touch('touchMove', [[x, y]]);
-      else await page.mouse.move(x, y, { steps: 4 });
+      else await page.mouse.move(x, y, { steps });
     },
     up: async () => {
       if (touch) await touch('touchEnd', []);
