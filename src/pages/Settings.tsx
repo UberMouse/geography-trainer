@@ -10,7 +10,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useMemo, useReducer, useRef, useState, type FormEvent } from 'react';
 import { usePageTitle } from '../components/usePageTitle';
 import type { ItemProgress } from '../engine/srs';
 import { progressStore } from '../storage/progressStore';
@@ -47,12 +47,60 @@ const loadSettingsData = async (): Promise<SettingsData> => {
 /** What the page last did, shown as a status line in the section that did it. */
 type Notice = 'saved' | 'imported' | 'reset' | null;
 
+interface WriteState {
+  /** True while a write is running: no other write may start. */
+  busy: boolean;
+  notice: Notice;
+}
+
+type WriteAction = { type: 'busy'; busy: boolean } | { type: 'notice'; notice: Notice };
+
+const writeReducer = (state: WriteState, action: WriteAction): WriteState =>
+  action.type === 'busy' ? { ...state, busy: action.busy } : { ...state, notice: action.notice };
+
+/** The state every section reads and sets: whether a write runs, and what the page last did. */
+interface Writes extends WriteState {
+  setBusy: (busy: boolean) => void;
+  setNotice: (notice: Notice) => void;
+}
+
+/**
+ * Runs one write: busy for its duration, a failure shown through `setError` as `failText: why`.
+ * `onFail` runs first on a failure. The write itself does its success steps after its awaits.
+ */
+async function runWrite(
+  writes: Writes,
+  setError: (message: string) => void,
+  failText: string,
+  write: () => Promise<void>,
+  onFail?: () => void,
+) {
+  writes.setBusy(true);
+  try {
+    await write();
+  } catch (e) {
+    onFail?.();
+    setError(`${failText}: ${errorMessage(e)}`);
+  } finally {
+    writes.setBusy(false);
+  }
+}
+
+/** Ref callback for a status line: it takes focus when it mounts. */
+const focusOnMount = (line: HTMLElement | null) => line?.focus();
+
 /** The daily limit on new items, export and import of the saved progress, and a full reset. */
 export default function Settings() {
   usePageTitle('Settings');
   const [data, reload] = useLoaded('settings', loadSettingsData);
   // Kept here, above `Status`, because the loaded subtree remounts when an import or reset reloads.
-  const [notice, setNotice] = useState<Notice>(null);
+  const [{ busy, notice }, dispatch] = useReducer(writeReducer, { busy: false, notice: null });
+  const setBusy = useCallback((next: boolean) => dispatch({ type: 'busy', busy: next }), []);
+  const setNotice = useCallback((next: Notice) => dispatch({ type: 'notice', notice: next }), []);
+  const writes = useMemo(
+    () => ({ busy, notice, setBusy, setNotice }),
+    [busy, notice, setBusy, setNotice],
+  );
   return (
     <Stack align="flex-start">
       <Title order={1}>Settings</Title>
@@ -61,51 +109,36 @@ export default function Settings() {
         retry={reload}
         failure="Could not load your saved progress and settings:"
       >
-        {(loaded) => (
-          <SettingsContent data={loaded} reload={reload} notice={notice} setNotice={setNotice} />
-        )}
+        {(loaded) => <SettingsContent data={loaded} reload={reload} writes={writes} />}
       </Status>
     </Stack>
   );
 }
 
 interface SectionProps {
-  /** True while a write is running: no other write may start. */
-  busy: boolean;
-  setBusy: (busy: boolean) => void;
-  notice: Notice;
-  setNotice: (notice: Notice) => void;
+  writes: Writes;
 }
 
 function SettingsContent({
   data,
   reload,
-  notice,
-  setNotice,
+  writes,
 }: {
   data: SettingsData;
   reload: () => void;
-  notice: Notice;
-  setNotice: (notice: Notice) => void;
+  writes: Writes;
 }) {
-  const [busy, setBusy] = useState(false);
-  const shared = { busy, setBusy, notice, setNotice };
   return (
     <Stack gap="xl" w="100%">
-      <DailyLimit stored={data.dailyNewCap} {...shared} />
-      <ProgressFiles progress={data.progress} reload={reload} {...shared} />
-      <Reset reload={reload} {...shared} />
+      <DailyLimit stored={data.dailyNewCap} writes={writes} />
+      <ProgressFiles progress={data.progress} reload={reload} writes={writes} />
+      <Reset reload={reload} writes={writes} />
     </Stack>
   );
 }
 
-function DailyLimit({
-  stored,
-  busy,
-  setBusy,
-  notice,
-  setNotice,
-}: SectionProps & { stored: number }) {
+function DailyLimit({ stored, writes }: SectionProps & { stored: number }) {
+  const { busy, notice, setNotice } = writes;
   const [text, setText] = useState(String(stored));
   const [error, setError] = useState<string | null>(null);
 
@@ -125,15 +158,10 @@ function DailyLimit({
       return;
     }
     setError(null);
-    setBusy(true);
-    try {
+    await runWrite(writes, setError, 'Could not save the limit', async () => {
       await progressStore.saveDailyNewCap(check.value);
       setNotice('saved');
-    } catch (e) {
-      setError(`Could not save the limit: ${errorMessage(e)}`);
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   return (
@@ -168,31 +196,20 @@ function DailyLimit({
 function ProgressFiles({
   progress,
   reload,
-  busy,
-  setBusy,
-  notice,
-  setNotice,
+  writes,
 }: SectionProps & { progress: Record<string, ItemProgress>; reload: () => void }) {
+  const { busy, notice, setNotice } = writes;
   const [error, setError] = useState<string | null>(null);
   const [leftOut, setLeftOut] = useState(0);
   const [pending, setPending] = useState<{ parsed: unknown; summary: ImportSummary } | null>(null);
   const latestPick = useRef(0);
   const resetPicker = useRef<() => void>(null);
-  const importedRef = useRef<HTMLParagraphElement>(null);
-
-  // After a Replace the page reloads and this section mounts again: move focus to the status line.
-  useEffect(() => {
-    if (notice === 'imported') importedRef.current?.focus();
-    // Only on mount: the notice is already set when the reloaded page renders.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const exportFile = async () => {
     setError(null);
     setLeftOut(0);
     setNotice(null);
-    setBusy(true);
-    try {
+    await runWrite(writes, setError, 'Could not export your progress', async () => {
       const now = new Date();
       const file = await progressStore.exportProgress(now);
       const url = URL.createObjectURL(
@@ -207,11 +224,7 @@ function ProgressFiles({
       // Some browsers fetch the blob after the click returns.
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setLeftOut(progressStore.answers.getState().unsaved);
-    } catch (e) {
-      setError(`Could not export your progress: ${errorMessage(e)}`);
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   const pickFile = async (file: File | null) => {
@@ -237,18 +250,19 @@ function ProgressFiles({
 
   const replace = async () => {
     if (!pending || busy) return;
-    setBusy(true);
-    try {
-      await progressStore.importProgress(pending.parsed);
-      setPending(null);
-      setNotice('imported');
-      reload();
-    } catch (e) {
-      setPending(null);
-      setError(`Could not import: ${errorMessage(e)}`);
-    } finally {
-      setBusy(false);
-    }
+    const { parsed } = pending;
+    await runWrite(
+      writes,
+      setError,
+      'Could not import',
+      async () => {
+        await progressStore.importProgress(parsed);
+        setPending(null);
+        setNotice('imported');
+        reload();
+      },
+      () => setPending(null),
+    );
   };
 
   return (
@@ -273,7 +287,7 @@ function ProgressFiles({
       {error && <Alert color="red">{error}</Alert>}
       {leftOut > 0 && <Alert color="yellow">{leftOutText(leftOut)}</Alert>}
       {notice === 'imported' && (
-        <Text role="status" tabIndex={-1} ref={importedRef}>
+        <Text role="status" tabIndex={-1} ref={focusOnMount}>
           Progress imported.
         </Text>
       )}
@@ -301,42 +315,29 @@ function ProgressFiles({
   );
 }
 
-function Reset({
-  reload,
-  busy,
-  setBusy,
-  notice,
-  setNotice,
-}: SectionProps & { reload: () => void }) {
+function Reset({ reload, writes }: SectionProps & { reload: () => void }) {
+  const { busy, notice, setNotice } = writes;
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const resetRef = useRef<HTMLParagraphElement>(null);
-
-  // After a reset the page reloads and this section mounts again: move focus to the status line.
-  useEffect(() => {
-    if (notice === 'reset') resetRef.current?.focus();
-    // Only on mount: the notice is already set when the reloaded page renders.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const run = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || !isResetConfirmed(typed)) return;
     setError(null);
     setNotice(null);
-    setBusy(true);
-    try {
-      await progressStore.resetProgress();
-      setConfirming(false);
-      setNotice('reset');
-      reload();
-    } catch (e) {
-      setConfirming(false);
-      setError(`Could not reset your progress: ${errorMessage(e)}`);
-    } finally {
-      setBusy(false);
-    }
+    await runWrite(
+      writes,
+      setError,
+      'Could not reset your progress',
+      async () => {
+        await progressStore.resetProgress();
+        setConfirming(false);
+        setNotice('reset');
+        reload();
+      },
+      () => setConfirming(false),
+    );
   };
 
   const open = () => {
@@ -352,15 +353,15 @@ function Reset({
         Reset all progress
       </Title>
       <Text>
-        This deletes your progress, your answer history and your finished placement tests. The
-        daily limit stays.
+        This deletes your progress, your answer history and your finished placement tests. The daily
+        limit stays.
       </Text>
       <Button color="red" variant="outline" onClick={open} disabled={busy}>
         Reset all progress
       </Button>
       {error && <Alert color="red">{error}</Alert>}
       {notice === 'reset' && (
-        <Text role="status" tabIndex={-1} ref={resetRef}>
+        <Text role="status" tabIndex={-1} ref={focusOnMount}>
           All progress was reset.
         </Text>
       )}
