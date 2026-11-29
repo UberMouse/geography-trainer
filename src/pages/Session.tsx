@@ -1,7 +1,7 @@
 import { Alert, Anchor, Button, Group, Stack, Text, Title } from '@mantine/core';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
-import { buildCurriculum, gateOpen, regionsFromPlaces, type Curriculum } from '../engine/curriculum';
+import { buildCurriculum, gateOpen, itemKey, regionsFromPlaces, type Curriculum } from '../engine/curriculum';
 import { buildSession, type SessionQuestion } from '../engine/session';
 import {
   answerCurrent,
@@ -91,7 +91,7 @@ const loadSessionData = async (): Promise<SessionData> => {
   const items = new Map<string, ExerciseItem>();
   for (const { itemId } of questions) {
     if (items.has(itemId)) continue;
-    const countryId = curriculum.items.get(itemId)!.countryId.replace(/^country:/, '');
+    const countryId = itemKey(curriculum.items.get(itemId)!.countryId);
     items.set(itemId, buildExerciseItem(itemId, { countries, places, regions: regions.get(countryId) }));
   }
   return { countries, progress, finishedTests, curriculum, questions, resumed, dayKey, regions, items };
@@ -165,9 +165,9 @@ function Runner({ data }: { data: SessionData }) {
   // round, and either way its country's regions were loaded.
   const nameOf = (itemId: string): string => {
     const item = curriculum.items.get(itemId)!;
-    const id = itemId.slice(itemId.indexOf(':') + 1);
+    const id = itemKey(itemId);
     if (item.tier === 'country') return countries.countries.find((c) => c.id === id)?.name ?? id;
-    const owner = regions.get(item.countryId.replace(/^country:/, ''));
+    const owner = regions.get(itemKey(item.countryId));
     return owner?.regions.find((r) => r.id === id)?.name ?? id;
   };
 

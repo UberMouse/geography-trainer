@@ -2,6 +2,8 @@
 
 import {
   countryGate,
+  itemKey,
+  itemTier,
   masteredCountryCount,
   unlockedBy,
   type Curriculum,
@@ -94,8 +96,8 @@ export function countriesNeedingRegions(
   for (const itemId of itemIds) {
     const item = curriculum.items.get(itemId);
     if (!item) throw new Error(`Unknown item "${itemId}"`);
-    if (item.tier === 'region' || item.parent?.startsWith('region:')) {
-      needed.add(item.countryId.replace(/^country:/, ''));
+    if (item.tier === 'region' || (item.parent !== null && itemTier(item.parent) === 'region')) {
+      needed.add(itemKey(item.countryId));
     }
   }
   return [...needed];
@@ -161,7 +163,7 @@ export function withMastered(round: RoundMastery, itemId: string, testOut: boole
 export function withGateRecheck(round: RoundMastery, isTestable: (itemId: string) => boolean): RoundMastery {
   const added = round.mastered.filter(
     (id, i) =>
-      id.startsWith('country:') &&
+      itemTier(id) === 'country' &&
       !round.testable.includes(id) &&
       round.mastered.indexOf(id) === i &&
       isTestable(id),

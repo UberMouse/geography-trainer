@@ -1,7 +1,7 @@
 // Which test-out page a URL names, and the links to it, kept out of the components so they can be
 // unit-tested.
 
-import { countryItemId, gateOpen, regionItemId, unlockedBy, type Curriculum } from '../engine/curriculum';
+import { countryItemId, gateOpen, itemKey, itemTier, regionItemId, unlockedBy, type Curriculum } from '../engine/curriculum';
 import { canTestOut, isStudied } from '../engine/placement';
 import { isMastered, type ProgressMap } from '../engine/srs';
 import type { Country } from '../engine/types';
@@ -46,7 +46,7 @@ export function resolveTestOutRoute(
     return { kind: 'unavailable', back: '/progress' };
   }
   const unavailable = { kind: 'unavailable', back: `/progress/${countryId}` } as const;
-  let itemId = countryItemId(countryId);
+  let itemId: string = countryItemId(countryId);
   if (regionId !== undefined) {
     const region = curriculum.items.get(regionItemId(regionId));
     if (
@@ -76,8 +76,8 @@ export function resolveTestOutRoute(
 
 /** The test-out page of a country or region item id. */
 export function testOutPath(itemId: string): string {
-  const id = itemId.slice(itemId.indexOf(':') + 1);
-  if (!itemId.startsWith('region:')) return `/placement/${id}`;
+  const id = itemKey(itemId);
+  if (itemTier(itemId) !== 'region') return `/placement/${id}`;
   return `/placement/${id.slice(0, id.indexOf('.'))}/${id}`;
 }
 

@@ -4,6 +4,7 @@
 import {
   countryGate,
   countryItemId,
+  itemKey,
   itemState,
   masteredCountryCount,
   regionItemId,
@@ -121,7 +122,7 @@ export function childRows(
       unlockText: state === 'locked' ? unlock.text : null,
       href:
         child.tier === 'region'
-          ? `/progress/${item.countryId.slice('country:'.length)}/${childId.slice('region:'.length)}`
+          ? `/progress/${itemKey(item.countryId)}/${itemKey(childId)}`
           : null,
     };
   });

@@ -1,6 +1,7 @@
 // The export/import file format and the validation of a parsed file. Pure, no storage.
 
 import { S_MIN } from 'ts-fsrs';
+import { itemTier } from '../engine/curriculum';
 import { isStudied, type ItemProgress } from '../engine/srs';
 import type { AnswerRow } from './db';
 import { isPlacementKey } from './placementKeys';
@@ -180,9 +181,9 @@ export function startedByTier(progress: Iterable<ItemProgress>): TierCounts {
   const counts: TierCounts = { countries: 0, regions: 0, places: 0 };
   for (const row of progress) {
     if (!isStudied(row)) continue;
-    if (row.itemId.startsWith('country:')) counts.countries += 1;
-    else if (row.itemId.startsWith('region:')) counts.regions += 1;
-    else if (row.itemId.startsWith('place:')) counts.places += 1;
+    if (itemTier(row.itemId) === 'country') counts.countries += 1;
+    else if (itemTier(row.itemId) === 'region') counts.regions += 1;
+    else if (itemTier(row.itemId) === 'place') counts.places += 1;
   }
   return counts;
 }

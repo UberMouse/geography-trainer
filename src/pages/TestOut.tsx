@@ -1,6 +1,6 @@
 import { Anchor, Stack, Text, Title } from '@mantine/core';
 import { Link, useParams } from 'react-router';
-import { regionItemId } from '../engine/curriculum';
+import { itemTier, regionItemId } from '../engine/curriculum';
 import { placementPool, type PlacementItem } from '../engine/placement';
 import { loadRegions } from '../data/loaders';
 import { buildExerciseItem } from '../exercises/item';
@@ -75,7 +75,7 @@ function Loaded({ world, route }: { world: WorldData; route: Extract<TestOutRout
     const items = new Map(
       pool.map((p) => [p.itemId, buildExerciseItem(p.itemId, { countries, places, regions })]),
     );
-    const name = itemId.startsWith('region:')
+    const name = itemTier(itemId) === 'region'
       ? (regions?.regions.find((r) => regionItemId(r.id) === itemId)?.name ?? itemId)
       : (countries.countries.find((c) => c.id === countryId)?.name ?? countryId);
     return { name, pool, items };
