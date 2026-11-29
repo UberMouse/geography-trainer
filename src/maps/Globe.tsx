@@ -3,7 +3,7 @@ import type { GeoJSONSource, MapMouseEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { backdropLoader, preloadBackdrop, shouldPreload } from './backdropCache';
+import { backdropLoader, browserEnv, preloadBackdrop, shouldPreload } from './backdropCache';
 import { NEIGHBOURHOOD_VIEW_KM, pairBounds, spanZoom, unionBounds } from './camera';
 import type { AreaFeature, LngLat } from './geo';
 import classes from './Globe.module.css';
@@ -328,11 +328,16 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, ref }: G
       camera.current.held?.(map);
       camera.current.held = null;
       setReadyMap(map);
-      // Once the first view is in, keep the whole world's backdrop for later.
+      // Once the first view is in, keep the whole world's backdrop for later, a tile at a time
+      // whenever the map is idle, so it never competes with the learner's moves.
       map.once('idle', () => {
         if (backdropPreloadStarted || !shouldPreload(navigator)) return;
         backdropPreloadStarted = true;
-        void preloadBackdrop();
+        const idle = () =>
+          !map.isMoving() && map.areTilesLoaded()
+            ? Promise.resolve()
+            : new Promise<void>((done) => map.once('idle', () => done()));
+        void preloadBackdrop(browserEnv(), idle);
       });
       if (import.meta.env.DEV) {
         // Ready once the camera has settled after that jump and the first tiles are in.

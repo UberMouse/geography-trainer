@@ -15,13 +15,11 @@ import { BACKDROP_PROTOCOL, BACKDROP_TILES, EOX_TILES } from './globeLayers';
 const tile = (z: number, x: number, y: number) =>
   `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/GoogleMapsCompatible/${z}/${y}/${x}.jpg`;
 
-/** Cache Storage in memory: one cache per name. */
-function memoryCaches() {
+/** Cache Storage in memory: one cache per name. `putGate` holds every write until it resolves. */
+function memoryCaches(putGate: Promise<void> = Promise.resolve()) {
   const stores = new Map<string, Map<string, ArrayBuffer>>();
-  const opened: string[] = [];
   const caches = {
     async open(name: string) {
-      opened.push(name);
       if (!stores.has(name)) stores.set(name, new Map());
       const store = stores.get(name)!;
       return {
@@ -30,27 +28,39 @@ function memoryCaches() {
           return body ? new Response(body.slice(0)) : undefined;
         },
         async put(url: string, response: Response) {
-          store.set(String(url), await response.arrayBuffer());
+          const body = await response.arrayBuffer();
+          await putGate;
+          store.set(String(url), body);
         },
         async keys() {
           return [...store.keys()].map((url) => new Request(url));
         },
       } as unknown as Cache;
     },
+    async keys() {
+      return [...stores.keys()];
+    },
+    async delete(name: string) {
+      return stores.delete(name);
+    },
   };
-  return { caches, stores, opened };
+  return { caches, stores };
 }
 
-/** A fetch that answers each URL with its own bytes, or `status` where `fail` says so. */
-function fakeFetch(fail: (url: string) => number | undefined = () => undefined) {
-  const calls: { url: string; init: { mode: 'cors'; signal?: AbortSignal } }[] = [];
+/** A fetch that answers each URL with its own bytes once `gate` resolves, or `status` on fail. */
+function fakeFetch(
+  fail: (url: string) => number | undefined = () => undefined,
+  gate: () => Promise<void> = () => new Promise((done) => setTimeout(done, 0)),
+) {
+  const calls: string[] = [];
   let inFlight = 0;
   let maxInFlight = 0;
   const fetch: BackdropEnv['fetch'] = async (url, init) => {
-    calls.push({ url, init });
+    expect(init).toEqual({ mode: 'cors' });
+    calls.push(url);
     inFlight++;
     maxInFlight = Math.max(maxInFlight, inFlight);
-    await new Promise((done) => setTimeout(done, 0));
+    await gate();
     inFlight--;
     const status = fail(url);
     return status ? new Response('no', { status }) : new Response(new TextEncoder().encode(url));
@@ -58,7 +68,16 @@ function fakeFetch(fail: (url: string) => number | undefined = () => undefined) 
   return { fetch, calls, maxInFlight: () => maxInFlight };
 }
 
+/** A promise and the function that resolves it. */
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => (resolve = done));
+  return { promise, resolve };
+}
+
 const text = (buffer: ArrayBuffer) => new TextDecoder().decode(buffer);
+const keptIn = (stores: Map<string, Map<string, ArrayBuffer>>) =>
+  new Set(stores.get(BACKDROP_CACHE)?.keys() ?? []);
 
 describe('[GLB-C19] the backdrop tile cache', () => {
   it('has the protocol, tile template, cache name and concurrency the spec states', () => {
@@ -90,40 +109,72 @@ describe('[GLB-C19] the backdrop tile cache', () => {
   });
 
   it('fetches a tile it lacks, keeps it, and answers from the cache after that', async () => {
-    const { caches, stores, opened } = memoryCaches();
+    const { caches, stores } = memoryCaches();
     const net = fakeFetch();
     const env = { fetch: net.fetch, caches };
-    const signal = new AbortController().signal;
-    expect(text(await fetchBackdropTile(tile(4, 7, 9), env, signal))).toBe(tile(4, 7, 9));
-    expect(net.calls).toEqual([{ url: tile(4, 7, 9), init: { mode: 'cors', signal } }]);
-    expect(opened.every((name) => name === BACKDROP_CACHE)).toBe(true);
-    expect([...stores.get(BACKDROP_CACHE)!.keys()]).toEqual([tile(4, 7, 9)]);
+    expect(text(await fetchBackdropTile(tile(4, 7, 9), env))).toBe(tile(4, 7, 9));
+    expect(net.calls).toEqual([tile(4, 7, 9)]);
+    await expect.poll(() => keptIn(stores)).toEqual(new Set([tile(4, 7, 9)]));
     expect(text(await fetchBackdropTile(tile(4, 7, 9), env))).toBe(tile(4, 7, 9));
     expect(net.calls).toHaveLength(1);
   });
 
-  it('loads eox-backdrop URLs for MapLibre, passing its abort signal on', async () => {
+  it('hands the map the bytes without waiting for the cache to keep them', async () => {
+    const write = deferred();
+    const { caches, stores } = memoryCaches(write.promise);
+    const env = { fetch: fakeFetch().fetch, caches };
+    expect(text(await fetchBackdropTile(tile(3, 2, 5), env))).toBe(tile(3, 2, 5));
+    expect(keptIn(stores).size).toBe(0);
+    write.resolve();
+    await expect.poll(() => keptIn(stores)).toEqual(new Set([tile(3, 2, 5)]));
+  });
+
+  it('fetches a tile once however many ask for it at the same time, each getting its own copy', async () => {
     const { caches } = memoryCaches();
     const net = fakeFetch();
+    const env = { fetch: net.fetch, caches };
+    const [a, b] = await Promise.all([
+      fetchBackdropTile(tile(4, 1, 2), env),
+      fetchBackdropTile(tile(4, 1, 2), env),
+    ]);
+    expect(net.calls).toEqual([tile(4, 1, 2)]);
+    expect(text(a)).toBe(tile(4, 1, 2));
+    expect(a).not.toBe(b);
+  });
+
+  it('loads eox-backdrop URLs for MapLibre; an abort ends only the wait, and the tile is kept', async () => {
+    const { caches, stores } = memoryCaches();
+    const answer = deferred();
+    const net = fakeFetch(undefined, () => answer.promise);
+    const loader = backdropLoader({ fetch: net.fetch, caches });
+    type Params = Parameters<typeof loader>[0];
+    const url = (z: number, x: number, y: number) =>
+      BACKDROP_TILES.replace('{z}', String(z)).replace('{y}', String(y)).replace('{x}', String(x));
     const abort = new AbortController();
-    const url = BACKDROP_TILES.replace('{z}', '2').replace('{y}', '1').replace('{x}', '3');
-    const answer = await backdropLoader({ fetch: net.fetch, caches })(
-      { url } as Parameters<ReturnType<typeof backdropLoader>>[0],
-      abort,
-    );
-    expect(text(answer.data as ArrayBuffer)).toBe(tile(2, 3, 1));
-    expect(net.calls[0]!.init.signal).toBe(abort.signal);
+    const aborted = loader({ url: url(2, 3, 1) } as Params, abort);
+    abort.abort();
+    await expect(aborted).rejects.toBeDefined();
+    answer.resolve();
+    await expect.poll(() => keptIn(stores)).toEqual(new Set([tile(2, 3, 1)]));
+    const again = await loader({ url: url(2, 3, 1) } as Params, new AbortController());
+    expect(text(again.data as ArrayBuffer)).toBe(tile(2, 3, 1));
+    expect(net.calls).toEqual([tile(2, 3, 1)]);
   });
 
   it('fails on an answer that is not OK, and does not keep it', async () => {
     const { caches, stores } = memoryCaches();
     const env = { fetch: fakeFetch(() => 503).fetch, caches };
     await expect(fetchBackdropTile(tile(3, 1, 1), env)).rejects.toThrow('503');
-    expect(stores.get(BACKDROP_CACHE)!.size).toBe(0);
+    expect(keptIn(stores).size).toBe(0);
   });
 
   it('just fetches where the browser has no Cache Storage, or refuses it', async () => {
-    for (const caches of [undefined, { open: () => Promise.reject(new Error('denied')) }]) {
+    const refusing = {
+      open: () => Promise.reject(new Error('denied')),
+      keys: () => Promise.resolve([]),
+      delete: () => Promise.resolve(false),
+    };
+    for (const caches of [undefined, refusing]) {
       const net = fakeFetch();
       const env = { fetch: net.fetch, caches };
       await fetchBackdropTile(tile(1, 1, 0), env);
@@ -137,12 +188,26 @@ describe('[GLB-C19] the backdrop tile cache', () => {
     const net = fakeFetch();
     const env = { fetch: net.fetch, caches };
     await fetchBackdropTile(tile(2, 2, 2), env);
+    await expect.poll(() => keptIn(stores).size).toBe(1);
     expect(await preloadBackdrop(env)).toEqual({ fetched: 340, failed: 0 });
     expect(net.maxInFlight()).toBe(PRELOAD_CONCURRENCY);
-    expect(new Set(stores.get(BACKDROP_CACHE)!.keys())).toEqual(new Set(backdropTileUrls()));
+    expect(keptIn(stores)).toEqual(new Set(backdropTileUrls()));
     const before = net.calls.length;
     expect(await preloadBackdrop(env)).toEqual({ fetched: 0, failed: 0 });
     expect(net.calls).toHaveLength(before);
+  });
+
+  it('waits for the map to be idle before each tile', async () => {
+    const { caches } = memoryCaches();
+    const net = fakeFetch();
+    let idleCalls = 0;
+    const result = await preloadBackdrop({ fetch: net.fetch, caches }, async () => {
+      idleCalls++;
+      // Every ask so far was made after an idle.
+      expect(net.calls.length).toBeLessThan(idleCalls);
+    });
+    expect(result).toEqual({ fetched: 341, failed: 0 });
+    expect(idleCalls).toBeGreaterThanOrEqual(341);
   });
 
   it('leaves a tile that fails for the next preload, which fetches only that one', async () => {
@@ -155,9 +220,26 @@ describe('[GLB-C19] the backdrop tile cache', () => {
     expect(await preloadBackdrop(env)).toEqual({ fetched: 1, failed: 0 });
   });
 
-  it('preloads nothing without a cache', async () => {
+  it('deletes an older backdrop cache, and leaves caches that are not a backdrop alone', async () => {
+    const { caches, stores } = memoryCaches();
+    await caches.open('eox-s2cloudless-2024-backdrop-v1');
+    await caches.open('something-else');
+    await preloadBackdrop({ fetch: fakeFetch().fetch, caches });
+    expect([...stores.keys()].sort()).toEqual([BACKDROP_CACHE, 'something-else']);
+  });
+
+  it('preloads nothing, and does not fail, without a cache or where it cannot be read', async () => {
     const net = fakeFetch();
     expect(await preloadBackdrop({ fetch: net.fetch })).toEqual({ fetched: 0, failed: 0 });
+    const unreadable = {
+      open: async () => ({ keys: () => Promise.reject(new Error('evicted')) }) as unknown as Cache,
+      keys: () => Promise.resolve([]),
+      delete: () => Promise.resolve(false),
+    };
+    expect(await preloadBackdrop({ fetch: net.fetch, caches: unreadable })).toEqual({
+      fetched: 0,
+      failed: 0,
+    });
     expect(net.calls).toHaveLength(0);
   });
 
