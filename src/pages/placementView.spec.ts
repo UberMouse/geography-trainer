@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { PlacementResult } from '../engine/placement';
+import { answerPlacement, finishPlacement, nextQuestion, startPlacement, type PlacementResult } from '../engine/placement';
 import type { PlacementOutcome } from '../engine/srs';
-import { emptyPoolText, placementHeader, resultLines, saveFailureText, type PlacementTier } from './placementView';
+import {
+  emptyPoolText,
+  initialPlacementRunState,
+  placementHeader,
+  placementRunReducer,
+  resultLines,
+  saveFailureText,
+  type PlacementTier,
+} from './placementView';
 
 /** A result with the given number of items of each outcome. */
 function result(
@@ -153,5 +161,73 @@ describe('[PLC-20] resultLines', () => {
     const lines = resultLines(result(6, { passed: 1, below: 2 }), tier);
     expect(lines[1]).toBe(`1 ${one} you got right comes back within a couple of days to confirm.`);
     expect(lines[2]).toBe(`2 ${many} you probably know start at tapping on a bordered map.`);
+  });
+});
+
+describe('[PLC-10, PLC-12, PLC-19, PLC-20] placementRunReducer', () => {
+  const rng = () => 0.5;
+  const pool = [1, 2, 3, 4].map((level) => ({ itemId: `i${level}`, level, area: 'europe' }));
+  const first = nextQuestion(startPlacement(pool, rng), rng)!;
+  const asking = initialPlacementRunState(first);
+  const answered = answerPlacement(first.state, first.question.itemId, 1);
+  const revealed = placementRunReducer(asking, { type: 'answer', answered, credit: 1 });
+  const result = finishPlacement(answered);
+  const ended = placementRunReducer(revealed, { type: 'end', result });
+  const phaseOf = (run: typeof asking) => run.phase;
+
+  it('starts asking the first question, or on nothing when there is none', () => {
+    expect(phaseOf(asking)).toEqual({ kind: 'asking', ...first });
+    expect(initialPlacementRunState(null)).toEqual({ phase: { kind: 'nothing' }, failedSaves: [] });
+  });
+
+  it('reveals an answer on the same state and question', () => {
+    const phase = phaseOf(revealed);
+    expect(phase).toEqual({ kind: 'revealed', state: first.state, question: first.question, answered, credit: 1 });
+    if (phase.kind !== 'revealed') throw new Error('expected revealed');
+    expect(phase.state).toBe(first.state);
+    expect(phase.question).toBe(first.question);
+  });
+
+  it('asks the following question after a reveal', () => {
+    const following = nextQuestion(answered, rng)!;
+    expect(phaseOf(placementRunReducer(revealed, { type: 'next', following }))).toEqual({ kind: 'asking', ...following });
+  });
+
+  it('ends from a question or from a reveal, saving', () => {
+    expect(phaseOf(ended)).toEqual({ kind: 'ended', result, saving: { status: 'saving' } });
+    expect(phaseOf(placementRunReducer(asking, { type: 'end', result }))).toEqual(phaseOf(ended));
+  });
+
+  it('walks the saving status: failed, retry, saved', () => {
+    const failed = placementRunReducer(ended, { type: 'saveFailed', error: 'disk full' });
+    expect(phaseOf(failed)).toMatchObject({ kind: 'ended', saving: { status: 'failed', error: 'disk full' } });
+    const retrying = placementRunReducer(failed, { type: 'retry' });
+    expect(phaseOf(retrying)).toMatchObject({ saving: { status: 'saving' } });
+    expect(phaseOf(placementRunReducer(retrying, { type: 'saved' }))).toMatchObject({ saving: { status: 'saved' } });
+  });
+
+  it('appends a failed answer save in a question and after the test ended', () => {
+    const one = placementRunReducer(asking, { type: 'answerSaveFailed', itemId: 'a', message: 'x' });
+    expect(one.failedSaves).toEqual([{ itemId: 'a', message: 'x' }]);
+    expect(one.phase).toBe(asking.phase);
+    const two = placementRunReducer(
+      placementRunReducer(ended, { type: 'answerSaveFailed', itemId: 'a', message: 'x' }),
+      { type: 'answerSaveFailed', itemId: 'b', message: 'y' },
+    );
+    expect(two.phase).toBe(ended.phase);
+    expect(two.failedSaves.map((f) => f.itemId)).toEqual(['a', 'b']);
+  });
+
+  it('returns the same state for an action that does not fit the phase', () => {
+    const following = nextQuestion(answered, rng)!;
+    expect(placementRunReducer(ended, { type: 'answer', answered, credit: 1 })).toBe(ended);
+    expect(placementRunReducer(asking, { type: 'next', following })).toBe(asking);
+    expect(placementRunReducer(asking, { type: 'answer', answered: first.state, credit: 0 }).phase.kind).toBe('revealed');
+    expect(placementRunReducer(revealed, { type: 'answer', answered, credit: 1 })).toBe(revealed);
+    expect(placementRunReducer(ended, { type: 'end', result })).toBe(ended);
+    expect(placementRunReducer(ended, { type: 'retry' })).toBe(ended);
+    expect(placementRunReducer(asking, { type: 'saved' })).toBe(asking);
+    const nothing = initialPlacementRunState(null);
+    expect(placementRunReducer(nothing, { type: 'end', result })).toBe(nothing);
   });
 });

@@ -1,5 +1,5 @@
 import { Alert, Anchor, Button, Group, Stack, Text, Title } from '@mantine/core';
-import { useRef, useState, type ReactNode } from 'react';
+import { useReducer, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router';
 import {
   answerPlacement,
@@ -8,9 +8,7 @@ import {
   placementCredit,
   placementSeeds,
   startPlacement,
-  type PlacementCredit,
   type PlacementItem,
-  type PlacementQuestion,
   type PlacementResult,
   type PlacementState,
 } from '../engine/placement';
@@ -22,11 +20,13 @@ import { placementKey } from '../storage/placementKeys';
 import { progressStore } from '../storage/progressStore';
 import {
   emptyPoolText,
+  initialPlacementRunState,
   NOTHING_TO_ASK_TEXT,
   placementHeader,
+  placementRunReducer,
   resultLines,
   saveFailureText,
-  type FailedSave,
+  type PlacementSaving,
   type PlacementTier,
 } from './placementView';
 import { errorMessage } from './messages';
@@ -55,41 +55,27 @@ const dayKeyOf = (now: Date) => localDayKey(now, -now.getTimezoneOffset());
 
 /** One placement test over `pool`: the question loop, saving, and the result screen. */
 export default function PlacementRun({ pool, items, progress, tier, heading, scope, scopeName, back }: PlacementRunProps) {
-  // The state holding the pending question, and that question; null once nothing is left to ask.
-  const [asking, setAsking] = useState<{ state: PlacementState; question: PlacementQuestion } | null>(
-    () => nextQuestion(startPlacement(pool, Math.random), Math.random),
+  const [{ phase, failedSaves }, dispatch] = useReducer(placementRunReducer, undefined, () =>
+    initialPlacementRunState(nextQuestion(startPlacement(pool, Math.random), Math.random)),
   );
-  // The state after the current question's answer; it replaces `asking` when the learner presses Next.
-  const [answered, setAnswered] = useState<PlacementState | null>(null);
-  // The credit the answer on screen earned, for the note under its reveal.
-  const [credit, setCredit] = useState<PlacementCredit | null>(null);
-  // Set when the test has ended: the result, and how saving its seeds is going.
-  const [ended, setEnded] = useState<PlacementResult | null>(null);
-  const [saving, setSaving] = useState<{ status: 'saving' | 'saved' } | { status: 'failed'; error: string }>(
-    { status: 'saving' },
-  );
-  // Passes that failed to save as they were answered; the final save writes them again.
-  const [failedSaves, setFailedSaves] = useState<FailedSave[]>([]);
   usePageTitle(heading);
   const [salt] = useState(() => Math.floor(Math.random() * 2 ** 32));
   const finishedRef = useRef(false);
-  const state = answered ?? asking?.state ?? null;
-  const answeredCount = state?.answers.length ?? 0;
   const saveFailure = saveFailureText(failedSaves);
   // How many questions came before the one on screen: unchanged while its reveal shows.
-  const position = asking?.state.answers.length ?? 0;
-  const { questionRef, endRef } = useFocusOnChange(position, ended !== null);
+  const position = phase.kind === 'asking' || phase.kind === 'revealed' ? phase.state.answers.length : 0;
+  const { questionRef, endRef } = useFocusOnChange(position, phase.kind === 'ended');
 
-  // The state is already 'saving' when a test ends and when a retry starts.
+  // The phase is already 'saving' when a test ends and when a retry starts.
   const save = async (result: PlacementResult) => {
     try {
       const now = new Date();
       const seeds = placementSeeds(result, progress, now, dayKeyOf(now));
       await progressStore.finishPlacement(placementKey(scope), seeds);
-      setSaving({ status: 'saved' });
+      dispatch({ type: 'saved' });
     } catch (error) {
       console.error('[placement] could not save results', error);
-      setSaving({ status: 'failed', error: errorMessage(error) });
+      dispatch({ type: 'saveFailed', error: errorMessage(error) });
     }
   };
 
@@ -98,11 +84,11 @@ export default function PlacementRun({ pool, items, progress, tier, heading, sco
     if (finishedRef.current) return;
     finishedRef.current = true;
     const result = finishPlacement(final);
-    setEnded(result);
+    dispatch({ type: 'end', result });
     void save(result);
   };
 
-  if (!ended && !asking) {
+  if (phase.kind === 'nothing') {
     return (
       <Stack>
         <Title order={1} size="h3">
@@ -116,59 +102,34 @@ export default function PlacementRun({ pool, items, progress, tier, heading, sco
     );
   }
 
-  if (ended) {
-    const done = saving.status === 'saved';
-    let body: ReactNode;
-    if (saving.status === 'saving') body = <Text>Saving your results…</Text>;
-    else if (saving.status === 'failed') {
-      body = (
-        <Alert color="red">
-          <Stack align="flex-start" gap="xs">
-            <Text>Could not save your placement results: {saving.error}</Text>
-            <Button
-              onClick={() => {
-                setSaving({ status: 'saving' });
-                void save(ended);
-              }}
-            >
-              Try again
-            </Button>
-          </Stack>
-        </Alert>
-      );
-    }
+  if (phase.kind === 'ended') {
+    const { result, saving } = phase;
     return (
-      <Stack align="flex-start">
-        <Title order={1} size="h3">
-          {heading}
-        </Title>
-        <Title order={2} size="h4" ref={endRef} tabIndex={-1} className="session-summary">
-          Placement done
-        </Title>
-        {resultLines(ended, tier).map((line) => (
-          <Text key={line}>{line}</Text>
-        ))}
-        {body}
-        {done && (
-          <Button component={Link} to="/session">
-            Start studying
-          </Button>
-        )}
-        <Anchor component={Link} to={back.to}>
-          {`Back to ${back.name}`}
-        </Anchor>
-      </Stack>
+      <PlacementDone
+        heading={heading}
+        result={result}
+        saving={saving}
+        tier={tier}
+        back={back}
+        endRef={endRef}
+        onRetry={() => {
+          dispatch({ type: 'retry' });
+          void save(result);
+        }}
+      />
     );
   }
 
-  const { question } = asking!;
+  const { question } = phase;
   const item = items.get(question.itemId)!;
+  const answered = phase.kind === 'revealed' ? phase.answered : null;
+  // The state Finish now ends: the answered one while a reveal shows.
+  const state = answered ?? phase.state;
 
   const onAnswer = (result: ExerciseResult) => {
     const earned = placementCredit(item.tier, result.rating, result.km);
-    const after = answerPlacement(asking!.state, question.itemId, earned);
-    setAnswered(after);
-    setCredit(earned);
+    const after = answerPlacement(phase.state, question.itemId, earned);
+    dispatch({ type: 'answer', answered: after, credit: earned });
     if (earned === 0) return;
     // A pass or a close miss is stored at once, so quitting partway keeps it.
     const now = new Date();
@@ -177,7 +138,7 @@ export default function PlacementRun({ pool, items, progress, tier, heading, sco
       () => undefined,
       (error: unknown) => {
         console.error('[placement] could not save answer', question.itemId, error);
-        setFailedSaves((prev) => [...prev, { itemId: question.itemId, message: errorMessage(error) }]);
+        dispatch({ type: 'answerSaveFailed', itemId: question.itemId, message: errorMessage(error) });
       },
     );
   };
@@ -185,9 +146,7 @@ export default function PlacementRun({ pool, items, progress, tier, heading, sco
   const onNext = () => {
     if (!answered) return;
     const following = nextQuestion(answered, Math.random);
-    setAnswered(null);
-    setCredit(null);
-    if (following) setAsking(following);
+    if (following) dispatch({ type: 'next', following });
     else finish(answered);
   };
 
@@ -197,7 +156,7 @@ export default function PlacementRun({ pool, items, progress, tier, heading, sco
         {heading}
       </Title>
       <Group justify="space-between">
-        <Text c="dimmed">{placementHeader(position, state?.items.length ?? 0)}</Text>
+        <Text c="dimmed">{placementHeader(position, state.items.length)}</Text>
         <Anchor component={Link} to={back.to}>
           {`Quit to ${back.name}`}
         </Anchor>
@@ -212,7 +171,8 @@ export default function PlacementRun({ pool, items, progress, tier, heading, sco
         onAnswer={onAnswer}
         onNext={onNext}
         note={
-          credit === 0.5 && (
+          phase.kind === 'revealed' &&
+          phase.credit === 0.5 && (
             <Text c="yellow" data-testid="placement-close">
               Close: that shows you roughly know where it is.
             </Text>
@@ -220,11 +180,59 @@ export default function PlacementRun({ pool, items, progress, tier, heading, sco
         }
       />
       {saveFailure !== null && <Alert color="red">{saveFailure}</Alert>}
-      {answeredCount > 0 && (
-        <Button variant="default" onClick={() => finish(state!)} style={{ alignSelf: 'flex-start' }}>
+      {state.answers.length > 0 && (
+        <Button variant="default" onClick={() => finish(state)} style={{ alignSelf: 'flex-start' }}>
           Finish now
         </Button>
       )}
+    </Stack>
+  );
+}
+
+interface PlacementDoneProps {
+  heading: string;
+  result: PlacementResult;
+  saving: PlacementSaving;
+  tier: PlacementTier;
+  back: { to: string; name: string };
+  endRef: Ref<HTMLHeadingElement>;
+  onRetry: () => void;
+}
+
+/** The result screen: the estimate, how saving is going (with Try again), and the way on. */
+function PlacementDone({ heading, result, saving, tier, back, endRef, onRetry }: PlacementDoneProps) {
+  let body: ReactNode;
+  if (saving.status === 'saving') body = <Text>Saving your results…</Text>;
+  else if (saving.status === 'failed') {
+    body = (
+      <Alert color="red">
+        <Stack align="flex-start" gap="xs">
+          <Text>Could not save your placement results: {saving.error}</Text>
+          <Button onClick={onRetry}>Try again</Button>
+        </Stack>
+      </Alert>
+    );
+  }
+  return (
+    <Stack align="flex-start">
+      <Title order={1} size="h3">
+        {heading}
+      </Title>
+      <Title order={2} size="h4" ref={endRef} tabIndex={-1} className="session-summary">
+        Placement done
+      </Title>
+      {resultLines(result, tier).map((line) => (
+        <Text key={line}>{line}</Text>
+      ))}
+      {body}
+      {saving.status === 'saved' && (
+        <Button component={Link} to="/session">
+          Start studying
+        </Button>
+      )}
+      <Anchor component={Link} to={back.to}>
+        {`Back to ${back.name}`}
+      </Anchor>
     </Stack>
   );
 }

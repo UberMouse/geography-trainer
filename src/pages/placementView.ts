@@ -1,7 +1,7 @@
 // Wording and counts for the placement test, kept out of the components so they can be unit-tested.
 
 import { PLACEMENT_MAX_LEVEL, PLACEMENT_MAX_QUESTIONS } from '../engine/config';
-import type { PlacementResult } from '../engine/placement';
+import type { PlacementCredit, PlacementQuestion, PlacementResult, PlacementState } from '../engine/placement';
 
 /** What a placement test is over: the tier whose items are tested. */
 export type PlacementTier = 'countries' | 'regions' | 'places';
@@ -77,4 +77,68 @@ export function resultLines(result: PlacementResult, tier: PlacementTier): strin
   }
   if (rest > 0) lines.push(`The other ${rest} ${rest === 1 ? 'starts' : 'start'} from the beginning.`);
   return lines;
+}
+
+/** A question, and the state it was drawn from. */
+type Asked = { state: PlacementState; question: PlacementQuestion };
+
+/** How saving a finished test's seeds is going. */
+export type PlacementSaving = { status: 'saving' | 'saved' } | { status: 'failed'; error: string };
+
+/** Where a placement test is: nothing to ask, a question open, its answer revealed, or over. */
+export type PlacementPhase =
+  | { kind: 'nothing' }
+  | ({ kind: 'asking' } & Asked)
+  | ({ kind: 'revealed'; answered: PlacementState; credit: PlacementCredit } & Asked)
+  | { kind: 'ended'; result: PlacementResult; saving: PlacementSaving };
+
+/** A placement run's whole state: its phase, and the passes that failed to save as they were answered. */
+export interface PlacementRunState {
+  phase: PlacementPhase;
+  failedSaves: FailedSave[];
+}
+
+export type PlacementRunAction =
+  | { type: 'answer'; answered: PlacementState; credit: PlacementCredit }
+  | { type: 'next'; following: Asked }
+  | { type: 'end'; result: PlacementResult }
+  | { type: 'saved' }
+  | { type: 'saveFailed'; error: string }
+  | { type: 'retry' }
+  | { type: 'answerSaveFailed'; itemId: string; message: string };
+
+/** The state a run starts in, from its first question (null when there is nothing to ask). */
+export const initialPlacementRunState = (first: Asked | null): PlacementRunState => ({
+  phase: first ? { kind: 'asking', ...first } : { kind: 'nothing' },
+  failedSaves: [],
+});
+
+/** The next state; an action that does not fit the current phase returns the state itself. */
+export function placementRunReducer(run: PlacementRunState, action: PlacementRunAction): PlacementRunState {
+  const { phase } = run;
+  switch (action.type) {
+    case 'answer':
+      if (phase.kind !== 'asking') return run;
+      return {
+        ...run,
+        phase: { kind: 'revealed', state: phase.state, question: phase.question, answered: action.answered, credit: action.credit },
+      };
+    case 'next':
+      if (phase.kind !== 'revealed') return run;
+      return { ...run, phase: { kind: 'asking', ...action.following } };
+    case 'end':
+      if (phase.kind !== 'asking' && phase.kind !== 'revealed') return run;
+      return { ...run, phase: { kind: 'ended', result: action.result, saving: { status: 'saving' } } };
+    case 'saved':
+      if (phase.kind !== 'ended') return run;
+      return { ...run, phase: { ...phase, saving: { status: 'saved' } } };
+    case 'saveFailed':
+      if (phase.kind !== 'ended') return run;
+      return { ...run, phase: { ...phase, saving: { status: 'failed', error: action.error } } };
+    case 'retry':
+      if (phase.kind !== 'ended' || phase.saving.status !== 'failed') return run;
+      return { ...run, phase: { ...phase, saving: { status: 'saving' } } };
+    case 'answerSaveFailed':
+      return { ...run, failedSaves: [...run.failedSaves, { itemId: action.itemId, message: action.message }] };
+  }
 }
