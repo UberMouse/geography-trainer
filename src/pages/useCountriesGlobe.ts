@@ -15,7 +15,12 @@ export function useCountriesGlobe(data: WorldData, looks: ReadonlyMap<string, Co
     () => countriesMode(data.countries.features, lookOrLocked(looks)),
     [data.countries, looks],
   );
-  const camera = useGlobe({ mode, onSelect: (id) => navigate(`/progress/${id}`) });
+  const camera = useGlobe({
+    mode,
+    onSelect: (id) => {
+      void navigate(`/progress/${id}`);
+    },
+  });
   useEffect(() => {
     moveCamera(camera, { kind: 'world' });
   }, [camera]);

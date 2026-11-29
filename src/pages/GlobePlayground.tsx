@@ -204,7 +204,7 @@ function GlobeTab({
         label="Mode"
         data={MODES}
         value={modeKind}
-        onChange={(v) => v && setModeKind(v as GlobeModeKind)}
+        onChange={(v) => v && setModeKind(v)}
         allowDeselect={false}
       />
       {usesCountry ? (
@@ -222,7 +222,7 @@ function GlobeTab({
           <SegmentedControl
             aria-label="Highlight target"
             value={effectiveHighlight}
-            onChange={(v) => setHighlightKind(v as HighlightKind)}
+            onChange={(v) => setHighlightKind(v)}
             data={[
               { value: 'country', label: 'Country' },
               { value: 'region', label: 'Region', disabled: !region },
@@ -247,7 +247,7 @@ function GlobeTab({
         <SegmentedControl
           aria-label="Progress tier"
           value={effectiveTier}
-          onChange={(v) => setTier(v as ProgressTier)}
+          onChange={(v) => setTier(v)}
           data={[
             { value: 'countries', label: 'World countries' },
             { value: 'regions', label: 'Its regions', disabled: !regions },

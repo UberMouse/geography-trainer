@@ -147,16 +147,15 @@ describe('[GLB-C19] the backdrop tile cache', () => {
     const answer = deferred();
     const net = fakeFetch(undefined, () => answer.promise);
     const loader = backdropLoader({ fetch: net.fetch, caches });
-    type Params = Parameters<typeof loader>[0];
     const url = (z: number, x: number, y: number) =>
       BACKDROP_TILES.replace('{z}', String(z)).replace('{y}', String(y)).replace('{x}', String(x));
     const abort = new AbortController();
-    const aborted = loader({ url: url(2, 3, 1) } as Params, abort);
+    const aborted = loader({ url: url(2, 3, 1) }, abort);
     abort.abort();
     await expect(aborted).rejects.toBeDefined();
     answer.resolve();
     await expect.poll(() => keptIn(stores)).toEqual(new Set([tile(2, 3, 1)]));
-    const again = await loader({ url: url(2, 3, 1) } as Params, new AbortController());
+    const again = await loader({ url: url(2, 3, 1) }, new AbortController());
     expect(text(again.data as ArrayBuffer)).toBe(tile(2, 3, 1));
     expect(net.calls).toEqual([tile(2, 3, 1)]);
   });

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SaveQueueState } from '../storage/saveQueue';
 import SaveStatus from './SaveStatus';
 
-const state = vi.hoisted(() => ({ current: { unsaved: 0, failed: false } as SaveQueueState }));
+const state = vi.hoisted(() => ({ current: { unsaved: 0, failed: false } }));
 
 vi.mock('../storage/progressStore', () => ({
   progressStore: {

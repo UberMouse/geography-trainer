@@ -95,8 +95,8 @@ type Vec = [number, number, number];
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
 function toVec([lng, lat]: LngLat | number[]): Vec {
-  const phi = rad(lat!);
-  const lambda = rad(lng!);
+  const phi = rad(lat);
+  const lambda = rad(lng);
   return [Math.cos(phi) * Math.cos(lambda), Math.cos(phi) * Math.sin(lambda), Math.sin(phi)];
 }
 

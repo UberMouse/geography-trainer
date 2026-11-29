@@ -140,7 +140,9 @@ function DailyLimit({
       <Title order={2} size="h4" id="settings-limit">
         Daily limit
       </Title>
-      <form onSubmit={save} noValidate>
+      <form onSubmit={(event) => {
+          void save(event);
+        }} noValidate>
         <Group align="flex-end" gap="sm">
           <NumberInput
             label="New items per day"
@@ -256,7 +258,9 @@ function ProgressFiles({
         Your progress
       </Title>
       <Group gap="sm">
-        <Button onClick={exportFile} disabled={busy}>
+        <Button onClick={() => {
+            void exportFile();
+          }} disabled={busy}>
           Export progress
         </Button>
         <FileButton
@@ -290,7 +294,9 @@ function ProgressFiles({
             <Button variant="default" onClick={() => setPending(null)} disabled={busy}>
               Cancel
             </Button>
-            <Button color="red" onClick={replace} disabled={busy}>
+            <Button color="red" onClick={() => {
+                void replace();
+              }} disabled={busy}>
               Replace
             </Button>
           </Group>
@@ -371,7 +377,9 @@ function Reset({
         title="Reset all progress"
         centered
       >
-        <form onSubmit={run}>
+        <form onSubmit={(event) => {
+          void run(event);
+        }}>
           <Stack>
             <TextInput
               label={`Type ${RESET_WORD} to confirm`}

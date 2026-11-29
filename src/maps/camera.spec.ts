@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { Polygon } from 'geojson';
 import {
   boundsCentre,
   featureSpanKm,
@@ -139,7 +138,7 @@ function box(w: number, s: number, e: number, n: number): AreaFeature {
   return {
     type: 'Feature',
     properties: {},
-    geometry: { type: 'Polygon', coordinates: [ring] } as Polygon,
+    geometry: { type: 'Polygon', coordinates: [ring] },
   };
 }
 

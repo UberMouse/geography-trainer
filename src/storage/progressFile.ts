@@ -150,7 +150,7 @@ export function validateProgressFile(parsed: unknown): ProgressFile {
   if (!Array.isArray(done) || !done.every(isPlacementKey)) {
     throw new Error('placementsDone is not an array of placement keys');
   }
-  checkUnique(done as string[], 'placement markers');
+  checkUnique(done, 'placement markers');
   parsed.progress.forEach(checkProgress);
   parsed.answers.forEach(checkAnswer);
   const file = parsed as unknown as ProgressFile;

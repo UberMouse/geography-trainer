@@ -153,7 +153,7 @@ function applyLayers(map: maplibregl.Map, prev: LayerSet, next: LayerSet, before
   for (const [id, source] of Object.entries(next.sources)) {
     const existing = map.getSource<GeoJSONSource>(id);
     if (existing) {
-      if (prev.sources[id]?.data !== source.data) existing.setData(source.data);
+      if (prev.sources[id]?.data !== source.data) void existing.setData(source.data);
     } else map.addSource(id, source);
   }
   const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
@@ -352,7 +352,7 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, ref }: G
             const box = container.getBoundingClientRect();
             return { x: box.left + p.x, y: box.top + p.y };
           },
-          center: () => map.getCenter().toArray() as LngLat,
+          center: () => map.getCenter().toArray(),
           zoom: () => map.getZoom(),
           moving: () => map.isMoving(),
           minZoom: () => map.getMinZoom(),
@@ -366,7 +366,7 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, ref }: G
           markers: () =>
             [...shownMarkers.current].map(([marker, reading]) => ({
               ...reading,
-              lngLat: marker.getLngLat().toArray() as LngLat,
+              lngLat: marker.getLngLat().toArray(),
             })),
           progress: () => {
             const current = latest.current.mode;

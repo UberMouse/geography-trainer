@@ -64,7 +64,7 @@ function ProgressContent({ data }: { data: WorldData }) {
   const [chosen, setChosen] = useState('');
   const go = (event: FormEvent) => {
     event.preventDefault();
-    if (chosen) navigate(`/progress/${chosen}`);
+    if (chosen) void navigate(`/progress/${chosen}`);
   };
   return (
     <Stack>
