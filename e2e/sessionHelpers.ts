@@ -251,6 +251,32 @@ const INTRODUCED_TODAY = [
   'chile',
 ];
 
+/** Rows for the countries introduced today, none due: they use up today's new-item slots. */
+const introducedTodayRows = () =>
+  INTRODUCED_TODAY.map((id) => progressRow(`country:${id}`, 1, { dueInDays: 30, introducedAt: Date.now() }));
+
+/**
+ * A progress file whose session is exactly three questions, in this order (most overdue first): `country:norway` due at L1, `country:sweden` at L2, `country:portugal` at L3. Today's
+ * 15 new items are used up by other countries, so nothing new is asked.
+ */
+export async function writeOneDueAtEachRung(path: string) {
+  const old = Date.now() - 60 * DAY;
+  await writeProgressFile(path, [
+    progressRow('country:norway', 1, { dueInDays: -3, introducedAt: old }),
+    progressRow('country:sweden', 2, { dueInDays: -2, introducedAt: old }),
+    progressRow('country:portugal', 3, { dueInDays: -1, introducedAt: old }),
+    ...introducedTodayRows(),
+  ]);
+}
+
+/** A progress file whose session is one question: `country:argentina` due at L3 (a tap). */
+export async function writeOneCountryDueAtL3(path: string) {
+  await writeProgressFile(path, [
+    progressRow('country:argentina', 3, { dueInDays: -1, introducedAt: Date.now() - 60 * DAY }),
+    ...introducedTodayRows(),
+  ]);
+}
+
 /**
  * A progress file whose session is one question: `country:united-states` due at L3, one pass on
  * another day from mastery. Today's 15 new items are used up by countries that are not yet due.

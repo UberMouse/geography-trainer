@@ -11,6 +11,8 @@ import {
   tapGlobe,
   WAIT,
   writeMasteredUnitedStatesWithFewDue,
+  writeOneCountryDueAtL3,
+  writeOneDueAtEachRung,
   writeTexasOnePassFromMastery,
   writeUnitedStatesOnePassFromMastery,
   writeUnitedStatesThenGateOpener,
@@ -24,14 +26,17 @@ const MODE = { 1: 'highlight', 3: 'bare' } as const;
 const mode = (page: Page) => page.locator('[data-mode]');
 const options = (page: Page) => page.getByRole('group', { name: 'Options' }).getByRole('button');
 
-test('[SES-10] from Home, a session asks L1, L2 and L3 on the globe, with the reveal’s km and score', async ({
+test('[SES-10] from Home, each question shows its rung on the globe, with the reveal’s km and score', async ({
   page,
   isMobile,
-}) => {
-  await page.goto('/');
+}, testInfo) => {
+  const file = testInfo.outputPath('one-due-at-each-rung.json');
+  await writeOneDueAtEachRung(file);
+  await startWithProgress(page, file);
   await page.getByRole('link', { name: /^Start/ }).click();
-  const seen = new Set<number>();
-  for (let i = 0; i < 20 && seen.size < 3; i++) {
+  const seen: number[] = [];
+  // The three due items lead, most overdue first (L1, L2, L3), and nothing else is new today.
+  for (let i = 0; i < 3; i++) {
     const q = await current(page);
     if (q.rung === 1 || q.rung === 3) await expect(mode(page)).toHaveAttribute('data-mode', MODE[q.rung]);
     else await expect(mode(page)).toHaveAttribute('data-mode', /^(countryBorders|regionBorders)$/);
@@ -53,13 +58,13 @@ test('[SES-10] from Home, a session asks L1, L2 and L3 on the globe, with the re
       .poll(() => hook.markers(page))
       .toContainEqual(expect.objectContaining({ kind: 'name', text: q.name }));
     await expect(page.getByRole('button', { name: 'Next' })).toBeFocused();
-    seen.add(q.rung);
+    seen.push(q.rung);
     await next(page);
     await expect(question(page).or(summary(page))).toBeVisible(WAIT);
     // The next question starts without the last one's name or pin.
     await expect.poll(async () => (await hook.markers(page)).length).toBe(0);
   }
-  expect([...seen].sort()).toEqual([1, 2, 3]);
+  expect(seen).toEqual([1, 2, 3]);
 });
 
 test('[SES-11] a correct, unhurried L1 answer brings the same item back at L2 within the next 4 questions', async ({
@@ -170,20 +175,13 @@ test('[SES-25, SES-C05] a reload on a summary with questions left keeps its unlo
   await expect(unlock).toHaveCount(0);
 });
 
-test('[SES-10] a missed tap is incorrect, with its km and a low score', async ({ page, isMobile }) => {
-  await page.goto('/session');
-  let q = await current(page);
-  await answer(page, isMobile, q);
-  await next(page);
-  for (let i = 0; i < 6 && q.rung === 1; i++) {
-    q = await current(page);
-    if (q.rung === 1) {
-      await answer(page, isMobile, q);
-      await next(page);
-    }
-  }
-  // L2, or L3 when the L1 answer was fast enough to skip a rung.
-  expect(q.rung).toBeGreaterThan(1);
+test('[SES-10] a missed tap is incorrect, with its km and a low score', async ({ page, isMobile }, testInfo) => {
+  const file = testInfo.outputPath('one-country-due-at-l3.json');
+  await writeOneCountryDueAtL3(file);
+  await startWithProgress(page, file);
+  await page.getByRole('link', { name: /^Start/ }).click();
+  const q = await current(page);
+  expect(q).toMatchObject({ itemId: 'country:argentina', rung: 3 });
   await answer(page, isMobile, q, { miss: true });
   await expect(page.getByRole('status')).toHaveText(/^Incorrect · it is /);
   expect(Number((await page.getByTestId('reveal-km').innerText()).replace(/[^\d.]/g, ''))).toBeGreaterThan(

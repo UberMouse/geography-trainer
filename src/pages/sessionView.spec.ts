@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { DAILY_NEW_CAP, MC_FAST_MS, SESSION_ROUND_SIZE } from '../engine/config';
+import { buildSession } from '../engine/session';
 import { answerCurrent, startRun } from '../engine/sessionRun';
 import { createProgress, type ItemProgress } from '../engine/srs';
 import { gateFillers, withFillersMastered } from '../engine/gateFixtures';
@@ -7,6 +9,7 @@ import type { ExerciseResult } from '../exercises/types';
 import { buildCurriculum } from '../engine/curriculum';
 import type { Country, Place } from '../engine/types';
 import type { SessionQuestion } from '../engine/session';
+import { gradeMultipleChoice } from '../engine/grading';
 import type { SavedSession } from '../storage/sessionRunStore';
 import {
   answerEntry,
@@ -421,5 +424,33 @@ describe('[SES-27, SES-C05] keepTestable', () => {
   });
   it('keeps every id whose link is still shown', () => {
     expect(keepTestable(saved, () => true).testable).toEqual(saved.testable);
+  });
+});
+
+describe('[SES-10] a fresh learner answering correctly and unhurried', () => {
+  it('is asked L1, L2 and L3 questions within its first round', () => {
+    const now = new Date('2026-03-10T12:00:00Z');
+    const countries: Country[] = Array.from({ length: DAILY_NEW_CAP }, (_, i) => ({
+      id: `c${String(i).padStart(2, '0')}`,
+      name: `c${i}`,
+      places: 0,
+      hasRegions: false,
+    }));
+    const curriculum = buildCurriculum(countries, [], []);
+    const progress: Record<string, ItemProgress> = {};
+    let run = startRun(buildSession({ curriculum, progress, now, introducedToday: 0 }));
+    const asked = new Set<number>();
+    // The page's own steps: ask the head of the queue, record the answer, apply it to the run.
+    while (run.answeredInRound < SESSION_ROUND_SIZE && run.queue.length > 0) {
+      const question = run.queue[0]!;
+      asked.add(question.rung);
+      // A correct L1 answer slower than MC_FAST_MS (Good); a correct tap inside the border (Good).
+      const rating = question.rung === 1 ? gradeMultipleChoice(true, MC_FAST_MS + 1) : Rating.Good;
+      const { after } = answerEntry(progress[question.itemId], question, { rating, correct: true, timeMs: MC_FAST_MS + 1 }, now, 0);
+      progress[question.itemId] = after;
+      run = answerCurrent(run, { rating, correct: true, after });
+    }
+    expect(run.answeredInRound).toBe(SESSION_ROUND_SIZE);
+    expect([...asked].sort()).toEqual([1, 2, 3]);
   });
 });
