@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef } from 'react';
 
 /**
  * Tracks the pointers down on `target`. `afterPress(fn)` runs `fn` now if none is down, else once
- * the last one is released or cancelled, and returns a function that cancels it; `stop` stops
- * listening and drops what still waits.
+ * the last one is released or cancelled, and returns a function that cancels it; `pressed()` says
+ * whether one is down now; `stop` stops listening and drops what still waits.
  */
 export function createAfterPress(target: EventTarget) {
   const down = new Set<number>();
@@ -21,6 +21,7 @@ export function createAfterPress(target: EventTarget) {
   target.addEventListener('pointerup', release, true);
   target.addEventListener('pointercancel', release, true);
   return {
+    pressed: () => down.size > 0,
     afterPress(fn: () => void) {
       if (down.size === 0) {
         fn();
@@ -40,11 +41,10 @@ export function createAfterPress(target: EventTarget) {
 
 /**
  * `afterPress(fn)` runs `fn` now if no pointer is down, else once the last one is released or
- * cancelled; it returns a function that cancels it (`createAfterPress`). A camera flight started
- * under a press is cut short by MapLibre while the press lasts, and a hold's answer comes while
- * the learner still presses, so the reveal's flight waits for the release (EXR-C03). A drag the
- * learner makes after the answer is still moving the globe at the release, so the flight then also
- * waits for the globe to stand still (`GlobeHandle.whenStill`).
+ * cancelled; it returns a function that cancels it (`createAfterPress`); `pressed()` says whether a
+ * pointer is down now. A camera flight started under a press is cut short by MapLibre while the
+ * press lasts, and a hold's answer comes while the learner still presses, so the reveal's flight
+ * waits for the release, and for the globe to stand still (`flyWhenSettled`, EXR-C03).
  */
 export function useAfterPress() {
   const tracker = useRef<ReturnType<typeof createAfterPress> | null>(null);
@@ -56,9 +56,11 @@ export function useAfterPress() {
       tracker.current = null;
     };
   }, []);
-  return useCallback((fn: () => void) => {
+  const afterPress = useCallback((fn: () => void) => {
     if (tracker.current) return tracker.current.afterPress(fn);
     fn();
     return () => {};
   }, []);
+  const pressed = useCallback(() => tracker.current?.pressed() ?? false, []);
+  return { afterPress, pressed };
 }

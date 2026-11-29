@@ -61,8 +61,8 @@ export interface GlobeHandle {
   worldView(at?: LngLat): void;
   /** Stop a camera flight where it has reached (and drop one held for the opening jump). */
   stop(): void;
-  /** Run `fn` now if no camera movement is in progress, else once the current one ends (a drag
-   * and its glide included); returns a function that cancels it. */
+  /** Run `fn` once, after a render frame, when no camera movement is in progress (a drag made
+   * before it and its glide included, which wait for their end); returns a function that cancels it. */
   whenStill(fn: () => void): () => void;
 }
 
@@ -329,7 +329,7 @@ function attachHold(
     const { mode, onHold } = latest.current;
     if (!onHold || mode.kind === 'progress') return;
     if (e.pointerType === 'touch' ? otherTouch : e.button !== 0 || e.ctrlKey) return;
-    if (e.target instanceof Element && e.target.closest('.maplibregl-marker')) return;
+    if (e.target instanceof Element && e.target.closest('.maplibregl-marker, .maplibregl-ctrl')) return;
     const rect = container.getBoundingClientRect();
     const point: [number, number] = [e.clientX - rect.left, e.clientY - rect.top];
     const back = map.project(map.unproject(point));
@@ -713,12 +713,29 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHold, 
       },
       whenStill: (fn) => {
         const map = mapRef.current;
-        if (!map?.isMoving()) {
+        if (!map) {
           fn();
           return () => {};
         }
-        map.once('moveend', fn);
-        return () => void map.off('moveend', fn);
+        let frame = 0;
+        let stopWaiting = () => {};
+        // MapLibre applies the gestures it has queued (and starts a drag's glide) in its next
+        // render frame, which it requested before this frame did, so isMoving() is true to the
+        // frame's end only after it. A moveend is no proof: another movement may follow it.
+        const check = () => {
+          if (!map.isMoving()) {
+            fn();
+            return;
+          }
+          const again = () => (frame = requestAnimationFrame(check));
+          map.once('moveend', again);
+          stopWaiting = () => void map.off('moveend', again);
+        };
+        frame = requestAnimationFrame(check);
+        return () => {
+          cancelAnimationFrame(frame);
+          stopWaiting();
+        };
       },
     };
   }, []);

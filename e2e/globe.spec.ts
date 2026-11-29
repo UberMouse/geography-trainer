@@ -656,6 +656,22 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
   });
 
+  test('[GLB-41, GLB-C20] a press on the attribution control starts no ring, though the sphere is behind it', { tag: '@mobile' }, async ({
+    page,
+    isMobile,
+  }) => {
+    await readyGlobe(page);
+    // Zoomed in, the sphere fills the viewport, the control's corner included.
+    await hook.jumpTo(page, [2.35, 48.85], 8);
+    const control = (await page.locator('.maplibregl-ctrl-attrib').boundingBox())!;
+    const finger = await pointer(page, isMobile);
+    await finger.down(control.x + control.width / 2, control.y + control.height / 2);
+    await page.waitForTimeout(PAST_HOLD_MS);
+    await expect(ring(page)).toHaveCount(0);
+    await finger.up();
+    await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
+  });
+
   test('[GLB-41] a mouse button other than the main one starts no ring, and the context menu is prevented', async ({
     page,
     isMobile,

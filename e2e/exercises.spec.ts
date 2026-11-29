@@ -340,10 +340,23 @@ test.describe('L2 and L3 name → tap', () => {
     await finger.down(x, y);
     await expect(ring(page)).toBeVisible();
     await expect(verdict(page)).toHaveText(/^Incorrect · it is /, { timeout: 10_000 });
-    // Still pressing: a drag, whose last move and release arrive together.
+    // Still pressing: a drag past the slop whose release arrives before MapLibre has drawn it.
     const away = x > page.viewportSize()!.width / 2 ? -1 : 1;
-    await finger.moveTo(x + away * 100, y + 30);
-    await Promise.all([finger.moveTo(x + away * 200, y + 60, 2), finger.up()]);
+    const [toX, toY] = [x + away * 100, y + 30];
+    if (isMobile) {
+      await finger.moveTo(toX, toY);
+      await finger.up();
+    } else {
+      // The move and the release in one task, so no render frame comes between them.
+      await page.evaluate(`(() => {
+        const target = document.elementFromPoint(${toX}, ${toY});
+        const at = { clientX: ${toX}, clientY: ${toY}, bubbles: true, pointerId: 1 };
+        target.dispatchEvent(new PointerEvent('pointermove', { ...at, buttons: 1 }));
+        target.dispatchEvent(new MouseEvent('mousemove', { ...at, buttons: 1 }));
+        target.dispatchEvent(new PointerEvent('pointerup', { ...at, buttons: 0 }));
+        target.dispatchEvent(new MouseEvent('mouseup', { ...at, buttons: 0 }));
+      })()`);
+    }
     const view = await settled(page);
     expect(near(view.center, moscow, 10)).toBe(false);
     expect(near(view.center, await itemAnswer(page), 10)).toBe(false);

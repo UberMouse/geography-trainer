@@ -9,6 +9,7 @@ import {
   questionReveal,
   revealCamera,
 } from './questionGlobe';
+import { flyWhenSettled } from './flyWhenSettled';
 import type { ExerciseItem } from './types';
 import { useAfterPress } from './useAfterPress';
 
@@ -55,17 +56,15 @@ export function useQuestionGlobe({
     moveCamera(camera, questionCamera(item, rung, opening));
   }, [camera, item, rung, opening]);
 
-  const afterPress = useAfterPress();
+  const { afterPress, pressed } = useAfterPress();
   const tap = reveal?.tap?.at;
   useEffect(() => {
     if (!tap) return undefined;
-    let cancelWait = () => {};
-    const cancelPress = afterPress(() => {
-      cancelWait = camera.whenStill(() => moveCamera(camera, revealCamera(item, tap)));
+    return flyWhenSettled({
+      afterPress,
+      whenStill: camera.whenStill,
+      pressed,
+      fly: () => moveCamera(camera, revealCamera(item, tap)),
     });
-    return () => {
-      cancelPress();
-      cancelWait();
-    };
-  }, [afterPress, camera, item, tap]);
+  }, [afterPress, pressed, camera, item, tap]);
 }

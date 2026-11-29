@@ -31,6 +31,15 @@ describe('[EXR-C03] createAfterPress', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
+  it('says whether a pointer is down', () => {
+    const { target, pressed } = setup();
+    expect(pressed()).toBe(false);
+    fire(target, 'pointerdown', 1);
+    expect(pressed()).toBe(true);
+    fire(target, 'pointerup', 1);
+    expect(pressed()).toBe(false);
+  });
+
   it('a cancelled pointer releases too', () => {
     const { target, afterPress } = setup();
     const fn = vi.fn();
