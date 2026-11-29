@@ -1,6 +1,6 @@
 // The globe's camera framing, as plain numbers: no MapLibre, so it runs (and is tested) in node.
 import { geoBounds } from 'd3-geo';
-import { EARTH_RADIUS_KM, mainPart, type AreaFeature, type LngLat } from './geo';
+import { EARTH_RADIUS_KM, mainPart, wrapLng, type AreaFeature, type LngLat } from './geo';
 import { MAX_ZOOM } from './globeLayers';
 
 /**
@@ -100,7 +100,7 @@ export function featureBounds(feature: AreaFeature): [LngLat, LngLat] {
 /** The middle of [[west, south], [east, north]] bounds, longitude wrapped to [-180, 180). */
 export function boundsCentre([[west, south], [east, north]]: [LngLat, LngLat]): LngLat {
   const lng = (west + east) / 2;
-  return [((((lng + 180) % 360) + 360) % 360) - 180, (south + north) / 2];
+  return [wrapLng(lng), (south + north) / 2];
 }
 
 /**

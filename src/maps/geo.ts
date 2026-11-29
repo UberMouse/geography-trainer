@@ -82,10 +82,13 @@ function firstCoordinate(
 /** A tap target's point: a feature's answer point, or the place's point. */
 export const targetPoint = (t: TapTarget): LngLat => ('point' in t ? t.point : t.answer);
 
+/** A longitude wrapped to [-180, 180). */
+export const wrapLng = (lng: number): number => ((((lng + 180) % 360) + 360) % 360) - 180;
+
 /** The point halfway along the great circle from `a` to `b`, its longitude in [-180, 180]. */
 export function midpoint(a: LngLat, b: LngLat): LngLat {
   const [lng, lat] = geoInterpolate(a, b)(0.5);
-  return [((((lng + 180) % 360) + 360) % 360) - 180, lat];
+  return [wrapLng(lng), lat];
 }
 
 export type TapMeasurement = Omit<TapInput, 'tier'>;
