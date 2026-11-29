@@ -13,7 +13,7 @@ const PAGES = [
   { path: '/progress', heading: 'Progress' },
   { path: '/progress/france', heading: 'France' },
   { path: '/placement', heading: 'Placement test' },
-  { path: '/session', heading: undefined },
+  { path: '/session', heading: 'Study' },
   { path: '/settings', heading: 'Settings' },
   { path: '/credits', heading: 'Credits' },
 ];

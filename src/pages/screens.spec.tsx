@@ -23,6 +23,12 @@ const h1s = (html: string) => [...html.matchAll(/<h1[^>]*>([^<]*)<\/h1>/g)].map(
 
 afterEach(() => vi.unstubAllEnvs());
 
+describe('[SES-29] the session page', () => {
+  it('has the one level-one heading Study while it loads', () => {
+    expect(h1s(render('/session'))).toEqual(['Study']);
+  });
+});
+
 describe('[SCR-C05] the routes', () => {
   it.each([
     ['/', 'Geography Trainer'],

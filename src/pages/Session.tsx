@@ -98,13 +98,18 @@ export default function Session() {
   usePageTitle('Study');
   const [data, retry] = useLoaded('session', loadSessionData);
   return (
-    <Status
-      state={data}
-      retry={retry}
-      failure={WORLD_LOAD_FAILURE}
-    >
-      {(loaded) => <Runner data={loaded} />}
-    </Status>
+    <Stack>
+      <Title order={1} size="h3">
+        Study
+      </Title>
+      <Status
+        state={data}
+        retry={retry}
+        failure={WORLD_LOAD_FAILURE}
+      >
+        {(loaded) => <Runner data={loaded} />}
+      </Status>
+    </Stack>
   );
 }
 

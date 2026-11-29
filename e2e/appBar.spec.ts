@@ -100,9 +100,9 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
 
   test('a page with no heading gets focus on the column instead', async ({ page }) => {
     await page.goto('/');
-    const start = page.getByRole('link', { name: /^Start/ });
+    const start = page.getByRole('link', { name: 'Take the placement test' });
     await expect(start).toBeVisible(WAIT);
-    // Stalling the map data from here keeps the session page on its loading state, which has no heading.
+    // Stalling the map data from here keeps the placement page on its loading state, which has no heading.
     await page.route('**/data/countries.topo.json', () => {});
     const column = page.getByTestId('column');
     await column.evaluate((el) => {
@@ -110,7 +110,7 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
     });
     expect(await column.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
     await start.click();
-    await expect(page).toHaveURL(/\/session$/);
+    await expect(page).toHaveURL(/\/placement$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
     await expect(column).toBeFocused();
     expect(await column.evaluate((el) => el.scrollTop)).toBe(0);
@@ -234,5 +234,18 @@ test.describe('[GLB-38, GLB-C18] the tab title names the page', () => {
     await expect(page).toHaveTitle('Settings · Geography Trainer');
     await link(page, 'Geography Trainer').click();
     await expect(page).toHaveTitle('Geography Trainer');
+  });
+});
+
+test.describe('[SES-29] the session page is headed Study', () => {
+  test('following Start puts focus on the heading, which stays once a question shows', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: /^Start/ }).click();
+    await expect(page).toHaveURL(/\/session$/);
+    const heading = page.getByRole('heading', { level: 1, name: 'Study' });
+    await expect(heading).toBeFocused();
+    await expect(page.getByTestId('session-question')).toBeVisible(WAIT);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(heading).toBeVisible();
   });
 });
