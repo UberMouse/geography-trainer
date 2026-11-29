@@ -207,15 +207,15 @@ const near = (rgb: number[], want: number[]) => rgb.every((c, i) => Math.abs(c -
 test('[GLB-39] a jump onto new ground shows coarse imagery until the detail arrives', async ({
   page,
 }) => {
-  // Tiles at zoom 3 or coarser answer in green. Deeper ones answer too until the opening view
-  // has loaded, and are held after that, until released.
+  // Tiles at zoom 4 or coarser (the backdrop's) answer in green. Deeper ones answer too until the
+  // opening view has loaded, and are held after that, until released.
   const held: Route[] = [];
   let holding = false;
   const detail = (route: Route) => route.fulfill({ path: FIXTURE_TILE, contentType: 'image/jpeg' });
   await page.unroute(EOX_ROUTE);
   await page.route(EOX_ROUTE, (route) => {
     const z = Number(/GoogleMapsCompatible\/(\d+)\//.exec(route.request().url())![1]);
-    if (z <= 3) return route.fulfill({ path: COARSE_TILE, contentType: 'image/jpeg' });
+    if (z <= 4) return route.fulfill({ path: COARSE_TILE, contentType: 'image/jpeg' });
     if (!holding) return detail(route);
     held.push(route);
   });
@@ -231,6 +231,41 @@ test('[GLB-39] a jump onto new ground shows coarse imagery until the detail arri
   // A held request MapLibre gave up on (an evicted tile) can no longer be answered.
   await Promise.all(held.splice(0).map((route) => detail(route).catch(() => {})));
   await expect.poll(async () => near(await pixelAt(page, at), DETAIL_RGB)).toBe(true);
+});
+
+/** A tile URL's zoom. */
+const tileZoom = (url: string) => Number(/GoogleMapsCompatible\/(\d+)\//.exec(url)![1]);
+
+test('[GLB-40, GLB-C19] the first visit keeps every backdrop tile, and the next asks EOX for nothing', async ({
+  page,
+  eoxRequests,
+}) => {
+  // An automated browser skips the preload: this one says it is not automated.
+  await page.addInitScript(() =>
+    Object.defineProperty((globalThis as unknown as { navigator: object }).navigator, 'webdriver', {
+      get: () => false,
+    }),
+  );
+  await readyGlobe(page);
+  const kept = () =>
+    page.evaluate(async (name) => {
+      // The e2e specs have no DOM types.
+      const { caches } = globalThis as unknown as {
+        caches: { open(name: string): Promise<{ keys(): Promise<unknown[]> }> };
+      };
+      return (await (await caches.open(name)).keys()).length;
+    }, 'eox-s2cloudless-2025-backdrop-v1');
+  await expect.poll(kept, { timeout: 30_000 }).toBe(341);
+  // Each backdrop tile was asked for once: what the opening view drew was kept, not fetched again.
+  const backdrop = eoxRequests.filter((url) => tileZoom(url) <= 4);
+  expect(backdrop).toHaveLength(341);
+  expect(new Set(backdrop).size).toBe(341);
+  // The next visit opens zoomed out, on the backdrop alone, all of it kept.
+  eoxRequests.splice(0);
+  await page.reload();
+  await globeReady(page);
+  expect(await hook.zoom(page)).toBeLessThan(3.5);
+  expect(eoxRequests).toEqual([]);
 });
 
 test('[GLB-15, GLB-17] a drag spins the globe and is not a tap', { tag: '@mobile' }, async ({ page, isMobile }) => {

@@ -3,10 +3,12 @@ import type { GeoJSONSource, MapMouseEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { backdropLoader, preloadBackdrop, shouldPreload } from './backdropCache';
 import { NEIGHBOURHOOD_VIEW_KM, pairBounds, spanZoom, unionBounds } from './camera';
 import type { AreaFeature, LngLat } from './geo';
 import classes from './Globe.module.css';
 import {
+  BACKDROP_PROTOCOL,
   featureAt,
   featureBounds,
   fittedZoom,
@@ -106,6 +108,10 @@ export interface GlobeProps {
 // MapLibre looks for its worker next to its own module, which Vite's bundling moves: point it at
 // the worker file as Vite serves (and, in a build, emits) it.
 maplibregl.setWorkerUrl(workerUrl);
+// The backdrop's tiles load cache first, and once per page every one of them is preloaded
+// (GLB-C19).
+maplibregl.addProtocol(BACKDROP_PROTOCOL, backdropLoader());
+let backdropPreloadStarted = false;
 
 /** Map instances created so far, for the test hook's `instanceId`. */
 let instancesCreated = 0;
@@ -322,6 +328,12 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, ref }: G
       camera.current.held?.(map);
       camera.current.held = null;
       setReadyMap(map);
+      // Once the first view is in, keep the whole world's backdrop for later.
+      map.once('idle', () => {
+        if (backdropPreloadStarted || !shouldPreload(navigator)) return;
+        backdropPreloadStarted = true;
+        void preloadBackdrop();
+      });
       if (import.meta.env.DEV) {
         // Ready once the camera has settled after that jump and the first tiles are in.
         const markReady = () => {

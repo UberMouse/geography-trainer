@@ -54,20 +54,23 @@ const REVEAL_PATH = '#ffffff';
 
 /**
  * The coarse backdrop never asks for a tile deeper than this. MapLibre stands in only a coarser
- * tile it already has for one still loading, so the backdrop (64 tiles for the whole world, most
- * of a hemisphere loaded by the opening view) keeps a pan onto new ground off the blue sphere.
+ * tile it already has for one still loading; the backdrop (256 tiles for the whole world at this
+ * zoom, kept in the browser by a one-time preload: `backdropCache.ts`) is there to stand in.
  */
-export const BACKDROP_MAXZOOM = 3;
+export const BACKDROP_MAXZOOM = 4;
 /**
  * Below this zoom the detailed imagery would cover the view with the backdrop's own tiles
  * (a 256px raster source covers at `round(zoom + 1)`), so its layer hides and only the backdrop
  * loads and draws them, not both.
  */
 export const IMAGERY_MINZOOM = BACKDROP_MAXZOOM - 0.5;
+/** The protocol the backdrop's tiles load through: cache first (`backdropCache.ts`). */
+export const BACKDROP_PROTOCOL = 'eox-backdrop';
+export const BACKDROP_TILES = EOX_TILES.replace(/^https/, BACKDROP_PROTOCOL);
 
-const eoxSource = (maxzoom: number): RasterSourceSpecification => ({
+const eoxSource = (tiles: string, maxzoom: number): RasterSourceSpecification => ({
   type: 'raster',
-  tiles: [EOX_TILES],
+  tiles: [tiles],
   tileSize: 256,
   maxzoom,
   attribution: EOX_ATTRIBUTION,
@@ -81,8 +84,8 @@ export function imageryStyle(): GlobeStyle {
     // The backdrop first: MapLibre updates sources in this order through one shared request
     // queue, so its tile for a new view asks before the detailed ones.
     sources: {
-      'imagery-backdrop': eoxSource(BACKDROP_MAXZOOM),
-      imagery: eoxSource(14),
+      'imagery-backdrop': eoxSource(BACKDROP_TILES, BACKDROP_MAXZOOM),
+      imagery: eoxSource(EOX_TILES, 14),
     },
     layers: [
       { id: 'sphere', type: 'background', paint: { 'background-color': SPHERE_COLOUR } },

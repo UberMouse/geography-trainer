@@ -10,6 +10,7 @@ import type { Place } from '../engine/types';
 import { ensureArea, type LngLat } from './geo';
 import {
   BACKDROP_MAXZOOM,
+  BACKDROP_TILES,
   borderLines,
   EOX_ATTRIBUTION,
   EOX_TILES,
@@ -102,12 +103,13 @@ describe('[GLB-02, GLB-C07] imageryStyle', () => {
     expect(style.layers.map((l) => l.type)).toEqual(['background', 'raster', 'raster']);
   });
 
-  it('[GLB-39] has a coarse backdrop of the same tiles, capped at zoom 3, under the imagery', () => {
+  it('[GLB-39, GLB-C19] has a coarse backdrop of the same imagery, capped at zoom 4, under the imagery', () => {
     const style = imageryStyle();
-    expect(BACKDROP_MAXZOOM).toBe(3);
+    expect(BACKDROP_MAXZOOM).toBe(4);
     expect(style.sources['imagery-backdrop']).toEqual({
       ...style.sources.imagery,
-      maxzoom: 3,
+      tiles: [BACKDROP_TILES],
+      maxzoom: 4,
     });
     expect(style.layers.map((l) => [l.id, 'source' in l ? l.source : undefined])).toEqual([
       ['sphere', undefined],
@@ -116,10 +118,10 @@ describe('[GLB-02, GLB-C07] imageryStyle', () => {
     ]);
   });
 
-  it('hides the detailed imagery below zoom 2.5, where it would cover with the backdrop tiles', () => {
+  it('hides the detailed imagery below zoom 3.5, where it would cover with the backdrop tiles', () => {
     const style = imageryStyle();
-    expect(IMAGERY_MINZOOM).toBe(2.5);
-    expect(style.layers.find((l) => l.id === 'imagery')?.minzoom).toBe(2.5);
+    expect(IMAGERY_MINZOOM).toBe(3.5);
+    expect(style.layers.find((l) => l.id === 'imagery')?.minzoom).toBe(3.5);
     expect(style.layers.find((l) => l.id === 'imagery-backdrop')?.minzoom).toBeUndefined();
     // A 256px raster source covers the view at round(zoom + 1): the backdrop's zoom or less
     // exactly below the limit.
