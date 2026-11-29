@@ -209,10 +209,11 @@ Up: PRD-01, PRD-06
 browser shows each rung once, starting from progress already at that rung.
 
 ```gherkin
-Scenario: answering correctly and unhurried climbs the rungs within a round
+Scenario: answering correctly and unhurried climbs one rung within a round
   Given a fresh learner's session
   When every question is answered correctly and unhurried
-  Then the session asks L1, L2 and L3 questions within its first round
+  Then the session asks L1 and L2 questions within its first round
+    And no L3 question: each item's climb to L3 waits for a later session (SES-11)
 
 Scenario: each rung's question is asked on the globe, with its result and reveal
   Given a learner with an item due at each of L1, L2 and L3
@@ -227,26 +228,41 @@ Scenario: a miss is shown as incorrect
     And the reveal gives the distance and a low maptap score
 ```
 
-### SES-11 An item that climbed or lapsed comes back in the same session
+### SES-11 A missed item, or one that climbed on its first answer, comes back in the same session
 Up: PRD-03, PRD-06
+
+*Why:* only an item's first answer of the session (its first ask: a skip counts, SES-15) earns a
+climb's comeback. A correct comeback climbs the ladder, but the rung it reaches waits for spaced
+repetition, so no climb in a session rests on another comeback's short-term memory, and an item
+that climbs back up to a rung it just missed is not asked there again that session. A comeback
+with fewer than 3 questions between tests where the camera was left, not the learner.
 
 ```gherkin
 Scenario Outline: what an answer does to the item's place in the session
-  Given an item asked at L<rung>
+  Given an item asked at L<rung>, <before> this session
   When it is answered <answer>
   Then it <next>
   Examples:
-    | rung | answer                      | next                                                |
-    | 1    | Good, climbing to L2        | comes back at L2 after 3 other questions            |
-    | 1    | Again                       | comes back at L1 after 3 other questions            |
-    | 2    | Again, dropping to L1       | comes back at L1 after 3 other questions            |
-    | 3    | Good, staying at L3         | does not come back this session                     |
-    | 2    | Hard, a near miss           | does not come back this session                     |
+    | rung | before                     | answer                | next                                     |
+    | 1    | not yet answered           | Good, climbing to L2  | comes back at L2 after 3 other questions |
+    | 1    | not yet answered           | Easy, climbing to L3  | comes back at L3 after 3 other questions |
+    | 1    | not yet answered           | Again                 | comes back at L1 after 3 other questions |
+    | 2    | not yet answered           | Again, dropping to L1 | comes back at L1 after 3 other questions |
+    | 3    | not yet answered           | Good, staying at L3   | does not come back this session          |
+    | 2    | not yet answered           | Hard, a near miss     | does not come back this session          |
+    | 2    | answered Good once at L1   | Good, climbing to L3  | does not come back this session          |
+    | 1    | answered Again once at L2  | Good, climbing to L2  | does not come back this session          |
+    | 1    | answered Again once at L1  | Again                 | comes back at L1 after 3 other questions |
 
 Scenario: fewer than 3 questions left
   Given fewer than 3 other questions remain
-  When an item climbs
-  Then it comes back at the end of the queue
+  When an item is missed, or climbs on its first answer
+  Then it does not come back this session
+
+Scenario: never straight after itself
+  Given an item that is the only question left
+  When it is missed
+  Then the session's last round ends, with nothing left to ask
 
 Scenario: in the browser
   Given a fresh learner's first question at L1
@@ -300,11 +316,11 @@ Scenario: a fresh session
   Then the header says question 1, with 0 of 7 done
 
 Scenario: a re-asked item does not grow the total
-  Given a session of 3 items
+  Given a session of 5 items
   When the first item climbs and is queued again
-  Then the header says question 2, with 0 of 3 done
+  Then the header says question 2, with 0 of 5 done
   When the second item is answered and not queued again
-  Then the header says question 3, with 1 of 3 done
+  Then the header says question 3, with 1 of 5 done
 ```
 
 ### SES-15 An answer that cannot be recorded skips the question

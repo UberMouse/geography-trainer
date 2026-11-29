@@ -11,7 +11,7 @@ Up: SES-03, SES-07, SES-11, SES-12, SES-13
 | `DAILY_NEW_CAP` | 15 | items per local day | the default daily limit of new items (a device setting overrides it) |
 | `SESSION_MAX_RUN` | 2 | questions | the longest run of one rung a session aims for |
 | `SESSION_ROUND_SIZE` | 20 | answers | answers in a round before its summary |
-| `SESSION_REQUEUE_GAP` | 3 | questions | other questions before a climbed or lapsed item comes back |
+| `SESSION_REQUEUE_GAP` | 3 | questions | other questions before a missed item, or one that climbed on its first ask, comes back; with fewer queued, it does not |
 | `SESSION_MAX_ASKS_PER_ITEM` | 6 | answers | the most answers one item gets in a session |
 
 All live in `src/engine/config.ts`.
@@ -90,9 +90,11 @@ questionsRemain(run): boolean         // queue not empty
 itemsDone(run): number                // itemTotal - distinct item ids in queue; never decreases
 ```
 
-- `answerCurrent` re-queues the head at `dueRung(after)`, after `SESSION_REQUEUE_GAP` questions
-  (at the end when fewer remain), when `after.rung > rung asked` or the rating is Again, unless this
-  was the item's `SESSION_MAX_ASKS_PER_ITEM`-th ask.
+- `answerCurrent` re-queues the head at `dueRung(after)`, after `SESSION_REQUEUE_GAP` questions,
+  when the rating is Again, or when `after.rung > rung asked` and this was the item's first ask
+  this session (`asks[itemId]` was 0 before it; a skip counts as an ask). It does not re-queue when fewer than
+  `SESSION_REQUEUE_GAP` other questions remain in the queue, or when this was the item's
+  `SESSION_MAX_ASKS_PER_ITEM`-th ask.
 - `skipCurrent` drops the head without a re-queue; it adds to `answered` and `asks` only.
 - Both throw `No current question` on an empty queue. Every function is pure and returns a new run.
 - `answered` keys the exercise on screen, so a skip still remounts it.
