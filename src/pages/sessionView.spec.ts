@@ -429,8 +429,8 @@ describe('[SES-27, SES-C05] keepTestable', () => {
   });
 });
 
-describe('[SES-10] a fresh learner answering correctly and unhurried', () => {
-  it('is asked L1, L2 and L3 questions within its first round', () => {
+describe('[SES-10, SES-11] a fresh learner answering correctly and unhurried', () => {
+  it('climbs one rung within a round: asks L1 and L2 questions, and no L3 question', () => {
     const now = new Date('2026-03-10T12:00:00Z');
     const countries: Country[] = Array.from({ length: DAILY_NEW_CAP }, (_, i) => ({
       id: `c${String(i).padStart(2, '0')}`,
@@ -453,7 +453,7 @@ describe('[SES-10] a fresh learner answering correctly and unhurried', () => {
       run = answerCurrent(run, { rating, correct: true, after });
     }
     expect(run.answeredInRound).toBe(SESSION_ROUND_SIZE);
-    expect([...asked].sort()).toEqual([1, 2, 3]);
+    expect([...asked].sort()).toEqual([1, 2]);
   });
 });
 
