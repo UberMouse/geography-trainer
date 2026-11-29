@@ -2,7 +2,7 @@ import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, MapMouseEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObject } from 'react';
 import { backdropLoader, browserEnv, preloadBackdrop, shouldPreload } from './backdropCache';
 import { featureBounds, NEIGHBOURHOOD_VIEW_KM, pairBounds, spanZoom, unionBounds } from './camera';
 import type { AreaFeature, LngLat } from './geo';
@@ -156,6 +156,256 @@ function applyLayers(map: maplibregl.Map, prev: LayerSet, next: LayerSet, before
   for (const layer of next.layers) map.addLayer(layer, before);
 }
 
+/** The zoom that fits the whole sphere in the container as it is now. */
+function fitContainer(container: HTMLElement) {
+  const { width, height } = container.getBoundingClientRect();
+  return fittedZoom(width, height);
+}
+
+/**
+ * The attribution control: in full on wide screens; at phone width, compact and collapsed to the
+ * ⓘ button, so the text does not cover the sphere (MapLibre's compact control starts expanded
+ * until a drag). Placed again when the screen crosses the width. Returns its cleanup.
+ */
+function attachAttribution(map: maplibregl.Map, container: HTMLElement): () => void {
+  const wide = window.matchMedia(WIDE_SCREEN);
+  let attribution: maplibregl.AttributionControl | null = null;
+  const collapseAttribution = () => {
+    const el = container.querySelector('.maplibregl-ctrl-attrib');
+    // The control turns compact once it has text, after the imagery source has loaded.
+    if (!el?.classList.contains('maplibregl-compact')) return;
+    el.classList.remove('maplibregl-compact-show');
+    map.off('styledata', collapseAttribution);
+    map.off('sourcedata', collapseAttribution);
+  };
+  const placeAttribution = () => {
+    map.off('styledata', collapseAttribution);
+    map.off('sourcedata', collapseAttribution);
+    if (attribution) map.removeControl(attribution);
+    attribution = new maplibregl.AttributionControl({ compact: !wide.matches });
+    map.addControl(attribution);
+    if (wide.matches) return;
+    map.on('styledata', collapseAttribution);
+    map.on('sourcedata', collapseAttribution);
+    collapseAttribution();
+  };
+  placeAttribution();
+  wide.addEventListener('change', placeAttribution);
+  return () => wide.removeEventListener('change', placeAttribution);
+}
+
+/**
+ * Follow the screen's pixel ratio when it changes (another monitor, browser zoom). A media
+ * query matches one ratio, so each change re-arms it for the new one. Returns its cleanup.
+ */
+function attachPixelRatio(map: maplibregl.Map): () => void {
+  let ratioQuery: MediaQueryList;
+  const watchRatio = () => {
+    ratioQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    ratioQuery.addEventListener('change', onRatioChange, { once: true });
+  };
+  const onRatioChange = () => {
+    map.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+    watchRatio();
+  };
+  watchRatio();
+  return () => ratioQuery.removeEventListener('change', onRatioChange);
+}
+
+/**
+ * A lost context drops the style (MapLibre keeps a snapshot of it): stop applying layers
+ * until the snapshot, restored with the context, has loaded. The layer effects then diff
+ * the current props against `applied`, which describes what the snapshot holds.
+ */
+function attachContextLoss(
+  map: maplibregl.Map,
+  setFailed: (failed: boolean) => void,
+  setReadyMap: (map: maplibregl.Map | null) => void,
+) {
+  map.on('webglcontextlost', () => {
+    setFailed(true);
+    setReadyMap(null);
+  });
+  map.on('webglcontextrestored', () => {
+    setFailed(false);
+    map.once('style.load', () => setReadyMap(map));
+  });
+}
+
+type Latest = RefObject<{ mode: GlobeMode; onTap: GlobeProps['onTap']; onSelect: GlobeProps['onSelect'] }>;
+type CameraState = RefObject<{ opened: boolean; held: ((map: maplibregl.Map) => void) | null }>;
+type ShownMarkers = RefObject<Map<maplibregl.Marker, Omit<MarkerReading, 'lngLat'>>>;
+
+/** A tap on the globe: `onTap` with where, or in progress mode `onSelect` with the dot or feature. */
+function attachTap(map: maplibregl.Map, latest: Latest) {
+  map.on('click', (e: MapMouseEvent) => {
+    // A tap on a reveal marker is not a tap on the globe.
+    const target = e.originalEvent.target;
+    if (target instanceof Element && target.closest('.maplibregl-marker')) return;
+    const back = map.project(e.lngLat);
+    if (Math.hypot(back.x - e.point.x, back.y - e.point.y) > OFF_GLOBE_PX) return;
+    const { lng, lat } = e.lngLat.wrap();
+    const { mode: current, onTap: tap, onSelect: select } = latest.current;
+    if (current.kind === 'progress') {
+      // A tap on a dot as drawn is the dot's, as it sits over the features. A tap beside it is
+      // the feature's it lands in; only a tap in no feature gets a fingertip's slack to a dot.
+      const id =
+        dotAt(map, e.point, DOT_DRAWN_PX) ??
+        featureAt(current.features, [lng, lat]) ??
+        dotAt(map, e.point, DOT_SLACK_PX);
+      if (id !== undefined) select?.(id);
+    } else {
+      tap?.([lng, lat]);
+    }
+  });
+}
+
+/** What the resize fit and the opening share. */
+interface FitState {
+  /** The zoom-out limit now in force (the fit at the equator). */
+  fitted: number;
+  /** The fit before the first resize during the movement in progress, if one came. */
+  beforeMove: number | null;
+}
+
+/**
+ * MapLibre watches the container's size and fires `resize`: refit the zoom-out limit to it.
+ * A view the user had not zoomed in follows the new fit, so a shrunk container still shows
+ * the whole sphere; a zoomed-in view keeps its zoom, unless it is now past the limit, when
+ * MapLibre pulls it in to it. The centre stays. A camera movement is left to finish: `jumpTo`
+ * would stop it (a page's column often changes height just as its first question flies).
+ * When it ends at the fit from before the resize (a `worldView` flight aims at the minZoom
+ * of when it started), it follows the new fit then.
+ */
+function attachFit(
+  map: maplibregl.Map,
+  container: HTMLElement,
+  camera: CameraState,
+  state: FitState,
+) {
+  const atFit = (zoom: number) =>
+    map.getZoom() <= zoom + latAllowance(map.getCenter().lat) + FITTED_EPSILON;
+  const followFit = () => map.jumpTo({ zoom: state.fitted + latAllowance(map.getCenter().lat) });
+  map.on('resize', () => {
+    // Hidden (a page hides the globe at phone width): nothing to fit until it shows again.
+    if (container.clientWidth === 0 || container.clientHeight === 0) return;
+    const zoom = fitContainer(container);
+    if (!Number.isFinite(zoom)) return;
+    const moving = map.isMoving();
+    if (moving) state.beforeMove ??= state.fitted;
+    const follows = camera.current.opened && !moving && atFit(state.fitted);
+    state.fitted = zoom;
+    map.setMinZoom(zoom);
+    if (follows) followFit();
+  });
+  map.on('moveend', () => {
+    // `setMinZoom` fires one mid-flight when it pulls the zoom in: wait for the flight's own.
+    if (state.beforeMove === null || map.isMoving()) return;
+    const before = state.beforeMove;
+    state.beforeMove = null;
+    if (camera.current.opened && atFit(before)) followFit();
+  });
+}
+
+/** Once the first view is in, keep the whole world's backdrop for later, a tile at a time
+ * whenever the map is idle, so it never competes with the learner's moves. */
+function startBackdropPreload(map: maplibregl.Map) {
+  map.once('idle', () => {
+    if (backdropPreloadStarted || !shouldPreload(navigator)) return;
+    backdropPreloadStarted = true;
+    const idle = () =>
+      !map.isMoving() && map.areTilesLoaded()
+        ? Promise.resolve()
+        : new Promise<void>((done) => map.once('idle', () => done()));
+    void preloadBackdrop(browserEnv(), idle);
+  });
+}
+
+/** Dev builds: mark the container ready and publish the test hook `window.__globe`. */
+function installTestHook(
+  map: maplibregl.Map,
+  container: HTMLElement,
+  shownMarkers: ShownMarkers,
+  latest: Latest,
+  instanceId: number,
+) {
+  // Ready once the camera has settled after that jump and the first tiles are in.
+  const markReady = () => {
+    if (map.isMoving()) map.once('idle', markReady);
+    else container.dataset.ready = 'true';
+  };
+  map.once('idle', markReady);
+  window.__globe = {
+    project: (at) => {
+      const p = map.project(at);
+      const box = container.getBoundingClientRect();
+      return { x: box.left + p.x, y: box.top + p.y };
+    },
+    center: () => map.getCenter().toArray(),
+    zoom: () => map.getZoom(),
+    moving: () => map.isMoving(),
+    minZoom: () => map.getMinZoom(),
+    jumpTo: (at, zoom) => map.jumpTo({ center: at, zoom }),
+    layerIds: () =>
+      map
+        .getStyle()
+        .layers.map((l) => l.id)
+        .filter((id) => id.startsWith(OUR_PREFIX)),
+    instanceId: () => instanceId,
+    markers: () =>
+      [...shownMarkers.current].map(([marker, reading]) => ({
+        ...reading,
+        lngLat: marker.getLngLat().toArray(),
+      })),
+    progress: () => {
+      const current = latest.current.mode;
+      return current.kind === 'progress'
+        ? { fills: current.fills, dots: current.dots ?? [] }
+        : null;
+    },
+  };
+}
+
+/**
+ * The opening, at the style, not `load`, which also waits for the first imagery tiles: fit the
+ * zoom-out limit and jump to the first view, run the camera call held for it, and mark the map
+ * ready. Returns its cleanup (the dev test hook goes).
+ */
+function attachOpening(
+  map: maplibregl.Map,
+  ctx: {
+    container: HTMLElement;
+    camera: CameraState;
+    fitState: FitState;
+    latest: Latest;
+    shownMarkers: ShownMarkers;
+    instanceId: number;
+    setReadyMap: (map: maplibregl.Map | null) => void;
+  },
+): () => void {
+  const { container, camera, fitState, latest, shownMarkers, instanceId, setReadyMap } = ctx;
+  map.once('style.load', () => {
+    // The container may have changed size since the map was made: fit to it as it is now.
+    const minZoom = fitContainer(container);
+    fitState.fitted = minZoom;
+    map.setMinZoom(minZoom);
+    // MapLibre's globe grows by 1 / cos(lat) at a zoom, and its minZoom is the zoom at the
+    // equator (it clamps to minZoom + log2(cos lat)): this zoom, below minZoom, fits the whole
+    // sphere at the starting latitude. Only now, in globe projection: before the style loads,
+    // the zoom is clamped to minZoom without that allowance.
+    map.jumpTo({ zoom: minZoom + latAllowance(START[1]) });
+    camera.current.opened = true;
+    camera.current.held?.(map);
+    camera.current.held = null;
+    setReadyMap(map);
+    startBackdropPreload(map);
+    if (import.meta.env.DEV) installTestHook(map, container, shownMarkers, latest, instanceId);
+  });
+  return () => {
+    if (import.meta.env.DEV) delete window.__globe;
+  };
+}
+
 /**
  * The MapLibre globe: EOX imagery in globe projection, north up, with our layers for `mode` and
  * `reveal` on top. One map per mount; props update its layers in place. Map movement never
@@ -184,11 +434,7 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, ref }: G
 
   useEffect(() => {
     const container = containerRef.current!;
-    const fit = () => {
-      const { width, height } = container.getBoundingClientRect();
-      return fittedZoom(width, height);
-    };
-    const mountZoom = fit();
+    const mountZoom = fitContainer(container);
     let map: maplibregl.Map;
     try {
       map = new maplibregl.Map({
@@ -207,177 +453,26 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, ref }: G
     mapRef.current = map;
     const instanceId = ++instancesCreated;
 
-    // In full on wide screens; at phone width, compact and collapsed to the ⓘ button, so the text
-    // does not cover the sphere (MapLibre's compact control starts expanded until a drag).
-    const wide = window.matchMedia(WIDE_SCREEN);
-    let attribution: maplibregl.AttributionControl | null = null;
-    const collapseAttribution = () => {
-      const el = container.querySelector('.maplibregl-ctrl-attrib');
-      // The control turns compact once it has text, after the imagery source has loaded.
-      if (!el?.classList.contains('maplibregl-compact')) return;
-      el.classList.remove('maplibregl-compact-show');
-      map.off('styledata', collapseAttribution);
-      map.off('sourcedata', collapseAttribution);
-    };
-    const placeAttribution = () => {
-      map.off('styledata', collapseAttribution);
-      map.off('sourcedata', collapseAttribution);
-      if (attribution) map.removeControl(attribution);
-      attribution = new maplibregl.AttributionControl({ compact: !wide.matches });
-      map.addControl(attribution);
-      if (wide.matches) return;
-      map.on('styledata', collapseAttribution);
-      map.on('sourcedata', collapseAttribution);
-      collapseAttribution();
-    };
-    placeAttribution();
-    wide.addEventListener('change', placeAttribution);
-
-    // Follow the screen's pixel ratio when it changes (another monitor, browser zoom). A media
-    // query matches one ratio, so each change re-arms it for the new one.
-    let ratioQuery: MediaQueryList;
-    const watchRatio = () => {
-      ratioQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
-      ratioQuery.addEventListener('change', onRatioChange, { once: true });
-    };
-    const onRatioChange = () => {
-      map.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
-      watchRatio();
-    };
-    watchRatio();
-
-    // A lost context drops the style (MapLibre keeps a snapshot of it): stop applying layers
-    // until the snapshot, restored with the context, has loaded. The layer effects then diff
-    // the current props against `applied`, which describes what the snapshot holds.
-    map.on('webglcontextlost', () => {
-      setFailed(true);
-      setReadyMap(null);
-    });
-    map.on('webglcontextrestored', () => {
-      setFailed(false);
-      map.once('style.load', () => setReadyMap(map));
-    });
-    map.on('click', (e: MapMouseEvent) => {
-      // A tap on a reveal marker is not a tap on the globe.
-      const target = e.originalEvent.target;
-      if (target instanceof Element && target.closest('.maplibregl-marker')) return;
-      const back = map.project(e.lngLat);
-      if (Math.hypot(back.x - e.point.x, back.y - e.point.y) > OFF_GLOBE_PX) return;
-      const { lng, lat } = e.lngLat.wrap();
-      const { mode: current, onTap: tap, onSelect: select } = latest.current;
-      if (current.kind === 'progress') {
-        // A tap on a dot as drawn is the dot's, as it sits over the features. A tap beside it is
-        // the feature's it lands in; only a tap in no feature gets a fingertip's slack to a dot.
-        const id =
-          dotAt(map, e.point, DOT_DRAWN_PX) ??
-          featureAt(current.features, [lng, lat]) ??
-          dotAt(map, e.point, DOT_SLACK_PX);
-        if (id !== undefined) select?.(id);
-      } else {
-        tap?.([lng, lat]);
-      }
-    });
-    // MapLibre watches the container's size and fires `resize`: refit the zoom-out limit to it.
-    // A view the user had not zoomed in follows the new fit, so a shrunk container still shows
-    // the whole sphere; a zoomed-in view keeps its zoom, unless it is now past the limit, when
-    // MapLibre pulls it in to it. The centre stays. A camera movement is left to finish: `jumpTo`
-    // would stop it (a page's column often changes height just as its first question flies).
-    // When it ends at the fit from before the resize (a `worldView` flight aims at the minZoom
-    // of when it started), it follows the new fit then.
-    let fitted = mountZoom;
-    // The fit before the first resize during the movement in progress, if one came.
-    let fittedBeforeMove: number | null = null;
-    const atFit = (zoom: number) =>
-      map.getZoom() <= zoom + latAllowance(map.getCenter().lat) + FITTED_EPSILON;
-    const followFit = () => map.jumpTo({ zoom: fitted + latAllowance(map.getCenter().lat) });
-    map.on('resize', () => {
-      // Hidden (a page hides the globe at phone width): nothing to fit until it shows again.
-      if (container.clientWidth === 0 || container.clientHeight === 0) return;
-      const zoom = fit();
-      if (!Number.isFinite(zoom)) return;
-      const moving = map.isMoving();
-      if (moving) fittedBeforeMove ??= fitted;
-      const follows = camera.current.opened && !moving && atFit(fitted);
-      fitted = zoom;
-      map.setMinZoom(zoom);
-      if (follows) followFit();
-    });
-    map.on('moveend', () => {
-      // `setMinZoom` fires one mid-flight when it pulls the zoom in: wait for the flight's own.
-      if (fittedBeforeMove === null || map.isMoving()) return;
-      const before = fittedBeforeMove;
-      fittedBeforeMove = null;
-      if (camera.current.opened && atFit(before)) followFit();
-    });
-    // The style, not `load`, which also waits for the first imagery tiles.
-    map.once('style.load', () => {
-      // The container may have changed size since the map was made: fit to it as it is now.
-      const minZoom = fit();
-      fitted = minZoom;
-      map.setMinZoom(minZoom);
-      // MapLibre's globe grows by 1 / cos(lat) at a zoom, and its minZoom is the zoom at the
-      // equator (it clamps to minZoom + log2(cos lat)): this zoom, below minZoom, fits the whole
-      // sphere at the starting latitude. Only now, in globe projection: before the style loads,
-      // the zoom is clamped to minZoom without that allowance.
-      map.jumpTo({ zoom: minZoom + latAllowance(START[1]) });
-      camera.current.opened = true;
-      camera.current.held?.(map);
-      camera.current.held = null;
-      setReadyMap(map);
-      // Once the first view is in, keep the whole world's backdrop for later, a tile at a time
-      // whenever the map is idle, so it never competes with the learner's moves.
-      map.once('idle', () => {
-        if (backdropPreloadStarted || !shouldPreload(navigator)) return;
-        backdropPreloadStarted = true;
-        const idle = () =>
-          !map.isMoving() && map.areTilesLoaded()
-            ? Promise.resolve()
-            : new Promise<void>((done) => map.once('idle', () => done()));
-        void preloadBackdrop(browserEnv(), idle);
-      });
-      if (import.meta.env.DEV) {
-        // Ready once the camera has settled after that jump and the first tiles are in.
-        const markReady = () => {
-          if (map.isMoving()) map.once('idle', markReady);
-          else container.dataset.ready = 'true';
-        };
-        map.once('idle', markReady);
-        window.__globe = {
-          project: (at) => {
-            const p = map.project(at);
-            const box = container.getBoundingClientRect();
-            return { x: box.left + p.x, y: box.top + p.y };
-          },
-          center: () => map.getCenter().toArray(),
-          zoom: () => map.getZoom(),
-          moving: () => map.isMoving(),
-          minZoom: () => map.getMinZoom(),
-          jumpTo: (at, zoom) => map.jumpTo({ center: at, zoom }),
-          layerIds: () =>
-            map
-              .getStyle()
-              .layers.map((l) => l.id)
-              .filter((id) => id.startsWith(OUR_PREFIX)),
-          instanceId: () => instanceId,
-          markers: () =>
-            [...shownMarkers.current].map(([marker, reading]) => ({
-              ...reading,
-              lngLat: marker.getLngLat().toArray(),
-            })),
-          progress: () => {
-            const current = latest.current.mode;
-            return current.kind === 'progress'
-              ? { fills: current.fills, dots: current.dots ?? [] }
-              : null;
-          },
-        };
-      }
+    const detachAttribution = attachAttribution(map, container);
+    const detachPixelRatio = attachPixelRatio(map);
+    attachContextLoss(map, setFailed, setReadyMap);
+    attachTap(map, latest);
+    const fitState: FitState = { fitted: mountZoom, beforeMove: null };
+    attachFit(map, container, camera, fitState);
+    const detachOpening = attachOpening(map, {
+      container,
+      camera,
+      fitState,
+      latest,
+      shownMarkers,
+      instanceId,
+      setReadyMap,
     });
 
     return () => {
-      ratioQuery.removeEventListener('change', onRatioChange);
-      wide.removeEventListener('change', placeAttribution);
-      if (import.meta.env.DEV) delete window.__globe;
+      detachPixelRatio();
+      detachAttribution();
+      detachOpening();
       map.remove();
       mapRef.current = null;
       applied.current = { mode: EMPTY, reveal: EMPTY };
