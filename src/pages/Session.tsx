@@ -1,7 +1,7 @@
 import { Alert, Anchor, Button, Group, Stack, Text, Title } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { buildCurriculum, gateOpen, itemKey, regionsFromPlaces, type Curriculum } from '../engine/curriculum';
+import { gateOpen, itemKey, type Curriculum } from '../engine/curriculum';
 import { buildSession, type SessionQuestion } from '../engine/session';
 import {
   answerCurrent,
@@ -14,7 +14,7 @@ import {
 } from '../engine/sessionRun';
 import { isMastered, localDayKey, type ItemProgress } from '../engine/srs';
 import { introducedToday } from '../engine/today';
-import { loadCountries, loadPlaces, loadRegions, type CountriesData, type RegionsData } from '../data/loaders';
+import { loadRegions, type CountriesData, type RegionsData } from '../data/loaders';
 import { buildExerciseItem } from '../exercises/item';
 import type { ExerciseItem, ExerciseResult } from '../exercises/types';
 import { progressStore } from '../storage/progressStore';
@@ -39,6 +39,7 @@ import { usePageTitle } from '../components/usePageTitle';
 import { useSaveQueueState } from '../components/useSaveQueueState';
 import { showsTestOutLink, testOutPath } from './testOutView';
 import { useLoaded } from './useLoaded';
+import { loadWorldData } from './worldData';
 
 interface SessionData {
   countries: CountriesData;
@@ -59,15 +60,8 @@ interface SessionData {
 }
 
 const loadSessionData = async (): Promise<SessionData> => {
-  const [countries, places, progress, finishedTests, settings] = await Promise.all([
-    loadCountries(),
-    loadPlaces(),
-    progressStore.loadProgress(),
-    progressStore.loadFinishedTests(),
-    progressStore.loadSettings(),
-  ]);
+  const { countries, places, progress, finishedTests, curriculum, dailyNewCap } = await loadWorldData();
   const now = new Date();
-  const curriculum = buildCurriculum(countries.countries, regionsFromPlaces(countries.countries, places), places);
   const dayKey = localDayKey(now, -now.getTimezoneOffset());
   const kept = keptRun(curriculum, progress, now);
   // A test-out finished since the round was saved is no longer offered (SES-27).
@@ -76,7 +70,7 @@ const loadSessionData = async (): Promise<SessionData> => {
     curriculum,
     progress,
     now,
-    dailyCap: settings.dailyNewCap,
+    dailyCap: dailyNewCap,
     introducedToday: introducedToday(curriculum, progress, now, -now.getTimezoneOffset()),
   });
   // Re-asks and later rounds only repeat these items, so these are all the regions a session needs,
