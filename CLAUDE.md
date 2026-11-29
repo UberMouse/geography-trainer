@@ -28,7 +28,7 @@ These scripts are the contract every skill and agent relies on: keep their names
 | `npm run dev` | Vite dev server |
 | `npm run build` | production build into `dist/` |
 | `npm run typecheck` | `tsc --noEmit` over the app, the scripts and the specs (incremental, cached in `.cache/tsc/`) |
-| `npm run lint` | eslint over the repo (never `--fix` in a check; cached in `.cache/eslint/`) |
+| `npm run lint` | eslint over the repo, with type information for the TypeScript files (never `--fix` in a check; no cache: with type-aware rules, an edit to one file can fail another) |
 | `npm test` | `vitest run`, every unit spec |
 | `npm run test:e2e` | `playwright test`, the whole suite: every test on desktop, the `@mobile` ones on a Pixel 7 (it builds a dev-mode bundle into `.cache/e2e-dist/` and serves it; `E2E_SERVER=dev` uses the dev server) |
 | `npm run test:e2e:smoke` | the `@smoke` e2e tests only |
