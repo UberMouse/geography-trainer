@@ -172,4 +172,4 @@ button of its own. It hands the globe (through `useQuestionGlobe`, EXR-C03):
 
 | Constant | Value | Lives in |
 |---|---|---|
-| `HOLD_HINT` | `Press and hold on the globe to answer.` | `src/exercises/TapExercise.tsx` |
+| `HOLD_HINT` | `Press and hold on the globe to answer.` | `src/exercises/holdHint.ts` (a plain module, so the e2e specs can import it without React) |
