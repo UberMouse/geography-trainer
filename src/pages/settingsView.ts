@@ -78,7 +78,10 @@ export const isResetConfirmed = (typed: string): boolean => typed.trim().toLower
 
 export type LimitCheck = { ok: true; value: number } | { ok: false; message: string };
 
-/** Reads the limit field: a whole number written in digits from 5 to 50, else a message naming the range. */
+/**
+ * Reads the limit field: a whole number written in digits from `DAILY_NEW_CAP_MIN` to
+ * `DAILY_NEW_CAP_MAX`, else a message naming the range.
+ */
 export function checkLimitText(text: string): LimitCheck {
   const trimmed = text.trim();
   if (/^\d+$/.test(trimmed)) {
