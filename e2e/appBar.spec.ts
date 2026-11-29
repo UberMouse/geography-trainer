@@ -1,8 +1,12 @@
 import { writeMasteredTexas } from './placementHelpers';
-import { startWithProgress } from './sessionHelpers';
+import {
+  seedSummarySavedRun,
+  startWithProgress,
+  summary,
+  WAIT,
+  writeMasteredUnitedStatesWithFewDue,
+} from './sessionHelpers';
 import { appBar, expect, test, type Page } from './test';
-
-const WAIT = { timeout: 30_000 };
 
 const link = (page: Page, name: string) => appBar(page).getByRole('link', { name });
 
@@ -249,5 +253,24 @@ test.describe('[SES-29] the session page is headed Study', () => {
     await expect(heading).toBeFocused();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(heading).toBeVisible();
+  });
+
+  test('it stays when the data fails to load', { tag: '@nogl' }, async ({ page }) => {
+    await page.route('**/data/places.json', (r) => r.fulfill({ status: 500, body: '' }));
+    await page.goto('/session');
+    await expect(page.getByRole('alert').filter({ hasText: /Could not load/ })).toBeVisible(WAIT);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 1, name: 'Study' })).toBeVisible();
+  });
+
+  test('it stays on a round summary', async ({ page }, testInfo) => {
+    const file = testInfo.outputPath('us-mastered-with-few-due.json');
+    await writeMasteredUnitedStatesWithFewDue(file);
+    await startWithProgress(page, file);
+    await seedSummarySavedRun(page);
+    await page.goto('/session');
+    await expect(summary(page)).toBeVisible(WAIT);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 1, name: 'Study' })).toBeVisible();
   });
 });

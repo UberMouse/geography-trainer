@@ -46,6 +46,7 @@ for (const { path, heading } of PAGES) {
     isMobile,
   }) => {
     await page.goto(path);
+    // A world-data page (the placement test, a drill-down) can take over 5 s to show its heading under a full-suite load.
     if (heading) await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible(WAIT);
     const vp = await viewport(page);
     const columnBox = (await column(page).boundingBox())!;
