@@ -55,7 +55,7 @@ MAX_PIXEL_RATIO)`, followed when the screen's ratio changes.
 | `maxPitch` | 0 |
 | `dragRotate`, `pitchWithRotate`, `touchPitch` | false (touch and keyboard rotation are disabled after creation too) |
 | `doubleClickZoom` | false |
-| `clickTolerance` | `HOLD_SLOP_PX` (GLB-C20): a press moving further starts a drag and is no click, so a finger's tremble within the slop neither turns the globe nor ends a hold |
+| `clickTolerance` | `HOLD_SLOP_PX` (GLB-C20): a press moving that far or more starts a drag and is no click, so a finger's tremble within the slop neither turns the globe nor ends a hold |
 | `attributionControl` | false: the globe adds an `AttributionControl`, `compact` below `WIDE_SCREEN` and collapsed to its button there |
 | `MAX_PIXEL_RATIO` | 2 |
 | `WIDE_SCREEN` | `(min-width: 48em)` (768px) |
@@ -359,8 +359,8 @@ Up: GLB-41
 A hold is reported only while the shown settings have an `onHold` and the mode is not progress.
 `Globe.tsx` listens to the map container's pointer events beside MapLibre's own handlers:
 
-1. A press starts a hold when it is a mouse's main button (`button === 0`) or a touch with no
-   other touch down, its target is not inside a `.maplibregl-marker`, and its point passes
+1. A press starts a hold when it is a mouse's main button (`button === 0`) with Ctrl not held (a
+   Mac's Ctrl-click is its secondary click), or a touch with no other touch down, its target is not inside a `.maplibregl-marker`, and its point passes
    GLB-C11's `OFF_GLOBE_PX` check. The press calls `map.stop()`, and the point held is the press
    point unprojected at that moment, wrapped to [-180, 180].
 2. The ring is an SVG over the map, centred on the press point, `pointer-events: none`, with
@@ -369,12 +369,13 @@ A hold is reported only while the shown settings have an `onHold` and the mode i
 3. `HOLD_MS` after the press, still held, `onHold(point)` is called once and the ring is removed.
    The `click` MapLibre fires for that press's release is then ignored: no `onTap`, no `onSelect`.
 4. The hold is cancelled (ring removed, `onHold` never called) by: the press's release before
-   `HOLD_MS`; the pointer moving more than `HOLD_SLOP_PX` from the press; another touch going down;
+   `HOLD_MS`; the pointer moving `HOLD_SLOP_PX` or more from the press (where MapLibre's drag starts, GLB-C08); another touch going down;
    a `pointercancel`; a `wheel` over the map; the shown settings losing `onHold` or changing mode;
-   the map being removed. A release before `HOLD_MS` is still MapLibre's click, so `onTap` gets it
+   the map being removed or losing its WebGL context. A release before `HOLD_MS` is still MapLibre's click, so `onTap` gets it
    as before (GLB-C11).
 5. The map's container has `user-select: none` and `-webkit-touch-callout: none`, and its
-   `contextmenu` event is prevented.
+   `contextmenu` event is prevented, except inside a map control (`.maplibregl-ctrl`), so the
+   attribution's links keep their menu.
 
 The timer is `setTimeout`; the arc's growth is a CSS animation of `HOLD_MS`, for show only.
 

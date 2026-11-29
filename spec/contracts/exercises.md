@@ -63,7 +63,8 @@ shared globe (`useGlobe`, `moveCamera` in `src/maps/globeContext.ts`).
 
 The question's camera move runs once as the question mounts; the reveal's runs once when a held
 tap is revealed, starting once no pointer is down (the press that answered has been released, or
-at once when none is down): a flight started under a held pointer is cut short. A choice reveals
+at once when none is down) and the globe is not being moved by the learner (a drag made after the
+hold has ended, glide included): a flight started under a held pointer or a drag is cut short. A choice reveals
 no tap, so it moves nothing. `useQuestionGlobe` hands the globe
 the page's `onTap` and `onHold` only while the question is unanswered.
 
