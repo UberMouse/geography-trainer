@@ -15,10 +15,12 @@ import {
   answerEntry,
   countriesNeedingRegions,
   gateOpenedLines,
+  initialSessionPageState,
   questionHeader,
   questionSeed,
   keepTestable,
   resumable,
+  sessionPageReducer,
   unlockLines,
   withGateRecheck,
   withMastered,
@@ -452,5 +454,68 @@ describe('[SES-10] a fresh learner answering correctly and unhurried', () => {
     }
     expect(run.answeredInRound).toBe(SESSION_ROUND_SIZE);
     expect([...asked].sort()).toEqual([1, 2, 3]);
+  });
+});
+
+describe('[SES-10, SES-13, SES-15] sessionPageReducer', () => {
+  const questions = (n: number): SessionQuestion[] =>
+    Array.from({ length: n }, (_, i) => ({ itemId: `country:c${i}`, rung: 1 as const }));
+  const other = startRun(questions(2));
+  const skipped = startRun(questions(1));
+  const progress = { 'country:c0': mastered('country:c0') };
+  const round = { mastered: ['country:c0'], testable: ['country:c0'] };
+  const initial = initialSessionPageState(null, questions(3), {});
+  const run = initial.run;
+
+  it('starts a new session on a fresh run with an empty round, and a resumed one on its run and round', () => {
+    expect(initial).toEqual({ run, answeredRun: null, recordFailed: false, round: { mastered: [], testable: [] }, progress: {} });
+    const resumed = initialSessionPageState({ run: other, mastered: ['a'], testable: ['b'] }, questions(3), progress);
+    expect(resumed).toEqual({ run: other, answeredRun: null, recordFailed: false, round: { mastered: ['a'], testable: ['b'] }, progress });
+  });
+
+  it('answered sets the progress, the round and the answered run, and keeps the run', () => {
+    const state = sessionPageReducer(initial, { type: 'answered', progress, round, answeredRun: other });
+    expect(state.progress).toBe(progress);
+    expect(state.round).toBe(round);
+    expect(state.answeredRun).toBe(other);
+    expect(state.run).toBe(run);
+    expect(state.recordFailed).toBe(false);
+  });
+
+  it('next moves the answered run into the run and clears the answered run and the failure', () => {
+    const waiting = { ...initial, answeredRun: other, recordFailed: true, round, progress };
+    const state = sessionPageReducer(waiting, { type: 'next' });
+    expect(state.run).toBe(other);
+    expect(state.answeredRun).toBeNull();
+    expect(state.recordFailed).toBe(false);
+    expect(state.round).toBe(round);
+    expect(state.progress).toBe(progress);
+  });
+
+  it('next with no answered run keeps the run', () => {
+    const state = sessionPageReducer({ ...initial, recordFailed: true }, { type: 'next' });
+    expect(state.run).toBe(run);
+    expect(state.answeredRun).toBeNull();
+    expect(state.recordFailed).toBe(false);
+  });
+
+  it('recordFailed sets the skipped run and the flag, and keeps the rest', () => {
+    const before = { ...initial, round, progress };
+    const state = sessionPageReducer(before, { type: 'recordFailed', answeredRun: skipped });
+    expect(state.answeredRun).toBe(skipped);
+    expect(state.recordFailed).toBe(true);
+    expect(state.run).toBe(run);
+    expect(state.round).toBe(round);
+    expect(state.progress).toBe(progress);
+  });
+
+  it('nextRound empties the round and sets the run, and keeps the progress', () => {
+    const before = { ...initial, round, progress };
+    const state = sessionPageReducer(before, { type: 'nextRound', run: other });
+    expect(state.round).toEqual({ mastered: [], testable: [] });
+    expect(state.run).toBe(other);
+    expect(state.progress).toBe(progress);
+    expect(state.answeredRun).toBeNull();
+    expect(state.recordFailed).toBe(false);
   });
 });

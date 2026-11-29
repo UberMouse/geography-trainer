@@ -9,7 +9,7 @@ import {
   type Curriculum,
 } from '../engine/curriculum';
 import { GATE_WAVE1_MASTERED_COUNTRIES, GATE_WAVE2_MASTERED_COUNTRIES } from '../engine/config';
-import { itemsDone, type SessionRun } from '../engine/sessionRun';
+import { itemsDone, startRun, type SessionRun } from '../engine/sessionRun';
 import type { SessionQuestion } from '../engine/session';
 import { dueQuestions } from '../engine/session';
 import { applyAnswer, createProgress, isMastered, localDayKey, type ItemProgress, type ProgressMap } from '../engine/srs';
@@ -242,4 +242,49 @@ export function gateOpenedLines(
     });
   }
   return lines;
+}
+
+/** The Session page's state: the run, the answered run awaiting Next, the failure flag, the round's mastery and the progress as of the last answer. */
+export interface SessionPageState {
+  run: SessionRun;
+  /** The run after the current question's answer; it becomes `run` when the learner presses Next. */
+  answeredRun: SessionRun | null;
+  /** True when the current question's answer could not be recorded and the question is skipped. */
+  recordFailed: boolean;
+  round: RoundMastery;
+  progress: ProgressMap;
+}
+
+export type SessionPageAction =
+  | { type: 'answered'; progress: ProgressMap; round: RoundMastery; answeredRun: SessionRun }
+  | { type: 'recordFailed'; answeredRun: SessionRun }
+  | { type: 'next' }
+  | { type: 'nextRound'; run: SessionRun };
+
+/** The page's state on load: a resumed run and round, or a new run over `questions`. */
+export function initialSessionPageState(
+  resumed: SavedSession | null,
+  questions: readonly SessionQuestion[],
+  progress: ProgressMap,
+): SessionPageState {
+  return {
+    run: resumed?.run ?? startRun(questions),
+    answeredRun: null,
+    recordFailed: false,
+    round: { mastered: resumed?.mastered ?? [], testable: resumed?.testable ?? [] },
+    progress,
+  };
+}
+
+export function sessionPageReducer(state: SessionPageState, action: SessionPageAction): SessionPageState {
+  switch (action.type) {
+    case 'answered':
+      return { ...state, progress: action.progress, round: action.round, answeredRun: action.answeredRun };
+    case 'recordFailed':
+      return { ...state, recordFailed: true, answeredRun: action.answeredRun };
+    case 'next':
+      return { ...state, run: state.answeredRun ?? state.run, answeredRun: null, recordFailed: false };
+    case 'nextRound':
+      return { ...state, round: { mastered: [], testable: [] }, run: action.run };
+  }
 }

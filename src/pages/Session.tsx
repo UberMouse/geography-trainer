@@ -1,5 +1,5 @@
 import { Alert, Anchor, Button, Group, Stack, Text, Title } from '@mantine/core';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useState, type Ref } from 'react';
 import { Link } from 'react-router';
 import { gateOpen, itemKey, type Curriculum } from '../engine/curriculum';
 import { buildSession, type SessionQuestion } from '../engine/session';
@@ -9,10 +9,8 @@ import {
   questionsRemain,
   roundEnded,
   skipCurrent,
-  startRun,
-  type SessionRun,
 } from '../engine/sessionRun';
-import { isMastered, localDayKey, type ItemProgress } from '../engine/srs';
+import { isMastered, localDayKey, type ItemProgress, type ProgressMap } from '../engine/srs';
 import { introducedToday } from '../engine/today';
 import { loadRegions, type CountriesData, type RegionsData } from '../data/loaders';
 import { buildExerciseItem } from '../exercises/item';
@@ -27,11 +25,14 @@ import {
   gateOpenedLines,
   questionHeader,
   keepTestable,
+  initialSessionPageState,
   keptRun,
+  sessionPageReducer,
   unlockLines,
   withGateRecheck,
   withMastered,
   type RoundMastery,
+  type SessionPageState,
 } from './sessionView';
 import QuestionFrame from './QuestionFrame';
 import { useFocusOnChange } from '../components/useFocusOnChange';
@@ -109,7 +110,10 @@ export default function Session() {
 
 function Runner({ data }: { data: SessionData }) {
   const { countries, curriculum, regions, items } = data;
-  const [run, setRun] = useState<SessionRun>(() => data.resumed?.run ?? startRun(data.questions));
+  const [state, dispatch] = useReducer(sessionPageReducer, null, () =>
+    initialSessionPageState(data.resumed, data.questions, data.progress),
+  );
+  const { run, recordFailed, round } = state;
   // Leaving the page keeps the saved run (SES-27): a resumed run is written again as resumed on
   // mount, and a new session as built, so leaving at its first question keeps it (SES-28). A built
   // session with nothing to study is not written.
@@ -122,20 +126,6 @@ function Runner({ data }: { data: SessionData }) {
   }, []);
   // A resumed run with an empty queue is the day's last summary, not an empty session.
   const empty = data.questions.length === 0 && !data.resumed;
-  // What this round has mastered, in answer order, and which of it can be tested out of (judged when
-  // mastered). Saved with the run, so a reload on a summary or mid-round keeps them.
-  const [round, setRound] = useState<RoundMastery>(() => ({
-    mastered: data.resumed?.mastered ?? [],
-    testable: data.resumed?.testable ?? [],
-  }));
-  // The run after the current question's answer; it becomes `run` when the learner presses Next.
-  const [answeredRun, setAnsweredRun] = useState<SessionRun | null>(null);
-  // True when the current question's answer could not be recorded and the question is skipped.
-  const [recordFailed, setRecordFailed] = useState(false);
-  const progress = useRef(data.progress);
-  // `progress.current` as of the last answer, for rendering: the summary's lines read the gate
-  // (CUR-21) from it, and a ref cannot be read during render.
-  const [shownProgress, setShownProgress] = useState(data.progress);
   const queue = progressStore.answers;
   const { unsaved } = useSaveQueueState(queue);
   // Chosen once per visit, so the same item at the same position varies its options between visits.
@@ -169,61 +159,29 @@ function Runner({ data }: { data: SessionData }) {
   }
 
   if (ended || !question || !item) {
-    const unlocks = unlockLines(curriculum, shownProgress, round.mastered, nameOf);
-    const gates = gateOpenedLines(curriculum, shownProgress, round.mastered);
     return (
-      <Stack data-unsaved={unsaved} align="flex-start">
-        <Title order={2} size="h3" ref={endRef} tabIndex={-1} className="session-summary">
-          Round done: {run.correctInRound} of {run.answeredInRound} right
-        </Title>
-        {unlocks.map((line) => (
-          <Text key={line.id}>
-            {line.text}
-            {round.testable.includes(line.id) && (
-              <>
-                {' '}
-                <Anchor component={Link} to={testOutPath(line.id)}>
-                  Test out
-                </Anchor>
-              </>
-            )}
-          </Text>
-        ))}
-        {gates.map((line) => (
-          <Text key={line.id}>{line.text}</Text>
-        ))}
-        {(gates.some((line) => line.opened > 0) ||
-          unlocks.some(
-            (line) => curriculum.items.get(line.id)?.tier !== 'country' || gateOpen(curriculum, shownProgress, line.id),
-          )) && <Text>These join your new questions from your next session.</Text>}
-        {questionsRemain(run) ? (
-          <Button
-            onClick={() => {
-              setRound({ mastered: [], testable: [] });
-              const next = nextRound(run);
-              saveSessionRun(data.dayKey, next, [], []);
-              setRun(next);
-            }}
-          >
-            Keep going
-          </Button>
-        ) : (
-          <Text>That is everything for today.</Text>
-        )}
-        <Anchor component={Link} to="/">
-          Back to Home
-        </Anchor>
-      </Stack>
+      <RoundSummary
+        curriculum={curriculum}
+        progress={state.progress}
+        round={round}
+        run={run}
+        dayKey={data.dayKey}
+        unsaved={unsaved}
+        endRef={endRef}
+        nameOf={nameOf}
+        onKeepGoing={(next) => dispatch({ type: 'nextRound', run: next })}
+      />
     );
   }
 
   const onAnswer = (result: ExerciseResult) => {
     const now = new Date();
     let after;
+    let progressAfter: ProgressMap = state.progress;
     let newlyMastered = false;
     try {
       const recorded = answerEntry(
-        progress.current[question.itemId],
+        state.progress[question.itemId],
         question,
         result,
         now,
@@ -231,18 +189,16 @@ function Runner({ data }: { data: SessionData }) {
       );
       after = recorded.after;
       queue.push(recorded.entry);
-      const before = progress.current[question.itemId];
-      progress.current = { ...progress.current, [question.itemId]: after };
-      setShownProgress(progress.current);
+      const before = state.progress[question.itemId];
+      progressAfter = { ...state.progress, [question.itemId]: after };
       if (isMastered(after) && !(before && isMastered(before))) {
         newlyMastered = true;
       }
     } catch (error) {
       console.error('[session] could not record answer', question.itemId, error);
-      setRecordFailed(true);
       const skipped = skipCurrent(run);
       saveSessionRun(data.dayKey, skipped, round.mastered, round.testable);
-      setAnsweredRun(skipped);
+      dispatch({ type: 'recordFailed', answeredRun: skipped });
       return;
     }
     // Judged on the progress after this answer, each item at most once; a throw counts as not testable.
@@ -251,7 +207,7 @@ function Runner({ data }: { data: SessionData }) {
       let judged = testable.get(itemId);
       if (judged === undefined) {
         try {
-          judged = showsTestOutLink(curriculum, progress.current, data.finishedTests, itemId);
+          judged = showsTestOutLink(curriculum, progressAfter, data.finishedTests, itemId);
         } catch (error) {
           console.error('[session] could not check test-out', itemId, error);
           judged = false;
@@ -263,17 +219,14 @@ function Runner({ data }: { data: SessionData }) {
     const mastered = newlyMastered ? withMastered(round, question.itemId, isTestable(question.itemId)) : round;
     // A country mastered while its gate was shut gets its Test out link once this answer opens it.
     const roundAfter = withGateRecheck(mastered, isTestable);
-    if (roundAfter !== round) setRound(roundAfter);
     const next = answerCurrent(run, { rating: result.rating, correct: result.correct, after });
     // Saved as answered, so a reload carries on after this question rather than asking it again.
     saveSessionRun(data.dayKey, next, roundAfter.mastered, roundAfter.testable);
-    setAnsweredRun(next);
+    dispatch({ type: 'answered', progress: progressAfter, round: roundAfter, answeredRun: next });
   };
 
   const onNext = () => {
-    if (answeredRun) setRun(answeredRun);
-    setAnsweredRun(null);
-    setRecordFailed(false);
+    dispatch({ type: 'next' });
   };
 
   return (
@@ -301,5 +254,67 @@ function Runner({ data }: { data: SessionData }) {
         )}
       </QuestionFrame>
     </div>
+  );
+}
+
+interface RoundSummaryProps {
+  curriculum: Curriculum;
+  progress: ProgressMap;
+  round: RoundMastery;
+  run: SessionPageState['run'];
+  dayKey: string;
+  unsaved: number;
+  endRef: Ref<HTMLHeadingElement>;
+  nameOf: (itemId: string) => string;
+  /** Called with the next round's run, once it is saved. */
+  onKeepGoing: (next: SessionPageState['run']) => void;
+}
+
+/** The round's end: its score, what it unlocked, and Keep going or the day's close. */
+function RoundSummary({ curriculum, progress, round, run, dayKey, unsaved, endRef, nameOf, onKeepGoing }: RoundSummaryProps) {
+  const unlocks = unlockLines(curriculum, progress, round.mastered, nameOf);
+  const gates = gateOpenedLines(curriculum, progress, round.mastered);
+  return (
+    <Stack data-unsaved={unsaved} align="flex-start">
+      <Title order={2} size="h3" ref={endRef} tabIndex={-1} className="session-summary">
+        Round done: {run.correctInRound} of {run.answeredInRound} right
+      </Title>
+      {unlocks.map((line) => (
+        <Text key={line.id}>
+          {line.text}
+          {round.testable.includes(line.id) && (
+            <>
+              {' '}
+              <Anchor component={Link} to={testOutPath(line.id)}>
+                Test out
+              </Anchor>
+            </>
+          )}
+        </Text>
+      ))}
+      {gates.map((line) => (
+        <Text key={line.id}>{line.text}</Text>
+      ))}
+      {(gates.some((line) => line.opened > 0) ||
+        unlocks.some(
+          (line) => curriculum.items.get(line.id)?.tier !== 'country' || gateOpen(curriculum, progress, line.id),
+        )) && <Text>These join your new questions from your next session.</Text>}
+      {questionsRemain(run) ? (
+        <Button
+          onClick={() => {
+            const next = nextRound(run);
+            saveSessionRun(dayKey, next, [], []);
+            onKeepGoing(next);
+          }}
+        >
+          Keep going
+        </Button>
+      ) : (
+        <Text>That is everything for today.</Text>
+      )}
+      <Anchor component={Link} to="/">
+        Back to Home
+      </Anchor>
+    </Stack>
   );
 }
