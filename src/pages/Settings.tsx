@@ -55,8 +55,12 @@ interface WriteState {
 
 type WriteAction = { type: 'busy'; busy: boolean } | { type: 'notice'; notice: Notice };
 
-const writeReducer = (state: WriteState, action: WriteAction): WriteState =>
-  action.type === 'busy' ? { ...state, busy: action.busy } : { ...state, notice: action.notice };
+const writeReducer = (state: WriteState, action: WriteAction): WriteState => {
+  if (action.type === 'busy') {
+    return state.busy === action.busy ? state : { ...state, busy: action.busy };
+  }
+  return state.notice === action.notice ? state : { ...state, notice: action.notice };
+};
 
 /** The state every section reads and sets: whether a write runs, and what the page last did. */
 interface Writes extends WriteState {
