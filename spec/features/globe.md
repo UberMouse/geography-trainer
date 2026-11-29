@@ -300,6 +300,7 @@ Scenario Outline: a press that starts no ring
     | presses                                    |
     | presses the space beside the sphere        |
     | presses one of the reveal's pins           |
+    | presses the attribution control            |
     | presses with a mouse button other than the main one, or Ctrl-clicks (a Mac's secondary click) |
 
 Scenario: a press holds the camera still

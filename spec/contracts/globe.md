@@ -360,7 +360,7 @@ A hold is reported only while the shown settings have an `onHold` and the mode i
 `Globe.tsx` listens to the map container's pointer events beside MapLibre's own handlers:
 
 1. A press starts a hold when it is a mouse's main button (`button === 0`) with Ctrl not held (a
-   Mac's Ctrl-click is its secondary click), or a touch with no other touch down, its target is not inside a `.maplibregl-marker`, and its point passes
+   Mac's Ctrl-click is its secondary click), or a touch with no other touch down, its target is not inside a `.maplibregl-marker` or a map control (`.maplibregl-ctrl`), and its point passes
    GLB-C11's `OFF_GLOBE_PX` check. The press calls `map.stop()`, and the point held is the press
    point unprojected at that moment, wrapped to [-180, 180].
 2. The ring is an SVG over the map, centred on the press point, `pointer-events: none`, with
