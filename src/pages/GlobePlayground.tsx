@@ -19,6 +19,8 @@ import {
   type CountryFeature,
   type RegionFeature,
 } from '../data/loaders';
+import { compareIds } from '../engine/compare';
+import type { Tier } from '../engine/curriculum';
 import { maptapScore } from '../engine/grading';
 import type { Place } from '../engine/types';
 import { answerPoint, measureTap, type IdentifiedFeature, type LngLat } from '../maps/geo';
@@ -39,7 +41,7 @@ const MODES: { value: GlobeModeKind; label: string }[] = [
 ];
 const DEMO_PALETTE = ['#40c057', '#fab005', '#fa5252', '#228be6'];
 
-type HighlightKind = 'country' | 'region' | 'place';
+type HighlightKind = Tier;
 type ProgressTier = 'countries' | 'regions';
 
 /** Demo fills for a tier: by id, every third feature left out, the rest in the palette's colours in turn. */
@@ -47,7 +49,7 @@ function demoFills(features: IdentifiedFeature[]): Record<string, string> {
   const fills: Record<string, string> = {};
   let k = 0;
   [...features]
-    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .sort((a, b) => compareIds(a.id, b.id))
     .forEach((f, i) => {
       if (i % 3 !== 2) fills[f.id] = DEMO_PALETTE[k++ % DEMO_PALETTE.length]!;
     });

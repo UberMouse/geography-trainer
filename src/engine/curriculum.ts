@@ -8,6 +8,7 @@ import {
   GATE_WAVE1_MIN_PLACES,
   GATE_WAVE2_MASTERED_COUNTRIES,
 } from './config';
+import { compareIds } from './compare';
 import { isIntroduced, isMastered, isStudied, type ProgressMap } from './srs';
 import type { Country, Place, Region } from './types';
 
@@ -74,7 +75,7 @@ export function bandDifficulty(stats: ReadonlyMap<string, PlaceStats>): Map<stri
     if (count === 0) out.set(id, Infinity);
     else ranked.push({ id, score: -Math.log(count) + DIFFICULTY_MEAN_LEVEL_WEIGHT * meanLevel });
   }
-  ranked.sort((a, b) => a.score - b.score || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  ranked.sort((a, b) => a.score - b.score || compareIds(a.id, b.id));
   ranked.forEach(({ id }, i) => out.set(id, 1 + Math.floor((i * DIFFICULTY_LEVELS) / ranked.length)));
   return out;
 }
@@ -300,7 +301,7 @@ function compareNew(curriculum: Curriculum) {
     const ca = curriculum.countryPlaceCount.get(a.countryId) ?? 0;
     const cb = curriculum.countryPlaceCount.get(b.countryId) ?? 0;
     if (ca !== cb) return cb - ca;
-    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    return compareIds(a.id, b.id);
   };
 }
 

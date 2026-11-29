@@ -60,7 +60,7 @@ export type PlacementOutcome =
   | 'aboveEstimate'
   | 'untestedAtOrBelow';
 
-const MS_PER_DAY = 86_400_000;
+export const MS_PER_DAY = 86_400_000;
 
 // Fuzz is off so scheduling is deterministic and nothing calls Math.random.
 const scheduler = fsrs(generatorParameters({ enable_fuzz: false }));

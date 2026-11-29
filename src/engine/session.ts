@@ -1,7 +1,9 @@
 // Builds the study queue: due reviews first, then new items, interleaved by rung.
 
 import { DAILY_NEW_CAP, SESSION_MAX_RUN } from './config';
+import { compareIds } from './compare';
 import { newItems, unlockedItems, type Curriculum } from './curriculum';
+import type { Rng } from './rng';
 import { dueRung, isIntroduced, nextDue, type ProgressMap, type Rung } from './srs';
 
 export interface SessionQuestion {
@@ -27,7 +29,7 @@ export interface SessionInput {
    */
   placeTypes?: ReadonlySet<string> | undefined;
   /** Accepted for future use; the queue is currently fully deterministic. */
-  rng?: (() => number) | undefined;
+  rng?: Rng | undefined;
 }
 
 /**
@@ -71,7 +73,7 @@ export function dueQuestions(
       const p = progress[item.id];
       return p && isIntroduced(p) && nextDue(p) <= nowMs ? [{ p, at: nextDue(p) }] : [];
     })
-    .sort((a, b) => a.at - b.at || (a.p.itemId < b.p.itemId ? -1 : a.p.itemId > b.p.itemId ? 1 : 0))
+    .sort((a, b) => a.at - b.at || compareIds(a.p.itemId, b.p.itemId))
     .map(({ p }): SessionQuestion => ({ itemId: p.itemId, rung: dueRung(p) }));
 }
 

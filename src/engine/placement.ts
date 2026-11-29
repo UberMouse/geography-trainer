@@ -24,9 +24,11 @@ import {
   PLACEMENT_START_LEVEL,
   PLACEMENT_STOP_SD,
 } from './config';
+import { compareIds } from './compare';
+import type { Rng } from './rng';
 import { gateOpen, unlockedBy, type Curriculum, type Tier } from './curriculum';
 import { isPass } from './grading';
-import { isMastered, isStudied, seedFromPlacement, type ItemProgress, type ProgressMap, type PlacementOutcome } from './srs';
+import { isMastered, isStudied, seedFromPlacement, MS_PER_DAY, type ItemProgress, type ProgressMap, type PlacementOutcome } from './srs';
 
 export interface PlacementItem {
   itemId: string;
@@ -142,7 +144,7 @@ export function placementCredit(tier: Tier, rating: Grade, km: number | undefine
 }
 
 /** `rng` is unused here (randomness is spent in `nextQuestion`); it keeps the API uniform. */
-export function startPlacement(items: readonly PlacementItem[], rng: () => number): PlacementState {
+export function startPlacement(items: readonly PlacementItem[], rng: Rng): PlacementState {
   void rng;
   return {
     items: items
@@ -170,7 +172,7 @@ export function isFinished(state: PlacementState): boolean {
  * `rng`. Throws a RangeError when `rng` returns a value outside [0, 1). */
 export function nextQuestion(
   state: PlacementState,
-  rng: () => number,
+  rng: Rng,
 ): { state: PlacementState; question: PlacementQuestion } | null {
   if (state.pending) return { state, question: state.pending };
   if (isFinished(state)) return null;
@@ -270,7 +272,6 @@ export function placementPool(curriculum: Curriculum, progress: ProgressMap, sco
     });
 }
 
-const MS_PER_DAY = 86_400_000;
 
 /**
  * The progress rows to store for a finished test: a seed for each `passed`, `close`,
@@ -296,7 +297,7 @@ export function placementSeeds(
     }
   }
   const sureness = (id: string) => result.confidence[id] ?? 0;
-  confirm.sort((a, b) => sureness(a) - sureness(b) || (a < b ? -1 : a > b ? 1 : 0));
+  confirm.sort((a, b) => sureness(a) - sureness(b) || compareIds(a, b));
   confirm.forEach((itemId, i) => {
     const days = PLACEMENT_CONFIRM_START_DAYS + Math.floor(i / PLACEMENT_CONFIRM_PER_DAY);
     seeds.push(seedFromPlacement(itemId, 'likelyKnown', now, dayKey, new Date(now.getTime() + days * MS_PER_DAY)));

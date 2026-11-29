@@ -1,4 +1,5 @@
 import { PLACE_EASY_KM } from './config';
+import { compareIds } from './compare';
 import { countryItemId, placeItemId, regionItemId } from './curriculum';
 import type { Rng } from './rng';
 import type { Place } from './types';
@@ -122,7 +123,7 @@ export function pickDistractors(
   const pool = candidates
     .filter((c) => c.id !== target.id)
     .map((c) => ({ id: c.id, km: distanceKm(target, c) }))
-    .sort((a, b) => a.km - b.km || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .sort((a, b) => a.km - b.km || compareIds(a.id, b.id))
     .slice(0, 2 * count)
     .map((c) => c.id);
   if (pool.length <= count) return pool;

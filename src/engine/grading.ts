@@ -11,9 +11,10 @@ import {
   REGION_NEAR_MISS_KM,
   TAP_EASY_FRACTION,
 } from './config';
+import type { Tier } from './curriculum';
 
 export interface TapInput {
-  tier: 'country' | 'region' | 'place';
+  tier: Tier;
   /** Whether the tap landed inside the target's polygon. */
   inside: boolean;
   /** Distance from the tap to the answer point. */
