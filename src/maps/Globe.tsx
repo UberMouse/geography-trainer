@@ -4,13 +4,12 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { backdropLoader, browserEnv, preloadBackdrop, shouldPreload } from './backdropCache';
-import { NEIGHBOURHOOD_VIEW_KM, pairBounds, spanZoom, unionBounds } from './camera';
+import { featureBounds, NEIGHBOURHOOD_VIEW_KM, pairBounds, spanZoom, unionBounds } from './camera';
 import type { AreaFeature, LngLat } from './geo';
 import classes from './Globe.module.css';
 import {
   BACKDROP_PROTOCOL,
   featureAt,
-  featureBounds,
   fittedZoom,
   modeLayers,
   OUR_PREFIX,

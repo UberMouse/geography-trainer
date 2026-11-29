@@ -2,12 +2,13 @@
 import type { Rung } from '../engine/srs';
 import {
   boundsCentre,
+  featureBounds,
   featureSpanKm,
   NEIGHBOURHOOD_VIEW_KM,
   type CameraMove,
 } from '../maps/camera';
 import { answerPoint, distanceKm, midpoint, targetPoint, type LngLat } from '../maps/geo';
-import { featureBounds, type GlobeMarker, type GlobeMode, type Reveal } from '../maps/globeLayers';
+import type { GlobeMarker, GlobeMode, Reveal } from '../maps/globeLayers';
 import type { ExerciseItem } from './types';
 
 /**

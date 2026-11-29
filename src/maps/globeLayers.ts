@@ -1,6 +1,6 @@
 // The globe's style and each mode's sources and layers, as plain data. Only types come from
 // MapLibre, so this runs (and is tested) without a browser.
-import { geoBounds, geoContains, geoDistance, geoInterpolate } from 'd3-geo';
+import { geoContains, geoDistance, geoInterpolate } from 'd3-geo';
 import type {
   Feature,
   FeatureCollection,
@@ -17,7 +17,7 @@ import type {
 } from 'maplibre-gl';
 import type { CountryFeature, RegionFeature } from '../data/loaders';
 import type { Place } from '../engine/types';
-import { mainPart, type AreaFeature, type IdentifiedFeature, type LngLat } from './geo';
+import type { AreaFeature, IdentifiedFeature, LngLat } from './geo';
 
 export type GlobeStyle = Exclude<MapOptions['style'], string | undefined>;
 export type GlobeLayer = Exclude<AddLayerObject, CustomLayerInterface>;
@@ -400,18 +400,6 @@ export function greatCircle(a: LngLat, b: LngLat): LngLat[] {
     points.push([unwrapped, lat]);
   }
   return points;
-}
-
-/**
- * The [[west, south], [east, north]] bounds of a feature's main part (see `mainPart`). Bounds
- * across the antimeridian keep east above 180, so they span the feature and not the whole world.
- */
-export function featureBounds(feature: AreaFeature): [LngLat, LngLat] {
-  const [[west, south], [east, north]] = geoBounds(mainPart(feature));
-  return [
-    [west, south],
-    [east < west ? east + 360 : east, north],
-  ];
 }
 
 /** The id of the first feature that holds `at` on the sphere, if any. */

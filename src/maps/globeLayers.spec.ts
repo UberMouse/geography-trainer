@@ -7,6 +7,7 @@ import realCountries from '../../public/data/countries.topo.json';
 import realRussianRegions from '../../public/data/regions/russia.topo.json';
 import type { CountryFeature, RegionFeature } from '../data/loaders';
 import type { Place } from '../engine/types';
+import { featureBounds } from './camera';
 import { ensureArea, type LngLat } from './geo';
 import {
   BACKDROP_MAXZOOM,
@@ -15,7 +16,6 @@ import {
   EOX_ATTRIBUTION,
   EOX_TILES,
   featureAt,
-  featureBounds,
   fittedZoom,
   FOV_DEG,
   greatCircle,

@@ -1,6 +1,7 @@
 // The globe's camera framing, as plain numbers: no MapLibre, so it runs (and is tested) in node.
-import { EARTH_RADIUS_KM, type AreaFeature, type LngLat } from './geo';
-import { featureBounds, MAX_ZOOM } from './globeLayers';
+import { geoBounds } from 'd3-geo';
+import { EARTH_RADIUS_KM, mainPart, type AreaFeature, type LngLat } from './geo';
+import { MAX_ZOOM } from './globeLayers';
 
 /**
  * How much ground (km, edge to edge) the camera shows around a point-only country or a place, and
@@ -82,6 +83,18 @@ export function unionBounds(a: [LngLat, LngLat], b: [LngLat, LngLat]): [LngLat, 
     }
   }
   return best!;
+}
+
+/**
+ * The [[west, south], [east, north]] bounds of a feature's main part (see `mainPart`). Bounds
+ * across the antimeridian keep east above 180, so they span the feature and not the whole world.
+ */
+export function featureBounds(feature: AreaFeature): [LngLat, LngLat] {
+  const [[west, south], [east, north]] = geoBounds(mainPart(feature));
+  return [
+    [west, south],
+    [east < west ? east + 360 : east, north],
+  ];
 }
 
 /** The middle of [[west, south], [east, north]] bounds, longitude wrapped to [-180, 180). */

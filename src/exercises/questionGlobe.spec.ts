@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { boundsCentre, featureSpanKm, NEIGHBOURHOOD_VIEW_KM } from '../maps/camera';
+import { boundsCentre, featureBounds, featureSpanKm, NEIGHBOURHOOD_VIEW_KM } from '../maps/camera';
 import { answerPoint, midpoint, type LngLat } from '../maps/geo';
-import { featureBounds } from '../maps/globeLayers';
 import { ALPHA_REGIONS, COUNTRIES, DATA, DATA_WITH_ALPHA } from './fixtures';
 import { buildExerciseItem } from './item';
 import type { ExerciseItem } from './types';
