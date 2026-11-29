@@ -187,7 +187,7 @@ function Picker({
 function itemsOf(
   tier: Tier,
   countryId: string,
-  data: { countries: CountriesData; places: Place[]; regions?: RegionsData },
+  data: { countries: CountriesData; places: Place[]; regions?: RegionsData | undefined },
 ): { id: string; name: string }[] {
   if (tier === 'country') {
     return data.countries.countries
@@ -225,7 +225,7 @@ function Run({
   countryId: string;
   countries: CountriesData;
   places: Place[];
-  regions?: RegionsData;
+  regions?: RegionsData | undefined;
   onSelect: (itemId: string) => void;
   seed: number;
   onSeedUsed: () => void;

@@ -46,7 +46,7 @@ export interface PlacementRunProps {
   /** The marker scope: `COUNTRIES_SCOPE`, or the item id being tested out of. */
   scope: string;
   /** The country or region being tested out of; absent for the countries test. */
-  scopeName?: string;
+  scopeName?: string | undefined;
   /** Where the test began: its Quit link, result link and nothing-to-test link lead here, naming it. */
   back: { to: string; name: string };
 }

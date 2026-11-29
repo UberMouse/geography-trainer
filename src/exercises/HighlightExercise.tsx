@@ -21,7 +21,7 @@ const prompt = (item: ExerciseItem) =>
 const LOOK = {
   correct: { variant: 'filled', color: 'green' },
   wrong: { variant: 'filled', color: 'red' },
-  none: { variant: 'default', color: undefined },
+  none: { variant: 'default' },
 } as const;
 
 /**
@@ -54,7 +54,7 @@ export default function HighlightExercise({ item, seed, onAnswer, onNext, openin
               key={c.id}
               {...LOOK[m ?? 'none']}
               data-mark={m}
-              aria-disabled={result ? true : undefined}
+              {...(result ? { 'aria-disabled': true } : {})}
               onClick={() => choose(c.id)}
               h="auto"
               mih={44}

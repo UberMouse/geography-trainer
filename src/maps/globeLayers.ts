@@ -101,7 +101,7 @@ export type GlobeMode =
   | { kind: 'bare' }
   | { kind: 'countryBorders'; countries: CountryFeature[] }
   /** `regions` absent: the country has no regions tier (or they failed to load), so its outline only. */
-  | { kind: 'regionBorders'; country: CountryFeature; regions?: RegionFeature[] }
+  | { kind: 'regionBorders'; country: CountryFeature; regions?: RegionFeature[] | undefined }
   | { kind: 'highlight'; target: HighlightTarget }
   /**
    * One tier's features, each filled with its colour in `fills` (id → colour) or left unfilled,
@@ -111,7 +111,7 @@ export type GlobeMode =
       kind: 'progress';
       features: IdentifiedFeature[];
       fills: Record<string, string>;
-      dots?: ProgressDot[];
+      dots?: ProgressDot[] | undefined;
     };
 
 export type GlobeModeKind = GlobeMode['kind'];
@@ -132,7 +132,7 @@ export const PROGRESS_DOT_RADIUS = 6;
 export type HighlightTarget =
   | { kind: 'country'; feature: CountryFeature; countries: CountryFeature[] }
   | { kind: 'region'; feature: RegionFeature; country: CountryFeature; regions: RegionFeature[] }
-  | { kind: 'place'; place: Place; country: CountryFeature; regions?: RegionFeature[] };
+  | { kind: 'place'; place: Place; country: CountryFeature; regions?: RegionFeature[] | undefined };
 
 /**
  * The answer shown after a question: the target, and for a tap the tap and the answer point. A

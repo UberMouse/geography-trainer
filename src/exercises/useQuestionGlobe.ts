@@ -27,10 +27,10 @@ export function useQuestionGlobe({
 }: {
   item: ExerciseItem;
   rung: Rung;
-  opening?: boolean;
-  pin?: LngLat | null;
+  opening?: boolean | undefined;
+  pin?: LngLat | null | undefined;
   answered: boolean;
-  onTap?: (at: LngLat) => void;
+  onTap?: ((at: LngLat) => void) | undefined;
 }) {
   const mode = questionMode(item, rung);
   // A tap question reveals the confirmed pin, which no longer moves once answered.

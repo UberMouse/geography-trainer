@@ -14,7 +14,7 @@ export const PRELOAD_CONCURRENCY = 4;
 export interface BackdropEnv {
   fetch(url: string, init: { mode: 'cors' }): Promise<Response>;
   /** The browser's Cache Storage; absent where it has none (an insecure origin). */
-  caches?: Pick<CacheStorage, 'open' | 'keys' | 'delete'>;
+  caches?: Pick<CacheStorage, 'open' | 'keys' | 'delete'> | undefined;
 }
 
 export const browserEnv = (): BackdropEnv => ({

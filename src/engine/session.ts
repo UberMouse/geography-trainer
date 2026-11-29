@@ -19,15 +19,15 @@ export interface SessionInput {
    */
   introducedToday: number;
   /** Defaults to DAILY_NEW_CAP. Caps new items only, never due reviews. */
-  dailyCap?: number;
+  dailyCap?: number | undefined;
   /**
    * maptap `type` values to keep; undefined means every type. Places of other types are left out,
    * and so are regions with no place of a kept type (their due reviews pause too, until the filter
    * changes). Countries are always kept.
    */
-  placeTypes?: ReadonlySet<string>;
+  placeTypes?: ReadonlySet<string> | undefined;
   /** Accepted for future use; the queue is currently fully deterministic. */
-  rng?: () => number;
+  rng?: (() => number) | undefined;
 }
 
 /**

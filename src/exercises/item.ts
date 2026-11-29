@@ -24,7 +24,7 @@ export { distinctCandidates } from '../engine/distractors';
 export interface ExerciseData {
   countries: CountriesData;
   places: Place[];
-  regions?: RegionsData;
+  regions?: RegionsData | undefined;
 }
 
 /** The regions-tier countries whose name takes "the" after "of" in the L1 region prompt. */

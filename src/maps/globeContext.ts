@@ -29,13 +29,13 @@ export function moveCamera(camera: GlobeCamera, move: CameraMove): void {
  * `markers`: a new object redraws. The handlers may be new on every render.
  */
 export interface GlobeSettings {
-  mode?: GlobeMode;
-  reveal?: Reveal | null;
-  markers?: GlobeMarker[];
+  mode?: GlobeMode | undefined;
+  reveal?: Reveal | null | undefined;
+  markers?: GlobeMarker[] | undefined;
   /** A tap on the globe (not a drag, not the space around it). Not in progress mode. */
-  onTap?: (at: LngLat) => void;
+  onTap?: ((at: LngLat) => void) | undefined;
   /** Progress mode: a tap on one of its dots, else inside one of its features, by id. */
-  onSelect?: (id: string) => void;
+  onSelect?: ((id: string) => void) | undefined;
 }
 
 /** The provider's side of the globe; pages and exercises go through `useGlobe`. */

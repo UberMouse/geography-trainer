@@ -79,7 +79,9 @@ test('[SCR-20, SCR-21] exported progress imports into a fresh browser', async ({
   expect(download.suggestedFilename()).toMatch(/^geography-trainer-progress-\d{4}-\d{2}-\d{2}\.json$/);
   const path = await download.path();
 
-  const context = await browser.newContext(test.info().project.use);
+  // Playwright types a project's `use` with optional keys that may hold `undefined`; leave those out.
+  const use = Object.fromEntries(Object.entries(test.info().project.use).filter(([, v]) => v !== undefined));
+  const context = await browser.newContext(use);
   try {
     const fresh = await context.newPage();
     await fresh.goto('/');

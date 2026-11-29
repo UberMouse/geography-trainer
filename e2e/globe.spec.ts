@@ -218,6 +218,7 @@ test('[GLB-39] a jump onto new ground shows coarse imagery until the detail arri
     if (z <= 4) return route.fulfill({ path: COARSE_TILE, contentType: 'image/jpeg' });
     if (!holding) return detail(route);
     held.push(route);
+    return undefined;
   });
   await readyGlobe(page);
   holding = true;

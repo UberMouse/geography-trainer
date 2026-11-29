@@ -46,7 +46,7 @@ export interface UnlockOptions {
    * and so are regions with no place of a kept type (their due reviews pause too, until the filter
    * changes). Countries are always kept.
    */
-  placeTypes?: ReadonlySet<string>;
+  placeTypes?: ReadonlySet<string> | undefined;
 }
 
 export const countryItemId = (id: string) => `country:${id}`;

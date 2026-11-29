@@ -72,9 +72,9 @@ export interface ExerciseResult {
    * A tap's km off the target as shown: outside a country's or region's border (0 inside), or
    * from a place's point.
    */
-  km?: number;
+  km?: number | undefined;
   /** maptap's score for a tap: `maptapScore(kmFromAnswer, inside)`. */
-  maptapScore?: number;
+  maptapScore?: number | undefined;
 }
 
 /** The props every exercise takes. A new `item` or `rung` starts a fresh question. */
@@ -95,5 +95,5 @@ export interface ExerciseProps {
    * than where the camera was left (an L3 region makes its own move, EXR-10; L1 and L2 move the
    * camera to their own view anyway).
    */
-  opening?: boolean;
+  opening?: boolean | undefined;
 }

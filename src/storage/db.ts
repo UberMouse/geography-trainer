@@ -12,8 +12,8 @@ export interface AnswerRow {
   rating: Grade;
   correct: boolean;
   timeMs: number;
-  km?: number;
-  maptapScore?: number;
+  km?: number | undefined;
+  maptapScore?: number | undefined;
   /** Epoch ms. */
   at: number;
   /** The learner's local day, `YYYY-MM-DD`. */

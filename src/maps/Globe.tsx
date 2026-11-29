@@ -95,13 +95,13 @@ declare global {
 export interface GlobeProps {
   mode: GlobeMode;
   /** Shown over any mode; absent or null shows none. Pass a memoised object: a new one redraws. */
-  reveal?: Reveal | null;
+  reveal?: Reveal | null | undefined;
   /** HTML markers over any mode. Pass a memoised array: a new one re-adds them. */
-  markers?: GlobeMarker[];
+  markers?: GlobeMarker[] | undefined;
   /** A tap on the globe (not a drag, not the space around it), lng in [-180, 180]. Not in progress mode. */
-  onTap?: (at: LngLat) => void;
+  onTap?: ((at: LngLat) => void) | undefined;
   /** Progress mode: a tap on one of its dots, else inside one of its features, by id. */
-  onSelect?: (id: string) => void;
+  onSelect?: ((id: string) => void) | undefined;
   ref?: Ref<GlobeHandle>;
 }
 
