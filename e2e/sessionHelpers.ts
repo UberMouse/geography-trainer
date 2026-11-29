@@ -1,12 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { GATE_WAVE1_MASTERED_COUNTRIES, MC_FAST_MS } from '../src/engine/config';
+import { HOLD_MS } from '../src/maps/globeOptions';
 import { globeHooked, hook, type LngLat } from './globeHook';
+import { pointer } from './press';
 import { advanceClock, expect, type ConsoleMessage, type Page } from './test';
 
 // Shared by the Session and Home specs: answering questions the way a learner would.
 
 export const WAIT = { timeout: 30_000 };
+
+/** What a short tap on a tap question's globe says (`HOLD_HINT`, EXR-C09). */
+export const HOLD_HINT = 'Press and hold on the globe to answer.';
 
 export const question = (page: Page, testId = 'session-question') => page.getByTestId(testId);
 export const summary = (page: Page) => page.getByRole('heading', { name: /^Round done:/ });
@@ -51,12 +56,30 @@ export async function tapGlobe(page: Page, isMobile: boolean, at: LngLat) {
   await tap(page, isMobile, x, y);
 }
 
+/**
+ * Presses and holds `at` on the app's globe, aimed as `tapGlobe` is, until the hold has filled and
+ * answered (GLB-C20), then lets go. The ring appears while the press fills and goes when the hold
+ * fires, so the helper waits for both (on a loaded machine a timed wait can let go first). Only a
+ * globe that takes holds can be held: a press that starts no ring fails here.
+ */
+export async function holdGlobe(page: Page, isMobile: boolean, at: LngLat) {
+  await globeHooked(page);
+  await hook.jumpTo(page, at, AIM_ZOOM);
+  const { x, y } = await hook.project(page, at);
+  const finger = await pointer(page, isMobile);
+  await finger.down(x, y);
+  const ring = page.getByTestId('hold-ring');
+  await expect(ring).toBeVisible();
+  await expect(ring).toHaveCount(0, { timeout: HOLD_MS * 10 });
+  await finger.up();
+}
+
 /** The point opposite `at` on the Earth: as far off as a tap can be. */
 export const antipode = ([lng, lat]: LngLat): LngLat => [lng > 0 ? lng - 180 : lng + 180, -lat];
 
 /**
- * Answers the current question correctly: the named option for the choice question (L1), a tap
- * on the answer point plus Confirm (L2, L3), or with `miss` a tap at its antipode. Then waits for
+ * Answers the current question correctly: the named option for the choice question (L1), a hold
+ * on the answer point (L2, L3), or with `miss` a hold at its antipode. Then waits for
  * the reveal. With `slow`, an L1 answer waits out MC_FAST_MS first, so it is Good and climbs one
  * rung (a faster one is Easy and skips to L3).
  */
@@ -69,8 +92,7 @@ export async function answer(page: Page, isMobile: boolean, q: Question, { miss 
       .getByRole('button', { name: q.name, exact: true })
       .click();
   } else {
-    await tapGlobe(page, isMobile, miss ? antipode(q.answer) : q.answer);
-    await page.getByRole('button', { name: 'Confirm' }).click();
+    await holdGlobe(page, isMobile, miss ? antipode(q.answer) : q.answer);
   }
   await expect(page.getByRole('status')).toContainText(/Correct|Incorrect/);
 }

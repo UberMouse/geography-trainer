@@ -1,8 +1,11 @@
 import { hook } from './globeHook';
+import { PAST_HOLD_MS, pointer } from './press';
 import { writeMasteredTexas, writeTexasPlacesPlaced } from './placementHelpers';
 import {
   answer,
   current,
+  HOLD_HINT,
+  holdGlobe,
   startWithProgress,
   next,
   question,
@@ -106,28 +109,32 @@ test('[PLC-22, PLC-19, SCR-05] Markers: Finish now hides the Home offer; Quit ke
   await expect(offer).toHaveCount(0);
 });
 
-test('[PLC-19] Quit in the middle of a question leaves Home with no pin, and taps there drop none', async ({
+test('[PLC-19] Quit in the middle of a question leaves no ring, hint or reveal, and a hold on Home answers nothing', async ({
   page,
   isMobile,
 }) => {
   await page.goto('/placement');
   const q = await current(page, TEST_ID);
   await tapGlobe(page, isMobile, q.answer);
-  await expect.poll(() => hook.markers(page)).toEqual([expect.objectContaining({ kind: 'pin' })]);
-  await expect(page.getByRole('button', { name: 'Confirm' })).toBeEnabled();
+  await expect(page.getByText(HOLD_HINT)).toBeVisible();
 
   await page.getByRole('link', { name: 'Quit to Home' }).click();
   await expect(page.getByRole('link', { name: /^Start/ })).toBeVisible(WAIT);
+  await expect(page.getByText(HOLD_HINT)).toHaveCount(0);
   await expect.poll(() => hook.markers(page)).toEqual([]);
   expect((await hook.layerIds(page)).filter((id) => id.startsWith('gt-reveal'))).toEqual([]);
-  // The question's tap handler went with it.
-  await tapGlobe(page, isMobile, q.answer);
-  // No signal marks that the tap did nothing, so elapsed time is what this checks.
-  await page.waitForTimeout(500);
-  expect((await hook.markers(page)).filter((m) => m.kind === 'pin')).toEqual([]);
+  // The question's hold handler went with it: a press held on Home's globe shows no ring and answers nothing.
+  const { x, y } = await hook.project(page, q.answer);
+  const finger = await pointer(page, isMobile);
+  await finger.down(x, y);
+  await page.waitForTimeout(PAST_HOLD_MS);
+  await expect(page.getByTestId('hold-ring')).toHaveCount(0);
+  await finger.up();
+  expect(await hook.markers(page)).toEqual([]);
+  expect((await hook.layerIds(page)).filter((id) => id.startsWith('gt-reveal'))).toEqual([]);
 });
 
-test('[GLB-36, PLC-19] leaving a test by a bar link keeps its saved answers, stores no marker and leaves no pin', async ({
+test('[GLB-36, PLC-19] leaving a test by a bar link keeps its saved answers, stores no marker and leaves no ring or reveal', async ({
   page,
   isMobile,
 }) => {
@@ -136,7 +143,7 @@ test('[GLB-36, PLC-19] leaving a test by a bar link keeps its saved answers, sto
   await next(page);
   const q = await current(page, TEST_ID);
   await tapGlobe(page, isMobile, q.answer);
-  await expect.poll(() => hook.markers(page)).toEqual([expect.objectContaining({ kind: 'pin' })]);
+  await expect(page.getByText(HOLD_HINT)).toBeVisible();
 
   await appBar(page).getByRole('link', { name: 'Progress' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Progress' })).toBeVisible(WAIT);
@@ -200,8 +207,7 @@ test("[PLC-02, PLC-06, PLC-18, PLC-20, PLC-22, SCR-18] a test-out of Texas's pla
   // One degree of latitude north of the place: about 111 km, a miss within the 200 km close distance.
   const first = await current(page, TEST_ID);
   expect(first.itemId).toMatch(/^place:/);
-  await tapGlobe(page, isMobile, [first.answer[0], first.answer[1] + 1]);
-  await page.getByRole('button', { name: 'Confirm' }).click();
+  await holdGlobe(page, isMobile, [first.answer[0], first.answer[1] + 1]);
   await expect(page.getByTestId('placement-close')).toBeVisible(WAIT);
   await next(page);
 

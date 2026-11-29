@@ -103,14 +103,9 @@ export function revealCamera(item: ExerciseItem, tap: LngLat): CameraMove {
 }
 
 /**
- * The question's markers: the pin while it is unanswered (none before the first tap); once
- * answered, the target's `name` (not its label) at its answer point, and no pin (the reveal has its own).
+ * The question's markers: none while it is unanswered; once answered, the target's `name` (not its
+ * label) at its answer point (the reveal has its own pins).
  */
-export function questionMarkers(
-  item: ExerciseItem,
-  pin: LngLat | null,
-  answered: boolean,
-): GlobeMarker[] {
-  if (answered) return [{ kind: 'name', at: targetPoint(item.target), text: item.name }];
-  return pin ? [{ kind: 'pin', at: pin }] : [];
+export function questionMarkers(item: ExerciseItem, answered: boolean): GlobeMarker[] {
+  return answered ? [{ kind: 'name', at: targetPoint(item.target), text: item.name }] : [];
 }

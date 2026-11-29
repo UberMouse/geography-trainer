@@ -1,5 +1,6 @@
 import { Button, Stack, Text } from '@mantine/core';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { isNextKey, swallowKeyup } from './nextKey';
 import { distanceText, verdictText } from './result';
 import type { ExerciseItem, ExerciseResult } from './types';
 
@@ -7,7 +8,7 @@ const TONE_COLOUR = { right: 'green', near: 'yellow', wrong: 'red' } as const;
 
 /**
  * The reveal after an answer: the verdict in plain words (`verdictText`), a tap's distance and
- * maptap score, and Next. Before the answer (`result` null) only its empty status region is there, so a screen
+ * maptap score, and Next (Space and Enter too, see `isNextKey`). Before the answer (`result` null) only its empty status region is there, so a screen
  * reader announces the verdict when it fills in.
  */
 export default function Reveal({
@@ -22,6 +23,20 @@ export default function Reveal({
   /** Shown above Next once answered. */
   note?: ReactNode;
 }) {
+  const answered = result !== null;
+  // Space and Enter are Next, but only from the answer on (EXR-C07).
+  useEffect(() => {
+    if (!answered) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isNextKey(event)) return;
+      event.preventDefault();
+      swallowKeyup(event.key);
+      onNext();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [answered, onNext]);
+
   return (
     <Stack gap="xs">
       <Text role="status">

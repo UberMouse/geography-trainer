@@ -306,23 +306,22 @@ describe('[EXR-C06] camera distances', () => {
 });
 
 describe('[EXR-C03] questionMarkers', () => {
-  it('[EXR-07, EXR-08] has nothing before the first tap, then the pin', () => {
-    expect(questionMarkers(place, null, false)).toEqual([]);
-    expect(questionMarkers(place, [1, 2], false)).toEqual([{ kind: 'pin', at: [1, 2] }]);
+  it('[EXR-07, EXR-08] has no marker while unanswered: no pin', () => {
+    expect(questionMarkers(place, false)).toEqual([]);
   });
 
   it('[EXR-24] names a region by its name alone, not its label', () => {
     expect(region.label).not.toBe(region.name);
-    expect(questionMarkers(region, null, true)).toEqual([
+    expect(questionMarkers(region, true)).toEqual([
       { kind: 'name', at: area(region).answer, text: region.name },
     ]);
   });
 
-  it('[EXR-15] names the target at its answer point once answered, and drops the pin', () => {
-    expect(questionMarkers(place, [1, 2], true)).toEqual([
+  it('[EXR-15] names the target at its answer point once answered, and no pin', () => {
+    expect(questionMarkers(place, true)).toEqual([
       { kind: 'name', at: [2, 47], text: 'N1' },
     ]);
-    expect(questionMarkers(country, null, true)).toEqual([
+    expect(questionMarkers(country, true)).toEqual([
       { kind: 'name', at: answerPoint(COUNTRIES.features[0]!), text: 'Alpha' },
     ]);
   });

@@ -1,5 +1,6 @@
 import { globeHooked, hook, viewport, type LngLat } from './globeHook';
-import { antipode, tap, tapGlobe } from './sessionHelpers';
+import { PAST_HOLD_MS, pointer } from './press';
+import { antipode, HOLD_HINT, holdGlobe, tap, tapGlobe } from './sessionHelpers';
 import { advanceClock, expect, test, type Locator, type Page } from './test';
 
 // Each test loads the world's map data and draws on the globe: slow on a loaded machine.
@@ -17,6 +18,8 @@ const option = (page: Page, name: string) =>
   page.getByRole('group', { name: 'Options' }).getByRole('button', { name, exact: true });
 const verdict = (page: Page) => page.getByRole('status');
 const confirm = (page: Page) => page.getByRole('button', { name: 'Confirm' });
+const ring = (page: Page) => page.getByTestId('hold-ring');
+const pins = async (page: Page) => (await hook.markers(page)).filter((m) => m.kind === 'pin');
 const mode = (page: Page) => page.locator('[data-mode]');
 
 /** The item's answer point, as the playground shows it. */
@@ -260,18 +263,20 @@ test.describe('L1 highlighted → name', () => {
 });
 
 test.describe('L2 and L3 name → tap', () => {
-  test('[EXR-01, EXR-07, EXR-14, EXR-15] L3: a tap on the answer point, confirmed, is correct with maptap 100', { tag: ['@smoke', '@mobile'] }, async ({
+  test('[EXR-01, EXR-07, EXR-14, EXR-15] L3: a hold on the answer point is correct with maptap 100', { tag: ['@smoke', '@mobile'] }, async ({
     page,
     isMobile,
   }) => {
     await openExercise(page, 'item=country:france&rung=3');
     await expect(mode(page)).toHaveAttribute('data-mode', 'bare');
-    await expect(confirm(page)).toBeDisabled();
+    // No Confirm button and no pin at any point: the hold alone answers.
+    await expect(confirm(page)).toHaveCount(0);
+    expect(await pins(page)).toEqual([]);
     const answer = await itemAnswer(page);
-    await tapGlobe(page, isMobile, answer);
-    await expect(confirm(page)).toBeEnabled();
-    await confirm(page).click();
+    await holdGlobe(page, isMobile, answer);
     await expect(verdict(page)).toHaveText(/^Correct/);
+    await expect(confirm(page)).toHaveCount(0);
+    expect(await pins(page)).toEqual([]);
     await expect(page.getByTestId('reveal-km')).toHaveText('inside the border');
     await expect(page.getByTestId('reveal-score')).toHaveText('100');
     await expect(page.getByTestId('last-score')).toHaveText('100');
@@ -284,15 +289,14 @@ test.describe('L2 and L3 name → tap', () => {
     );
   });
 
-  test('[EXR-01, EXR-13, EXR-16] L2: a far tap on the bordered globe, confirmed, is incorrect; the reveal shows the whole globe on the answer', async ({
+  test('[EXR-01, EXR-13, EXR-16] L2: a far hold on the bordered globe is incorrect; the reveal shows the whole globe on the answer', async ({
     page,
     isMobile,
   }) => {
     await openExercise(page, 'item=country:france&rung=2');
     await expect(mode(page)).toHaveAttribute('data-mode', 'countryBorders');
     const far: LngLat = [-150, -40];
-    await tapGlobe(page, isMobile, far);
-    await confirm(page).click();
+    await holdGlobe(page, isMobile, far);
     await expect(verdict(page)).toHaveText(/^Incorrect · it is /);
     await expect(page.getByTestId('last-correct')).toHaveText('false');
     const score = Number(await page.getByTestId('reveal-score').textContent());
@@ -309,8 +313,7 @@ test.describe('L2 and L3 name → tap', () => {
   }) => {
     await openExercise(page, 'item=country:france&rung=2');
     const moscow: LngLat = [37.6, 55.75];
-    await tapGlobe(page, isMobile, moscow);
-    await confirm(page).click();
+    await holdGlobe(page, isMobile, moscow);
     await expect(verdict(page)).toHaveText(/^Incorrect · it is /);
     // The camera ends between the tap and France, with both on screen.
     const view = await settled(page);
@@ -326,41 +329,123 @@ test.describe('L2 and L3 name → tap', () => {
     }
   });
 
-  test('[EXR-07, EXR-C07] a tap after the answer changes nothing', async ({ page, isMobile }) => {
+  test('[EXR-07, EXR-15] holds and taps after the answer are ignored, with no ring or hint left', async ({
+    page,
+    isMobile,
+  }) => {
     await openExercise(page, 'item=country:france&rung=2');
     await tapGlobe(page, isMobile, [-150, -40]);
-    await confirm(page).click();
+    await expect(page.getByText(HOLD_HINT)).toBeVisible();
+    await holdGlobe(page, isMobile, [-150, -40]);
     await expect(verdict(page)).toHaveText(/^Incorrect/);
+    // The answer leaves neither the ring nor the hint.
+    await expect(ring(page)).toHaveCount(0);
+    await expect(page.getByText(HOLD_HINT)).toHaveCount(0);
     const km = await page.getByTestId('last-km').textContent();
+    // The press shows no ring even while held, and the reported result stays.
+    const { x, y } = await hook.project(page, await itemAnswer(page));
+    const finger = await pointer(page, isMobile);
+    await finger.down(x, y);
+    await page.waitForTimeout(PAST_HOLD_MS);
+    await expect(ring(page)).toHaveCount(0);
+    await finger.up();
     await tapGlobe(page, isMobile, await itemAnswer(page));
-    await expect(confirm(page)).toBeDisabled();
+    await expect(page.getByText(HOLD_HINT)).toHaveCount(0);
     await expect(page.getByTestId('last-km')).toHaveText(km!);
     await expect(verdict(page)).toHaveText(/^Incorrect/);
-    expect((await hook.markers(page)).filter((m) => m.kind === 'pin')).toEqual([]);
+    expect(await pins(page)).toEqual([]);
   });
 
-  test('[EXR-07] a tap moves the pin, even one that lands on the pin itself', async ({ page, isMobile }) => {
+  test('[EXR-07, EXR-08] a short tap shows the hint and grades nothing; the hint stays until the answer', async ({
+    page,
+    isMobile,
+  }) => {
     await openExercise(page, 'item=country:france&rung=3');
-    const pins = async () => (await hook.markers(page)).filter((m) => m.kind === 'pin');
+    // Unanswered: no pin and no hint until the first short tap.
+    await expect(page.getByText(HOLD_HINT)).toHaveCount(0);
+    expect(await pins(page)).toEqual([]);
     await tapGlobe(page, isMobile, [10, 50]);
-    await expect.poll(pins).toHaveLength(1);
-    const first = (await pins())[0]!.lngLat;
-    // The pin's head stands about 25 px above its point.
-    const at = await hook.project(page, first);
-    await tap(page, isMobile, at.x, at.y - 25);
-    await expect.poll(async () => (await pins())[0]!.lngLat).not.toEqual(first);
-    expect(await pins()).toHaveLength(1);
+    await expect(page.getByText(HOLD_HINT)).toBeVisible();
+    // Nothing graded or reported, and no pin dropped.
+    await expect(verdict(page)).toBeEmpty();
+    await expect(page.getByTestId('last-correct')).toHaveText('–');
+    expect(await pins(page)).toEqual([]);
+    await expect(confirm(page)).toHaveCount(0);
+    // A second tap changes nothing.
+    await tapGlobe(page, isMobile, [20, 45]);
+    await expect(page.getByText(HOLD_HINT)).toHaveCount(1);
+    await expect(verdict(page)).toBeEmpty();
+    // A press released before it fills is only a tap.
+    const { x, y } = await hook.project(page, [20, 45]);
+    await tap(page, isMobile, x, y);
+    await expect(verdict(page)).toBeEmpty();
   });
 
   test('[EXR-17, EXR-C07] Next starts a fresh question with no pin', async ({ page, isMobile }) => {
     await openExercise(page, 'item=country:france&rung=3');
-    await tapGlobe(page, isMobile, [-150, -40]);
-    await confirm(page).click();
+    await tapGlobe(page, isMobile, [10, 50]);
+    await holdGlobe(page, isMobile, [-150, -40]);
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByTestId('item-id')).not.toHaveText('country:france');
     await expect(verdict(page)).toBeEmpty();
-    await expect(confirm(page)).toBeDisabled();
+    await expect(page.getByText(HOLD_HINT)).toHaveCount(0);
     await expect.poll(() => hook.markers(page)).toEqual([]);
+  });
+
+  /**
+   * A click away from Next, on the prompt: it takes the focus off Next. (A click on the globe does
+   * not: MapLibre keeps the press, so Next keeps the focus then, and Space presses it natively.)
+   */
+  const clickAwayFromNext = (page: Page) => page.getByText(/^Tap /).click();
+
+  /** Answers France at L3, then clicks away, which takes the focus off Next. */
+  async function answeredWithFocusOffNext(page: Page, isMobile: boolean) {
+    await openExercise(page, 'item=country:france&rung=3');
+    await holdGlobe(page, isMobile, [-150, -40]);
+    await expect(verdict(page)).toHaveText(/^Incorrect/);
+    await clickAwayFromNext(page);
+    await expect(page.getByRole('button', { name: 'Next' })).not.toBeFocused();
+  }
+
+  for (const key of ['Space', 'Enter']) {
+    test(`[EXR-17, EXR-C07] ${key} is Next, though a click elsewhere took the focus off Next`, async ({
+      page,
+      isMobile,
+    }) => {
+      await answeredWithFocusOffNext(page, isMobile);
+      const scrollY = await page.evaluate(() => (globalThis as unknown as { scrollY: number }).scrollY);
+      await page.keyboard.press(key);
+      await expect(page.getByTestId('item-id')).not.toHaveText('country:france');
+      await expect(verdict(page)).toBeEmpty();
+      // Space would scroll the page if its default were not prevented.
+      expect(await page.evaluate(() => (globalThis as unknown as { scrollY: number }).scrollY)).toBe(scrollY);
+    });
+  }
+
+  test('[EXR-17, EXR-C07] a held Space moves on once, and Space before the answer does nothing', async ({
+    page,
+    isMobile,
+  }) => {
+    await openExercise(page, 'item=country:france&rung=3');
+    // Unanswered: both keys are ignored.
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('item-id')).toHaveText('country:france');
+    await expect(verdict(page)).toBeEmpty();
+
+    await holdGlobe(page, isMobile, [-150, -40]);
+    await expect(verdict(page)).toHaveText(/^Incorrect/);
+    await clickAwayFromNext(page);
+    // Auto-repeat: the second keydown of a key that is still down has `repeat` set.
+    await page.keyboard.down('Space');
+    await page.keyboard.down('Space');
+    await page.keyboard.down('Space');
+    await page.keyboard.up('Space');
+    await expect(page.getByTestId('item-id')).not.toHaveText('country:france');
+    // The repeats did not answer or move past the next question.
+    await expect(verdict(page)).toBeEmpty();
+    await page.waitForTimeout(300);
+    await expect(verdict(page)).toBeEmpty();
   });
 
   for (const rung of [2, 3]) {
@@ -381,8 +466,7 @@ test.describe('L2 and L3 name → tap', () => {
       isMobile,
     }) => {
       await openExercise(page, `item=region:france.bretagne&rung=${rung}`);
-      await tapGlobe(page, isMobile, [-150, -40]);
-      await confirm(page).click();
+      await holdGlobe(page, isMobile, [-150, -40]);
       await expect(verdict(page)).toHaveText(/^Incorrect · it is Bretagne, France/);
       await expect
         .poll(async () => (await hook.markers(page)).filter((m) => m.kind === 'name').map((m) => m.text))
@@ -461,8 +545,7 @@ test.describe('L2 and L3 name → tap', () => {
     isMobile,
   }) => {
     await openExercise(page, 'item=country:france&rung=2');
-    await tapGlobe(page, isMobile, antipode(await itemAnswer(page)));
-    await confirm(page).click();
+    await holdGlobe(page, isMobile, antipode(await itemAnswer(page)));
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByTestId('item-id')).not.toHaveText('country:france');
     // The next country question's whole-world view, not where the reveal was flying.
@@ -488,7 +571,7 @@ test.describe('phone width', () => {
       for (const item of ['country:france', 'region:france.bretagne', 'place:honolulu_hawaii']) {
         await openExercise(page, `item=${item}&rung=${rung}`);
         await expect(
-          rung === 1 ? options(page).first() : page.getByRole('button', { name: 'Confirm' }),
+          rung === 1 ? options(page).first() : page.getByText(/^Tap /),
         ).toBeVisible();
         const vp = await viewport(page);
         expect(vp.scrollWidth, item).toBeLessThanOrEqual(vp.width);

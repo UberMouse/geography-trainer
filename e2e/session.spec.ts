@@ -1,5 +1,6 @@
 import { GATE_WAVE1_MASTERED_COUNTRIES } from '../src/engine/config';
 import { hook, viewport } from './globeHook';
+import { PAST_HOLD_MS, pointer } from './press';
 import {
   answer,
   current,
@@ -8,7 +9,6 @@ import {
   question,
   seedSummarySavedRun,
   summary,
-  tapGlobe,
   WAIT,
   writeMasteredUnitedStatesWithFewDue,
   writeOneCountryDueAtL3,
@@ -61,7 +61,7 @@ test('[SES-10] from Home, each question shows its rung on the globe, with the re
     seen.push(q.rung);
     await next(page);
     await expect(question(page).or(summary(page))).toBeVisible(WAIT);
-    // The next question starts without the last one's name or pin.
+    // The next question starts without the last one's name.
     await expect.poll(async () => (await hook.markers(page)).length).toBe(0);
   }
   expect(seen).toEqual([1, 2, 3]);
@@ -188,6 +188,27 @@ test('[SES-10] a missed tap is incorrect, with its km and a low score', async ({
     10_000,
   );
   await expect(page.getByTestId('reveal-score')).toHaveText(/^\d$/);
+});
+
+test('[EXR-17, EXR-C07] Space on the last answer moves on into the summary, and its key-up presses nothing there', async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  const file = testInfo.outputPath('us-one-pass-from-mastery.json');
+  await writeUnitedStatesOnePassFromMastery(file);
+  await startWithProgress(page, file);
+  await page.getByRole('link', { name: /^Start/ }).click();
+  await answer(page, isMobile, await current(page));
+  // Focus off Next, as a click elsewhere leaves it (on Next itself Space is the button's own).
+  await page.getByText(/^Tap /).click();
+  await page.keyboard.down('Space');
+  await expect(summary(page)).toBeVisible(WAIT);
+  // The summary has buttons and links to press, and Space's key-up must not.
+  await page.getByRole('link', { name: 'Back to Home' }).focus();
+  await page.keyboard.up('Space');
+  await page.waitForTimeout(300);
+  await expect(summary(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/session$/);
 });
 
 test('[SES-24, SES-18] test-out opens from the link on a round summary', async ({ page, isMobile }, testInfo) => {
@@ -320,7 +341,7 @@ for (const how of ['its Back to Home link', 'the app bar']) {
     }
     await expect(left(page)).toBeVisible(WAIT);
     await expect(page.getByRole('link', { name: /^Start/ })).toHaveCount(0);
-    // No pin or reveal is left on the globe, whichever link left the session.
+    // No ring, hint or reveal is left on the globe, whichever link left the session.
     await expect.poll(() => hook.markers(page)).toEqual([]);
     expect((await hook.layerIds(page)).filter((id) => id.startsWith('gt-reveal'))).toEqual([]);
     const total = Number(header.match(/of (\d+) done/)![1]);
@@ -372,7 +393,7 @@ test('[STO-14, SES-27] resetting progress drops the kept round, so Home offers S
   await expect(left(page)).toHaveCount(0);
 });
 
-test('[SES-28] leaving mid-question leaves no pin or reveal on the globe, and Home drops none', async ({
+test('[SES-28] leaving on a reveal leaves no ring or reveal on the globe, and a hold on Home answers nothing', async ({
   page,
   isMobile,
 }) => {
@@ -384,10 +405,14 @@ test('[SES-28] leaving mid-question leaves no pin or reveal on the globe, and Ho
   await expect(left(page)).toBeVisible(WAIT);
   await expect.poll(() => hook.markers(page)).toEqual([]);
   expect((await hook.layerIds(page)).filter((id) => id.startsWith('gt-reveal'))).toEqual([]);
-  await tapGlobe(page, isMobile, q.answer);
-  // No signal marks that the tap did nothing, so elapsed time is what this checks.
-  await page.waitForTimeout(500);
-  expect((await hook.markers(page)).filter((m) => m.kind === 'pin')).toEqual([]);
+  const { x, y } = await hook.project(page, q.answer);
+  const finger = await pointer(page, isMobile);
+  await finger.down(x, y);
+  // No signal marks that the hold did nothing, so elapsed time is what this checks.
+  await page.waitForTimeout(PAST_HOLD_MS);
+  await expect(page.getByTestId('hold-ring')).toHaveCount(0);
+  await finger.up();
+  expect(await hook.markers(page)).toEqual([]);
 });
 
 test('[SES-27, SES-28] leaving on a reveal carries on at the next question', async ({ page, isMobile }) => {
