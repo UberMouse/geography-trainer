@@ -173,3 +173,24 @@ Scenario: tests of one file run on several workers at once
   Then each test is handed to the next free worker, whichever file it is in
     And no test relies on another test of its file having run before it
 ```
+
+### TLG-11 Tests that never look at the globe run without WebGL
+Up: PRD-15
+
+*Why:* every page load starts the globe on software WebGL, a few seconds each, and a test of a
+form, a link or a number pays that for nothing. The app without WebGL is GLB-05.
+
+```gherkin
+Scenario: a test tagged @nogl runs with WebGL off
+  Given an e2e test tagged @nogl
+  When it runs
+  Then its browser has no WebGL, as in GLB-05
+    And its pages show the globe's no-WebGL message instead of starting the globe
+
+Scenario: only tests that never look at the globe are tagged @nogl
+  When the e2e suite is checked
+  Then no test tagged @nogl reads the globe's test hook, waits for the globe or taps it
+    And none answers a question with the helper that can tap the globe
+    And none checks the layout: sideways scrolling, a size or a position
+    And none is tagged @smoke
+```

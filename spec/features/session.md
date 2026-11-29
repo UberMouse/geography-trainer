@@ -205,11 +205,19 @@ Scenario: progress for items the data no longer has is ignored
 ### SES-10 Each answer is shown, then Next moves on
 Up: PRD-01, PRD-06
 
+*Why:* the climb is the engine's (SES-11, GRD-09), so a unit spec drives it through a round; the
+browser shows each rung once, starting from progress already at that rung.
+
 ```gherkin
-Scenario: a session from Home climbs the rungs on the globe
-  Given a fresh learner starts a session from Home
-  When they answer correctly and unhurried, again and again
-  Then the session asks L1, L2 and L3 questions, each with its exercise on the globe
+Scenario: answering correctly and unhurried climbs the rungs within a round
+  Given a fresh learner's session
+  When every question is answered correctly and unhurried
+  Then the session asks L1, L2 and L3 questions within its first round
+
+Scenario: each rung's question is asked on the globe, with its result and reveal
+  Given a learner with an item due at each of L1, L2 and L3
+  When they start a session from Home and answer each correctly and unhurried
+  Then each question shows its rung's exercise on the globe
     And after each answer the result and the reveal show, with Next
     And Next shows the next question, with the last one's reveal cleared
 
