@@ -143,7 +143,7 @@ test('[GLB-05] without WebGL the globe says so in its area and the column still 
   expect(errors).toEqual([]);
 });
 
-test('[TLG-11] a test tagged @nogl runs with WebGL off', { tag: '@nogl' }, async ({ page }) => {
+test('[TLG-11] a test with the nogl tag runs with WebGL off', { tag: '@nogl' }, async ({ page }) => {
   await page.goto('/');
   await expect(globeSlot(page).getByRole('alert')).toHaveText(
     "This browser can't draw the globe: WebGL is off or unsupported.",

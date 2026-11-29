@@ -82,7 +82,7 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
     await page.setViewportSize({ width: 390, height: 400 });
   });
 
-  test("following a bar link from a scrolled column shows the new page's top with focus on its heading", { tag: '@nogl' }, async ({
+  test("following a bar link from a scrolled column shows the new page's top with focus on its heading", async ({
     page,
   }) => {
     await page.goto('/credits');
@@ -98,7 +98,7 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
     expect(await column.evaluate((el) => el.scrollTop)).toBe(0);
   });
 
-  test('a page with no heading gets focus on the column instead', { tag: '@nogl' }, async ({ page }) => {
+  test('a page with no heading gets focus on the column instead', async ({ page }) => {
     await page.goto('/');
     const start = page.getByRole('link', { name: /^Start/ });
     await expect(start).toBeVisible(WAIT);
@@ -116,7 +116,7 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
     expect(await column.evaluate((el) => el.scrollTop)).toBe(0);
   });
 
-  test('the bar link to the page already shown moves nothing', { tag: '@nogl' }, async ({ page }) => {
+  test('the bar link to the page already shown moves nothing', async ({ page }) => {
     await page.goto('/settings');
     const input = page.getByLabel('New items per day');
     await expect(input).toHaveValue('15', WAIT);
@@ -136,7 +136,7 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).not.toBeFocused();
   });
 
-  test('opening an unknown address redirects without moving focus, and a bar link then still does', { tag: '@nogl' }, async ({
+  test('opening an unknown address redirects without moving focus, and a bar link then still does', async ({
     page,
   }) => {
     await page.goto('/no-such-page');
@@ -147,7 +147,7 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeFocused();
   });
 
-  test('[GLB-C17] a plain click on the current link, trailing slash or not, is cancelled; a modifier click is not', { tag: '@nogl' }, async ({
+  test('[GLB-C17] a plain click on the current link, trailing slash or not, is cancelled; a modifier click is not', async ({
     page,
   }) => {
     await page.goto('/progress/');
@@ -181,7 +181,7 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
     expect(await clicked(['Meta'])).toBe(false);
   });
 
-  test('opening the app does not move focus', { tag: '@nogl' }, async ({ page }) => {
+  test('opening the app does not move focus', async ({ page }) => {
     await page.goto('/progress');
     await expect(page.getByRole('heading', { level: 1, name: 'Progress' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Progress' })).not.toBeFocused();

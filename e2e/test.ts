@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { test as base, type Page } from '@playwright/test';
+import { test as base, type BrowserContext, type Page } from '@playwright/test';
 
 export { expect, type ConsoleMessage, type Locator, type Page } from '@playwright/test';
 
@@ -15,8 +15,8 @@ export const FIXTURE_TILE = fileURLToPath(new URL('./fixtures/eox-tile.jpg', imp
 export const test = base.extend<{ eoxRequests: string[]; e2eClock: void; noWebgl: void }>({
   // A test tagged `@nogl` never looks at the globe (TLG-11): its browser has no WebGL.
   noWebgl: [
-    async ({ page }, use, testInfo) => {
-      if (testInfo.tags.includes('@nogl')) await disableWebgl(page);
+    async ({ context }, use, testInfo) => {
+      if (testInfo.tags.includes('@nogl')) await disableWebgl(context);
       await use();
     },
     { auto: true },
@@ -53,11 +53,12 @@ export const test = base.extend<{ eoxRequests: string[]; e2eClock: void; noWebgl
 });
 
 /**
- * Makes every page of `page` fail to get a WebGL context, as a browser without WebGL does
- * (GLB-05): `getContext` answers null for the WebGL kinds and works as before for the rest.
+ * Makes every page of `target` (a page, or a context for all its pages) fail to get a WebGL
+ * context, as a browser without WebGL does (GLB-05): `getContext` answers null for the WebGL kinds
+ * and works as before for the rest.
  */
-export const disableWebgl = (page: Page) =>
-  page.addInitScript(() => {
+export const disableWebgl = (target: Page | BrowserContext) =>
+  target.addInitScript(() => {
     const canvas = (
       globalThis as unknown as {
         HTMLCanvasElement: { prototype: { getContext(kind: string): unknown } };
