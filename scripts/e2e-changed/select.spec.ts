@@ -130,6 +130,11 @@ describe('[TLG-08] verify runs the e2e tests for the change', () => {
     ).toEqual({ all: false, ids: ['SES-10'] });
   });
 
+  it('a change to only a .spec.tsx unit spec does not run the whole suite', () => {
+    const unit = edit('src/pages/PlacementRun.spec.tsx', [1], "it('[PLC-03] x', () => {});\n");
+    expect(selectE2e([unit])).toEqual({ all: false, ids: [] });
+  });
+
   it('a change to only an e2e spec still selects by ID', () => {
     expect(selectE2e([edit('e2e/area.spec.ts', [3], E2E)]).all).toBe(false);
   });
