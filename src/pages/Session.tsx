@@ -98,7 +98,7 @@ export default function Session() {
   usePageTitle('Study');
   const [data, retry] = useLoaded('session', loadSessionData);
   return (
-    <Stack>
+    <Stack gap="sm">
       <Title order={1} size="h3">
         Study
       </Title>
@@ -283,7 +283,7 @@ function RoundSummary({ curriculum, progress, round, run, dayKey, unsaved, endRe
   const gates = gateOpenedLines(curriculum, progress, round.mastered);
   return (
     <Stack data-unsaved={unsaved} align="flex-start">
-      <Title order={2} size="h3" ref={endRef} tabIndex={-1} className="session-summary">
+      <Title order={2} size="h4" ref={endRef} tabIndex={-1} className="session-summary">
         Round done: {run.correctInRound} of {run.answeredInRound} right
       </Title>
       {unlocks.map((line) => (
