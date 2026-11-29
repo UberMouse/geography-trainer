@@ -22,6 +22,8 @@ export const DOT_SLACK_PX = PROGRESS_DOT_RADIUS + 8;
 export const FITTED_EPSILON = 0.01;
 /** A press this long, kept within `HOLD_SLOP_PX`, is a hold (GLB-C20). */
 export const HOLD_MS = 600;
+/** The hold ring stays hidden this long after the press, so a press that turns into a drag shows none (GLB-C20). */
+export const HOLD_RING_DELAY_MS = 200;
 /** How far, in CSS px, a press may move and still be a hold; also MapLibre's `clickTolerance`. */
 export const HOLD_SLOP_PX = 6;
 /** The hold ring's radius to the stroke's centre, and its stroke width, in CSS px. */

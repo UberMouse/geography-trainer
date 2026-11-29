@@ -7,6 +7,7 @@ import {
   FITTED_EPSILON,
   HOLD_MS,
   HOLD_RING_ARC,
+  HOLD_RING_DELAY_MS,
   HOLD_RING_RADIUS,
   HOLD_RING_SHADOW,
   HOLD_RING_SHADOW_PX,
@@ -93,8 +94,9 @@ describe('[GLB-C10] reveal markers', () => {
 });
 
 describe('[GLB-C20] hold constants', () => {
-  it('holds for 600 ms within 6 px, with a 32 px ring 4 px wide', () => {
+  it('holds for 600 ms within 6 px, shows the ring after 200 ms, with a 32 px ring 4 px wide', () => {
     expect(HOLD_MS).toBe(600);
+    expect(HOLD_RING_DELAY_MS).toBe(200);
     expect(HOLD_SLOP_PX).toBe(6);
     expect(HOLD_RING_RADIUS).toBe(32);
     expect(HOLD_RING_WIDTH).toBe(4);

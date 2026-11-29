@@ -554,6 +554,52 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     await expect(lastTap).toHaveText('none');
   });
 
+  test('[GLB-41, GLB-C20] the ring is in the page from the press but hidden until the delay passes', { tag: '@mobile' }, async ({
+    page,
+    isMobile,
+  }) => {
+    const { box } = await readyGlobe(page);
+    const finger = await pointer(page, isMobile);
+    await finger.down(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(ring(page)).toHaveCount(1);
+    await expect(ring(page)).toHaveCSS('visibility', 'hidden');
+    await expect(ring(page)).toBeVisible();
+    await expect(ring(page)).toHaveCSS('visibility', 'visible');
+    await finger.up();
+  });
+
+  test('[GLB-41, GLB-C20] a press that becomes a drag at once shows no ring, and the globe turns', { tag: '@mobile' }, async ({
+    page,
+    isMobile,
+  }) => {
+    const { box } = await readyGlobe(page);
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+    const before = await hook.center(page);
+    // Watch every frame from before the press for a ring that is ever visible.
+    await page.evaluate(() => {
+      const w = globalThis as unknown as {
+        document: { querySelectorAll(s: string): ArrayLike<unknown> };
+        getComputedStyle(e: unknown): { visibility: string };
+        requestAnimationFrame(f: () => void): void;
+        __ringSeen?: boolean;
+      };
+      w.__ringSeen = false;
+      const watch = () => {
+        for (const el of Array.from(w.document.querySelectorAll('[data-testid="hold-ring"]')))
+          if (w.getComputedStyle(el).visibility === 'visible') w.__ringSeen = true;
+        w.requestAnimationFrame(watch);
+      };
+      watch();
+    });
+    const finger = await pointer(page, isMobile);
+    await finger.down(cx, cy);
+    await finger.moveTo(cx + 40, cy + 20);
+    await page.waitForTimeout(PAST_HOLD_MS);
+    await finger.up();
+    await expect.poll(() => hook.center(page)).not.toEqual(before);
+    expect(await page.evaluate(() => (globalThis as unknown as { __ringSeen?: boolean }).__ringSeen)).toBe(false);
+  });
+
   test('[GLB-41] letting go before the ring fills is a tap and no hold', { tag: '@mobile' }, async ({ page, isMobile }) => {
     const { lastTap } = await readyGlobe(page);
     await tapAt(page, isMobile, await hook.project(page, [2.35, 48.85]));

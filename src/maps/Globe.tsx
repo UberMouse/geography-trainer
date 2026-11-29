@@ -28,6 +28,7 @@ import {
   FIT_PADDING,
   FITTED_EPSILON,
   HOLD_MS,
+  HOLD_RING_DELAY_MS,
   HOLD_RING_ARC,
   HOLD_RING_RADIUS,
   HOLD_RING_SHADOW,
@@ -517,7 +518,11 @@ function attachOpening(
   };
 }
 
-/** The ring around a press: a track circle and an arc growing clockwise from the top over `HOLD_MS`. */
+/**
+ * The ring around a press: a track circle and an arc. It is hidden until `HOLD_RING_DELAY_MS` after
+ * the press (CSS animation, show only), so a press that turns into a drag shows none; then the arc
+ * grows clockwise from the top, empty to full at `HOLD_MS`.
+ */
 function HoldRing({ at }: { at: RingAt }) {
   const half = HOLD_RING_RADIUS + HOLD_RING_WIDTH / 2 + HOLD_RING_SHADOW_PX * 2;
   const circle = { cx: half, cy: half, r: HOLD_RING_RADIUS, fill: 'none', strokeWidth: HOLD_RING_WIDTH };
@@ -527,7 +532,13 @@ function HoldRing({ at }: { at: RingAt }) {
       className={classes.ring}
       width={half * 2}
       height={half * 2}
-      style={{ left: at.x - half, top: at.y - half, pointerEvents: 'none', ['--hold-ms' as string]: `${HOLD_MS}ms` }}
+      style={{
+        left: at.x - half,
+        top: at.y - half,
+        pointerEvents: 'none',
+        ['--hold-ms' as string]: `${HOLD_MS}ms`,
+        ['--ring-delay' as string]: `${HOLD_RING_DELAY_MS}ms`,
+      }}
       aria-hidden="true"
     >
       <circle {...circle} stroke={HOLD_RING_TRACK} strokeOpacity={HOLD_RING_TRACK_OPACITY} />

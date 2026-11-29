@@ -38,12 +38,20 @@
   position: absolute;
   overflow: visible;
   pointer-events: none;
+  visibility: hidden;
+  animation: ringShow 0s var(--ring-delay) forwards;
+}
+
+@keyframes ringShow {
+  to {
+    visibility: visible;
+  }
 }
 
 .ringArc {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: ringFill var(--hold-ms) linear forwards;
+  animation: ringFill calc(var(--hold-ms) - var(--ring-delay)) linear var(--ring-delay) forwards;
 }
 
 @keyframes ringFill {
