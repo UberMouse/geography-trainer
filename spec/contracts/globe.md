@@ -364,8 +364,10 @@ A hold is reported only while the shown settings have an `onHold` and the mode i
    GLB-C11's `OFF_GLOBE_PX` check. The press calls `map.stop()`, and the point held is the press
    point unprojected at that moment, wrapped to [-180, 180].
 2. The ring is an SVG over the map, centred on the press point, `pointer-events: none`, with
-   `data-testid="hold-ring"`: a full track circle and an arc over it that grows clockwise from the
-   top, reaching the full circle at `HOLD_MS`.
+   `data-testid="hold-ring"`: a full track circle and an arc over it. It is in the DOM from the
+   press but `visibility: hidden` until `HOLD_RING_DELAY_MS` after it, so a press that turns into a
+   drag sooner (rule 4) never shows it; from then the arc grows clockwise from the top, from empty
+   to the full circle at `HOLD_MS`.
 3. `HOLD_MS` after the press, still held, `onHold(point)` is called once and the ring is removed.
    The `click` MapLibre fires for that press's release is then ignored: no `onTap`, no `onSelect`.
 4. The hold is cancelled (ring removed, `onHold` never called) by: the press's release before
@@ -377,12 +379,14 @@ A hold is reported only while the shown settings have an `onHold` and the mode i
    `contextmenu` event is prevented, except inside a map control (`.maplibregl-ctrl`), so the
    attribution's links keep their menu.
 
-The timer is `setTimeout`; the arc's growth is a CSS animation of `HOLD_MS`, for show only.
+The timer is `setTimeout`; the ring's showing and the arc's growth are CSS animations (a delay of
+`HOLD_RING_DELAY_MS`, then `HOLD_MS − HOLD_RING_DELAY_MS`), for show only.
 
 | Constant (`src/maps/globeOptions.ts`) | Value |
 |---|---|
 | `HOLD_MS` | 600 ms |
 | `HOLD_SLOP_PX` | 6 CSS px |
+| `HOLD_RING_DELAY_MS` | 200 ms (the ring shows this long after the press) |
 | `HOLD_RING_RADIUS` | 32 CSS px (to the stroke's centre) |
 | `HOLD_RING_WIDTH` | 4 CSS px |
 | track | `#ffffff` at opacity 0.35 |

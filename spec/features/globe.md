@@ -273,13 +273,21 @@ Scenario: tapping twice quickly
 ### GLB-41 Press and hold gives the point held
 Up: PRD-01, PRD-09
 
+*Why:* the ring shows only after a moment because every drag starts with a press, and a ring
+flashing at the start of each drag is noise.
+
 ```gherkin
 Scenario: holding until the ring fills
   Given a page is listening for holds
   When the learner presses a point on the sphere (a mouse's main button, or one finger) and keeps still
-  Then a ring around the press fills over the hold time, drawn wide enough to show around a fingertip
+  Then a ring around the press shows after a moment and fills over the rest of the hold time, drawn wide enough to show around a fingertip
     And once it is full the page gets the point pressed, the longitude within -180° to 180°, and the ring goes
     And letting go afterwards is not a tap
+
+Scenario: a press that becomes a drag shows no ring
+  Given a page is listening for holds
+  When the learner presses the sphere and at once drags it
+  Then no ring shows at any point, not even for a moment, and the globe turns
 
 Scenario Outline: a press that is not a hold
   Given a page is listening for holds
