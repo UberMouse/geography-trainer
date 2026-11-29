@@ -50,11 +50,13 @@ describe('sessionRun', () => {
     expect(roundEnded(startRun([]))).toBe(true);
   });
 
-  it('[SES-11] re-queues a climb at the next rung, SESSION_REQUEUE_GAP questions later', () => {
+  it('[SES-11, SES-C04] re-queues a first-answer climb at the next rung, SESSION_REQUEUE_GAP questions later', () => {
     const run = answer(startRun(queueOf(6)), atRung(1), Rating.Good);
     expect(ids(run)).toEqual(['1', '2', '3', '0', '4', '5']);
     expect(run.queue[SESSION_REQUEUE_GAP]).toEqual({ itemId: 'country:c0', rung: 2 });
     expect(run).toMatchObject({ answered: 1, answeredInRound: 1, correctInRound: 1, roundTotal: 7 });
+    const easy = answer(startRun(queueOf(6)), atRung(1), Rating.Easy);
+    expect(easy.queue[SESSION_REQUEUE_GAP]).toEqual({ itemId: 'country:c0', rung: 3 });
   });
 
   it('[SES-11] re-queues an Again, including at L1, at its dropped rung', () => {
@@ -66,26 +68,57 @@ describe('sessionRun', () => {
   });
 
   it('[SES-11] does not re-queue an L3 pass or an L2 Hard near-miss', () => {
-    const l3 = answer(startRun([q(0, 3), q(1), q(2)]), atRung(3), Rating.Good);
-    expect(ids(l3)).toEqual(['1', '2']);
-    const hard = answer(startRun([q(0, 2), q(1), q(2)]), atRung(2), Rating.Hard);
-    expect(ids(hard)).toEqual(['1', '2']);
+    const l3 = answer(startRun([q(0, 3), q(1), q(2), q(3), q(4)]), atRung(3), Rating.Good);
+    expect(ids(l3)).toEqual(['1', '2', '3', '4']);
+    const hard = answer(startRun([q(0, 2), q(1), q(2), q(3), q(4)]), atRung(2), Rating.Hard);
+    expect(ids(hard)).toEqual(['1', '2', '3', '4']);
     expect(hard.correctInRound).toBe(1);
   });
 
-  it('[SES-11] puts the item at the end when fewer than SESSION_REQUEUE_GAP questions remain', () => {
-    expect(ids(answer(startRun(queueOf(3)), atRung(1), Rating.Good))).toEqual(['1', '2', '0']);
-    expect(ids(answer(startRun(queueOf(1)), atRung(1), Rating.Good))).toEqual(['0']);
+  it('[SES-11] does not re-queue a climb on an item already answered this session', () => {
+    const asked = (queue: SessionQuestion[]): SessionRun => ({ ...startRun(queue), asks: { 'country:c0': 1 } });
+    // answered Good once at L1, now Good at L2 climbing to L3
+    const toL3 = answer(asked([q(0, 2), q(1), q(2), q(3), q(4)]), atRung(2), Rating.Good);
+    expect(ids(toL3)).toEqual(['1', '2', '3', '4']);
+    // answered Again once at L2, now Good at L1 climbing to L2
+    const backUp = answer(asked([q(0, 1), q(1), q(2), q(3), q(4)]), atRung(1), Rating.Good);
+    expect(ids(backUp)).toEqual(['1', '2', '3', '4']);
+  });
+
+  it('[SES-11] re-queues an Again on an item already answered this session', () => {
+    const run = { ...startRun(queueOf(5)), asks: { 'country:c0': 1 } };
+    const next = answer(run, atRung(1), Rating.Again);
+    expect(next.queue[SESSION_REQUEUE_GAP]).toEqual({ itemId: 'country:c0', rung: 1 });
+  });
+
+  it('[SES-11, SES-C04] re-queues nothing when fewer than SESSION_REQUEUE_GAP other questions remain', () => {
+    for (const rating of [Rating.Good, Rating.Again] as const) {
+      expect(ids(answer(startRun(queueOf(SESSION_REQUEUE_GAP)), atRung(1), rating))).toEqual(['1', '2']);
+      expect(ids(answer(startRun(queueOf(SESSION_REQUEUE_GAP + 1)), atRung(1), rating))).toHaveLength(
+        SESSION_REQUEUE_GAP + 1,
+      );
+    }
+  });
+
+  it('[SES-11] ends the last round when the only question left is missed', () => {
+    const run = answer(startRun(queueOf(1)), atRung(1), Rating.Again);
+    expect(run.queue).toEqual([]);
+    expect(roundEnded(run)).toBe(true);
+    expect(questionsRemain(run)).toBe(false);
   });
 
   it('[SES-12] stops re-queuing once an item has been answered SESSION_MAX_ASKS_PER_ITEM times', () => {
-    let run = startRun([q(0)]);
+    const fillers = [q(1, 3), q(2, 3), q(3, 3)];
+    let run = startRun([q(0), ...fillers]);
     for (let n = 1; n < SESSION_MAX_ASKS_PER_ITEM; n++) {
       run = answer(run, atRung(1), Rating.Again);
-      expect(ids(run)).toEqual(['0']);
+      expect(ids(run)).toContain('0');
+      // Pass the fillers (an L3 pass re-queues nothing), then top them up so the gap holds.
+      while (run.queue[0]?.itemId !== 'country:c0') run = answer(run, atRung(3), Rating.Good);
+      run = { ...run, queue: [...run.queue, ...fillers] };
     }
     run = answer(run, atRung(1), Rating.Again);
-    expect(run.queue).toEqual([]);
+    expect(ids(run)).not.toContain('0');
     expect(run.asks['country:c0']).toBe(SESSION_MAX_ASKS_PER_ITEM);
   });
 
@@ -117,10 +150,11 @@ describe('sessionRun', () => {
   });
 
   it('[SES-13] ends a round when the queue empties, with nothing remaining', () => {
-    let run = startRun([q(0, 3), q(1, 3)]);
+    let run = startRun([q(0, 3), q(1, 3), q(2, 3), q(3, 3), q(4, 3)]);
     run = answer(run, atRung(3), Rating.Good);
     expect(roundEnded(run)).toBe(false);
     run = answer(run, atRung(3), Rating.Again);
+    for (let i = 0; i < 3; i++) run = answer(run, atRung(3), Rating.Good);
     expect(roundEnded(run)).toBe(false);
     expect(run.queue).toHaveLength(1);
     // The lapsed item is back at L2; a Hard there is a near-miss that stays put.
@@ -130,9 +164,9 @@ describe('sessionRun', () => {
   });
 
   it('[SES-C04] lets a re-queue grow the displayed total up to the round size, never past it', () => {
-    // An L3 Again re-queues: 1 answered + 2 remaining + the item itself = 4.
-    const small = answer(startRun([q(0, 3), q(1, 3), q(2, 3)]), atRung(3), Rating.Again);
-    expect(small.roundTotal).toBe(4);
+    // An L3 Again re-queues: 1 answered + 3 remaining + the item itself = 5.
+    const small = answer(startRun([q(0, 3), q(1, 3), q(2, 3), q(3, 3)]), atRung(3), Rating.Again);
+    expect(small.roundTotal).toBe(5);
     // An L3 pass re-queues nothing: the total stays answered + remaining = 3.
     const shrunk = answer(startRun([q(0, 3), q(1, 3), q(2, 3)]), atRung(3), Rating.Good);
     expect(shrunk.roundTotal).toBe(3);

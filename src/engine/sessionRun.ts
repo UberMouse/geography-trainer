@@ -1,5 +1,5 @@
-// Runs a session over the queue `buildSession` produced: re-queues items that climbed or lapsed, and
-// splits the session into rounds. Pure and immutable: every function returns a new run.
+// Runs a session over the queue `buildSession` produced: re-queues items that lapsed or climbed on
+// their first answer, and splits the session into rounds. Pure and immutable: every function returns a new run.
 
 import { Rating, type Grade } from 'ts-fsrs';
 import { SESSION_MAX_ASKS_PER_ITEM, SESSION_REQUEUE_GAP, SESSION_ROUND_SIZE } from './config';
@@ -63,16 +63,21 @@ export function questionsRemain(run: SessionRun): boolean {
 
 /**
  * Records the answer to the current question (the head of the queue) and removes it. The item is
- * re-queued at its new rung, SESSION_REQUEUE_GAP questions later (at the end when fewer remain), when
- * it climbed or the rating was Again, unless this was its SESSION_MAX_ASKS_PER_ITEM-th answer.
- * Throws when the queue is empty.
+ * re-queued at its new rung, SESSION_REQUEUE_GAP questions later, when the rating was Again, or when
+ * it climbed and this was its first ask this session. Nothing is re-queued when fewer than
+ * SESSION_REQUEUE_GAP other questions remain, or when this was the item's
+ * SESSION_MAX_ASKS_PER_ITEM-th answer. Throws when the queue is empty.
  */
 export function answerCurrent(run: SessionRun, answer: RunAnswer): SessionRun {
   const [current, ...rest] = run.queue;
   if (!current) throw new Error('No current question');
-  const asked = (run.asks[current.itemId] ?? 0) + 1;
-  const climbed = answer.after.rung > current.rung;
-  const requeue = (climbed || answer.rating === Rating.Again) && asked < SESSION_MAX_ASKS_PER_ITEM;
+  const before = run.asks[current.itemId] ?? 0;
+  const asked = before + 1;
+  const climbedFirst = answer.after.rung > current.rung && before === 0;
+  const requeue =
+    (climbedFirst || answer.rating === Rating.Again) &&
+    asked < SESSION_MAX_ASKS_PER_ITEM &&
+    rest.length >= SESSION_REQUEUE_GAP;
   const queue = requeue
     ? [
         ...rest.slice(0, SESSION_REQUEUE_GAP),

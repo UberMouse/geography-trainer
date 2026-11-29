@@ -65,10 +65,10 @@ describe('[SES-14, SES-C07] questionHeader', () => {
     const NOW = new Date('2026-03-01T00:00:00Z');
     const climbed = { rating: Rating.Good, correct: true, after: { ...createProgress('country:c0', NOW), rung: 2 as const } };
     const stays = { rating: Rating.Good, correct: true, after: createProgress('country:c1', NOW) };
-    let run = answerCurrent(startRun(questions(3)), climbed);
-    expect(questionHeader(run)).toBe('Question 2 · 0 of 3 done');
+    let run = answerCurrent(startRun(questions(5)), climbed);
+    expect(questionHeader(run)).toBe('Question 2 · 0 of 5 done');
     run = answerCurrent(run, stays);
-    expect(questionHeader(run)).toBe('Question 3 · 1 of 3 done');
+    expect(questionHeader(run)).toBe('Question 3 · 1 of 5 done');
   });
 });
 
