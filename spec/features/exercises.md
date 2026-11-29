@@ -371,8 +371,8 @@ Scenario Outline: a key that is not Next
     | an answered question just moved on from by Space, the key still held | Space, repeating while held down          |
 ```
 
-*Why:* the Next button already has focus when the reveal shows, but a click on the globe to look
-around the reveal takes focus away from it. A key held down never skips a question unseen.
+*Why:* the Next button has focus when the reveal shows, but a click on the panel or a Tab can take
+focus away from it, and the keys still move on. A key held down never skips a question unseen.
 
 ## The answer as a result
 
