@@ -227,6 +227,7 @@ describe('[PLC-10, PLC-12, PLC-19, PLC-20] placementRunReducer', () => {
     expect(placementRunReducer(ended, { type: 'end', result })).toBe(ended);
     expect(placementRunReducer(ended, { type: 'retry' })).toBe(ended);
     expect(placementRunReducer(asking, { type: 'saved' })).toBe(asking);
+    expect(placementRunReducer(asking, { type: 'saveFailed', error: 'x' })).toBe(asking);
     const nothing = initialPlacementRunState(null);
     expect(placementRunReducer(nothing, { type: 'end', result })).toBe(nothing);
   });

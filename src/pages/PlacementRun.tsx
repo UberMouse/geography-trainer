@@ -127,6 +127,7 @@ export default function PlacementRun({ pool, items, progress, tier, heading, sco
   const state = answered ?? phase.state;
 
   const onAnswer = (result: ExerciseResult) => {
+    if (phase.kind !== 'asking') return;
     const earned = placementCredit(item.tier, result.rating, result.km);
     const after = answerPlacement(phase.state, question.itemId, earned);
     dispatch({ type: 'answer', answered: after, credit: earned });
