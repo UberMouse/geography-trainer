@@ -285,8 +285,9 @@ function attachTap(map: maplibregl.Map, latest: Latest, heldClick: RefObject<boo
   });
 }
 
-/** Where the hold ring is drawn, in the globe's own CSS px. */
+/** Where the hold ring is drawn, in the globe's own CSS px; `id` is the press, so each press mounts a fresh ring. */
 interface RingAt {
+  id: number;
   x: number;
   y: number;
 }
@@ -305,6 +306,7 @@ function attachHold(
   heldClick: { current: boolean },
 ): { hold: Hold; detach: () => void } {
   let origin = { left: 0, top: 0 };
+  let presses = 0;
   const hold = createHold({
     ms: HOLD_MS,
     slop: HOLD_SLOP_PX,
@@ -312,7 +314,7 @@ function attachHold(
       const id = setTimeout(fn, ms);
       return () => clearTimeout(id);
     },
-    ring: (centre) => setRing(centre && { x: centre.x - origin.left, y: centre.y - origin.top }),
+    ring: (centre) => setRing(centre && { id: ++presses, x: centre.x - origin.left, y: centre.y - origin.top }),
     fire: (at) => {
       const { mode, onHold } = latest.current;
       if (mode.kind === 'progress' || !onHold) return;
@@ -765,7 +767,7 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHold, 
         data-mode={import.meta.env.DEV ? mode.kind : undefined}
         style={{ visibility: failed ? 'hidden' : undefined }}
       />
-      {ring ? <HoldRing at={ring} /> : null}
+      {ring ? <HoldRing key={ring.id} at={ring} /> : null}
     </div>
   );
 }

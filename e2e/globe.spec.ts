@@ -635,6 +635,34 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     await expect.poll(() => hook.center(page)).not.toEqual(before);
   });
 
+  test('[GLB-41, GLB-C20] a press that replaces a live hold gets a fresh ring, hidden again for the delay', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'a mouse hold, then a synthetic touch press: desktop only');
+    const { box } = await readyGlobe(page);
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await expect(ring(page)).toHaveCSS('visibility', 'visible');
+    await ring(page).evaluate((el) => el.setAttribute('data-first', ''));
+    // The touch press cancels the mouse hold and starts its own in the same event.
+    const result = await page.evaluate<{ count: number; first: boolean; visibility: string }>(`(async () => {
+      const target = document.elementFromPoint(${cx}, ${cy});
+      target.dispatchEvent(new PointerEvent('pointerdown', {
+        clientX: ${cx}, clientY: ${cy}, bubbles: true, pointerId: 7, pointerType: 'touch', button: 0, buttons: 1,
+      }));
+      await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+      const rings = document.querySelectorAll('[data-testid="hold-ring"]');
+      const el = rings[0];
+      return { count: rings.length, first: !!el && el.hasAttribute('data-first'), visibility: el ? getComputedStyle(el).visibility : 'none' };
+    })()`);
+    await page.mouse.up();
+    expect(result.count).toBe(1);
+    expect(result.first, 'the new press must mount a new ring').toBe(false);
+    expect(result.visibility).toBe('hidden');
+  });
+
   test('[GLB-41] letting go before the ring fills is a tap and no hold', { tag: '@mobile' }, async ({ page, isMobile }) => {
     const { lastTap } = await readyGlobe(page);
     await tapAt(page, isMobile, await hook.project(page, [2.35, 48.85]));
