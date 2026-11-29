@@ -28,10 +28,15 @@ async function itemAnswer(page: Page): Promise<LngLat> {
   return [lng!, lat!];
 }
 
-/** The camera once it has stopped moving: the same centre and zoom twice, 300 ms apart. */
+/**
+ * The camera once it has stopped moving: the same centre and zoom twice, 300 ms apart. The first
+ * comparison too is 300 ms after the first read, so a flight that starts a frame or two later (the
+ * reveal's waits for the globe to be still, EXR-C03) is seen moving.
+ */
 async function settled(page: Page) {
   const read = async () => ({ center: await hook.center(page), zoom: await hook.zoom(page) });
   let last = await read();
+  await page.waitForTimeout(300);
   await expect
     .poll(
       async () => {
@@ -328,7 +333,7 @@ test.describe('L2 and L3 name → tap', () => {
     }
   });
 
-  test('[EXR-C03, EXR-16] L2: a drag made after the hold answered, released, still lets the reveal fly, which then frames the tap and the country', async ({
+  test('[EXR-C03, EXR-16] L2: a drag made after the hold answered, released, still lets the reveal fly, which then frames the tap and the country', { tag: '@mobile' }, async ({
     page,
     isMobile,
   }) => {
@@ -357,6 +362,8 @@ test.describe('L2 and L3 name → tap', () => {
         target.dispatchEvent(new MouseEvent('mouseup', { ...at, buttons: 0 }));
       })()`);
     }
+    // The drag alone moves the centre about a degree; only the reveal's flight takes it far off.
+    await expect.poll(async () => near(await hook.center(page), moscow, 10), { timeout: 15_000 }).toBe(false);
     const view = await settled(page);
     expect(near(view.center, moscow, 10)).toBe(false);
     expect(near(view.center, await itemAnswer(page), 10)).toBe(false);
