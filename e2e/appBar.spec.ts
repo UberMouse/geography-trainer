@@ -100,19 +100,20 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
 
   test('a page with no heading gets focus on the column instead', async ({ page }) => {
     await page.goto('/');
-    const start = page.getByRole('link', { name: 'Take the placement test' });
-    await expect(start).toBeVisible(WAIT);
-    // Stalling the map data from here keeps the placement page on its loading state, which has no heading.
-    await page.route('**/data/countries.topo.json', () => {});
+    const placement = page.getByRole('link', { name: 'Take the placement test' });
+    await expect(placement).toBeVisible(WAIT);
     const column = page.getByTestId('column');
     await column.evaluate((el) => {
       el.scrollTop = el.scrollHeight;
     });
     expect(await column.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-    await start.click();
+    await placement.click();
     await expect(page).toHaveURL(/\/placement$/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
+    // The page had no heading when focus moved (it was loading); focus stays on the column once the heading arrives.
+    const heading = page.getByRole('heading', { level: 1, name: 'Placement test' });
+    await expect(heading).toBeVisible(WAIT);
     await expect(column).toBeFocused();
+    await expect(heading).not.toBeFocused();
     expect(await column.evaluate((el) => el.scrollTop)).toBe(0);
   });
 
@@ -245,6 +246,7 @@ test.describe('[SES-29] the session page is headed Study', () => {
     const heading = page.getByRole('heading', { level: 1, name: 'Study' });
     await expect(heading).toBeFocused();
     await expect(page.getByTestId('session-question')).toBeVisible(WAIT);
+    await expect(heading).toBeFocused();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(heading).toBeVisible();
   });
