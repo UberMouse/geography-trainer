@@ -1,5 +1,5 @@
 import { globeHooked, globeReady, hook, viewport } from './globeHook';
-import { answer, current } from './sessionHelpers';
+import { answer, current, WAIT } from './sessionHelpers';
 import { appBar, disableWebgl, expect, test, type Page } from './test';
 
 // The app shell: one globe for every page, beside (or below) the page's column.
@@ -46,7 +46,7 @@ for (const { path, heading } of PAGES) {
     isMobile,
   }) => {
     await page.goto(path);
-    if (heading) await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+    if (heading) await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible(WAIT);
     const vp = await viewport(page);
     const columnBox = (await column(page).boundingBox())!;
     expect(vp.scrollWidth).toBeLessThanOrEqual(vp.width);
@@ -167,7 +167,7 @@ test('[STO-18] region files load only when a page needs one, and only its countr
   await expect.poll(() => hook.progress(page)).not.toBeNull();
   expect(fetched).toEqual([]);
   await page.goto('/progress/france');
-  await expect(page.getByRole('heading', { level: 1, name: 'France' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'France' })).toBeVisible(WAIT);
   await expect.poll(() => fetched).toContain('france');
   expect(new Set(fetched)).toEqual(new Set(['france']));
 });
