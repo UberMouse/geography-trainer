@@ -64,6 +64,8 @@ test('[PLC-18, PLC-20] Finish now ends the test after one answer, at 390 px with
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/placement');
+  await expect(question(page, TEST_ID)).toBeVisible(WAIT);
+  await noHorizontalScroll(page);
   await answerCurrent(page, isMobile);
   await noHorizontalScroll(page);
   await page.getByRole('button', { name: 'Finish now' }).click();

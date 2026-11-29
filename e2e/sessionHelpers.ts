@@ -256,7 +256,7 @@ const introducedTodayRows = () =>
   INTRODUCED_TODAY.map((id) => progressRow(`country:${id}`, 1, { dueInDays: 30, introducedAt: Date.now() }));
 
 /**
- * A progress file whose session is exactly three questions, in this order (most overdue first): `country:norway` due at L1, `country:sweden` at L2, `country:portugal` at L3. Today's
+ * A progress file whose session's first three questions are, in this order (most overdue first): `country:norway` due at L1, `country:sweden` at L2, `country:portugal` at L3. Today's
  * 15 new items are used up by other countries, so nothing new is asked.
  */
 export async function writeOneDueAtEachRung(path: string) {
@@ -269,7 +269,7 @@ export async function writeOneDueAtEachRung(path: string) {
   ]);
 }
 
-/** A progress file whose session is one question: `country:argentina` due at L3 (a tap). */
+/** A progress file whose session's first question is `country:argentina`, due at L3 (a tap). */
 export async function writeOneCountryDueAtL3(path: string) {
   await writeProgressFile(path, [
     progressRow('country:argentina', 3, { dueInDays: -1, introducedAt: Date.now() - 60 * DAY }),
@@ -291,9 +291,7 @@ export async function writeUnitedStatesOnePassFromMastery(path: string) {
       introducedAt: Date.now() - 60 * DAY,
     }),
     ...gateOpeningRows(GATE_WAVE1_MASTERED_COUNTRIES),
-    ...INTRODUCED_TODAY.map((id) =>
-      progressRow(`country:${id}`, 1, { dueInDays: 30, introducedAt: Date.now() }),
-    ),
+    ...introducedTodayRows(),
   ]);
 }
 
@@ -320,9 +318,7 @@ export async function writeTexasOnePassFromMastery(path: string) {
       l3PassDays: ['2026-01-10'],
       introducedAt: Date.now() - 60 * DAY,
     }),
-    ...INTRODUCED_TODAY.map((id) =>
-      progressRow(`country:${id}`, 1, { dueInDays: 30, introducedAt: Date.now() }),
-    ),
+    ...introducedTodayRows(),
   ]);
 }
 
@@ -343,9 +339,7 @@ export async function writeUnitedStatesThenGateOpener(path: string): Promise<{ s
     onePass('country:united-states', -2),
     onePass(secondId, -1),
     ...rows,
-    ...INTRODUCED_TODAY.map((id) =>
-      progressRow(`country:${id}`, 1, { dueInDays: 30, introducedAt: Date.now() }),
-    ),
+    ...introducedTodayRows(),
   ]);
   return { secondId };
 }
@@ -370,9 +364,7 @@ export async function writeMasteredUnitedStatesWithFewDue(path: string) {
     ...FEW_DUE.map(({ id, rung }) =>
       progressRow(`country:${id}`, rung, { dueInDays: -1, introducedAt: Date.now() - 60 * DAY }),
     ),
-    ...INTRODUCED_TODAY.map((id) =>
-      progressRow(`country:${id}`, 1, { dueInDays: 30, introducedAt: Date.now() }),
-    ),
+    ...introducedTodayRows(),
   ]);
 }
 
