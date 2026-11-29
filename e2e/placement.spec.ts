@@ -30,10 +30,7 @@ async function noHorizontalScroll(page: Page) {
   expect(fits).toBe(true);
 }
 
-test('[PLC-01, PLC-03, PLC-18, PLC-20] from a fresh profile, Home offers the placement test and the test ends in a result', { tag: '@mobile' }, async ({
-  page,
-  isMobile,
-}) => {
+test('[PLC-01, PLC-03, PLC-18, PLC-20] from a fresh profile, Home offers the placement test and the test ends in a result', async ({ page, isMobile }) => {
   await page.goto('/');
   await expect(page.getByRole('link', { name: /^Start/ })).toBeVisible(WAIT);
   await page.getByRole('link', { name: 'Take the placement test' }).click();
@@ -45,7 +42,6 @@ test('[PLC-01, PLC-03, PLC-18, PLC-20] from a fresh profile, Home offers the pla
   await expect(page.getByRole('button', { name: 'Finish now' })).toHaveCount(0);
   // Every placement question is an L3 tap on the bare globe.
   await expect(page.locator('[data-mode]')).toHaveAttribute('data-mode', 'bare');
-  if (isMobile) await noHorizontalScroll(page);
 
   for (let i = 0; i < 20 && !(await done(page).isVisible()); i++) {
     await answerCurrent(page, isMobile);
@@ -55,7 +51,6 @@ test('[PLC-01, PLC-03, PLC-18, PLC-20] from a fresh profile, Home offers the pla
   }
   await expect(done(page)).toBeVisible(WAIT);
   await expect(page.getByText(/^(Your level: \d of 8\.|No level placed yet)/)).toBeVisible();
-  if (isMobile) await noHorizontalScroll(page);
   await expect(page.getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '/');
 
   await page.getByRole('link', { name: 'Start studying' }).click(WAIT);

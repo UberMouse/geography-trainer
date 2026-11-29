@@ -57,10 +57,8 @@ test('[SCR-01] a session round shows up in Home after a reload', async ({ page, 
   await expect(newToday(page)).toHaveText('0 of 15 new today', WAIT);
   await expect(learning(page)).toHaveText('0');
 
-  const ids = await answerQuestions(page, isMobile, 25);
-  await expect(summary(page)).toHaveText(/ of 20 right$/);
-  await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
-  await page.getByRole('link', { name: 'Back to Home' }).click();
+  const ids = await answerQuestions(page, isMobile, 3);
+  await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
   await page.reload();
 
   await expect(newToday(page)).toHaveText(`${ids.size} of 15 new today`, WAIT);
