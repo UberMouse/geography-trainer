@@ -29,7 +29,6 @@ import { showsTestOutLink, testOutLabel, testOutPath } from './testOutView';
 import { useLoaded } from './useLoaded';
 import { loadWorldData, type WorldData } from './worldData';
 
-
 /** `/progress/:country` and `/progress/:country/:region` (a full `<country>.<region>` id). */
 export default function ProgressDrill() {
   usePageTitle('Progress');

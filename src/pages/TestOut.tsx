@@ -13,7 +13,6 @@ import { resolveTestOutRoute, testOutLabel, type TestOutRoute } from './testOutV
 import { useLoaded } from './useLoaded';
 import { loadWorldData, type WorldData } from './worldData';
 
-
 /** `/placement/:country` and `/placement/:country/:region` (a full `<country>.<region>` id). */
 export default function TestOut() {
   usePageTitle('Test out');
