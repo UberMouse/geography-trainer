@@ -44,6 +44,32 @@ Scenario: a pan or zoom onto new ground shows coarse imagery, not the blue spher
     And the detailed imagery replaces it once it arrives
 ```
 
+### GLB-40 The coarse imagery of the whole world is kept for later visits
+Up: PRD-08, PRD-09
+
+*Why:* the coarse imagery of the whole world is a couple of megabytes. Fetched once and kept,
+it is there under every pan and zoom from then on, and a later visit opens without waiting on
+EOX.
+
+```gherkin
+Scenario: the first visit keeps the coarse imagery of the whole world
+  Given a browser that has not kept the coarse imagery
+  When the globe has shown its first view
+  Then the app fetches the coarse imagery of the whole world, a few tiles at a time,
+    and keeps it in the browser
+
+Scenario: a later visit opens on the kept imagery
+  Given an earlier visit kept the coarse imagery
+  When the app opens again
+  Then the zoomed-out globe draws from what the browser kept, asking EOX for nothing
+    And the kept imagery is not fetched again
+
+Scenario: a browser saving data, or driven by automation, fetches only what it shows
+  Given the browser asks sites to save data, or is driven by automation
+  When the globe is shown
+  Then the coarse imagery is fetched only for what the globe shows, and kept
+```
+
 ### GLB-03 The imagery is credited on the globe
 Up: PRD-13, PRD-09
 

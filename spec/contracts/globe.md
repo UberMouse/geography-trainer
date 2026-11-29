@@ -6,38 +6,36 @@ MapLibre and run in Node. The app shell is `src/App.tsx`, `src/main.tsx`,
 `src/components/GlobeLayout.tsx` and `src/components/Footer.tsx`.
 
 ### GLB-C07 The imagery style
-Up: GLB-02, GLB-03, GLB-39
+Up: GLB-02, GLB-03, GLB-39, GLB-40
 
 `imageryStyle()` in `src/maps/globeLayers.ts`: a MapLibre v8 style with no glyphs, no sprite
-and two sources of the same EOX tiles: the detailed imagery, and a coarse backdrop under it
+and two sources of the same EOX imagery: the detailed imagery, and a coarse backdrop under it
 that never asks for a tile deeper than `BACKDROP_MAXZOOM`. One backdrop tile at that zoom
-covers about 5,000 km at the equator (64 cover the world), so once the globe has shown a spot
-at that zoom or deeper, a pan or zoom around it finds the backdrop already loaded and stretches
-it over the detailed tiles still loading. A wide screen's opening view loads that zoom for most
-of the hemisphere it shows; a phone's opens a zoom coarser, so there the first view of a spot
-waits one fetch for its backdrop tile. That tile is one of a few against the detailed view's
-dozens, and it asks first: MapLibre fetches every source's tiles through one queue (16 at a
-time, 8 new per frame while the map moves) and updates the sources in the style's order, so
-the backdrop is listed first and queues ahead of the detailed tiles of the same update. Both
-send the same tile URLs, which EOX lets the browser cache, and the same attribution, which the
-credit shows once.
+covers about 2,500 km at the equator (256 cover the world), and the first visit keeps every
+backdrop tile in the browser (GLB-C19), so wherever the detailed tiles are still loading the
+backdrop is there, stretched. Until that preload is done, a backdrop tile the view needs is
+one of a few against the detailed view's dozens, and it asks first: MapLibre fetches every
+source's tiles through one queue (16 at a time, 8 new per frame while the map moves) and
+updates the sources in the style's order, so the backdrop is listed first and queues ahead of
+the detailed tiles of the same update. Both carry the same attribution, which the credit shows
+once.
 
 Where the two would ask for the same tiles (a covering tile zoom of `BACKDROP_MAXZOOM` or less:
-a phone's opening view, or any globe zoomed out that far), only the backdrop draws: the
-`imagery` layer's `minzoom` hides it there, and MapLibre loads no tiles for a source whose
-layers are all hidden. A 256px raster source covers the view at `round(zoom + 1)`, so that is
-every zoom below `BACKDROP_MAXZOOM - 0.5`. *Why:* drawing and uploading every tile twice on a
-phone's opening view cost half as much again of the page's work while it loaded.
+the opening view, or any globe zoomed out that far), only the backdrop draws: the `imagery`
+layer's `minzoom` hides it there, and MapLibre loads no tiles for a source whose layers are all
+hidden. A 256px raster source covers the view at `round(zoom + 1)`, so that is every zoom below
+`BACKDROP_MAXZOOM - 0.5`. *Why:* drawing and uploading every tile twice on a phone's opening
+view cost half as much again of the page's work while it loaded.
 
 | Part | Value |
 |---|---|
 | `projection` | `{ type: 'globe' }` |
 | sources, in order | `imagery-backdrop`, then `imagery` |
 | source `imagery` | raster, `EOX_TILES`, `tileSize` 256, `maxzoom` 14, `EOX_ATTRIBUTION` |
-| source `imagery-backdrop` | the same, with `maxzoom` `BACKDROP_MAXZOOM` 3 |
+| source `imagery-backdrop` | the same, but tiles `BACKDROP_TILES` (GLB-C19) and `maxzoom` `BACKDROP_MAXZOOM` 4 |
 | tiles (`EOX_TILES`) | `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg` |
 | attribution (`EOX_ATTRIBUTION`) | `Sentinel-2 cloudless – <a href="https://s2maps.eu">https://s2maps.eu</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025)` |
-| layers | `sphere` (background, `SPHERE_COLOUR` `#0b2545`), then `imagery-backdrop` (raster, source `imagery-backdrop`), then `imagery` (raster, source `imagery`, `minzoom` `IMAGERY_MINZOOM` 2.5) |
+| layers | `sphere` (background, `SPHERE_COLOUR` `#0b2545`), then `imagery-backdrop` (raster, source `imagery-backdrop`), then `imagery` (raster, source `imagery`, `minzoom` `IMAGERY_MINZOOM` 3.5) |
 | `sky` | `{ 'atmosphere-blend': 0 }` |
 | space behind the globe (`SPACE_COLOUR`) | `#05070d`, the globe element's background |
 
@@ -313,3 +311,37 @@ set title still in place, whichever order the pages go in, and `APP_NAME` once n
 | Settings | `Settings` |
 | Credits | `Credits` |
 | the playground | `Playground` |
+
+### GLB-C19 The backdrop tile cache
+Up: GLB-40, GLB-39
+
+`src/maps/backdropCache.ts`, with `BACKDROP_PROTOCOL` and `BACKDROP_TILES` beside the style in
+`src/maps/globeLayers.ts`. The backdrop source's tiles are `BACKDROP_TILES`: `EOX_TILES` with
+its `https` scheme swapped for `BACKDROP_PROTOCOL` `eox-backdrop`, a protocol the globe
+registers with MapLibre (`addProtocol`) once, before any map is made. Its loader
+(`loadBackdropTile`) turns the URL back into the EOX `https` one, and:
+
+- answers from the Cache Storage cache `BACKDROP_CACHE` `eox-s2cloudless-2025-backdrop-v1`
+  (keyed by the `https` URL) when the tile is there, without a request;
+- otherwise fetches it (CORS, aborted when MapLibre aborts), and when the answer is OK keeps a
+  copy in the cache before handing MapLibre the bytes; an answer that is not OK is an error and
+  is not kept;
+- where the browser has no Cache Storage (an insecure origin), just fetches.
+
+`preloadBackdrop()` puts every backdrop tile, zooms 0 to `BACKDROP_MAXZOOM` (`backdropTileUrls()`,
+341 tiles, about 2 to 3 MB), in the cache: it fetches those the cache lacks through the same
+loader, `PRELOAD_CONCURRENCY` 4 at a time, and ignores a tile that fails (the next visit tries
+it again). A visit whose cache is full fetches nothing. The globe starts it once per page, when
+the map first goes idle after its style has loaded, and skips it where
+`navigator.connection.saveData` is true or `navigator.webdriver` is true (automation: the e2e
+suite opts in only in the test that covers it). *Why zooms 0 to 3 as well:* the zoomed-out
+globe draws only the backdrop (GLB-C07), so with them kept a later visit opens without asking
+EOX for anything.
+
+| Constant | Value |
+|---|---|
+| `BACKDROP_PROTOCOL` | `eox-backdrop` |
+| `BACKDROP_TILES` | `eox-backdrop://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg` |
+| `BACKDROP_CACHE` | `eox-s2cloudless-2025-backdrop-v1` |
+| `PRELOAD_CONCURRENCY` | 4 |
+| tiles preloaded | every `{z}/{y}/{x}` with `0 ≤ z ≤ BACKDROP_MAXZOOM`, `0 ≤ x, y < 2^z`: 341 |
