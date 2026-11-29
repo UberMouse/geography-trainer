@@ -59,10 +59,11 @@ shared globe (`useGlobe`, `moveCamera` in `src/maps/globeContext.ts`).
 | `questionCamera(item, rung, opening = false)` | a `CameraMove`: `fit` (a feature), `span` (the neighbourhood of a point, or an area in its surroundings, EXR-C06), `world` (optionally `at`), or `stay`, per EXR-09 and EXR-10; a region at L3 gets exactly its L2 move, `opening` or not |
 | `questionReveal(item, tap?)` | `{ target: {kind:'area', feature} \| {kind:'point', at}, tap?: { at: tap, answer: targetPoint(target) } }` |
 | `revealCamera(item, tap)` | `pair` (`a: tap`, `b: answer`, `feature` for an area target), or `world` centred on the midpoint or the answer, per EXR-16 |
-| `questionMarkers(item, pin, answered)` | unanswered: `[]` or `[{kind:'pin', at: pin}]`; answered: `[{kind:'name', at: targetPoint(target), text: item.name}]` (the name, not the label) |
+| `questionMarkers(item, answered)` | unanswered: `[]`; answered: `[{kind:'name', at: targetPoint(target), text: item.name}]` (the name, not the label) |
 
-The question's camera move runs once as the question mounts; the reveal's runs once when a
-confirmed tap is revealed. A choice reveals no tap, so it moves nothing.
+The question's camera move runs once as the question mounts; the reveal's runs once when a held
+tap is revealed. A choice reveals no tap, so it moves nothing. `useQuestionGlobe` hands the globe
+the page's `onTap` and `onHold` only while the question is unanswered.
 
 ### EXR-C04 `buildChoices`
 Up: EXR-04
@@ -129,7 +130,7 @@ Up: EXR-06, EXR-07, EXR-10, EXR-17, EXR-18
 | `rung: 1 \| 2 \| 3` | L1 renders `HighlightExercise`, L2 and L3 `TapExercise` |
 | `seed: number` | seeds the options (`mulberry32(seed)`); a number, so React's double-run initialiser picks the same options |
 | `onAnswer(result)` | called exactly once per question, when it is answered |
-| `onNext()` | called when the learner presses Next after the reveal |
+| `onNext()` | called when the learner presses Next after the reveal, or Space or Enter (below) |
 | `opening?: boolean` | the page's first question: an L3 country or place then starts from the whole world (an L3 region makes its own move, EXR-10) |
 | `note?` | a line shown above Next once answered |
 
@@ -137,6 +138,13 @@ It remounts (a fresh timer, no pin, no reveal, the question's camera move) when 
 `rung` changes. The same item at the same rung again does not, so the caller keys each new
 question (a session keys by question index). The timer starts at the first render's commit
 (`performance.now()`).
+
+While answered, the reveal listens to `keydown` on `document`. A `' '` or `'Enter'` key calls
+`onNext()` once and prevents the key's default (Space would scroll), unless `event.repeat` is
+true, Ctrl, Alt or Meta is held, or `event.target` is inside a `button`, `a[href]`, `input`,
+`textarea`, `select` or `[contenteditable]` element, which keep the key for themselves (on the
+Next button itself, that is Next). The listener goes with the reveal, so an unanswered question
+ignores both keys.
 
 ### EXR-C08 A country's name in running text
 Up: EXR-03
@@ -150,3 +158,16 @@ region prompt names the country after "of": `the <name>` when the country's name
 | `COUNTRIES_WITH_THE` | `country:democratic-republic-of-the-congo`, `country:netherlands`, `country:philippines`, `country:united-states` | `src/exercises/item.ts` |
 
 The value is the regions-tier countries (`hasRegions`) whose name takes "the" in English prose.
+
+### EXR-C09 `TapExercise`
+Up: EXR-07, EXR-08
+
+`src/exercises/TapExercise.tsx` (L2 and L3) has the prompt, the hint and the reveal, and no
+button of its own. It hands the globe (through `useQuestionGlobe`, EXR-C03):
+
+- `onHold(at)`: answers with `tapResult(item, at, timeMs)` (EXR-C02);
+- `onTap()`: shows the hint, `HOLD_HINT`, under the prompt until the question is answered.
+
+| Constant | Value | Lives in |
+|---|---|---|
+| `HOLD_HINT` | `Press and hold on the globe to answer.` | `src/exercises/TapExercise.tsx` |

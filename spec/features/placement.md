@@ -440,10 +440,10 @@ Scenario: quitting keeps what was shown
     And no finished-test marker is stored
 
 Scenario: quitting during a question leaves the globe clean
-  Given the learner has dropped a pin but not confirmed it
+  Given an unanswered tap question whose hint shows, after a short tap
   When they quit
-  Then no pin or reveal is left on the globe
-    And taps on the next page's globe drop no pin
+  Then no hold ring, hint or reveal is left on the globe
+    And a press held on the next page's globe shows no ring and answers nothing
 
 Scenario: an answer that fails to save
   Given one or more passes or close misses failed to save

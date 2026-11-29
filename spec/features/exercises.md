@@ -18,8 +18,8 @@ Scenario Outline: a question's globe and answer by rung
   Examples:
     | rung | globe                                                              | answer                                      |
     | L1   | the item shaded (a place as a dot) with its tier's context borders | choosing its name from the options          |
-    | L2   | the borders of the item's tier                                     | tapping where it is, then confirming        |
-    | L3   | imagery only: no borders, no highlight (a region: see EXR-02)       | tapping where it is, then confirming        |
+    | L2   | the borders of the item's tier                                     | pressing and holding where it is            |
+    | L3   | imagery only: no borders, no highlight (a region: see EXR-02)       | pressing and holding where it is            |
 ```
 
 ### EXR-02 The borders drawn follow the item's tier
@@ -96,24 +96,30 @@ Scenario: later choices change nothing
   Then the verdict, the marks and the reported result stay as they were
 ```
 
-### EXR-07 L2 and L3: a tap drops a pin, and Confirm grades it
+### EXR-07 L2 and L3: pressing and holding the globe answers
 Up: PRD-01, PRD-03
 
-```gherkin
-Scenario: the pin moves until confirmed
-  Given an L2 or L3 question with no pin
-  Then Confirm is disabled
-  When the learner taps the globe
-  Then one pin stands where they tapped and Confirm is enabled
-  When they tap again, even on the pin itself
-  Then the one pin moves to the new tap
-  When they press Confirm
-  Then the pin's position is graded and reported once, and Confirm is disabled
+*Why:* as on maptap, one gesture picks the point and commits to it; a separate pin and Confirm
+button made every answer two steps. The point held is the question's tap, as `grading.md` and the
+reveal call it.
 
-Scenario: taps after the answer are ignored
+```gherkin
+Scenario: a hold answers
+  Given an unanswered L2 or L3 question
+  When the learner presses a point on the globe and holds until the ring around it fills (GLB-41)
+  Then that point is graded and reported once
+    And there is no pin and no Confirm button at any point
+
+Scenario: a short tap says how to answer
+  Given an unanswered L2 or L3 question
+  When the learner taps the globe and lets go before the ring fills
+  Then nothing is graded or reported
+    And a hint says to press and hold to answer, and stays until the question is answered
+
+Scenario: holds after the answer are ignored
   Given an answered L2 or L3 question
-  When the learner taps the globe
-  Then no pin appears, Confirm stays disabled and the reported result is unchanged
+  When the learner presses and holds the globe
+  Then no ring shows and the reported result is unchanged
 ```
 
 ### EXR-24 A tap question names a region with its country
@@ -147,7 +153,7 @@ Up: PRD-08
 Scenario: an unanswered question
   Given a question that has not been answered
   Then the globe carries no name and no reveal
-    And there is no pin until the first tap
+    And there is no pin and no hint until the first short tap brings the hint (EXR-07)
     And the verdict area is present but empty, so a screen reader announces it when it fills
 ```
 
@@ -306,7 +312,7 @@ Scenario: after any answer
   Given a question has been answered
   Then the target is outlined (a place is dotted)
     And the item's name shows on the globe at its answer point
-    And the pin is gone
+    And no hold ring and no hint are left
 
 Scenario: after a tap
   Given an L2 or L3 question answered by a tap
@@ -323,7 +329,7 @@ Up: PRD-01, PRD-08
 ```gherkin
 Scenario Outline: the camera after a tap's answer
   Given a tap <distance> from the answer point
-  When it is confirmed
+  When the hold on it answers the question
   Then the camera <moves>
   Examples:
     | distance                    | moves                                                                                   |
@@ -343,10 +349,30 @@ Up: PRD-03, PRD-06
 Scenario: the next question starts clean
   Given an answered question
   When the learner presses Next
-  Then the next question shows with an empty verdict, no marked or disabled options and no pin
+  Then the next question shows with an empty verdict, no marked or disabled options and no hint
     And the globe has no name and no reveal left from the last one
     And the next question makes its own camera move
+
+Scenario: Space or Enter is Next
+  Given an answered question
+    And focus is not on a link, a button, or a field that takes typing
+  When the learner presses Space or Enter
+  Then it is the same as pressing Next once, and the page does not scroll
+
+Scenario Outline: a key that is not Next
+  Given <state>
+  When the learner presses <key>
+  Then the question stays as it is, and the key does what it would have done anyway
+  Examples:
+    | state                                                               | key                                       |
+    | an unanswered question                                              | Space or Enter                            |
+    | an answered question, with focus on another button or a link        | Space or Enter                            |
+    | an answered question                                                | Space or Enter with Ctrl, Alt or Meta held |
+    | an answered question just moved on from by Space, the key still held | Space, repeating while held down          |
 ```
+
+*Why:* the Next button already has focus when the reveal shows, but a click on the globe to look
+around the reveal takes focus away from it. A key held down never skips a question unseen.
 
 ## The answer as a result
 
@@ -371,8 +397,8 @@ Scenario: a slow right answer
 Up: PRD-01, PRD-04
 
 ```gherkin
-Scenario: a confirmed tap becomes a result
-  Given an L2 or L3 question with a confirmed tap
+Scenario: a held tap becomes a result
+  Given an L2 or L3 question answered by a hold
   Then the rating is the tap's grade for the item's tier (see grading.md)
     And the result is correct only when that rating is Good or Easy, so a near miss is not
     And its distance is from the place's point, or outside the country's or region's border (0 inside)

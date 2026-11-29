@@ -270,6 +270,58 @@ Scenario: tapping twice quickly
     And the zoom does not change
 ```
 
+### GLB-41 Press and hold gives the point held
+Up: PRD-01, PRD-09
+
+```gherkin
+Scenario: holding until the ring fills
+  Given a page is listening for holds
+  When the learner presses a point on the sphere (a mouse's main button, or one finger) and keeps still
+  Then a ring around the press fills over the hold time, drawn wide enough to show around a fingertip
+    And once it is full the page gets the point pressed, the longitude within -180° to 180°, and the ring goes
+    And letting go afterwards is not a tap
+
+Scenario Outline: a press that is not a hold
+  Given a page is listening for holds
+  When the learner presses the sphere and <ends>
+  Then the ring goes and the page gets no hold
+  Examples:
+    | ends                                                                     |
+    | lets go before the ring fills (that press is a tap, GLB-14)              |
+    | moves further than the slop from where they pressed (a drag turns the globe) |
+    | puts a second finger down                                                |
+    | scrolls the wheel                                                        |
+
+Scenario Outline: a press that starts no ring
+  Given a page is listening for holds
+  When the learner <presses>
+  Then no ring shows and the page gets no hold
+  Examples:
+    | presses                                    |
+    | presses the space beside the sphere        |
+    | presses one of the reveal's pins           |
+    | presses with a mouse button other than the main one |
+
+Scenario: a press holds the camera still
+  Given the camera is flying
+  When the learner presses the sphere
+  Then the flight stops where it is, so the ground under the press stays put while the ring fills
+
+Scenario: a long press is the globe's, not the browser's
+  When the learner presses and holds the sphere, on a phone or with a mouse
+  Then no context menu, callout or text selection appears
+
+Scenario: the page stops listening during a hold
+  Given a hold is under way
+  When the page stops listening for holds, or another page takes the globe
+  Then the ring goes and no hold is reported
+
+Scenario: a page not listening for holds
+  Given no page is listening for holds, or the globe is in progress mode
+  When the learner presses and holds the sphere
+  Then no ring shows, and letting go is a tap as it always was
+```
+
 ### GLB-17 Drag rotates, wheel and pinch zoom, north stays up
 Up: PRD-09
 
@@ -561,7 +613,7 @@ Scenario: leaving a session or a test by the bar
   When the learner follows a link in the bar
   Then it is the same as leaving by its own link: a session keeps its round for the day (SES-27), and a
     test keeps the answers already saved and stores no finished-test marker (PLC-19)
-    And no pin or reveal is left on the globe
+    And no hold ring or reveal is left on the globe
 ```
 
 ### GLB-37 A new page starts at its top, with focus on it

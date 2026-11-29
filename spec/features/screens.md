@@ -590,6 +590,6 @@ Scenario: the Globe tab
       the country when the country has no regions or places
     And progress fills the world's countries or the country's regions with demo colours
     And the developer can fit the country, show a reveal of the last tap against it with its
-      distance, whether it was inside and its maptap score, and read the last tap and the last
-      selected feature
+      distance, whether it was inside and its maptap score, and read the last tap, the last
+      hold and the last selected feature
 ```

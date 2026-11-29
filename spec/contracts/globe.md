@@ -41,7 +41,7 @@ view cost half as much again of the page's work while it loaded.
 | space behind the globe (`SPACE_COLOUR`) | `#05070d`, the globe element's background |
 
 ### GLB-C08 The map's options
-Up: GLB-04, GLB-16, GLB-17, GLB-03
+Up: GLB-04, GLB-16, GLB-17, GLB-03, GLB-41
 
 `mapOptions(zoom)` in `src/maps/globeOptions.ts`, which `Globe.tsx` spreads into
 `new maplibregl.Map` with the container and a pixel ratio of `min(devicePixelRatio,
@@ -55,6 +55,7 @@ MAX_PIXEL_RATIO)`, followed when the screen's ratio changes.
 | `maxPitch` | 0 |
 | `dragRotate`, `pitchWithRotate`, `touchPitch` | false (touch and keyboard rotation are disabled after creation too) |
 | `doubleClickZoom` | false |
+| `clickTolerance` | `HOLD_SLOP_PX` (GLB-C20): a press moving further starts a drag and is no click, so a finger's tremble within the slop neither turns the globe nor ends a hold |
 | `attributionControl` | false: the globe adds an `AttributionControl`, `compact` below `WIDE_SCREEN` and collapsed to its button there |
 | `MAX_PIXEL_RATIO` | 2 |
 | `WIDE_SCREEN` | `(min-width: 48em)` (768px) |
@@ -116,7 +117,7 @@ interface Reveal {
   target: { kind: 'area'; feature: AreaFeature } | { kind: 'point'; at: LngLat };
   tap?: { at: LngLat; answer: LngLat };   // absent for a multiple-choice answer
 }
-type GlobeMarker = { kind: 'pin'; at: LngLat } | { kind: 'name'; at: LngLat; text: string };
+type GlobeMarker = { kind: 'name'; at: LngLat; text: string };
 ```
 
 | Part | Value |
@@ -127,7 +128,6 @@ type GlobeMarker = { kind: 'pin'; at: LngLat } | { kind: 'name'; at: LngLat; tex
 | tap pin (`REVEAL_TAP_PIN`) | `#fa5252`, `opacityWhenCovered` `'0'` |
 | answer pin (`REVEAL_ANSWER_PIN`) | `#40c057`, `opacityWhenCovered` `'0'` |
 | name marker | an HTML label anchored at its top, offset `NAME_MARKER_OFFSET` `[0, 6]` px |
-| pin marker | MapLibre's default pin, `pointer-events: none` so a tap on it reaches the globe |
 
 `greatCircle(a, b)` returns `max(1, ceil(degrees apart))` + 1 points with the ends exactly `a` and
 `b`, its longitudes unwrapped so consecutive points never differ by more than 180°. The pin
@@ -153,12 +153,12 @@ The globe listens to MapLibre's `click` (which a drag or pinch does not fire):
 | `DOT_SLACK_PX` | `PROGRESS_DOT_RADIUS` + 8 = 14 CSS px |
 
 ### GLB-C12 `useGlobe` and the provider
-Up: GLB-01, GLB-13, GLB-21
+Up: GLB-01, GLB-13, GLB-21, GLB-41
 
 ```ts
 interface GlobeSettings {
   mode?: GlobeMode; reveal?: Reveal | null; markers?: GlobeMarker[];
-  onTap?: (at: LngLat) => void; onSelect?: (id: string) => void;
+  onTap?: (at: LngLat) => void; onHold?: (at: LngLat) => void; onSelect?: (id: string) => void;
 }
 useGlobe(settings?: GlobeSettings): GlobeCamera
 moveCamera(camera: GlobeCamera, move: CameraMove): void
@@ -239,7 +239,7 @@ window.__globe: {
   moving(): boolean;                               // a camera movement is in progress (MapLibre's isMoving)
   layerIds(): string[];                            // our gt- layers, bottom to top
   instanceId(): number;                            // one number per map created
-  markers(): { kind: 'pin' | 'name' | 'reveal'; text: string; lngLat: LngLat }[];  // in the order added
+  markers(): { kind: 'name' | 'reveal'; text: string; lngLat: LngLat }[];  // in the order added
   progress(): { fills: Record<string, string>; dots: ProgressDot[] } | null;      // null outside progress mode
 }
 ```
@@ -352,3 +352,37 @@ stand-in, and a new imagery year is a new cache name.
 | `BACKDROP_CACHE` | `eox-s2cloudless-2025-backdrop-v1` |
 | `PRELOAD_CONCURRENCY` | 4 |
 | tiles preloaded | every `{z}/{y}/{x}` with `0 ≤ z ≤ BACKDROP_MAXZOOM`, `0 ≤ x, y < 2^z`: 341 |
+
+### GLB-C20 Holds
+Up: GLB-41
+
+A hold is reported only while the shown settings have an `onHold` and the mode is not progress.
+`Globe.tsx` listens to the map container's pointer events beside MapLibre's own handlers:
+
+1. A press starts a hold when it is a mouse's main button (`button === 0`) or a touch with no
+   other touch down, its target is not inside a `.maplibregl-marker`, and its point passes
+   GLB-C11's `OFF_GLOBE_PX` check. The press calls `map.stop()`, and the point held is the press
+   point unprojected at that moment, wrapped to [-180, 180].
+2. The ring is an SVG over the map, centred on the press point, `pointer-events: none`, with
+   `data-testid="hold-ring"`: a full track circle and an arc over it that grows clockwise from the
+   top, reaching the full circle at `HOLD_MS`.
+3. `HOLD_MS` after the press, still held, `onHold(point)` is called once and the ring is removed.
+   The `click` MapLibre fires for that press's release is then ignored: no `onTap`, no `onSelect`.
+4. The hold is cancelled (ring removed, `onHold` never called) by: the press's release before
+   `HOLD_MS`; the pointer moving more than `HOLD_SLOP_PX` from the press; another touch going down;
+   a `pointercancel`; a `wheel` over the map; the shown settings losing `onHold` or changing mode;
+   the map being removed. A release before `HOLD_MS` is still MapLibre's click, so `onTap` gets it
+   as before (GLB-C11).
+5. The map's container has `user-select: none` and `-webkit-touch-callout: none`, and its
+   `contextmenu` event is prevented.
+
+The timer is `setTimeout`; the arc's growth is a CSS animation of `HOLD_MS`, for show only.
+
+| Constant (`src/maps/globeOptions.ts`) | Value |
+|---|---|
+| `HOLD_MS` | 600 ms |
+| `HOLD_SLOP_PX` | 6 CSS px |
+| `HOLD_RING_RADIUS` | 32 CSS px (to the stroke's centre) |
+| `HOLD_RING_WIDTH` | 4 CSS px |
+| track | `#ffffff` at opacity 0.35 |
+| arc | `#ffffff`, with a `rgba(0, 0, 0, 0.5)` drop shadow of 2 px so it reads on bright imagery |
