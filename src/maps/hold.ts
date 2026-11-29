@@ -5,7 +5,7 @@ import type { LngLat } from './geo';
 export interface HoldDeps {
   /** How long the press must be kept, in ms. */
   ms: number;
-  /** How far, in client CSS px, the pointer may move from the press before the hold is off. */
+  /** How far, in client CSS px, the pointer may move from the press: reaching it ends the hold. */
   slop: number;
   /** Run `fn` after `ms`; the returned function cancels it. */
   schedule(fn: () => void, ms: number): () => void;
@@ -18,7 +18,7 @@ export interface HoldDeps {
 export interface Hold {
   /** Start a hold for `pointerId`'s press at client (x, y), holding `at`. Replaces a live one. */
   start(pointerId: number, x: number, y: number, at: LngLat): void;
-  /** The pointer moved: a move past the slop from the press cancels. */
+  /** The pointer moved: a move of the slop or more from the press cancels. */
   move(pointerId: number, x: number, y: number): void;
   /** A pointer went down: any other than the held one cancels. */
   down(pointerId: number): void;
@@ -50,7 +50,7 @@ export function createHold(deps: HoldDeps): Hold {
       deps.ring({ x, y });
     },
     move(pointerId, x, y) {
-      if (live && live.pointerId === pointerId && Math.hypot(x - live.x, y - live.y) > deps.slop) {
+      if (live && live.pointerId === pointerId && Math.hypot(x - live.x, y - live.y) >= deps.slop) {
         cancel();
       }
     },

@@ -389,30 +389,32 @@ test('[GLB-12, GLB-C10, GLB-C15] the reveal shows its pins and the target named 
   await expect.poll(() => hook.markers(page)).toEqual([]);
 });
 
+/**
+ * Lose or restore the globe canvas's WebGL context through its WEBGL_lose_context extension (no DOM
+ * types here). A lost context hands out no extensions, so the one fetched before the loss is kept
+ * on the canvas.
+ */
+const webglContext = (page: Page, call: 'loseContext' | 'restoreContext') =>
+  page.locator('canvas.maplibregl-canvas').evaluate((el, name) => {
+    type LoseContext = Record<'loseContext' | 'restoreContext', () => void>;
+    const canvasEl = el as unknown as {
+      loseContextExt?: LoseContext;
+      getContext(kind: string): { getExtension(ext: string): LoseContext | null } | null;
+    };
+    canvasEl.loseContextExt ??= canvasEl.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+    canvasEl.loseContextExt[name]();
+  }, call);
+
 test('[GLB-06] a lost WebGL context shows the message until the context comes back', async ({ page }) => {
   await readyGlobe(page);
   const canvas = page.locator('canvas.maplibregl-canvas');
-  // Through the canvas's own context's WEBGL_lose_context extension (no DOM types here). A lost
-  // context hands out no extensions, so the one fetched before the loss is kept on the canvas.
-  const context = (call: 'loseContext' | 'restoreContext') =>
-    canvas.evaluate((el, name) => {
-      type LoseContext = Record<'loseContext' | 'restoreContext', () => void>;
-      const canvasEl = el as unknown as {
-        loseContextExt?: LoseContext;
-        getContext(kind: string): { getExtension(ext: string): LoseContext | null } | null;
-      };
-      canvasEl.loseContextExt ??= canvasEl
-        .getContext('webgl2')!
-        .getExtension('WEBGL_lose_context')!;
-      canvasEl.loseContextExt[name]();
-    }, call);
   const message = page.getByRole('alert').filter({ hasText: "This browser can't draw the globe" });
   await expect.poll(() => hook.layerIds(page)).toContain('gt-country-borders');
-  await context('loseContext');
+  await webglContext(page, 'loseContext');
   await expect(message).toBeVisible();
   // A mode change while the context is lost is drawn once it comes back.
   await pickMode(page, 'Bare');
-  await context('restoreContext');
+  await webglContext(page, 'restoreContext');
   await expect(message).toHaveCount(0);
   await expect(canvas).toBeVisible();
   // Until the restored style has loaded, the hook may throw or list the old layers.
@@ -628,7 +630,7 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
   });
 
-  test('[GLB-41] a press beside the sphere starts no ring',{ tag: '@mobile' }, async ({ page, isMobile }) => {
+  test('[GLB-41] a press beside the sphere starts no ring', { tag: '@mobile' }, async ({ page, isMobile }) => {
     const { box } = await readyGlobe(page);
     const finger = await pointer(page, isMobile);
     await finger.down(box.x + 8, box.y + 8);
@@ -679,6 +681,75 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     expect(
       await page.evaluate(() => (globalThis as unknown as { __menuPrevented?: boolean }).__menuPrevented),
     ).toBe(true);
+  });
+
+  test('[GLB-41, GLB-C20] a Ctrl-click starts no ring', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'a mouse button');
+    const { box } = await readyGlobe(page);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.keyboard.down('Control');
+    await page.mouse.down();
+    await page.waitForTimeout(PAST_HOLD_MS);
+    await expect(ring(page)).toHaveCount(0);
+    await page.mouse.up();
+    await page.keyboard.up('Control');
+    await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
+  });
+
+  test('[GLB-C20] the context menu is prevented on the globe, not on a map control', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'a mouse menu');
+    await readyGlobe(page);
+    const prevented = (selector: string) =>
+      page.evaluate((s) => {
+        const g = globalThis as unknown as {
+          document: { querySelector(s: string): { dispatchEvent(e: unknown): boolean } | null };
+          MouseEvent: new (type: string, init: object) => unknown;
+        };
+        const e = new g.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+        return !g.document.querySelector(s)!.dispatchEvent(e);
+      }, selector);
+    expect(await prevented('canvas.maplibregl-canvas')).toBe(true);
+    expect(await prevented('.maplibregl-ctrl-attrib')).toBe(false);
+  });
+
+  test('[GLB-41, GLB-C20] a pointercancel cancels the hold', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'dispatches the cancel for the mouse pointer');
+    const { box } = await readyGlobe(page);
+    await page.evaluate(() => {
+      const w = globalThis as unknown as {
+        addEventListener(type: string, fn: (e: { pointerId: number }) => void): void;
+        __pid?: number;
+      };
+      w.addEventListener('pointerdown', (e) => (w.__pid = e.pointerId));
+    });
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(ring(page)).toBeVisible();
+    await page.evaluate(() => {
+      const w = globalThis as unknown as {
+        dispatchEvent(e: unknown): boolean;
+        PointerEvent: new (type: string, init: object) => unknown;
+        __pid?: number;
+      };
+      w.dispatchEvent(new w.PointerEvent('pointercancel', { pointerId: w.__pid }));
+    });
+    await expect(ring(page)).toHaveCount(0);
+    await page.waitForTimeout(PAST_HOLD_MS);
+    await page.mouse.up();
+    await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
+  });
+
+  test('[GLB-C20] losing the WebGL context cancels the hold', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'a mouse press');
+    const { box } = await readyGlobe(page);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(ring(page)).toBeVisible();
+    await webglContext(page, 'loseContext');
+    await expect(ring(page)).toHaveCount(0);
+    await page.waitForTimeout(PAST_HOLD_MS);
+    await page.mouse.up();
+    await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
   });
 
   test('[GLB-41] a press stops a camera flight where it is', async ({ page }) => {

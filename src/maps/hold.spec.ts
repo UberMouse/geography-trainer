@@ -43,17 +43,17 @@ describe('[GLB-41, GLB-C20] hold state machine', () => {
     expect(rings.at(-1)).toBeNull();
   });
 
-  it('a move further than the slop cancels; one within it does not', () => {
+  it('a move of the slop or more cancels; one within it does not', () => {
     const a = setup();
     a.hold.start(1, 0, 0, [0, 0]);
     a.hold.move(1, 6, 0);
     a.elapse();
-    expect(a.fired).toHaveLength(1);
+    expect(a.fired).toEqual([]);
     const b = setup();
     b.hold.start(1, 0, 0, [0, 0]);
-    b.hold.move(1, 4, 5);
+    b.hold.move(1, 3, 5);
     b.elapse();
-    expect(b.fired).toEqual([]);
+    expect(b.fired).toHaveLength(1);
   });
 
   it('another pointer going down cancels; the held pointer going down again does not', () => {

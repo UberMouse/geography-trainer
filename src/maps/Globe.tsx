@@ -233,8 +233,10 @@ function attachContextLoss(
   map: maplibregl.Map,
   setFailed: (failed: boolean) => void,
   setReadyMap: (map: maplibregl.Map | null) => void,
+  onLost: () => void,
 ) {
   map.on('webglcontextlost', () => {
+    onLost();
     setFailed(true);
     setReadyMap(null);
   });
@@ -323,7 +325,7 @@ function attachHold(
     if (e.pointerType === 'touch') touches.add(e.pointerId);
     const { mode, onHold } = latest.current;
     if (!onHold || mode.kind === 'progress') return;
-    if (e.pointerType === 'touch' ? otherTouch : e.button !== 0) return;
+    if (e.pointerType === 'touch' ? otherTouch : e.button !== 0 || e.ctrlKey) return;
     if (e.target instanceof Element && e.target.closest('.maplibregl-marker')) return;
     const rect = container.getBoundingClientRect();
     const point: [number, number] = [e.clientX - rect.left, e.clientY - rect.top];
@@ -340,7 +342,11 @@ function attachHold(
     hold.up(e.pointerId);
   };
   const onWheel = () => hold.cancel();
-  const onContextMenu = (e: Event) => e.preventDefault();
+  const onContextMenu = (e: Event) => {
+    // The attribution's links keep their menu (GLB-C20).
+    if (e.target instanceof Element && e.target.closest('.maplibregl-ctrl')) return;
+    e.preventDefault();
+  };
 
   container.addEventListener('pointerdown', onDown);
   container.addEventListener('wheel', onWheel, { passive: true });
@@ -592,7 +598,7 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHold, 
 
     const detachAttribution = attachAttribution(map, container);
     const detachPixelRatio = attachPixelRatio(map);
-    attachContextLoss(map, setFailed, setReadyMap);
+    attachContextLoss(map, setFailed, setReadyMap, () => holdRef.current?.cancel());
     const heldClick = { current: false };
     const holding = attachHold(map, container, latest, setRing, heldClick);
     holdRef.current = holding.hold;

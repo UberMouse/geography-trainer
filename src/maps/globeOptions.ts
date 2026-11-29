@@ -64,10 +64,10 @@ export function mapOptions(zoom: number): Omit<MapOptions, 'container' | 'pixelR
     dragRotate: false,
     pitchWithRotate: false,
     touchPitch: false,
-    // A tap is an answer, so two quick taps are two answers, not a zoom (mouse and touch).
+    // Two quick taps on the globe are two taps, not a zoom (mouse and touch).
     doubleClickZoom: false,
     attributionControl: false,
-    // A press moving further than the hold's slop is a drag, not a click, so a finger's tremble
+    // A press moving the hold's slop or more is a drag, not a click, so a finger's tremble
     // neither turns the globe nor ends a hold.
     clickTolerance: HOLD_SLOP_PX,
   };
