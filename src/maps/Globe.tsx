@@ -719,9 +719,10 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHold, 
         }
         let frame = 0;
         let stopWaiting = () => {};
-        // MapLibre applies the gestures it has queued (and starts a drag's glide) in its next
-        // render frame, which it requested before this frame did, so isMoving() is true to the
-        // frame's end only after it. A moveend is no proof: another movement may follow it.
+        // Judged a frame later. A drag MapLibre has queued but not drawn counts in isMoving() only
+        // from its next render frame, which it requested at the drag's move, before this one. A
+        // drag already drawn counts until the frame that handles its release, whichever runs
+        // first. A moveend is no proof: another movement may follow it.
         const check = () => {
           if (!map.isMoving()) {
             fn();
