@@ -5,6 +5,15 @@ import {
   DOT_SLACK_PX,
   FIT_PADDING,
   FITTED_EPSILON,
+  HOLD_MS,
+  HOLD_RING_ARC,
+  HOLD_RING_RADIUS,
+  HOLD_RING_SHADOW,
+  HOLD_RING_SHADOW_PX,
+  HOLD_RING_TRACK,
+  HOLD_RING_TRACK_OPACITY,
+  HOLD_RING_WIDTH,
+  HOLD_SLOP_PX,
   latAllowance,
   mapOptions,
   MAX_PIXEL_RATIO,
@@ -37,6 +46,10 @@ describe('[GLB-C08, GLB-04, GLB-16, GLB-17] mapOptions', () => {
       touchPitch: false,
       doubleClickZoom: false,
     });
+  });
+
+  it('[GLB-C20] sets clickTolerance to the hold slop', () => {
+    expect(mapOptions(0).clickTolerance).toBe(HOLD_SLOP_PX);
   });
 
   it('leaves the attribution control to the globe, compact below 48em, at most 2 device px', () => {
@@ -76,5 +89,22 @@ describe('[GLB-C10] reveal markers', () => {
     expect(REVEAL_TAP_PIN).toBe('#fa5252');
     expect(REVEAL_ANSWER_PIN).toBe('#40c057');
     expect(NAME_MARKER_OFFSET).toEqual([0, 6]);
+  });
+});
+
+describe('[GLB-C20] hold constants', () => {
+  it('holds for 600 ms within 6 px, with a 32 px ring 4 px wide', () => {
+    expect(HOLD_MS).toBe(600);
+    expect(HOLD_SLOP_PX).toBe(6);
+    expect(HOLD_RING_RADIUS).toBe(32);
+    expect(HOLD_RING_WIDTH).toBe(4);
+  });
+
+  it('draws a white track at 0.35 and a white arc with a 2 px half-black shadow', () => {
+    expect(HOLD_RING_TRACK).toBe('#ffffff');
+    expect(HOLD_RING_TRACK_OPACITY).toBe(0.35);
+    expect(HOLD_RING_ARC).toBe('#ffffff');
+    expect(HOLD_RING_SHADOW).toBe('rgba(0, 0, 0, 0.5)');
+    expect(HOLD_RING_SHADOW_PX).toBe(2);
   });
 });

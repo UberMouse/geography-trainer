@@ -67,6 +67,7 @@ export function SharedGlobe() {
       markers={settings?.markers}
       onTap={settings?.onTap}
       onSelect={settings?.onSelect}
+      onHold={settings?.onHold}
     />
   );
 }

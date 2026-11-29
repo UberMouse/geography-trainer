@@ -531,3 +531,217 @@ test('[GLB-20, GLB-C13] fitting a country frames its main part', async ({ page }
     })
     .toBe(true);
 });
+
+/** One finger (phone) or the mouse's main button (desktop), pressed and moved under the test's control. */
+async function pointer(page: Page, isMobile: boolean) {
+  const touch = isMobile ? await touchSession(page) : null;
+  return {
+    down: async (x: number, y: number) => {
+      if (touch) await touch('touchStart', [[x, y]]);
+      else {
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+      }
+    },
+    moveTo: async (x: number, y: number) => {
+      if (touch) await touch('touchMove', [[x, y]]);
+      else await page.mouse.move(x, y, { steps: 4 });
+    },
+    up: async () => {
+      if (touch) await touch('touchEnd', []);
+      else await page.mouse.up();
+    },
+  };
+}
+
+/** Longer than HOLD_MS, so a hold that was going to fire has. */
+const PAST_HOLD_MS = 900;
+
+const ring = (page: Page) => page.getByTestId('hold-ring');
+
+test.describe('[GLB-41, GLB-C20] press and hold', () => {
+  test('[GLB-41, GLB-C20, GLB-C12, SCR-31] holding until the ring fills reports the point pressed, and the release is not a tap', { tag: '@mobile' }, async ({
+    page,
+    isMobile,
+  }) => {
+    const { lastTap } = await readyGlobe(page);
+    const lastHold = page.getByTestId('globe-last-hold');
+    await expect(lastHold).toHaveText('none');
+    const { x, y } = await hook.project(page, [2.35, 48.85]);
+    const finger = await pointer(page, isMobile);
+    await finger.down(x, y);
+    await expect(ring(page)).toBeVisible();
+    await expect(ring(page)).toHaveCSS('pointer-events', 'none');
+    const box = (await ring(page).boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(64);
+    expect(Math.abs(box.x + box.width / 2 - x)).toBeLessThan(1);
+    expect(Math.abs(box.y + box.height / 2 - y)).toBeLessThan(1);
+    await expect(lastHold).not.toHaveText('none');
+    await expect(ring(page)).toHaveCount(0);
+    const [lng, lat] = (await lastHold.textContent())!.split(',').map(Number);
+    expect(Math.abs(lng! - 2.35)).toBeLessThan(0.5);
+    expect(Math.abs(lat! - 48.85)).toBeLessThan(0.5);
+    await finger.up();
+    await nextFrame(page);
+    await expect(lastTap).toHaveText('none');
+  });
+
+  test('[GLB-41] letting go before the ring fills is a tap and no hold', { tag: '@mobile' }, async ({ page, isMobile }) => {
+    const { lastTap } = await readyGlobe(page);
+    await tapAt(page, isMobile, await hook.project(page, [2.35, 48.85]));
+    await expect(lastTap).not.toHaveText('none');
+    await page.waitForTimeout(PAST_HOLD_MS);
+    await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
+    await expect(ring(page)).toHaveCount(0);
+  });
+
+  test('[GLB-41] moving further than the slop cancels the hold, and the drag turns the globe', { tag: '@mobile' }, async ({
+    page,
+    isMobile,
+  }) => {
+    const { box } = await readyGlobe(page);
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+    const before = await hook.center(page);
+    const finger = await pointer(page, isMobile);
+    await finger.down(cx, cy);
+    await expect(ring(page)).toBeVisible();
+    await finger.moveTo(cx + 40, cy + 20);
+    await expect(ring(page)).toHaveCount(0);
+    await page.waitForTimeout(PAST_HOLD_MS);
+    await finger.up();
+    await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
+    await expect.poll(() => hook.center(page)).not.toEqual(before);
+  });
+
+  test('[GLB-41, GLB-C20] a second finger down cancels the hold', { tag: '@mobile' }, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a second finger is touch only');
+    const { box } = await readyGlobe(page);
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+    const touch = await touchSession(page);
+    await touch('touchStart', [[cx, cy]]);
+    await expect(ring(page)).toBeVisible();
+    await touch('touchStart', [
+      [cx, cy],
+      [cx + 60, cy],
+    ]);
+    await expect(ring(page)).toHaveCount(0);
+    await page.waitForTimeout(PAST_HOLD_MS);
+    await touch('touchEnd', []);
+    await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
+  });
+
+  test('[GLB-41, GLB-C20] the wheel cancels the hold', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'no wheel on a phone');
+    const { box } = await readyGlobe(page);
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await expect(ring(page)).toBeVisible();
+    await page.mouse.wheel(0, -100);
+    await expect(ring(page)).toHaveCount(0);
+    await page.waitForTimeout(PAST_HOLD_MS);
+    await page.mouse.up();
+    await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
+  });
+
+  test('[GLB-41] a press beside the sphere starts no ring', { tag: '@mobile' }, async ({ page, isMobile }) => {
+    const { box } = await readyGlobe(page);
+    const finger = await pointer(page, isMobile);
+    await finger.down(box.x + 8, box.y + 8);
+    await page.waitForTimeout(PAST_HOLD_MS);
+    await expect(ring(page)).toHaveCount(0);
+    await finger.up();
+    await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
+  });
+
+  test('[GLB-41] a press on a reveal pin starts no ring', { tag: '@mobile' }, async ({ page, isMobile }) => {
+    const { lastTap } = await readyGlobe(page);
+    await tapAt(page, isMobile, await hook.project(page, [2.35, 48.85]));
+    await expect(lastTap).not.toHaveText('none');
+    await page.getByRole('switch', { name: 'Show reveal' }).check();
+    const pin = page.locator('.maplibregl-marker').nth(1);
+    await expect(pin).toBeVisible();
+    const pinBox = (await pin.boundingBox())!;
+    const finger = await pointer(page, isMobile);
+    await finger.down(pinBox.x + pinBox.width / 2, pinBox.y + pinBox.height / 2);
+    await page.waitForTimeout(PAST_HOLD_MS);
+    await expect(ring(page)).toHaveCount(0);
+    await finger.up();
+    await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
+  });
+
+  test('[GLB-41] a mouse button other than the main one starts no ring, and the context menu is prevented', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'a mouse button');
+    const { box } = await readyGlobe(page);
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.evaluate(() => {
+      const w = globalThis as unknown as {
+        addEventListener(type: string, fn: (e: { defaultPrevented: boolean }) => void): void;
+        __menuPrevented?: boolean;
+      };
+      w.addEventListener('contextmenu', (e) => {
+        w.__menuPrevented = e.defaultPrevented;
+      });
+    });
+    await page.mouse.move(cx, cy);
+    await page.mouse.down({ button: 'right' });
+    await page.waitForTimeout(PAST_HOLD_MS);
+    await expect(ring(page)).toHaveCount(0);
+    await page.mouse.up({ button: 'right' });
+    await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
+    expect(
+      await page.evaluate(() => (globalThis as unknown as { __menuPrevented?: boolean }).__menuPrevented),
+    ).toBe(true);
+  });
+
+  test('[GLB-41] a press stops a camera flight where it is', async ({ page }) => {
+    const { box } = await readyGlobe(page);
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+    // In one task, so the flight the button starts is still under way when the press lands.
+    const moving = await page.evaluate(
+      ({ x, y }) => {
+        const g = globalThis as unknown as {
+          document: {
+            querySelectorAll(s: string): { textContent: string; click(): void }[];
+            querySelector(s: string): { dispatchEvent(e: unknown): void } | null;
+          };
+          PointerEvent: new (type: string, init: object) => unknown;
+          __globe: { moving(): boolean };
+        };
+        const button = [...g.document.querySelectorAll('button')].find((b) => b.textContent === 'Fit country')!;
+        button.click();
+        const during = g.__globe.moving();
+        const press = new g.PointerEvent('pointerdown', {
+          pointerId: 1,
+          pointerType: 'mouse',
+          button: 0,
+          clientX: x,
+          clientY: y,
+          bubbles: true,
+        });
+        g.document.querySelector('.maplibregl-map')!.dispatchEvent(press);
+        return [during, g.__globe.moving()];
+      },
+      { x: cx, y: cy },
+    );
+    expect(moving).toEqual([true, false]);
+  });
+
+  test('[GLB-41] in progress mode no ring shows, and letting go is a tap as always', { tag: '@mobile' }, async ({
+    page,
+    isMobile,
+  }) => {
+    const { box } = await readyGlobe(page);
+    await pickMode(page, 'Progress');
+    await expect(page.locator('[data-mode]')).toHaveAttribute('data-mode', 'progress');
+    const finger = await pointer(page, isMobile);
+    await finger.down(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(PAST_HOLD_MS);
+    await expect(ring(page)).toHaveCount(0);
+    await finger.up();
+    await expect(page.getByTestId('globe-last-hold')).toHaveText('none');
+  });
+});

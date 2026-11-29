@@ -25,3 +25,29 @@
   position: absolute;
   inset: 0;
 }
+
+/* A long press is the globe's: no text selection or callout over it (GLB-C20). */
+.canvas {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The hold ring, placed over its press by an inline left/top. */
+.ring {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ringArc {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: ringFill var(--hold-ms) linear forwards;
+}
+
+@keyframes ringFill {
+  to {
+    stroke-dashoffset: 0;
+  }
+}

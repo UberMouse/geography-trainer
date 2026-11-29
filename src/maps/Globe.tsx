@@ -27,6 +27,15 @@ import {
   DOT_SLACK_PX,
   FIT_PADDING,
   FITTED_EPSILON,
+  HOLD_MS,
+  HOLD_RING_ARC,
+  HOLD_RING_RADIUS,
+  HOLD_RING_SHADOW,
+  HOLD_RING_SHADOW_PX,
+  HOLD_RING_TRACK,
+  HOLD_RING_TRACK_OPACITY,
+  HOLD_RING_WIDTH,
+  HOLD_SLOP_PX,
   latAllowance,
   mapOptions,
   MAX_PIXEL_RATIO,
@@ -38,6 +47,7 @@ import {
   START,
   WIDE_SCREEN,
 } from './globeOptions';
+import { createHold, type Hold } from './hold';
 
 export interface GlobeHandle {
   /** Fly to frame the feature's main part. */
@@ -98,6 +108,8 @@ export interface GlobeProps {
   onTap?: ((at: LngLat) => void) | undefined;
   /** Progress mode: a tap on one of its dots, else inside one of its features, by id. */
   onSelect?: ((id: string) => void) | undefined;
+  /** A press held until its ring filled (GLB-C20): the point pressed, lng in [-180, 180]. Not in progress mode. */
+  onHold?: ((at: LngLat) => void) | undefined;
   ref?: Ref<GlobeHandle>;
 }
 
@@ -232,13 +244,20 @@ function attachContextLoss(
   });
 }
 
-type Latest = RefObject<{ mode: GlobeMode; onTap: GlobeProps['onTap']; onSelect: GlobeProps['onSelect'] }>;
+type Latest = RefObject<{
+  mode: GlobeMode;
+  onTap: GlobeProps['onTap'];
+  onSelect: GlobeProps['onSelect'];
+  onHold: GlobeProps['onHold'];
+}>;
 type CameraState = RefObject<{ opened: boolean; held: ((map: maplibregl.Map) => void) | null }>;
 type ShownMarkers = RefObject<Map<maplibregl.Marker, Omit<MarkerReading, 'lngLat'>>>;
 
 /** A tap on the globe: `onTap` with where, or in progress mode `onSelect` with the dot or feature. */
-function attachTap(map: maplibregl.Map, latest: Latest) {
+function attachTap(map: maplibregl.Map, latest: Latest, heldClick: RefObject<boolean>) {
   map.on('click', (e: MapMouseEvent) => {
+    // The release that ends a completed hold is not a tap (GLB-C20).
+    if (heldClick.current) return;
     // A tap on a reveal marker is not a tap on the globe.
     const target = e.originalEvent.target;
     if (target instanceof Element && target.closest('.maplibregl-marker')) return;
@@ -258,6 +277,89 @@ function attachTap(map: maplibregl.Map, latest: Latest) {
       tap?.([lng, lat]);
     }
   });
+}
+
+/** Where the hold ring is drawn, in the globe's own CSS px. */
+interface RingAt {
+  x: number;
+  y: number;
+}
+
+/**
+ * Press and hold (GLB-C20): the pointer events on the map's container feed a hold state machine,
+ * which shows the ring through `setRing` and calls the latest `onHold` once the ring fills. Returns
+ * the hold, for the page's settings to cancel, and a flag set while the click that ends a
+ * completed hold is due.
+ */
+function attachHold(
+  map: maplibregl.Map,
+  container: HTMLElement,
+  latest: Latest,
+  setRing: (at: RingAt | null) => void,
+  heldClick: { current: boolean },
+): { hold: Hold; detach: () => void } {
+  let origin = { left: 0, top: 0 };
+  const hold = createHold({
+    ms: HOLD_MS,
+    slop: HOLD_SLOP_PX,
+    schedule: (fn, ms) => {
+      const id = setTimeout(fn, ms);
+      return () => clearTimeout(id);
+    },
+    ring: (centre) => setRing(centre && { x: centre.x - origin.left, y: centre.y - origin.top }),
+    fire: (at) => {
+      const { mode, onHold } = latest.current;
+      if (mode.kind === 'progress' || !onHold) return;
+      heldClick.current = true;
+      onHold(at);
+    },
+  });
+  const touches = new Set<number>();
+
+  const onDown = (e: PointerEvent) => {
+    heldClick.current = false;
+    hold.down(e.pointerId);
+    const otherTouch = touches.size > 0;
+    if (e.pointerType === 'touch') touches.add(e.pointerId);
+    const { mode, onHold } = latest.current;
+    if (!onHold || mode.kind === 'progress') return;
+    if (e.pointerType === 'touch' ? otherTouch : e.button !== 0) return;
+    if (e.target instanceof Element && e.target.closest('.maplibregl-marker')) return;
+    const rect = container.getBoundingClientRect();
+    const point: [number, number] = [e.clientX - rect.left, e.clientY - rect.top];
+    const back = map.project(map.unproject(point));
+    if (Math.hypot(back.x - point[0], back.y - point[1]) > OFF_GLOBE_PX) return;
+    // The ground under the press stays put while the ring fills.
+    map.stop();
+    origin = rect;
+    hold.start(e.pointerId, e.clientX, e.clientY, map.unproject(point).wrap().toArray());
+  };
+  const onMove = (e: PointerEvent) => hold.move(e.pointerId, e.clientX, e.clientY);
+  const onEnd = (e: PointerEvent) => {
+    touches.delete(e.pointerId);
+    hold.up(e.pointerId);
+  };
+  const onWheel = () => hold.cancel();
+  const onContextMenu = (e: Event) => e.preventDefault();
+
+  container.addEventListener('pointerdown', onDown);
+  container.addEventListener('wheel', onWheel, { passive: true });
+  container.addEventListener('contextmenu', onContextMenu);
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onEnd);
+  window.addEventListener('pointercancel', onEnd);
+  return {
+    hold,
+    detach: () => {
+      hold.cancel();
+      container.removeEventListener('pointerdown', onDown);
+      container.removeEventListener('wheel', onWheel);
+      container.removeEventListener('contextmenu', onContextMenu);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onEnd);
+      window.removeEventListener('pointercancel', onEnd);
+    },
+  };
 }
 
 /** What the resize fit and the opening share. */
@@ -406,22 +508,56 @@ function attachOpening(
   };
 }
 
+/** The ring around a press: a track circle and an arc growing clockwise from the top over `HOLD_MS`. */
+function HoldRing({ at }: { at: RingAt }) {
+  const half = HOLD_RING_RADIUS + HOLD_RING_WIDTH / 2 + HOLD_RING_SHADOW_PX * 2;
+  const circle = { cx: half, cy: half, r: HOLD_RING_RADIUS, fill: 'none', strokeWidth: HOLD_RING_WIDTH };
+  return (
+    <svg
+      data-testid="hold-ring"
+      className={classes.ring}
+      width={half * 2}
+      height={half * 2}
+      style={{ left: at.x - half, top: at.y - half, pointerEvents: 'none', ['--hold-ms' as string]: `${HOLD_MS}ms` }}
+      aria-hidden="true"
+    >
+      <circle {...circle} stroke={HOLD_RING_TRACK} strokeOpacity={HOLD_RING_TRACK_OPACITY} />
+      <circle
+        {...circle}
+        className={classes.ringArc}
+        pathLength={1}
+        stroke={HOLD_RING_ARC}
+        transform={`rotate(-90 ${half} ${half})`}
+        style={{ filter: `drop-shadow(0 0 ${HOLD_RING_SHADOW_PX}px ${HOLD_RING_SHADOW})` }}
+      />
+    </svg>
+  );
+}
+
 /**
  * The MapLibre globe: EOX imagery in globe projection, north up, with our layers for `mode` and
  * `reveal` on top. One map per mount; props update its layers in place. Map movement never
  * re-renders it.
  */
-export default function Globe({ mode, reveal, markers, onTap, onSelect, ref }: GlobeProps) {
+export default function Globe({ mode, reveal, markers, onTap, onSelect, onHold, ref }: GlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [failed, setFailed] = useState(false);
   // The mounted map once its style has loaded; null before that and after it is removed.
   const [readyMap, setReadyMap] = useState<maplibregl.Map | null>(null);
   // The latest props, for the map's event handlers, which are bound once.
-  const latest = useRef({ mode, onTap, onSelect });
+  const latest = useRef({ mode, onTap, onSelect, onHold });
   useEffect(() => {
-    latest.current = { mode, onTap, onSelect };
+    latest.current = { mode, onTap, onSelect, onHold };
   });
+  // The hold ring's centre while a hold is live, and the live hold, for the settings to cancel.
+  const [ring, setRing] = useState<RingAt | null>(null);
+  const holdRef = useRef<Hold | null>(null);
+  // A page that stops listening for holds, or another page's mode, ends a hold under way.
+  const holds = onHold !== undefined;
+  useEffect(() => {
+    holdRef.current?.cancel();
+  }, [mode, holds]);
   const applied = useRef({ mode: EMPTY, reveal: EMPTY });
   // The HTML markers now on the map, for the test hook.
   const shownMarkers = useRef(new Map<maplibregl.Marker, Omit<MarkerReading, 'lngLat'>>());
@@ -456,7 +592,10 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, ref }: G
     const detachAttribution = attachAttribution(map, container);
     const detachPixelRatio = attachPixelRatio(map);
     attachContextLoss(map, setFailed, setReadyMap);
-    attachTap(map, latest);
+    const heldClick = { current: false };
+    const holding = attachHold(map, container, latest, setRing, heldClick);
+    holdRef.current = holding.hold;
+    attachTap(map, latest, heldClick);
     const fitState: FitState = { fitted: mountZoom, beforeMove: null };
     attachFit(map, container, camera, fitState);
     const detachOpening = attachOpening(map, {
@@ -470,6 +609,8 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, ref }: G
     });
 
     return () => {
+      holding.detach();
+      holdRef.current = null;
       detachPixelRatio();
       detachAttribution();
       detachOpening();
@@ -585,6 +726,7 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, ref }: G
         data-mode={import.meta.env.DEV ? mode.kind : undefined}
         style={{ visibility: failed ? 'hidden' : undefined }}
       />
+      {ring ? <HoldRing at={ring} /> : null}
     </div>
   );
 }

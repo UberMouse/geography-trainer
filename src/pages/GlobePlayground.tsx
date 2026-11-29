@@ -107,6 +107,7 @@ function GlobeTab({
   const [tier, setTier] = useState<ProgressTier>('countries');
   const [showReveal, setShowReveal] = useState(false);
   const [lastTap, setLastTap] = useState<LngLat | null>(null);
+  const [lastHold, setLastHold] = useState<LngLat | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
   const country = countries.find((c) => c.id === countryId) ?? countries[0]!;
@@ -182,7 +183,7 @@ function GlobeTab({
       reveal ? [{ kind: 'name', at: answer, text: country.properties.name }] : undefined,
     [reveal, answer, country],
   );
-  const globe = useGlobe({ mode, reveal, markers, onTap: setLastTap, onSelect: setSelected });
+  const globe = useGlobe({ mode, reveal, markers, onTap: setLastTap, onHold: setLastHold, onSelect: setSelected });
 
   const usesCountry =
     modeKind === 'regionBorders' || modeKind === 'highlight' || modeKind === 'progress';
@@ -274,6 +275,12 @@ function GlobeTab({
         Last tap:{' '}
         <span data-testid="globe-last-tap">
           {lastTap ? `${lastTap[0].toFixed(2)}, ${lastTap[1].toFixed(2)}` : 'none'}
+        </span>
+      </Text>
+      <Text size="sm">
+        Last hold:{' '}
+        <span data-testid="globe-last-hold">
+          {lastHold ? `${lastHold[0].toFixed(2)}, ${lastHold[1].toFixed(2)}` : 'none'}
         </span>
       </Text>
       {measured ? (

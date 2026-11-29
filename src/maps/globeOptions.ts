@@ -20,6 +20,19 @@ export const DOT_DRAWN_PX = PROGRESS_DOT_RADIUS + 2;
 export const DOT_SLACK_PX = PROGRESS_DOT_RADIUS + 8;
 /** Zoom slack when telling a view at the fitted zoom from one the user zoomed in. */
 export const FITTED_EPSILON = 0.01;
+/** A press this long, kept within `HOLD_SLOP_PX`, is a hold (GLB-C20). */
+export const HOLD_MS = 600;
+/** How far, in CSS px, a press may move and still be a hold; also MapLibre's `clickTolerance`. */
+export const HOLD_SLOP_PX = 6;
+/** The hold ring's radius to the stroke's centre, and its stroke width, in CSS px. */
+export const HOLD_RING_RADIUS = 32;
+export const HOLD_RING_WIDTH = 4;
+/** The ring's full-circle track, and its arc with the drop shadow that lets it read on bright imagery. */
+export const HOLD_RING_TRACK = '#ffffff';
+export const HOLD_RING_TRACK_OPACITY = 0.35;
+export const HOLD_RING_ARC = '#ffffff';
+export const HOLD_RING_SHADOW = 'rgba(0, 0, 0, 0.5)';
+export const HOLD_RING_SHADOW_PX = 2;
 /** The reveal's pin colours: the tap's and the answer's. */
 export const REVEAL_TAP_PIN = '#fa5252';
 export const REVEAL_ANSWER_PIN = '#40c057';
@@ -54,5 +67,8 @@ export function mapOptions(zoom: number): Omit<MapOptions, 'container' | 'pixelR
     // A tap is an answer, so two quick taps are two answers, not a zoom (mouse and touch).
     doubleClickZoom: false,
     attributionControl: false,
+    // A press moving further than the hold's slop is a drag, not a click, so a finger's tremble
+    // neither turns the globe nor ends a hold.
+    clickTolerance: HOLD_SLOP_PX,
   };
 }

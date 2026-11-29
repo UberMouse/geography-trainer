@@ -36,6 +36,8 @@ export interface GlobeSettings {
   onTap?: ((at: LngLat) => void) | undefined;
   /** Progress mode: a tap on one of its dots, else inside one of its features, by id. */
   onSelect?: ((id: string) => void) | undefined;
+  /** A press held on the globe until its ring filled: the point pressed. Not in progress mode. */
+  onHold?: ((at: LngLat) => void) | undefined;
 }
 
 /** The provider's side of the globe; pages and exercises go through `useGlobe`. */
@@ -76,6 +78,7 @@ export function useGlobe(settings?: GlobeSettings): GlobeCamera {
   const { mode, reveal, markers } = settings ?? {};
   const taps = settings?.onTap !== undefined;
   const selects = settings?.onSelect !== undefined;
+  const holds = settings?.onHold !== undefined;
   const { show, clear } = api;
   useEffect(() => {
     if (!shows) return;
@@ -85,8 +88,9 @@ export function useGlobe(settings?: GlobeSettings): GlobeCamera {
       markers,
       onTap: taps ? (at) => latest.current?.onTap?.(at) : undefined,
       onSelect: selects ? (id) => latest.current?.onSelect?.(id) : undefined,
+      onHold: holds ? (at) => latest.current?.onHold?.(at) : undefined,
     });
     return () => clear(owner);
-  }, [show, clear, owner, shows, mode, reveal, markers, taps, selects]);
+  }, [show, clear, owner, shows, mode, reveal, markers, taps, selects, holds]);
   return api.camera;
 }
