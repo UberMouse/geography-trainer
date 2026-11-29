@@ -61,7 +61,6 @@ a {
 }
 
 .session-summary:focus,
-[data-testid='session-question']:focus,
-[data-testid='placement-question']:focus {
+.question-frame:focus {
   outline: none;
 }

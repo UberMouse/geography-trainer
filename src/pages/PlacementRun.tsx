@@ -1,5 +1,5 @@
 import { Alert, Anchor, Button, Group, Stack, Text, Title } from '@mantine/core';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
   answerPlacement,
@@ -14,11 +14,10 @@ import {
   type PlacementResult,
   type PlacementState,
 } from '../engine/placement';
+import { useFocusOnChange } from '../components/useFocusOnChange';
 import { usePageTitle } from '../components/usePageTitle';
 import { localDayKey, seedFromPlacement, type ProgressMap } from '../engine/srs';
-import Exercise from '../exercises/Exercise';
 import type { ExerciseItem, ExerciseResult } from '../exercises/types';
-import { targetPoint } from '../maps/geo';
 import { placementKey } from '../storage/placementKeys';
 import { progressStore } from '../storage/progressStore';
 import {
@@ -31,7 +30,7 @@ import {
   type PlacementTier,
 } from './placementView';
 import { errorMessage } from './messages';
-import { questionSeed } from './sessionView';
+import QuestionFrame from './QuestionFrame';
 
 export interface PlacementRunProps {
   /** The items to test (see `placementPool`). */
@@ -73,23 +72,13 @@ export default function PlacementRun({ pool, items, progress, tier, heading, sco
   const [failedSaves, setFailedSaves] = useState<FailedSave[]>([]);
   usePageTitle(heading);
   const [salt] = useState(() => Math.floor(Math.random() * 2 ** 32));
-  const questionRef = useRef<HTMLDivElement>(null);
   const finishedRef = useRef(false);
-  const resultRef = useRef<HTMLHeadingElement>(null);
   const state = answered ?? asking?.state ?? null;
   const answeredCount = state?.answers.length ?? 0;
   const saveFailure = saveFailureText(failedSaves);
   // How many questions came before the one on screen: unchanged while its reveal shows.
   const position = asking?.state.answers.length ?? 0;
-  const lastSeen = useRef({ position, over: ended !== null });
-  // Move focus to the new question or the result: the button that had it has unmounted. Skipped
-  // when nothing changed, so the first mount (and StrictMode's second effect run) leaves focus alone.
-  useEffect(() => {
-    const over = ended !== null;
-    if (lastSeen.current.position === position && lastSeen.current.over === over) return;
-    lastSeen.current = { position, over };
-    (over ? resultRef : questionRef).current?.focus();
-  }, [position, ended]);
+  const { questionRef, endRef } = useFocusOnChange(position, ended !== null);
 
   // The state is already 'saving' when a test ends and when a retry starts.
   const save = async (result: PlacementResult) => {
@@ -153,7 +142,7 @@ export default function PlacementRun({ pool, items, progress, tier, heading, sco
         <Title order={1} size="h3">
           {heading}
         </Title>
-        <Title order={2} size="h4" ref={resultRef} tabIndex={-1} className="session-summary">
+        <Title order={2} size="h4" ref={endRef} tabIndex={-1} className="session-summary">
           Placement done
         </Title>
         {resultLines(ended, tier).map((line) => (
@@ -213,33 +202,23 @@ export default function PlacementRun({ pool, items, progress, tier, heading, sco
           {`Quit to ${back.name}`}
         </Anchor>
       </Group>
-      <div
+      <QuestionFrame
         ref={questionRef}
-        tabIndex={-1}
-        data-testid="placement-question"
-        data-item-id={item.id}
-        data-item-name={item.name}
-        // Dev builds: where e2e aims a tap.
-        data-answer={import.meta.env.DEV ? targetPoint(item.target).join(',') : undefined}
-        data-rung={3}
-      >
-        <Exercise
-          key={position}
-          item={item}
-          rung={3}
-          seed={questionSeed(item.id, position, salt)}
-          onAnswer={onAnswer}
-          onNext={onNext}
-          opening={position === 0}
-          note={
-            credit === 0.5 && (
-              <Text c="yellow" data-testid="placement-close">
-                Close: that shows you roughly know where it is.
-              </Text>
-            )
-          }
-        />
-      </div>
+        testId="placement-question"
+        item={item}
+        rung={3}
+        position={position}
+        salt={salt}
+        onAnswer={onAnswer}
+        onNext={onNext}
+        note={
+          credit === 0.5 && (
+            <Text c="yellow" data-testid="placement-close">
+              Close: that shows you roughly know where it is.
+            </Text>
+          )
+        }
+      />
       {saveFailure !== null && <Alert color="red">{saveFailure}</Alert>}
       {answeredCount > 0 && (
         <Button variant="default" onClick={() => finish(state!)} style={{ alignSelf: 'flex-start' }}>

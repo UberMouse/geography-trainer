@@ -15,10 +15,8 @@ import {
 import { isMastered, localDayKey, type ItemProgress } from '../engine/srs';
 import { introducedToday } from '../engine/today';
 import { loadCountries, loadPlaces, loadRegions, type CountriesData, type RegionsData } from '../data/loaders';
-import Exercise from '../exercises/Exercise';
 import { buildExerciseItem } from '../exercises/item';
 import type { ExerciseItem, ExerciseResult } from '../exercises/types';
-import { targetPoint } from '../maps/geo';
 import { progressStore } from '../storage/progressStore';
 import { saveSessionRun, type SavedSession } from '../storage/sessionRunStore';
 import Status from './LoadStatus';
@@ -28,7 +26,6 @@ import {
   countriesNeedingRegions,
   gateOpenedLines,
   questionHeader,
-  questionSeed,
   keepTestable,
   keptRun,
   unlockLines,
@@ -36,6 +33,8 @@ import {
   withMastered,
   type RoundMastery,
 } from './sessionView';
+import QuestionFrame from './QuestionFrame';
+import { useFocusOnChange } from '../components/useFocusOnChange';
 import { usePageTitle } from '../components/usePageTitle';
 import { useSaveQueueState } from '../components/useSaveQueueState';
 import { showsTestOutLink, testOutPath } from './testOutView';
@@ -152,16 +151,7 @@ function Runner({ data }: { data: SessionData }) {
   // Prebuilt at load: a new item on every render would redraw the globe and move its camera again.
   // Re-asks and later rounds only repeat items of the first queue.
   const item = question ? items.get(question.itemId)! : null;
-  const questionRef = useRef<HTMLDivElement>(null);
-  const summaryRef = useRef<HTMLHeadingElement>(null);
-  const lastSeen = useRef({ answered: run.answered, ended });
-  // Move focus to the new question or the summary: the button that had it has unmounted. Skipped
-  // when nothing changed, so the first mount (and StrictMode's second effect run) leaves focus alone.
-  useEffect(() => {
-    if (lastSeen.current.answered === run.answered && lastSeen.current.ended === ended) return;
-    lastSeen.current = { answered: run.answered, ended };
-    (ended ? summaryRef : questionRef).current?.focus();
-  }, [run.answered, ended]);
+  const { questionRef, endRef } = useFocusOnChange(run.answered, ended);
 
   // A country's name is in `countries`; a region is only mastered after being asked or in a resumed
   // round, and either way its country's regions were loaded.
@@ -189,7 +179,7 @@ function Runner({ data }: { data: SessionData }) {
     const gates = gateOpenedLines(curriculum, shownProgress, round.mastered);
     return (
       <Stack data-unsaved={unsaved} align="flex-start">
-        <Title order={2} size="h3" ref={summaryRef} tabIndex={-1} className="session-summary">
+        <Title order={2} size="h3" ref={endRef} tabIndex={-1} className="session-summary">
           Round done: {run.correctInRound} of {run.answeredInRound} right
         </Title>
         {unlocks.map((line) => (
@@ -300,31 +290,22 @@ function Runner({ data }: { data: SessionData }) {
           Back to Home
         </Anchor>
       </Group>
-      <div
+      <QuestionFrame
         ref={questionRef}
-        tabIndex={-1}
-        data-testid="session-question"
-        data-item-id={item.id}
-        data-item-name={item.name}
-        // Dev builds: where e2e aims a tap.
-        data-answer={import.meta.env.DEV ? targetPoint(item.target).join(',') : undefined}
-        data-rung={question.rung}
+        testId="session-question"
+        item={item}
+        rung={question.rung}
+        position={run.answered}
+        salt={salt}
+        onAnswer={onAnswer}
+        onNext={onNext}
       >
-        <Exercise
-          key={run.answered}
-          item={item}
-          rung={question.rung}
-          seed={questionSeed(item.id, run.answered, salt)}
-          onAnswer={onAnswer}
-          onNext={onNext}
-          opening={run.answered === 0}
-        />
         {recordFailed && (
           <Alert color="red" mt="sm">
             This answer could not be recorded, so this question is skipped for now.
           </Alert>
         )}
-      </div>
+      </QuestionFrame>
     </div>
   );
 }
