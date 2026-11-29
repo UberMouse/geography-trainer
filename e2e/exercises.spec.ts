@@ -343,7 +343,7 @@ test.describe('L2 and L3 name → tap', () => {
     const { x, y } = await hook.project(page, moscow);
     const finger = await pointer(page, isMobile);
     await finger.down(x, y);
-    await expect(ring(page)).toBeVisible();
+    await expect(ring(page)).toBeAttached();
     await expect(verdict(page)).toHaveText(/^Incorrect · it is /, { timeout: 10_000 });
     // Still pressing: a drag past the slop whose release arrives before MapLibre has drawn it.
     const away = x > page.viewportSize()!.width / 2 ? -1 : 1;

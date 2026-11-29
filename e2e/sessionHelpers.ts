@@ -55,8 +55,8 @@ export async function tapGlobe(page: Page, isMobile: boolean, at: LngLat) {
 
 /**
  * Presses and holds `at` on the app's globe, aimed as `tapGlobe` is, until the hold has filled and
- * answered (GLB-C20), then lets go. The ring appears while the press fills and goes when the hold
- * fires, so the helper waits for both (on a loaded machine a timed wait can let go first). Only a
+ * answered (GLB-C20), then lets go. The ring is in the page from the press (hidden for the first HOLD_RING_DELAY_MS) and goes when
+ * the hold fires, so the helper waits for both (on a loaded machine a timed wait can let go first). Only a
  * globe that takes holds can be held: a press that starts no ring fails here.
  */
 export async function holdGlobe(page: Page, isMobile: boolean, at: LngLat) {
@@ -66,7 +66,7 @@ export async function holdGlobe(page: Page, isMobile: boolean, at: LngLat) {
   const finger = await pointer(page, isMobile);
   await finger.down(x, y);
   const ring = page.getByTestId('hold-ring');
-  await expect(ring).toBeVisible();
+  await expect(ring).toBeAttached();
   await expect(ring).toHaveCount(0, { timeout: HOLD_MS * 10 });
   await finger.up();
 }

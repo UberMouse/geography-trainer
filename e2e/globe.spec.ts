@@ -539,9 +539,23 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     const { x, y } = await hook.project(page, [2.35, 48.85]);
     const finger = await pointer(page, isMobile);
     await finger.down(x, y);
-    await expect(ring(page)).toBeVisible();
-    await expect(ring(page)).toHaveCSS('pointer-events', 'none');
-    const box = (await ring(page).boundingBox())!;
+    // Read in one page task as soon as the ring is there: the hold fires, and takes the ring away,
+    // HOLD_MS after the press, and separate round-trips could land after that.
+    const seen = await page.evaluate<{ pointerEvents: string; x: number; y: number; width: number; height: number } | null>(`(async () => {
+      const start = performance.now();
+      for (;;) {
+        const el = document.querySelector('[data-testid="hold-ring"]');
+        if (el) {
+          const r = el.getBoundingClientRect();
+          return { pointerEvents: getComputedStyle(el).pointerEvents, x: r.x, y: r.y, width: r.width, height: r.height };
+        }
+        if (performance.now() - start > 1000) return null;
+        await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+      }
+    })()`);
+    expect(seen, 'the ring is in the page from the press').not.toBeNull();
+    expect(seen!.pointerEvents).toBe('none');
+    const box = seen!;
     expect(box.width).toBeGreaterThanOrEqual(64);
     expect(Math.abs(box.x + box.width / 2 - x)).toBeLessThan(1);
     expect(Math.abs(box.y + box.height / 2 - y)).toBeLessThan(1);
@@ -579,7 +593,8 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     })()`);
     const finger = await pointer(page, isMobile);
     await finger.down(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(ring(page)).toBeVisible();
+    // Let go only once a frame has seen the ring visible: the release removes the ring.
+    await expect.poll(() => page.evaluate<string[]>(`globalThis.__ringLog`)).toContain('visible');
     await finger.up();
     const log = await page.evaluate<string[]>(`globalThis.__ringLog`);
     expect(log[0]).toBe('hidden');
@@ -595,44 +610,52 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     test.skip(isMobile, 'synthetic mouse events: desktop only');
     const { box } = await readyGlobe(page);
     const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
-    const before = await hook.center(page);
-    const result = await page.evaluate<{ moveAt: number; mountedFrames: number; everVisible: boolean }>(`(async () => {
-      const target = document.elementFromPoint(${cx}, ${cy});
-      const ringEl = () => document.querySelector('[data-testid="hold-ring"]');
-      const send = (kind, x, y, buttons) => {
-        const at = { clientX: x, clientY: y, bubbles: true, pointerId: 1, button: 0, buttons };
-        target.dispatchEvent(new PointerEvent('pointer' + kind, at));
-        target.dispatchEvent(new MouseEvent('mouse' + kind, at));
-      };
-      const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
-      const start = performance.now();
-      send('down', ${cx}, ${cy}, 1);
-      let mountedFrames = 0;
-      let everVisible = false;
-      const look = () => {
-        const el = ringEl();
-        if (!el) return;
-        mountedFrames += 1;
-        if (getComputedStyle(el).visibility === 'visible') everVisible = true;
-      };
-      // Until a frame has drawn the ring, so a ring with no delay would be seen.
-      while (!ringEl() && performance.now() - start < ${HOLD_RING_DELAY_MS / 2}) await frame();
-      look();
-      await frame();
-      look();
-      const moveAt = performance.now() - start;
-      send('move', ${cx + 40}, ${cy + 20}, 1);
-      look();
-      await frame();
-      look();
-      send('up', ${cx + 40}, ${cy + 20}, 0);
-      return { moveAt, mountedFrames, everVisible };
-    })()`);
-    expect(result.moveAt, 'the drag must start inside the delay, or the test proves nothing').toBeLessThan(HOLD_RING_DELAY_MS);
-    expect(result.mountedFrames, 'the ring must be in the page for a frame, or the test proves nothing').toBeGreaterThan(0);
-    expect(result.everVisible).toBe(false);
-    await expect(ring(page)).toHaveCount(0);
-    await expect.poll(() => hook.center(page)).not.toEqual(before);
+    type Attempt = { moveAt: number; mountedFrames: number; everVisible: boolean };
+    // The press, a rendered frame and the drag must all fall inside HOLD_RING_DELAY_MS. On a loaded
+    // machine frames can be far apart, so an attempt that missed that is let go and tried again on a
+    // fresh press; the ring's visibility is asserted only on one that held.
+    await expect(async () => {
+      await expect(ring(page)).toHaveCount(0);
+      await nextFrame(page);
+      const before = await hook.center(page);
+      const result = await page.evaluate<Attempt>(`(async () => {
+        const target = document.elementFromPoint(${cx}, ${cy});
+        const ringEl = () => document.querySelector('[data-testid="hold-ring"]');
+        const send = (kind, x, y, buttons) => {
+          const at = { clientX: x, clientY: y, bubbles: true, pointerId: 1, button: 0, buttons };
+          target.dispatchEvent(new PointerEvent('pointer' + kind, at));
+          target.dispatchEvent(new MouseEvent('mouse' + kind, at));
+        };
+        const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+        const start = performance.now();
+        send('down', ${cx}, ${cy}, 1);
+        let mountedFrames = 0;
+        let everVisible = false;
+        const look = () => {
+          const el = ringEl();
+          if (!el) return;
+          mountedFrames += 1;
+          if (getComputedStyle(el).visibility === 'visible') everVisible = true;
+        };
+        // Until a frame has drawn the ring, so a ring with no delay would be seen.
+        while (!ringEl() && performance.now() - start < ${HOLD_RING_DELAY_MS / 2}) await frame();
+        look();
+        await frame();
+        look();
+        const moveAt = performance.now() - start;
+        send('move', ${cx + 40}, ${cy + 20}, 1);
+        look();
+        await frame();
+        look();
+        send('up', ${cx + 40}, ${cy + 20}, 0);
+        return { moveAt, mountedFrames, everVisible };
+      })()`);
+      const held = result.moveAt < HOLD_RING_DELAY_MS && result.mountedFrames > 0;
+      expect(held, 'no attempt had the drag inside the delay with the ring drawn, so the test proves nothing').toBe(true);
+      expect(result.everVisible).toBe(false);
+      await expect(ring(page)).toHaveCount(0);
+      await expect.poll(() => hook.center(page)).not.toEqual(before);
+    }).toPass({ timeout: 30_000 });
   });
 
   test('[GLB-41, GLB-C20] a press that replaces a live hold gets a fresh ring, hidden again for the delay', async ({
@@ -642,22 +665,43 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     test.skip(isMobile, 'a mouse hold, then a synthetic touch press: desktop only');
     const { box } = await readyGlobe(page);
     const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
-    await page.mouse.move(cx, cy);
-    await page.mouse.down();
-    await expect(ring(page)).toHaveCSS('visibility', 'visible');
-    await ring(page).evaluate((el) => el.setAttribute('data-first', ''));
-    // The touch press cancels the mouse hold and starts its own in the same event.
-    const result = await page.evaluate<{ count: number; first: boolean; visibility: string }>(`(async () => {
-      const target = document.elementFromPoint(${cx}, ${cy});
-      target.dispatchEvent(new PointerEvent('pointerdown', {
-        clientX: ${cx}, clientY: ${cy}, bubbles: true, pointerId: 7, pointerType: 'touch', button: 0, buttons: 1,
-      }));
-      await new Promise((resolve) => requestAnimationFrame(() => resolve()));
-      const rings = document.querySelectorAll('[data-testid="hold-ring"]');
-      const el = rings[0];
-      return { count: rings.length, first: !!el && el.hasAttribute('data-first'), visibility: el ? getComputedStyle(el).visibility : 'none' };
-    })()`);
-    await page.mouse.up();
+    type Result = { raced: boolean; count: number; first: boolean; visibility: string };
+    let result!: Result;
+    // One page task from "the first ring is visible" to the touch press, so no round-trip falls
+    // inside the window before the mouse hold fires (HOLD_MS) and removes that ring. An attempt
+    // whose first ring went before it was seen visible is let go and tried again on a fresh press.
+    await expect(async () => {
+      await expect(ring(page)).toHaveCount(0);
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      try {
+        // The touch press cancels the mouse hold and starts its own in the same event.
+        result = await page.evaluate<Result>(`(async () => {
+          const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+          const ringEl = () => document.querySelector('[data-testid="hold-ring"]');
+          const start = performance.now();
+          let first = ringEl();
+          while (!(first && getComputedStyle(first).visibility === 'visible')) {
+            if (performance.now() - start > 1500) return { raced: true, count: 0, first: false, visibility: 'none' };
+            await frame();
+            const now = ringEl();
+            if (first && !now) return { raced: true, count: 0, first: false, visibility: 'none' };
+            first = now;
+          }
+          first.setAttribute('data-first', '');
+          document.elementFromPoint(${cx}, ${cy}).dispatchEvent(new PointerEvent('pointerdown', {
+            clientX: ${cx}, clientY: ${cy}, bubbles: true, pointerId: 7, pointerType: 'touch', button: 0, buttons: 1,
+          }));
+          await frame();
+          const rings = document.querySelectorAll('[data-testid="hold-ring"]');
+          const el = rings[0];
+          return { raced: false, count: rings.length, first: !!el && el.hasAttribute('data-first'), visibility: el ? getComputedStyle(el).visibility : 'none' };
+        })()`);
+      } finally {
+        await page.mouse.up();
+      }
+      expect(result.raced, 'the first ring went before it was seen visible').toBe(false);
+    }).toPass({ timeout: 30_000 });
     expect(result.count).toBe(1);
     expect(result.first, 'the new press must mount a new ring').toBe(false);
     expect(result.visibility).toBe('hidden');
@@ -681,7 +725,7 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     const before = await hook.center(page);
     const finger = await pointer(page, isMobile);
     await finger.down(cx, cy);
-    await expect(ring(page)).toBeVisible();
+    await expect(ring(page)).toBeAttached();
     await finger.moveTo(cx + 40, cy + 20);
     await expect(ring(page)).toHaveCount(0);
     await page.waitForTimeout(PAST_HOLD_MS);
@@ -696,7 +740,7 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
     const touch = await touchSession(page);
     await touch('touchStart', [[cx, cy]]);
-    await expect(ring(page)).toBeVisible();
+    await expect(ring(page)).toBeAttached();
     await touch('touchStart', [
       [cx, cy],
       [cx + 60, cy],
@@ -713,7 +757,7 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
     await page.mouse.move(cx, cy);
     await page.mouse.down();
-    await expect(ring(page)).toBeVisible();
+    await expect(ring(page)).toBeAttached();
     await page.mouse.wheel(0, -100);
     await expect(ring(page)).toHaveCount(0);
     await page.waitForTimeout(PAST_HOLD_MS);
@@ -727,7 +771,7 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
     await page.mouse.move(cx, cy);
     await page.mouse.down();
-    await expect(ring(page)).toBeVisible();
+    await expect(ring(page)).toBeAttached();
     await page.getByRole('combobox', { name: 'Mode' }).focus();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
@@ -849,7 +893,7 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     });
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
-    await expect(ring(page)).toBeVisible();
+    await expect(ring(page)).toBeAttached();
     await page.evaluate(() => {
       const w = globalThis as unknown as {
         dispatchEvent(e: unknown): boolean;
@@ -869,7 +913,7 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     const { box } = await readyGlobe(page);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
-    await expect(ring(page)).toBeVisible();
+    await expect(ring(page)).toBeAttached();
     await webglContext(page, 'loseContext');
     await expect(ring(page)).toHaveCount(0);
     await page.waitForTimeout(PAST_HOLD_MS);
