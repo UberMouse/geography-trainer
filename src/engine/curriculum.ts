@@ -57,12 +57,13 @@ export const countryItemId = (id: string): ItemId => `country:${id}`;
 export const regionItemId = (id: string): ItemId => `region:${id}`;
 export const placeItemId = (id: string): ItemId => `place:${id}`;
 
-const TIERS: readonly string[] = ['country', 'region', 'place'] satisfies Tier[];
+const TIERS: Readonly<Record<Tier, true>> = { country: true, region: true, place: true };
+const isTier = (s: string): s is Tier => Object.hasOwn(TIERS, s);
 
 /** The tier an item id names: the text before its first `:` when that is a tier, else undefined. */
 export function itemTier(id: string): Tier | undefined {
   const prefix = id.slice(0, id.indexOf(':'));
-  return id.includes(':') && TIERS.includes(prefix) ? (prefix as Tier) : undefined;
+  return id.includes(':') && isTier(prefix) ? prefix : undefined;
 }
 
 /** An item id without its tier prefix: everything after the first `:`, the whole id when it has none. */

@@ -28,7 +28,15 @@ import { compareIds } from './compare';
 import type { Rng } from './rng';
 import { gateOpen, unlockedBy, type Curriculum, type Tier } from './curriculum';
 import { isPass } from './grading';
-import { isMastered, isStudied, seedFromPlacement, MS_PER_DAY, type ItemProgress, type ProgressMap, type PlacementOutcome } from './srs';
+import {
+  isMastered,
+  isStudied,
+  seedFromPlacement,
+  MS_PER_DAY,
+  type ItemProgress,
+  type ProgressMap,
+  type PlacementOutcome,
+} from './srs';
 
 export interface PlacementItem {
   itemId: string;
@@ -271,7 +279,6 @@ export function placementPool(curriculum: Curriculum, progress: ProgressMap, sco
       return { itemId: id, level: item.difficulty, area: worldArea(item.center) };
     });
 }
-
 
 /**
  * The progress rows to store for a finished test: a seed for each `passed`, `close`,

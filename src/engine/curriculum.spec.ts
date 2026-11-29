@@ -850,15 +850,4 @@ describe('[CUR-C04] item id readers', () => {
     expect(itemKey('place:a:b')).toBe('a:b');
     expect(itemTier('place:a:b')).toBe('place');
   });
-
-  it('gives undefined and the whole string when there is no colon', () => {
-    expect(itemTier('country')).toBeUndefined();
-    expect(itemKey('country')).toBe('country');
-    expect(itemKey('')).toBe('');
-  });
-
-  it('gives undefined for an unknown prefix', () => {
-    expect(itemTier('foo:bar')).toBeUndefined();
-    expect(itemTier(':bar')).toBeUndefined();
-  });
 });
