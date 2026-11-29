@@ -7,12 +7,12 @@ import { buildExerciseItem } from '../exercises/item';
 import type { ExerciseItem } from '../exercises/types';
 import { usePageTitle } from '../components/usePageTitle';
 import Status from './LoadStatus';
+import { WORLD_LOAD_FAILURE } from './messages';
 import PlacementRun from './PlacementRun';
 import { resolveTestOutRoute, testOutLabel, type TestOutRoute } from './testOutView';
 import { useLoaded } from './useLoaded';
 import { loadWorldData, type WorldData } from './worldData';
 
-const LOAD_FAILURE = 'Could not load the map data or your saved progress:';
 
 /** `/placement/:country` and `/placement/:country/:region` (a full `<country>.<region>` id). */
 export default function TestOut() {
@@ -20,7 +20,7 @@ export default function TestOut() {
   const { country = '', region } = useParams();
   const [data, reload] = useLoaded(`test-out-world/${country}/${region ?? ''}`, loadWorldData);
   return (
-    <Status state={data} retry={reload} failure={LOAD_FAILURE}>
+    <Status state={data} retry={reload} failure={WORLD_LOAD_FAILURE}>
       {(world) => <Resolved world={world} countryId={country} regionId={region} />}
     </Status>
   );
@@ -81,7 +81,7 @@ function Loaded({ world, route }: { world: WorldData; route: Extract<TestOutRout
     return { name, pool, items };
   });
   return (
-    <Status state={data} retry={reload} failure={LOAD_FAILURE}>
+    <Status state={data} retry={reload} failure={WORLD_LOAD_FAILURE}>
       {(loaded) => (
         <PlacementRun
           pool={loaded.pool}

@@ -4,6 +4,7 @@ import type { ExerciseItem } from '../exercises/types';
 import { COUNTRIES_SCOPE } from '../storage/placementKeys';
 import { usePageTitle } from '../components/usePageTitle';
 import Status from './LoadStatus';
+import { WORLD_LOAD_FAILURE } from './messages';
 import PlacementRun from './PlacementRun';
 import { useLoaded } from './useLoaded';
 import { loadWorldData, type WorldData } from './worldData';
@@ -32,7 +33,7 @@ export default function Placement() {
   usePageTitle('Placement test');
   const [data, retry] = useLoaded('placement', loadPlacementData);
   return (
-    <Status state={data} retry={retry} failure="Could not load the map data or your saved progress:">
+    <Status state={data} retry={retry} failure={WORLD_LOAD_FAILURE}>
       {(loaded) => (
         <PlacementRun
           pool={loaded.pool}

@@ -16,6 +16,7 @@ import type { ItemProgress } from '../engine/srs';
 import { progressStore } from '../storage/progressStore';
 import { DAILY_NEW_CAP_MAX, DAILY_NEW_CAP_MIN } from '../storage/settings';
 import Status from './LoadStatus';
+import { errorMessage } from './messages';
 import {
   checkImportText,
   checkLimitText,
@@ -129,7 +130,7 @@ function DailyLimit({
       await progressStore.saveDailyNewCap(check.value);
       setNotice('saved');
     } catch (e) {
-      setError(`Could not save the limit: ${e instanceof Error ? e.message : String(e)}`);
+      setError(`Could not save the limit: ${errorMessage(e)}`);
     } finally {
       setBusy(false);
     }
@@ -207,7 +208,7 @@ function ProgressFiles({
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setLeftOut(progressStore.answers.getState().unsaved);
     } catch (e) {
-      setError(`Could not export your progress: ${e instanceof Error ? e.message : String(e)}`);
+      setError(`Could not export your progress: ${errorMessage(e)}`);
     } finally {
       setBusy(false);
     }
@@ -228,7 +229,7 @@ function ProgressFiles({
       else setError(check.message);
     } catch (e) {
       if (pick !== latestPick.current) return;
-      setError(`Could not read that file: ${e instanceof Error ? e.message : String(e)}`);
+      setError(`Could not read that file: ${errorMessage(e)}`);
     }
     // So the same file can be picked again.
     resetPicker.current?.();
@@ -244,7 +245,7 @@ function ProgressFiles({
       reload();
     } catch (e) {
       setPending(null);
-      setError(`Could not import: ${e instanceof Error ? e.message : String(e)}`);
+      setError(`Could not import: ${errorMessage(e)}`);
     } finally {
       setBusy(false);
     }
@@ -332,7 +333,7 @@ function Reset({
       reload();
     } catch (e) {
       setConfirming(false);
-      setError(`Could not reset your progress: ${e instanceof Error ? e.message : String(e)}`);
+      setError(`Could not reset your progress: ${errorMessage(e)}`);
     } finally {
       setBusy(false);
     }

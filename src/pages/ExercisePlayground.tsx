@@ -11,6 +11,7 @@ import { RATING_LABEL, formatKm } from '../exercises/result';
 import type { ExerciseResult } from '../exercises/types';
 import { targetPoint } from '../maps/geo';
 import Status from './LoadStatus';
+import { errorMessage } from './messages';
 import { useLoaded } from './useLoaded';
 
 const DEFAULT_ITEM = 'country:france';
@@ -238,7 +239,7 @@ function Run({
     try {
       return { item: buildExerciseItem(itemId, data) };
     } catch (error) {
-      return { error: error instanceof Error ? error.message : String(error) };
+      return { error: errorMessage(error) };
     }
   }, [itemId, data]);
   const items = useMemo(() => itemsOf(tier, countryId, data), [tier, countryId, data]);

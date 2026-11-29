@@ -9,6 +9,7 @@ import { itemsLeft, newTodayText, showsPlacementOffer } from './homeView';
 import { keptRun } from './sessionView';
 import type { ItemState } from '../engine/curriculum';
 import Status from './LoadStatus';
+import { WORLD_LOAD_FAILURE } from './messages';
 import ProgressLegend from './ProgressLegend';
 import { countryLooks } from './progressView';
 import { useCountriesGlobe } from './useCountriesGlobe';
@@ -56,7 +57,7 @@ export default function Home() {
       <Status
         state={data}
         retry={reload}
-        failure="Could not load the map data or your saved progress:"
+        failure={WORLD_LOAD_FAILURE}
       >
         {(loaded) => <HomeContent data={loaded} now={now} />}
       </Status>

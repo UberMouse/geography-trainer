@@ -30,6 +30,7 @@ import {
   type FailedSave,
   type PlacementTier,
 } from './placementView';
+import { errorMessage } from './messages';
 import { questionSeed } from './sessionView';
 
 export interface PlacementRunProps {
@@ -52,7 +53,6 @@ export interface PlacementRunProps {
 }
 
 const dayKeyOf = (now: Date) => localDayKey(now, -now.getTimezoneOffset());
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** One placement test over `pool`: the question loop, saving, and the result screen. */
 export default function PlacementRun({ pool, items, progress, tier, heading, scope, scopeName, back }: PlacementRunProps) {
@@ -100,7 +100,7 @@ export default function PlacementRun({ pool, items, progress, tier, heading, sco
       setSaving({ status: 'saved' });
     } catch (error) {
       console.error('[placement] could not save results', error);
-      setSaving({ status: 'failed', error: messageOf(error) });
+      setSaving({ status: 'failed', error: errorMessage(error) });
     }
   };
 
@@ -188,7 +188,7 @@ export default function PlacementRun({ pool, items, progress, tier, heading, sco
       () => undefined,
       (error: unknown) => {
         console.error('[placement] could not save answer', question.itemId, error);
-        setFailedSaves((prev) => [...prev, { itemId: question.itemId, message: messageOf(error) }]);
+        setFailedSaves((prev) => [...prev, { itemId: question.itemId, message: errorMessage(error) }]);
       },
     );
   };

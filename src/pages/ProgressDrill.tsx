@@ -24,13 +24,13 @@ import {
   type OffMapEntry,
 } from './drillView';
 import Status from './LoadStatus';
+import { WORLD_LOAD_FAILURE } from './messages';
 import { drillCamera, drillMode } from './progressGlobe';
 import { PROGRESS_COLOURS, STATE_LABELS, itemLook } from './progressView';
 import { showsTestOutLink, testOutLabel, testOutPath } from './testOutView';
 import { useLoaded } from './useLoaded';
 import { loadWorldData, type WorldData } from './worldData';
 
-const LOAD_FAILURE = 'Could not load the map data or your saved progress:';
 
 /** `/progress/:country` and `/progress/:country/:region` (a full `<country>.<region>` id). */
 export default function ProgressDrill() {
@@ -38,7 +38,7 @@ export default function ProgressDrill() {
   const { country = '', region } = useParams();
   const [data, reload] = useLoaded('progress-drill', loadWorldData);
   return (
-    <Status state={data} retry={reload} failure={LOAD_FAILURE}>
+    <Status state={data} retry={reload} failure={WORLD_LOAD_FAILURE}>
       {(loaded) => <Resolved data={loaded} countryId={country} regionId={region} />}
     </Status>
   );
@@ -94,7 +94,7 @@ function WithRegions({
 }) {
   const [regions, reload] = useLoaded(`regions:${countryId}`, () => loadRegions(countryId));
   return (
-    <Status state={regions} retry={reload} failure={LOAD_FAILURE}>
+    <Status state={regions} retry={reload} failure={WORLD_LOAD_FAILURE}>
       {children}
     </Status>
   );

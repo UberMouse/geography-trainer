@@ -1,5 +1,6 @@
 import { Alert, Button, Text } from '@mantine/core';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect } from 'react';
+import { useSaveQueueState } from './useSaveQueueState';
 import { progressStore } from '../storage/progressStore';
 
 /**
@@ -8,7 +9,7 @@ import { progressStore } from '../storage/progressStore';
  */
 export default function SaveStatus() {
   const queue = progressStore.answers;
-  const { failed, unsaved } = useSyncExternalStore(queue.subscribe, queue.getState, queue.getState);
+  const { failed, unsaved } = useSaveQueueState(queue);
   const hasUnsaved = unsaved > 0;
   // Closing or reloading while answers are unsaved would lose them: make the browser ask first.
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { Alert, Anchor, Button, Group, Stack, Text, Title } from '@mantine/core';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { buildCurriculum, gateOpen, itemKey, regionsFromPlaces, type Curriculum } from '../engine/curriculum';
 import { buildSession, type SessionQuestion } from '../engine/session';
@@ -22,6 +22,7 @@ import { targetPoint } from '../maps/geo';
 import { progressStore } from '../storage/progressStore';
 import { saveSessionRun, type SavedSession } from '../storage/sessionRunStore';
 import Status from './LoadStatus';
+import { WORLD_LOAD_FAILURE } from './messages';
 import {
   answerEntry,
   countriesNeedingRegions,
@@ -35,6 +36,7 @@ import {
   withMastered,
   type RoundMastery,
 } from './sessionView';
+import { useSaveQueueState } from '../components/useSaveQueueState';
 import { usePageTitle } from '../components/usePageTitle';
 import { showsTestOutLink, testOutPath } from './testOutView';
 import { useLoaded } from './useLoaded';
@@ -105,7 +107,7 @@ export default function Session() {
     <Status
       state={data}
       retry={retry}
-      failure="Could not load the map data or your saved progress:"
+      failure={WORLD_LOAD_FAILURE}
     >
       {(loaded) => <Runner data={loaded} />}
     </Status>
@@ -142,7 +144,7 @@ function Runner({ data }: { data: SessionData }) {
   // (CUR-21) from it, and a ref cannot be read during render.
   const [shownProgress, setShownProgress] = useState(data.progress);
   const queue = progressStore.answers;
-  const { unsaved } = useSyncExternalStore(queue.subscribe, queue.getState);
+  const { unsaved } = useSaveQueueState(queue);
   // Chosen once per visit, so the same item at the same position varies its options between visits.
   const [salt] = useState(() => Math.floor(Math.random() * 2 ** 32));
   const question = run.queue[0];

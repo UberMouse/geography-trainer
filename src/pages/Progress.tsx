@@ -12,6 +12,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { tierCounts, type ItemState, type Tier } from '../engine/curriculum';
 import Status from './LoadStatus';
+import { WORLD_LOAD_FAILURE } from './messages';
 import ProgressLegend from './ProgressLegend';
 import {
   STATE_LABELS,
@@ -39,7 +40,7 @@ export default function Progress() {
       <Status
         state={data}
         retry={reload}
-        failure="Could not load the map data or your saved progress:"
+        failure={WORLD_LOAD_FAILURE}
       >
         {(loaded) => <ProgressContent data={loaded} />}
       </Status>

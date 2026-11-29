@@ -4,6 +4,7 @@
 import { localDayKey, type ProgressMap } from '../engine/srs';
 import { DAILY_NEW_CAP_MAX, DAILY_NEW_CAP_MIN, isValidDailyNewCap } from '../storage/settings';
 import { startedByTier, validateProgressFile, type ProgressFile, type TierCounts } from '../storage/progressFile';
+import { errorMessage } from './messages';
 
 /** The download name for an export made at `now`: the local day, `tzOffsetMinutes` east of UTC. */
 export function exportFilename(now: Date, tzOffsetMinutes: number): string {
@@ -38,7 +39,7 @@ export function checkImportText(
   try {
     file = validateProgressFile(parsed);
   } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+    return { ok: false, message: errorMessage(error) };
   }
   return {
     ok: true,
