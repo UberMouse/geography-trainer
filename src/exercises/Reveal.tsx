@@ -1,6 +1,6 @@
 import { Button, Stack, Text } from '@mantine/core';
 import { useEffect, type ReactNode } from 'react';
-import { isNextKey, swallowKeyup } from './nextKey';
+import { isNextKey } from './nextKey';
 import { distanceText, verdictText } from './result';
 import type { ExerciseItem, ExerciseResult } from './types';
 
@@ -30,7 +30,6 @@ export default function Reveal({
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isNextKey(event)) return;
       event.preventDefault();
-      swallowKeyup(event.key);
       onNext();
     };
     document.addEventListener('keydown', onKeyDown);

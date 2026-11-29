@@ -19,16 +19,3 @@ export function isNextKey(event: {
   const target = event.target as { closest?: (selector: string) => unknown } | null;
   return !(typeof target?.closest === 'function' && target.closest(OWN_KEYS));
 }
-
-/**
- * Makes the keyup that ends the press of `key` do nothing: a native button clicks on Space's
- * keyup, so the Space that moved on must not press a button the next screen focused meanwhile.
- */
-export function swallowKeyup(key: string) {
-  const swallow = (event: KeyboardEvent) => {
-    if (event.key !== key) return;
-    document.removeEventListener('keyup', swallow, true);
-    event.preventDefault();
-  };
-  document.addEventListener('keyup', swallow, true);
-}

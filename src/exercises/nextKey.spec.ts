@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isNextKey } from './nextKey';
-import { HOLD_HINT } from './TapExercise';
+import { HOLD_HINT } from './holdHint';
 
 /** A target that is inside `selector`'s element, or inside none of the special ones. */
 const inside = (matches: string | null) => ({
@@ -32,13 +32,6 @@ describe('[EXR-17, EXR-C07] isNextKey', () => {
     expect(press({ altKey: true })).toBe(false);
     expect(press({ metaKey: true })).toBe(false);
   });
-
-  it.each(['button', 'a[href]', 'input', 'textarea', 'select', '[contenteditable]'])(
-    'a key aimed inside %s keeps its own job',
-    (selector) => {
-      expect(press({ target: inside(selector) as unknown as EventTarget })).toBe(false);
-    },
-  );
 
   it('a target that is not an element (the document) lets the key through', () => {
     expect(press({ target: {} as EventTarget })).toBe(true);

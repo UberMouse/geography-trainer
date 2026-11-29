@@ -1,10 +1,10 @@
+import { HOLD_HINT } from '../src/exercises/holdHint';
 import { hook } from './globeHook';
 import { PAST_HOLD_MS, pointer } from './press';
 import { writeMasteredTexas, writeTexasPlacesPlaced } from './placementHelpers';
 import {
   answer,
   current,
-  HOLD_HINT,
   holdGlobe,
   startWithProgress,
   next,

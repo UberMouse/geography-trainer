@@ -10,9 +10,6 @@ import { advanceClock, expect, type ConsoleMessage, type Page } from './test';
 
 export const WAIT = { timeout: 30_000 };
 
-/** What a short tap on a tap question's globe says (`HOLD_HINT`, EXR-C09). */
-export const HOLD_HINT = 'Press and hold on the globe to answer.';
-
 export const question = (page: Page, testId = 'session-question') => page.getByTestId(testId);
 export const summary = (page: Page) => page.getByRole('heading', { name: /^Round done:/ });
 

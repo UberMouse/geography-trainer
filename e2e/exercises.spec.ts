@@ -1,6 +1,7 @@
+import { HOLD_HINT } from '../src/exercises/holdHint';
 import { globeHooked, hook, viewport, type LngLat } from './globeHook';
 import { PAST_HOLD_MS, pointer } from './press';
-import { antipode, HOLD_HINT, holdGlobe, tap, tapGlobe } from './sessionHelpers';
+import { antipode, holdGlobe, tap, tapGlobe } from './sessionHelpers';
 import { advanceClock, expect, test, type Locator, type Page } from './test';
 
 // Each test loads the world's map data and draws on the globe: slow on a loaded machine.
@@ -381,7 +382,7 @@ test.describe('L2 and L3 name → tap', () => {
     await expect(verdict(page)).toBeEmpty();
   });
 
-  test('[EXR-17, EXR-C07] Next starts a fresh question with no pin', async ({ page, isMobile }) => {
+  test('[EXR-17, EXR-C07] Next starts a fresh question with no hint', async ({ page, isMobile }) => {
     await openExercise(page, 'item=country:france&rung=3');
     await tapGlobe(page, isMobile, [10, 50]);
     await holdGlobe(page, isMobile, [-150, -40]);
@@ -422,7 +423,7 @@ test.describe('L2 and L3 name → tap', () => {
     });
   }
 
-  test('[EXR-17, EXR-C07] a held Space moves on once, and Space before the answer does nothing', async ({
+  test('[EXR-17, EXR-C07] Space held down past the answer moves on once: the next question ignores the repeats, and Space before the answer does nothing', async ({
     page,
     isMobile,
   }) => {
@@ -445,6 +446,56 @@ test.describe('L2 and L3 name → tap', () => {
     // The repeats did not answer or move past the next question.
     await expect(verdict(page)).toBeEmpty();
     await page.waitForTimeout(300);
+    await expect(verdict(page)).toBeEmpty();
+  });
+
+  test('[EXR-17, EXR-C07] a key that is not Next leaves the answered question as it is: another button, a link, a field, an svg in a button, a repeat, Ctrl, Alt or Meta', async ({
+    page,
+    isMobile,
+  }) => {
+    await answeredWithFocusOffNext(page, isMobile);
+    // Real elements in the real document, each sent a keydown that bubbles up to it. `true` is
+    // not prevented: a key that is not Next keeps its own job; Next prevents the default. (A
+    // script string: the e2e project has no DOM types.)
+    const sent = await page.evaluate<Record<string, boolean>>(`(() => {
+      const make = (html) => {
+        const holder = document.createElement('div');
+        holder.innerHTML = html;
+        document.body.append(holder);
+        return holder.firstElementChild;
+      };
+      const targets = {
+        button: make('<button>other</button>'),
+        link: make('<a href="#x">link</a>'),
+        input: make('<input />'),
+        editable: make('<div contenteditable="true">text</div>'),
+        svg: make('<button><svg width="10" height="10"><circle r="4" /></svg></button>').querySelector('svg'),
+      };
+      const key = (name, target, init = {}) =>
+        target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }));
+      const out = {};
+      for (const [name, target] of Object.entries(targets)) {
+        out[name + ' Space'] = key(' ', target);
+        out[name + ' Enter'] = key('Enter', target);
+      }
+      out.repeat = key(' ', document.body, { repeat: true });
+      out['ctrl Enter'] = key('Enter', document.body, { ctrlKey: true });
+      out['alt Enter'] = key('Enter', document.body, { altKey: true });
+      out['meta Enter'] = key('Enter', document.body, { metaKey: true });
+      return out;
+    })()`);
+    // Nothing was prevented, and the question is still the answered one.
+    expect(Object.values(sent).every((notPrevented) => notPrevented)).toBe(true);
+    await page.waitForTimeout(200);
+    await expect(page.getByTestId('item-id')).toHaveText('country:france');
+    await expect(verdict(page)).toHaveText(/^Incorrect/);
+
+    // The same Space with focus on nothing special is Next, once, with its default prevented.
+    const plain = await page.evaluate<boolean>(
+      `document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))`,
+    );
+    expect(plain).toBe(false);
+    await expect(page.getByTestId('item-id')).not.toHaveText('country:france');
     await expect(verdict(page)).toBeEmpty();
   });
 

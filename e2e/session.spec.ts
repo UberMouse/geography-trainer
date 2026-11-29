@@ -190,7 +190,7 @@ test('[SES-10] a missed tap is incorrect, with its km and a low score', async ({
   await expect(page.getByTestId('reveal-score')).toHaveText(/^\d$/);
 });
 
-test('[EXR-17, EXR-C07] Space on the last answer moves on into the summary, and its key-up presses nothing there', async ({
+test('[EXR-17, EXR-C07] Space on the last answer moves into the summary, and the key-up presses nothing there', async ({
   page,
   isMobile,
 }, testInfo) => {
@@ -203,10 +203,23 @@ test('[EXR-17, EXR-C07] Space on the last answer moves on into the summary, and 
   await page.getByText(/^Tap /).click();
   await page.keyboard.down('Space');
   await expect(summary(page)).toBeVisible(WAIT);
-  // The summary has buttons and links to press, and Space's key-up must not.
-  await page.getByRole('link', { name: 'Back to Home' }).focus();
+  // A regression guard, not a guard of ours: a browser button acts on Space's keyup only after
+  // its own keydown, so the Space that moved on cannot press a button that gains focus after it.
+  // (This round ends the day, so the summary has no Keep going: a real button of our own stands in.
+  // The script is a string: the e2e project has no DOM types.)
+  await page.evaluate(`(() => {
+    const button = document.createElement('button');
+    button.textContent = 'Stand-in';
+    button.id = 'stand-in';
+    button.dataset.clicks = '0';
+    button.addEventListener('click', () => { button.dataset.clicks = String(Number(button.dataset.clicks) + 1); });
+    document.body.append(button);
+  })()`);
+  const standIn = page.locator('#stand-in');
+  await standIn.focus();
   await page.keyboard.up('Space');
   await page.waitForTimeout(300);
+  await expect(standIn).toHaveAttribute('data-clicks', '0');
   await expect(summary(page)).toBeVisible();
   await expect(page).toHaveURL(/\/session$/);
 });

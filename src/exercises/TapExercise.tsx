@@ -1,14 +1,12 @@
 import { Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import type { LngLat } from '../maps/geo';
+import { HOLD_HINT } from './holdHint';
 import { tapResult } from './result';
 import Reveal from './Reveal';
 import type { ExerciseViewProps } from './Exercise';
 import { useQuestion } from './useQuestion';
 import { useQuestionGlobe } from './useQuestionGlobe';
-
-/** What a short tap on the globe says, until the question is answered (EXR-C09). */
-export const HOLD_HINT = 'Press and hold on the globe to answer.';
 
 /**
  * L2 and L3: name → press and hold on the globe, with borders (L2) or bare (L3). A hold grades
