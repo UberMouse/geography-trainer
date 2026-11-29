@@ -57,6 +57,11 @@ export function createProgressStore(repository: ProgressRepo): ProgressStore {
   const whenSeedsSettled = async () => {
     await Promise.allSettled([...seeding]);
   };
+  /** Waits for the answer queue, then for the writes in flight. */
+  const whenQuiet = async () => {
+    await answers.whenSettled();
+    await whenSeedsSettled();
+  };
 
   /**
    * Runs `write` after the queue settled and the writes already in flight did, and registers it
@@ -101,8 +106,7 @@ export function createProgressStore(repository: ProgressRepo): ProgressStore {
   return {
     answers,
     async loadProgress() {
-      await answers.whenSettled();
-      await whenSeedsSettled();
+      await whenQuiet();
       const stored = await repository.loadProgress();
       const progress = { ...stored };
       for (const entry of answers.unsavedEntries())
@@ -111,14 +115,12 @@ export function createProgressStore(repository: ProgressRepo): ProgressStore {
     },
     seedProgress: (rows) => tracked(() => repository.seedProgress(rows)),
     async loadSettings() {
-      await answers.whenSettled();
-      await whenSeedsSettled();
+      await whenQuiet();
       return repository.loadSettings();
     },
     saveDailyNewCap: (value) => tracked(() => repository.saveDailyNewCap(value)),
     async loadFinishedTests() {
-      await answers.whenSettled();
-      await whenSeedsSettled();
+      await whenQuiet();
       return new Set(await repository.loadFinishedTests());
     },
     finishPlacement: (key, rows) => tracked(() => repository.finishPlacement(key, rows)),
@@ -129,8 +131,7 @@ export function createProgressStore(repository: ProgressRepo): ProgressStore {
       }),
     async exportProgress(now) {
       if (answers.getState().failed) await answers.retry();
-      await answers.whenSettled();
-      await whenSeedsSettled();
+      await whenQuiet();
       return repository.exportProgress(now);
     },
     async importProgress(parsed) {

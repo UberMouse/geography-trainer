@@ -4,7 +4,14 @@ import type { ItemProgress } from '../engine/srs';
 import { DB_NAME, GeographyDb, type NewAnswer } from './db';
 import { isPlacementKey, MARKER_PREFIX } from './placementKeys';
 import { FILE_FORMAT, FILE_VERSION, validateProgressFile, type ProgressFile } from './progressFile';
-import { DAILY_NEW_CAP_KEY, dailyNewCapOrDefault, isValidDailyNewCap, type Settings } from './settings';
+import {
+  DAILY_NEW_CAP_KEY,
+  DAILY_NEW_CAP_MAX,
+  DAILY_NEW_CAP_MIN,
+  dailyNewCapOrDefault,
+  isValidDailyNewCap,
+  type Settings,
+} from './settings';
 
 /** What the session saves for one answer: the item's new progress and the answer's log row. */
 export interface AnswerEntry {
@@ -51,6 +58,13 @@ export function createRepo(name: string = DB_NAME): ProgressRepo {
     await db.progress.bulkAdd(rows.filter((_, i) => !stored[i]));
   }
 
+  /** Inside a transaction on `progress`, `answers` and `meta`: empties progress and answers and deletes the placement markers. */
+  async function clearAll() {
+    await db.progress.clear();
+    await db.answers.clear();
+    await db.meta.where('key').startsWith(MARKER_PREFIX).delete();
+  }
+
   // Only well-formed keys: import rejects a file holding any other, so a stray row must not be exported.
   const markerKeys = async () =>
     (await db.meta.where('key').startsWith(MARKER_PREFIX).primaryKeys()).filter(isPlacementKey);
@@ -78,7 +92,10 @@ export function createRepo(name: string = DB_NAME): ProgressRepo {
     },
 
     async saveDailyNewCap(value) {
-      if (!isValidDailyNewCap(value)) throw new Error('The daily limit is not an integer from 5 to 50');
+      if (!isValidDailyNewCap(value))
+        throw new Error(
+          `The daily limit is not an integer from ${DAILY_NEW_CAP_MIN} to ${DAILY_NEW_CAP_MAX}`,
+        );
       await db.meta.put({ key: DAILY_NEW_CAP_KEY, value });
     },
 
@@ -94,9 +111,7 @@ export function createRepo(name: string = DB_NAME): ProgressRepo {
 
     async resetProgress() {
       await db.transaction('rw', db.progress, db.answers, db.meta, async () => {
-        await db.progress.clear();
-        await db.answers.clear();
-        await db.meta.where('key').startsWith(MARKER_PREFIX).delete();
+        await clearAll();
       });
     },
 
@@ -114,9 +129,7 @@ export function createRepo(name: string = DB_NAME): ProgressRepo {
     async importProgress(parsed) {
       const file = validateProgressFile(parsed);
       await db.transaction('rw', db.progress, db.answers, db.meta, async () => {
-        await db.progress.clear();
-        await db.answers.clear();
-        await db.meta.where('key').startsWith(MARKER_PREFIX).delete();
+        await clearAll();
         await db.progress.bulkAdd(file.progress);
         await db.answers.bulkAdd(file.answers);
         await db.meta.bulkAdd(file.placementsDone.map((key) => ({ key, value: true })));
