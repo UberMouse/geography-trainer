@@ -17,6 +17,7 @@ import {
   PROGRESS_DOTS_LAYER,
   revealLayers,
   SPACE_COLOUR,
+  type GlobeMarker,
   type GlobeMode,
   type LayerSet,
   type ProgressDot,
@@ -53,9 +54,6 @@ export interface GlobeHandle {
   /** Stop a camera flight where it has reached (and drop one held for the opening jump). */
   stop(): void;
 }
-
-/** An HTML marker on the globe: MapLibre's default pin, or a name as text. */
-export type GlobeMarker = { kind: 'pin'; at: LngLat } | { kind: 'name'; at: LngLat; text: string };
 
 /** What the test hook reports of a marker: `reveal` for the reveal's tap and answer pins. */
 export interface MarkerReading {

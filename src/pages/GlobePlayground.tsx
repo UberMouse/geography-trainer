@@ -24,9 +24,8 @@ import type { Tier } from '../engine/curriculum';
 import { maptapScore } from '../engine/grading';
 import type { Place } from '../engine/types';
 import { answerPoint, measureTap, type IdentifiedFeature, type LngLat } from '../maps/geo';
-import type { GlobeMarker } from '../maps/Globe';
 import { useGlobe } from '../maps/globeContext';
-import type { GlobeMode, GlobeModeKind, Reveal } from '../maps/globeLayers';
+import type { GlobeMarker, GlobeMode, GlobeModeKind, Reveal } from '../maps/globeLayers';
 import Status from './LoadStatus';
 import { useLoaded } from './useLoaded';
 

@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useId, useRef, type RefObject } from 'react';
 import type { CameraMove } from './camera';
 import type { LngLat } from './geo';
-import type { GlobeHandle, GlobeMarker } from './Globe';
-import type { GlobeMode, Reveal } from './globeLayers';
+import type { GlobeHandle } from './Globe';
+import type { GlobeMarker, GlobeMode, Reveal } from './globeLayers';
 
 /** The camera calls on the app's one globe. They do nothing while it has no map (no WebGL). */
 export type GlobeCamera = GlobeHandle;

@@ -7,8 +7,7 @@ import {
   type CameraMove,
 } from '../maps/camera';
 import { answerPoint, distanceKm, midpoint, targetPoint, type LngLat } from '../maps/geo';
-import type { GlobeMarker } from '../maps/Globe';
-import { featureBounds, type GlobeMode, type Reveal } from '../maps/globeLayers';
+import { featureBounds, type GlobeMarker, type GlobeMode, type Reveal } from '../maps/globeLayers';
 import type { ExerciseItem } from './types';
 
 /**
