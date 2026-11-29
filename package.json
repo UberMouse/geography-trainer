@@ -11,7 +11,7 @@
     "build": "scripts/slot.sh build vite build",
     "build:pages": "scripts/slot.sh build vite build --base=/geography-trainer/ && node -e \"require('fs').copyFileSync('dist/index.html','dist/404.html')\"",
     "typecheck": "scripts/slot.sh typecheck tsc -p tsconfig.app.json --noEmit && scripts/slot.sh typecheck tsc -p tsconfig.node.json --noEmit",
-    "lint": "scripts/slot.sh lint eslint --cache --cache-location .cache/eslint/cache.json",
+    "lint": "scripts/slot.sh lint eslint",
     "test": "scripts/slot.sh test vitest run",
     "test:e2e": "scripts/slot.sh e2e playwright test",
     "verify": "scripts/verify.sh",
