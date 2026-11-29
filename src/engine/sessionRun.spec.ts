@@ -108,17 +108,16 @@ describe('sessionRun', () => {
   });
 
   it('[SES-12] stops re-queuing once an item has been answered SESSION_MAX_ASKS_PER_ITEM times', () => {
-    const fillers = [q(1, 3), q(2, 3), q(3, 3)];
+    // Enough L3 fillers that the gap always holds: each Again on c0 uses SESSION_REQUEUE_GAP of them.
+    const fillers = Array.from({ length: SESSION_REQUEUE_GAP * SESSION_MAX_ASKS_PER_ITEM }, (_, i) => q(i + 1, 3));
     let run = startRun([q(0), ...fillers]);
-    for (let n = 1; n < SESSION_MAX_ASKS_PER_ITEM; n++) {
-      run = answer(run, atRung(1), Rating.Again);
-      expect(ids(run)).toContain('0');
-      // Pass the fillers (an L3 pass re-queues nothing), then top them up so the gap holds.
+    for (let n = 1; n <= SESSION_MAX_ASKS_PER_ITEM; n++) {
+      // An L3 pass re-queues nothing, so the fillers drain until c0 is the head again.
       while (run.queue[0]?.itemId !== 'country:c0') run = answer(run, atRung(3), Rating.Good);
-      run = { ...run, queue: [...run.queue, ...fillers] };
+      run = answer(run, atRung(1), Rating.Again);
+      // Back after each of its first SESSION_MAX_ASKS_PER_ITEM - 1 misses, not after the last.
+      expect(ids(run).includes('0')).toBe(n < SESSION_MAX_ASKS_PER_ITEM);
     }
-    run = answer(run, atRung(1), Rating.Again);
-    expect(ids(run)).not.toContain('0');
     expect(run.asks['country:c0']).toBe(SESSION_MAX_ASKS_PER_ITEM);
   });
 
@@ -128,10 +127,10 @@ describe('sessionRun', () => {
     while (run.queue.length > 0 && steps < 500) {
       expect(new Set(ids(run)).size).toBe(run.queue.length);
       steps++;
-      run = answer(run, atRung(1), steps % 2 ? Rating.Again : Rating.Good);
+      run = answer(run, atRung(1), Rating.Again);
     }
     expect(run.queue).toEqual([]);
-    expect(Math.max(...Object.values(run.asks))).toBeLessThanOrEqual(SESSION_MAX_ASKS_PER_ITEM);
+    expect(Math.max(...Object.values(run.asks))).toBe(SESSION_MAX_ASKS_PER_ITEM);
   });
 
   it('[SES-13] ends a round after SESSION_ROUND_SIZE answers while questions remain, and keep going resets', () => {

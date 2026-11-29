@@ -42,7 +42,7 @@ export const DAILY_NEW_CAP = 15;
 export const SESSION_MAX_RUN = 2;
 /** Questions answered per round of a session before its summary. */
 export const SESSION_ROUND_SIZE = 20;
-/** An item that climbed or lapsed comes back after this many other questions. */
+/** A missed item, or one that climbed on its first ask this session, comes back after this many other questions; with fewer queued, it does not come back. */
 export const SESSION_REQUEUE_GAP = 3;
 /** An item is answered at most this many times in one session. */
 export const SESSION_MAX_ASKS_PER_ITEM = 6;
