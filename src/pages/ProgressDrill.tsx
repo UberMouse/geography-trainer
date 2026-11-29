@@ -12,16 +12,14 @@ import {
 } from '../engine/curriculum';
 import { usePageTitle } from '../components/usePageTitle';
 import { loadRegions, type RegionsData } from '../data/loaders';
-import { answerPoint, mainPart, type LngLat } from '../maps/geo';
 import { moveCamera, useGlobe } from '../maps/globeContext';
 import {
   NO_CHILDREN_TEXT,
   childRows,
+  drillGlobe,
   resolveDrillRoute,
   sortOffMap,
-  splitByFrame,
   type DrillRoute,
-  type OffMapEntry,
 } from './drillView';
 import Status from './LoadStatus';
 import { WORLD_LOAD_FAILURE } from './messages';
@@ -100,13 +98,6 @@ function WithRegions({
   );
 }
 
-/** A place on the drill-down globe. */
-interface PlaceDot {
-  id: string;
-  name: string;
-  at: LngLat;
-}
-
 function Drill({
   data,
   curriculum,
@@ -134,29 +125,17 @@ function Drill({
   const routeKind = route.kind;
   const regionId = route.kind === 'region' ? route.regionId : null;
   const outline = data.countries.features.find((f) => f.id === countryId)!;
-  const { features, dots, offMap } = useMemo(() => {
-    const countryPlaces = data.places.filter((p) => p.country === countryId);
-    const placeDots = (places: typeof countryPlaces): PlaceDot[] =>
-      places.map((p) => ({ id: p.id, name: p.name, at: [p.lng, p.lat] }));
-    if (routeKind === 'region') {
-      return {
-        features: (regions?.features ?? []).filter((f) => f.id === regionId),
-        dots: placeDots(countryPlaces.filter((p) => p.region === regionId)),
-        offMap: [] as OffMapEntry[],
-      };
-    }
-    // The country page is about the main part of the country, as the exercises are: outlying
-    // regions and places (overseas, far islands) are not drawn, and are named in the column.
-    const frame = mainPart(outline);
-    if (regions) {
-      const split = splitByFrame(frame, regions.features, answerPoint);
-      const offMap = split.off.map((f) => ({ id: f.id, name: f.properties.name, isRegion: true }));
-      return { features: split.onMap, dots: [], offMap };
-    }
-    const split = splitByFrame(frame, placeDots(countryPlaces), (d) => d.at);
-    const offMap = split.off.map((d) => ({ id: d.id, name: d.name, isRegion: false }));
-    return { features: [outline], dots: split.onMap, offMap };
-  }, [data.places, outline, regions, routeKind, regionId, countryId]);
+  const { features, dots, offMap } = useMemo(
+    () =>
+      drillGlobe({
+        places: data.places,
+        countryId,
+        outline,
+        regions,
+        route: routeKind === 'region' ? { kind: 'region', regionId: regionId! } : { kind: 'country' },
+      }),
+    [data.places, outline, regions, routeKind, regionId, countryId],
+  );
 
   // A region with no places is not a curriculum item: drawn unfilled, not a link. A place's dot
   // is its state's own colour (a mastered place `mastered`, not `complete`).

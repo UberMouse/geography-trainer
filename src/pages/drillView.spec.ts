@@ -11,7 +11,8 @@ import type { ItemProgress } from '../engine/srs';
 import { gateFillers, withFillersMastered } from '../engine/gateFixtures';
 import type { Country, Place } from '../engine/types';
 import type { AreaFeature } from '../maps/geo';
-import { childRows, resolveDrillRoute, sortOffMap, splitByFrame } from './drillView';
+import type { CountryFeature, RegionFeature, RegionsData } from '../data/loaders';
+import { childRows, drillGlobe, resolveDrillRoute, sortOffMap, splitByFrame } from './drillView';
 import { showsTestOutLink, testOutLabel, testOutPath } from './testOutView';
 
 const countries: Country[] = [
@@ -231,6 +232,86 @@ describe('[SCR-16, SCR-C09] splitByFrame', () => {
     const { onMap, off } = splitByFrame(square, items, (i) => i.at);
     expect(onMap.map((i) => i.id)).toEqual(['in']);
     expect(off.map((i) => i.id)).toEqual(['far']);
+  });
+});
+
+describe('[SCR-15, SCR-16, SCR-17] drillGlobe', () => {
+  const box = (x: number, y: number, size = 10) => ({
+    type: 'Polygon' as const,
+    coordinates: [
+      [
+        [x, y],
+        [x, y + size],
+        [x + size, y + size],
+        [x + size, y],
+        [x, y],
+      ],
+    ],
+  });
+  const outline: CountryFeature = {
+    type: 'Feature',
+    id: 'xx',
+    properties: { name: 'Xland', places: 3 } as CountryFeature['properties'],
+    geometry: box(0, 0),
+  };
+  const region = (id: string, name: string, x: number, y: number): RegionFeature => ({
+    type: 'Feature',
+    id,
+    properties: { name, places: 1 },
+    geometry: box(x, y, 2),
+  });
+  const regionData: RegionsData = {
+    features: [region('xx.near', 'Near', 4, 4), region('xx.far', 'Far', -150, 60)],
+    regions: [],
+  };
+  const at = (id: string, country: string, region: string | null, lng: number, lat: number): Place => ({
+    ...place(id, country, region),
+    lng,
+    lat,
+  });
+  const xPlaces = [
+    at('home', 'xx', 'xx.near', 5, 5),
+    at('away', 'xx', 'xx.far', -150, 60),
+    at('other', 'yy', null, 5, 5),
+  ];
+
+  it('a region route draws that region alone, with its places as dots and nothing off-map', () => {
+    const g = drillGlobe({
+      places: xPlaces,
+      countryId: 'xx',
+      outline,
+      regions: regionData,
+      route: { kind: 'region', regionId: 'xx.far' },
+    });
+    expect(g.features.map((f) => f.id)).toEqual(['xx.far']);
+    expect(g.dots).toEqual([{ id: 'away', name: 'AWAY', at: [-150, 60] }]);
+    expect(g.offMap).toEqual([]);
+  });
+
+  it('a country with regions draws its on-frame regions, no dots, and names the off-frame ones', () => {
+    const g = drillGlobe({
+      places: xPlaces,
+      countryId: 'xx',
+      outline,
+      regions: regionData,
+      route: { kind: 'country' },
+    });
+    expect(g.features.map((f) => f.id)).toEqual(['xx.near']);
+    expect(g.dots).toEqual([]);
+    expect(g.offMap).toEqual([{ id: 'xx.far', name: 'Far', isRegion: true }]);
+  });
+
+  it('a country without regions draws its outline and on-frame places, and names the off-frame ones', () => {
+    const g = drillGlobe({
+      places: xPlaces,
+      countryId: 'xx',
+      outline,
+      regions: null,
+      route: { kind: 'country' },
+    });
+    expect(g.features).toEqual([outline]);
+    expect(g.dots).toEqual([{ id: 'home', name: 'HOME', at: [5, 5] }]);
+    expect(g.offMap).toEqual([{ id: 'away', name: 'AWAY', isRegion: false }]);
   });
 });
 

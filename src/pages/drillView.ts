@@ -14,8 +14,9 @@ import {
   type Tier,
 } from '../engine/curriculum';
 import { isIntroduced, isMastered, type ProgressMap } from '../engine/srs';
-import type { Country } from '../engine/types';
-import { frameTest, type AreaFeature, type LngLat } from '../maps/geo';
+import type { Country, Place } from '../engine/types';
+import type { CountryFeature, RegionFeature, RegionsData } from '../data/loaders';
+import { answerPoint, frameTest, mainPart, type AreaFeature, type LngLat } from '../maps/geo';
 import { STATE_LABELS } from './progressView';
 
 export type DrillRoute =
@@ -156,6 +157,56 @@ export interface OffMapEntry {
 /** `entries` sorted alphabetically by name, for the "Not on this map" line. */
 export const sortOffMap = (entries: readonly OffMapEntry[]): OffMapEntry[] =>
   [...entries].sort((a, b) => a.name.localeCompare(b.name));
+
+/** A place on the drill-down globe. */
+export interface PlaceDot {
+  id: string;
+  name: string;
+  at: LngLat;
+}
+
+/** What the drill-down globe draws (`features`, `dots`) and the column names instead (`offMap`). */
+export interface DrillGlobe {
+  features: (CountryFeature | RegionFeature)[];
+  dots: PlaceDot[];
+  offMap: OffMapEntry[];
+}
+
+export function drillGlobe({
+  places,
+  countryId,
+  outline,
+  regions,
+  route,
+}: {
+  places: readonly Place[];
+  countryId: string;
+  outline: CountryFeature;
+  regions: RegionsData | null;
+  route: { kind: 'country' } | { kind: 'region'; regionId: string };
+}): DrillGlobe {
+  const countryPlaces = places.filter((p) => p.country === countryId);
+  const placeDots = (ps: readonly Place[]): PlaceDot[] =>
+    ps.map((p) => ({ id: p.id, name: p.name, at: [p.lng, p.lat] }));
+  if (route.kind === 'region') {
+    return {
+      features: (regions?.features ?? []).filter((f) => f.id === route.regionId),
+      dots: placeDots(countryPlaces.filter((p) => p.region === route.regionId)),
+      offMap: [],
+    };
+  }
+  // The country page is about the main part of the country, as the exercises are: outlying
+  // regions and places (overseas, far islands) are not drawn, and are named in the column.
+  const frame = mainPart(outline);
+  if (regions) {
+    const split = splitByFrame(frame, regions.features, answerPoint);
+    const offMap = split.off.map((f) => ({ id: f.id, name: f.properties.name, isRegion: true }));
+    return { features: split.onMap, dots: [], offMap };
+  }
+  const split = splitByFrame(frame, placeDots(countryPlaces), (d) => d.at);
+  const offMap = split.off.map((d) => ({ id: d.id, name: d.name, isRegion: false }));
+  return { features: [outline], dots: split.onMap, offMap };
+}
 
 /** "No regions or places to learn here." for an item with no children. */
 export const NO_CHILDREN_TEXT = 'No regions or places to learn here.';
