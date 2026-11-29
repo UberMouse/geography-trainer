@@ -21,7 +21,8 @@ the detailed tiles of the same update. Both carry the same attribution, which th
 once.
 
 Where the two would ask for the same tiles (a covering tile zoom of `BACKDROP_MAXZOOM` or less:
-the opening view, or any globe zoomed out that far), only the backdrop draws: the `imagery`
+the opening view of any globe under about 1,430 px on its short side, or any globe zoomed out
+that far), only the backdrop draws: the `imagery`
 layer's `minzoom` hides it there, and MapLibre loads no tiles for a source whose layers are all
 hidden. A 256px raster source covers the view at `round(zoom + 1)`, so that is every zoom below
 `BACKDROP_MAXZOOM - 0.5`. *Why:* drawing and uploading every tile twice on a phone's opening
@@ -319,24 +320,30 @@ Up: GLB-40, GLB-39
 `src/maps/globeLayers.ts`. The backdrop source's tiles are `BACKDROP_TILES`: `EOX_TILES` with
 its `https` scheme swapped for `BACKDROP_PROTOCOL` `eox-backdrop`, a protocol the globe
 registers with MapLibre (`addProtocol`) once, before any map is made. Its loader
-(`loadBackdropTile`) turns the URL back into the EOX `https` one, and:
+(`backdropLoader`) turns the URL back into the EOX `https` one, and:
 
 - answers from the Cache Storage cache `BACKDROP_CACHE` `eox-s2cloudless-2025-backdrop-v1`
   (keyed by the `https` URL) when the tile is there, without a request;
-- otherwise fetches it (CORS, aborted when MapLibre aborts), and when the answer is OK keeps a
-  copy in the cache before handing MapLibre the bytes; an answer that is not OK is an error and
-  is not kept;
+- otherwise fetches it (CORS) and, when the answer is OK, hands MapLibre the bytes at once and
+  keeps a copy in the cache as well; an answer that is not OK is an error and is not kept;
+- fetches a tile at most once at a time: a second ask for a tile already on its way (the map's
+  and the preload's) waits on the same fetch. MapLibre aborting a tile ends only its own wait;
+  the fetch finishes and the tile is kept;
 - where the browser has no Cache Storage (an insecure origin), just fetches.
 
 `preloadBackdrop()` puts every backdrop tile, zooms 0 to `BACKDROP_MAXZOOM` (`backdropTileUrls()`,
-341 tiles, about 2 to 3 MB), in the cache: it fetches those the cache lacks through the same
-loader, `PRELOAD_CONCURRENCY` 4 at a time, and ignores a tile that fails (the next visit tries
-it again). A visit whose cache is full fetches nothing. The globe starts it once per page, when
-the map first goes idle after its style has loaded, and skips it where
-`navigator.connection.saveData` is true or `navigator.webdriver` is true (automation: the e2e
-suite opts in only in the test that covers it). *Why zooms 0 to 3 as well:* the zoomed-out
-globe draws only the backdrop (GLB-C07), so with them kept a later visit opens without asking
-EOX for anything.
+341 tiles, about 2 MB), in the cache: it fetches those the cache lacks through the same
+fetch, `PRELOAD_CONCURRENCY` 4 at a time, and ignores a tile that fails (the next visit tries
+it again). Before each tile it waits until the map is idle (not moving, its tiles loaded), so
+it takes the gaps between the learner's moves rather than competing with them. A visit whose
+cache is full fetches nothing. It first deletes any other cache whose name starts
+`eox-s2cloudless-` (an older backdrop's), and does nothing where the cache cannot be read. The
+globe starts it once per page, when the map first goes idle after its style has loaded, and
+skips it where `navigator.connection.saveData` is true or `navigator.webdriver` is true
+(automation: the e2e suite opts in only in the test that covers it). *Why zooms 0 to 3 as
+well:* the zoomed-out globe draws only the backdrop (GLB-C07), so with them kept a later visit
+opens without asking EOX for anything. Kept tiles do not expire: the backdrop is a blurred
+stand-in, and a new imagery year is a new cache name.
 
 | Constant | Value |
 |---|---|
