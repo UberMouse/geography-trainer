@@ -60,7 +60,7 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 /** Runs verify.sh with `args`; returns its exit code, stderr and the calls it made (then clears them). */
-function verify(args: string[] = [], { fail = [] as string[], env = {} } = {}) {
+function verify(args: string[] = [], { fail = [], env = {} }: { fail?: string[]; env?: Record<string, string> } = {}) {
   const e: NodeJS.ProcessEnv = {
     ...process.env,
     PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
