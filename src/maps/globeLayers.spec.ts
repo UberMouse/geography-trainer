@@ -7,8 +7,7 @@ import realCountries from '../../public/data/countries.topo.json';
 import realRussianRegions from '../../public/data/regions/russia.topo.json';
 import type { CountryFeature, RegionFeature } from '../data/loaders';
 import type { Place } from '../engine/types';
-import { featureBounds } from './camera';
-import { ensureArea, type LngLat } from './geo';
+import type { LngLat } from './geo';
 import {
   BACKDROP_MAXZOOM,
   BACKDROP_TILES,
@@ -395,46 +394,6 @@ describe('[GLB-12, GLB-C10] greatCircle', () => {
   it('stays finite between exact antipodes', () => {
     const path = greatCircle([10, 20], [-170, -20]);
     expect(path.flat().every(Number.isFinite)).toBe(true);
-  });
-});
-
-describe('[GLB-20, GLB-C13] featureBounds', () => {
-  it("frames an ordinary country's main part", () => {
-    const [[w, s], [e, n]] = featureBounds(france);
-    // Metropolitan France, not French Guiana or the islands of the Indian Ocean.
-    expect(w).toBeGreaterThan(-6);
-    expect(e).toBeLessThan(10);
-    expect(s).toBeGreaterThan(41);
-    expect(n).toBeLessThan(52);
-  });
-
-  it('spans Fiji across the antimeridian, not the whole world', () => {
-    const [[w], [e]] = featureBounds(country('fiji'));
-    expect(w).toBeGreaterThan(170);
-    expect(e).toBeGreaterThan(180);
-    expect(e - w).toBeLessThan(10);
-  });
-
-  it('spans Russia east past 180, not the whole world', () => {
-    const [[w], [e]] = featureBounds(country('russia'));
-    expect(w).toBeGreaterThan(18);
-    expect(w).toBeLessThan(30);
-    expect(e).toBeGreaterThan(185);
-    expect(e).toBeLessThan(195);
-  });
-
-  it("frames a point-only country's disc", () => {
-    // As `loadCountries` makes it: Saba is stored as a point and drawn as a disc.
-    const saba = ensureArea(country('saba'));
-    expect(saba.geometry.type).toBe('Polygon');
-    const [[w, s], [e, n]] = featureBounds(saba);
-    for (const v of [w, s, e, n]) expect(Number.isFinite(v)).toBe(true);
-    // Around its point (-63.24, 17.63), a few km across.
-    expect(w).toBeLessThan(-63.24);
-    expect(e).toBeGreaterThan(-63.24);
-    expect(e - w).toBeLessThan(0.2);
-    expect(s).toBeLessThan(17.63);
-    expect(n).toBeGreaterThan(17.63);
   });
 });
 

@@ -1,6 +1,11 @@
+import { feature } from 'topojson-client';
+import type { GeometryCollection, Topology } from 'topojson-specification';
 import { describe, expect, it } from 'vitest';
+import realCountries from '../../public/data/countries.topo.json';
+import type { CountryFeature } from '../data/loaders';
 import {
   boundsCentre,
+  featureBounds,
   featureSpanKm,
   MIN_COS_LAT,
   NEIGHBOURHOOD_VIEW_KM,
@@ -9,7 +14,7 @@ import {
   TILE_PX,
   unionBounds,
 } from './camera';
-import { EARTH_RADIUS_KM, type AreaFeature } from './geo';
+import { ensureArea, EARTH_RADIUS_KM, type AreaFeature } from './geo';
 import { MAX_ZOOM } from './globeLayers';
 
 const CIRCUMFERENCE_KM = 2 * Math.PI * EARTH_RADIUS_KM;
@@ -142,6 +147,12 @@ function box(w: number, s: number, e: number, n: number): AreaFeature {
   };
 }
 
+const topo = realCountries as unknown as Topology;
+const countries = feature(topo, topo.objects.countries as GeometryCollection)
+  .features as CountryFeature[];
+const country = (id: string) => countries.find((c) => c.id === id)!;
+const france = country('france');
+
 const kmPerDegree = (Math.PI / 180) * EARTH_RADIUS_KM;
 
 describe('[GLB-C13] boundsCentre', () => {
@@ -173,6 +184,46 @@ describe('[GLB-C13] boundsCentre', () => {
         [190, 0],
       ]),
     ).toEqual([-180, 0]);
+  });
+});
+
+describe('[GLB-20, GLB-C13] featureBounds', () => {
+  it("frames an ordinary country's main part", () => {
+    const [[w, s], [e, n]] = featureBounds(france);
+    // Metropolitan France, not French Guiana or the islands of the Indian Ocean.
+    expect(w).toBeGreaterThan(-6);
+    expect(e).toBeLessThan(10);
+    expect(s).toBeGreaterThan(41);
+    expect(n).toBeLessThan(52);
+  });
+
+  it('spans Fiji across the antimeridian, not the whole world', () => {
+    const [[w], [e]] = featureBounds(country('fiji'));
+    expect(w).toBeGreaterThan(170);
+    expect(e).toBeGreaterThan(180);
+    expect(e - w).toBeLessThan(10);
+  });
+
+  it('spans Russia east past 180, not the whole world', () => {
+    const [[w], [e]] = featureBounds(country('russia'));
+    expect(w).toBeGreaterThan(18);
+    expect(w).toBeLessThan(30);
+    expect(e).toBeGreaterThan(185);
+    expect(e).toBeLessThan(195);
+  });
+
+  it("frames a point-only country's disc", () => {
+    // As `loadCountries` makes it: Saba is stored as a point and drawn as a disc.
+    const saba = ensureArea(country('saba'));
+    expect(saba.geometry.type).toBe('Polygon');
+    const [[w, s], [e, n]] = featureBounds(saba);
+    for (const v of [w, s, e, n]) expect(Number.isFinite(v)).toBe(true);
+    // Around its point (-63.24, 17.63), a few km across.
+    expect(w).toBeLessThan(-63.24);
+    expect(e).toBeGreaterThan(-63.24);
+    expect(e - w).toBeLessThan(0.2);
+    expect(s).toBeLessThan(17.63);
+    expect(n).toBeGreaterThan(17.63);
   });
 });
 

@@ -85,7 +85,7 @@ export const targetPoint = (t: TapTarget): LngLat => ('point' in t ? t.point : t
 /** A longitude wrapped to [-180, 180). */
 export const wrapLng = (lng: number): number => ((((lng + 180) % 360) + 360) % 360) - 180;
 
-/** The point halfway along the great circle from `a` to `b`, its longitude in [-180, 180]. */
+/** The point halfway along the great circle from `a` to `b`, its longitude in [-180, 180). */
 export function midpoint(a: LngLat, b: LngLat): LngLat {
   const [lng, lat] = geoInterpolate(a, b)(0.5);
   return [wrapLng(lng), lat];
