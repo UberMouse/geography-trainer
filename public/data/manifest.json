@@ -277,7 +277,7 @@
       "id": "mer_torres_strait_islands_queensland_australia",
       "country": "australia",
       "region": "australia.queensland",
-      "km": 150.8,
+      "km": 150.9,
       "reason": "no NE 10m land of this country at this point"
     },
     {
@@ -305,7 +305,7 @@
       "id": "nukunonu_new_zealand",
       "country": "tokelau",
       "region": null,
-      "km": 69.4,
+      "km": 68.8,
       "reason": "no NE 10m land of this country at this point"
     },
     {
