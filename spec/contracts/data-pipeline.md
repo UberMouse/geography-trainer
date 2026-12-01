@@ -188,11 +188,12 @@ Up: DAT-22
 | Name | Value |
 |---|---|
 | `SIMPLIFY` | `27%` of points retained, with `keep-shapes` |
-| `UNSIMPLIFIED_BELOW_KM2` | `5000`: a shape whose areas add up to less (`approxAreaKm2`) keeps 100% of its points |
+| `SMALL_SHAPE_KM2` | `5000`: a shape whose areas add up to less (`approxAreaKm2`) is simplified at `SMALL_SIMPLIFY` |
+| `SMALL_SIMPLIFY` | `99%` of points retained, with `keep-shapes` (at 100% mapshaper skips `keep-shapes`, and quantization collapses the Vatican) |
 | `QUANTIZATION` | `1e5` |
 
 `toTopology(name, shapes)`: each shape's polygons are exploded into parts, simplified (`SIMPLIFY`,
-or every point for a shape under `UNSIMPLIFIED_BELOW_KM2`), dissolved
+or `SMALL_SIMPLIFY` for a shape under `SMALL_SHAPE_KM2`), dissolved
 by `id`, and written as one TopoJSON object `name`; point shapes join that object as `Point`
 geometries sharing its transform. Each geometry's `properties` are the shape's, verbatim. Fails
 `<name>: simplification lost <ids>` when a shape comes out with no geometry.
