@@ -399,6 +399,10 @@ Scenario: only regions-tier countries ship regions
 ### DAT-22 Geometry is simplified without losing any shape
 Up: PRD-08, PRD-12
 
+*Why:* simplifying at the global rate cut a small island nation's islets to a few points each,
+leaving it with half its area or less (Tuvalu 44%, the Maldives 63%), far smaller than the
+imagery shows. Keeping every point of the small features costs little data.
+
 ```gherkin
 Scenario: every polygon part survives simplification
   Given countries and regions with many parts, small islands among them
@@ -406,6 +410,12 @@ Scenario: every polygon part survives simplification
   Then every part keeps a shape, however small
     And each feature's parts are merged back into one geometry with its id
     And point-only countries pass through as points in the same object
+
+Scenario: a small country or region keeps its whole outline
+  Given a country or region whose parts add up to less than 5 000 km², such as an atoll nation
+  When its geometry is simplified for the data files
+  Then every point of its outline is kept
+    And its islands are as large as Natural Earth draws them
 
 Scenario: a feature that comes out empty fails the build
   Given a feature with no geometry left after simplification
