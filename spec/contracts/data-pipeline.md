@@ -176,7 +176,7 @@ on the emitted (simplified, quantized) geometry; a point-only country counts as 
 | Reason | Place ids |
 |---|---|
 | `no NE 10m land of this country at this point` | ailsa_craig_scotland, balls_pyramid_australia, danger_islands_antarctica, devil, fort_jefferson_dry_tortugas_national_park_united_states, ilha_da_queimada_grande_sao_paulo_brazil, inaccessible_island_tristan_da_cunha, isla_martin_garcia_buenos_aires_argentina, krakatoa, machias_seal_island_usa_canada, maya_bay, mer_torres_strait_islands_queensland_australia, montebello_islands_western_australia_australia, nangan_matsu_islands_taiwan, nukunonu_new_zealand, perhentian_islands_malaysia, saint_martin_s_island_bangladesh, santa_cruz_del_islote_colombia, skellig_michael_ireland |
-| `a feature on open water: no land at this point` | great_blue_hole, kavachi_volcano_solomon_islands, lake_pontchartrain_causeway_louisiana_usa |
+| `a feature on open water: no land at this point` | great_blue_hole, kavachi_volcano_solomon_islands, lake_pontchartrain_causeway_louisiana_usa, neft_dashlari_azerbaijan |
 | `border place resolved to the nearest country; NE 10m has no land of its own here` | navassa_island_usa_haiti |
 | `on NE 10m land; the simplified outline cuts this headland or peninsula` | hel_poland |
 | `on NE 10m land; the simplified outline shrinks this small island` | capri |
