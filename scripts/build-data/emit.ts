@@ -11,8 +11,12 @@ import { compareStrings } from './normalize';
 /** mapshaper -simplify retained-point share, and TopoJSON quantization. */
 export const SIMPLIFY = '27%';
 export const QUANTIZATION = '1e5';
-/** A shape whose areas add up to less than this (km²) keeps every point: an atoll nation's islets. */
-export const UNSIMPLIFIED_BELOW_KM2 = 5000;
+/**
+ * A shape whose areas add up to less than this (km²), an atoll nation say, is simplified at
+ * SMALL_SIMPLIFY. Not 100%: mapshaper then skips keep-shapes, and quantization collapses the Vatican.
+ */
+export const SMALL_SHAPE_KM2 = 5000;
+export const SMALL_SIMPLIFY = '99%';
 
 export interface PlaceOut {
   id: string;
@@ -63,22 +67,22 @@ export interface ShapeOut {
 /**
  * One TopoJSON object named `name` holding one geometry per shape, sorted by id: polygons are
  * exploded into parts, simplified keeping every part (so no island vanishes; a shape under
- * `UNSIMPLIFIED_BELOW_KM2` keeps every point), then dissolved by id; points pass through. Fails
+ * `SMALL_SHAPE_KM2` keeps nearly every point), then dissolved by id; points pass through. Fails
  * when a shape comes out empty.
  */
 export async function toTopology(name: string, shapes: ShapeOut[]): Promise<Topology> {
-  const feature = (id: string, geometry: Feature['geometry'], keepAll = false): Feature => ({
+  const feature = (id: string, geometry: Feature['geometry'], small = false): Feature => ({
     type: 'Feature',
-    properties: { id, keepAll },
+    properties: { id, small },
     geometry,
   });
-  const small = (s: ShapeOut) =>
-    s.areas.reduce((sum, area) => sum + approxAreaKm2(area), 0) < UNSIMPLIFIED_BELOW_KM2;
+  const isSmall = (s: ShapeOut) =>
+    s.areas.reduce((sum, area) => sum + approxAreaKm2(area), 0) < SMALL_SHAPE_KM2;
   const polygons: FeatureCollection = {
     type: 'FeatureCollection',
     features: shapes.flatMap((s) => {
-      const keepAll = small(s);
-      return s.areas.map((area) => feature(s.id, area, keepAll));
+      const small = isSmall(s);
+      return s.areas.map((area) => feature(s.id, area, small));
     }),
   };
   const points: FeatureCollection = {
@@ -94,7 +98,7 @@ export async function toTopology(name: string, shapes: ShapeOut[]): Promise<Topo
     [
       `-i ${Object.keys(inputs).join(' ')} combine-files`,
       `-explode target=${name}`,
-      `-simplify variable percentage="keepAll ? '100%' : '${SIMPLIFY}'" keep-shapes target=${name}`,
+      `-simplify variable percentage="small ? '${SMALL_SIMPLIFY}' : '${SIMPLIFY}'" keep-shapes target=${name}`,
       `-dissolve id target=${name}`,
       `-o format=topojson quantization=${QUANTIZATION} id-field=id target=* out.json`,
     ].join(' '),

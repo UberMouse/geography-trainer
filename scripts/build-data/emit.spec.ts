@@ -8,7 +8,8 @@ import {
   type Manifest,
   QUANTIZATION,
   SIMPLIFY,
-  UNSIMPLIFIED_BELOW_KM2,
+  SMALL_SHAPE_KM2,
+  SMALL_SIMPLIFY,
   publishData,
   toTopology,
 } from './emit';
@@ -102,9 +103,10 @@ describe('[DAT-24] publishData', () => {
 });
 
 describe('[DAT-C10] simplification settings', () => {
-  it('keeps 27% of points, every point of a shape under 5000 km², and quantizes at 1e5', async () => {
+  it('keeps 27% of points, 99% of a shape under 5000 km², and quantizes at 1e5', async () => {
     expect(SIMPLIFY).toBe('27%');
-    expect(UNSIMPLIFIED_BELOW_KM2).toBe(5000);
+    expect(SMALL_SHAPE_KM2).toBe(5000);
+    expect(SMALL_SIMPLIFY).toBe('99%');
     expect(QUANTIZATION).toBe('1e5');
     const topology = await toTopology('countries', [
       { id: 'one', areas: [square(0, 0)], properties: {} },
@@ -126,7 +128,7 @@ function wavy(lng: number, radius: number): Polygon {
   return { type: 'Polygon', coordinates: [ring] };
 }
 
-describe('[DAT-22] a small country or region keeps its whole outline', () => {
+describe('[DAT-22] a small country or region keeps nearly its whole outline', () => {
   const points = async (radius: number) => {
     const topology = await toTopology('countries', [
       { id: 'isle', areas: [wavy(0, radius)], properties: {} },
@@ -137,9 +139,9 @@ describe('[DAT-22] a small country or region keeps its whole outline', () => {
     return arcs[0]!.length;
   };
 
-  it('keeps every point of a shape just under 5000 km²', async () => {
+  it('keeps nearly every point of a shape just under 5000 km²', async () => {
     // A circle of radius 0.35° is about 4700 km² at the equator.
-    expect(await points(0.35)).toBe(401);
+    expect(await points(0.35)).toBeGreaterThanOrEqual(0.98 * 401);
   });
 
   it('simplifies a shape just over 5000 km²', async () => {
