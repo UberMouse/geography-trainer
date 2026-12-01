@@ -159,6 +159,7 @@ mislabel may carry `aliases` (the type forbids it otherwise).
 | UGA-3371 | Kiruhura | yes | Kiruhura District |
 | HUN-3158 | Veszprém (county) | | |
 | HUN-4909 | Veszprém (city) | | |
+| SRB-833 | Rasinski | yes | Rasina, Rasinski Okrug |
 
 ### DAT-C09 Containment tolerance and allow-list
 Up: DAT-19, DAT-23
