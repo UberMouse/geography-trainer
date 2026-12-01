@@ -8,10 +8,12 @@ import {
   type Manifest,
   QUANTIZATION,
   SIMPLIFY,
+  UNSIMPLIFIED_BELOW_KM2,
   publishData,
   toTopology,
 } from './emit';
 import { square } from './fixtures/geometry';
+import type { Polygon } from 'geojson';
 
 describe('[DAT-22] toTopology', () => {
   it('merges point-only shapes into the object, sorted by id, with their properties', async () => {
@@ -100,14 +102,49 @@ describe('[DAT-24] publishData', () => {
 });
 
 describe('[DAT-C10] simplification settings', () => {
-  it('keeps 27% of points and quantizes at 1e5', async () => {
+  it('keeps 27% of points, every point of a shape under 5000 km², and quantizes at 1e5', async () => {
     expect(SIMPLIFY).toBe('27%');
+    expect(UNSIMPLIFIED_BELOW_KM2).toBe(5000);
     expect(QUANTIZATION).toBe('1e5');
     const topology = await toTopology('countries', [
       { id: 'one', areas: [square(0, 0)], properties: {} },
     ]);
     const { scale } = topology.transform as { scale: [number, number] };
     expect(scale[0]).toBeCloseTo(1 / (1e5 - 1), 12);
+  });
+});
+
+/** A wavy ring of 400 points around (lng, 0) with the given radius in degrees. */
+function wavy(lng: number, radius: number): Polygon {
+  const ring: [number, number][] = [];
+  for (let i = 0; i < 400; i++) {
+    const a = (2 * Math.PI * i) / 400;
+    const r = radius * (1 + 0.01 * Math.sin(37 * a));
+    ring.push([lng + r * Math.cos(a), r * Math.sin(a)]);
+  }
+  ring.push(ring[0]!);
+  return { type: 'Polygon', coordinates: [ring] };
+}
+
+describe('[DAT-22] a small country or region keeps its whole outline', () => {
+  const points = async (radius: number) => {
+    const topology = await toTopology('countries', [
+      { id: 'isle', areas: [wavy(0, radius)], properties: {} },
+    ]);
+    // One ring is one arc, a position per point.
+    const arcs = topology.arcs as number[][][];
+    expect(arcs).toHaveLength(1);
+    return arcs[0]!.length;
+  };
+
+  it('keeps every point of a shape just under 5000 km²', async () => {
+    // A circle of radius 0.35° is about 4700 km² at the equator.
+    expect(await points(0.35)).toBe(401);
+  });
+
+  it('simplifies a shape just over 5000 km²', async () => {
+    // A circle of radius 0.38° is about 5600 km².
+    expect(await points(0.38)).toBeLessThan(401 * 0.3);
   });
 });
 
