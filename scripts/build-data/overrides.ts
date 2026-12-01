@@ -96,6 +96,7 @@ export const CONTAINMENT_ALLOW_LIST: Record<string, string> = {
   kavachi_volcano_solomon_islands: WATER,
   krakatoa: NO_LAND,
   lake_pontchartrain_causeway_louisiana_usa: WATER,
+  neft_dashlari_azerbaijan: WATER,
   machias_seal_island_usa_canada: NO_LAND,
   maya_bay: NO_LAND,
   mer_torres_strait_islands_queensland_australia: NO_LAND,
@@ -166,5 +167,12 @@ export const REGION_NAME_OVERRIDES: RegionNameOverrides = {
   'HUN-4909': {
     name: 'Veszprém (city)',
     reason: 'NE type Urban county; shares a name with the county',
+  },
+  'SRB-833': {
+    name: 'Rasinski',
+    reason:
+      'NE labels it "Pomoravski" (twin of SRB-832), but its gn_name is Rasinski Okrug and name_en Rasina',
+    mislabel: true,
+    aliases: ['Rasina', 'Rasinski Okrug'], // NE name_en, gn_name
   },
 };

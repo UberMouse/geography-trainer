@@ -109,6 +109,7 @@ describe('[DAT-C08] region-name overrides', () => {
       'UGA-3371': ['Kiruhura', true, ['Kiruhura District']],
       'HUN-3158': ['Veszprém (county)', false, []],
       'HUN-4909': ['Veszprém (city)', false, []],
+      'SRB-833': ['Rasinski', true, ['Rasina', 'Rasinski Okrug']],
     });
   });
 
@@ -154,6 +155,7 @@ describe('[DAT-C09] containment allow-list', () => {
         'great_blue_hole',
         'kavachi_volcano_solomon_islands',
         'lake_pontchartrain_causeway_louisiana_usa',
+        'neft_dashlari_azerbaijan',
       ],
       'border place resolved to the nearest country; NE 10m has no land of its own here': [
         'navassa_island_usa_haiti',
