@@ -1,9 +1,10 @@
 import { HOLD_HINT } from '../src/exercises/holdHint';
 import { CONTINENT_VIEW_KM } from '../src/exercises/questionGlobe';
 import { spanZoom } from '../src/maps/camera';
+import { latAllowance } from '../src/maps/globeOptions';
 import { globeHooked, hook, viewport, type LngLat } from './globeHook';
 import { PAST_HOLD_MS, pointer } from './press';
-import { AIM_ZOOM, holdGlobe, tap, tapGlobe } from './sessionHelpers';
+import { AIM_ZOOM, antipode, holdGlobe, tap, tapGlobe } from './sessionHelpers';
 import { advanceClock, expect, test, type Locator, type Page } from './test';
 
 // Each test loads the world's map data and draws on the globe: slow on a loaded machine.
@@ -57,14 +58,15 @@ const near = (a: LngLat, b: LngLat, degrees: number) =>
 
 /**
  * The zoom at which the globe shows the continent view (EXR-09) across its shorter side, centred at
- * latitude `lat`: where an open-view question's ease ends (EXR-10), unless that is below the minimum zoom.
+ * latitude `lat`: where an open-view question's ease ends (EXR-10), unless that is below the globe's
+ * floor at that latitude (the minimum zoom plus `latAllowance(lat)`, GLB-C13).
  */
 async function continentZoom(page: Page, lat: number) {
   const slot = await page.getByTestId('globe-slot').boundingBox();
   expect(slot).not.toBeNull();
   return Math.max(
     spanZoom(CONTINENT_VIEW_KM, Math.min(slot!.width, slot!.height), lat),
-    await hook.minZoom(page),
+    (await hook.minZoom(page)) + latAllowance(lat),
   );
 }
 
@@ -617,7 +619,7 @@ test.describe('L2 and L3 name → tap', () => {
     ['place:saint_denis_reunion', [2.5, 46.5]],
   ];
   for (const [item, mainland] of outlying) {
-    // A region at L3 is framed as at L2; a place at L3 keeps the view.
+    // A region at L3 is framed as at L2; a place at L3 is an open-view question (EXR-10), so it is not tested here.
     for (const rung of item.startsWith('region:') ? [2, 3] : [2]) {
       test(`[EXR-09, EXR-12] L${rung} outside its country’s main part (${item}): the whole world, with it in view`, async ({
         page,
@@ -680,17 +682,32 @@ test.describe('L2 and L3 name → tap', () => {
     expect(view.zoom).toBeCloseTo(await continentZoom(page, view.center[1]), 1);
   });
 
-  test('[EXR-10, GLB-20, GLB-C13] L3: the camera keeps its centre and eases out to the continent view, for a country or a place', async ({
+  for (const item of ['place:honolulu_hawaii', 'country:finland']) {
+    test(`[EXR-10, GLB-20, GLB-C13] L3 (${item}): the camera keeps its centre and eases out to the continent view`, async ({
+      page,
+    }) => {
+      await openExercise(page, `item=${item}&rung=1`);
+      const before = await settled(page);
+      await page.getByRole('combobox', { name: 'Rung' }).selectOption('3');
+      await expect(mode(page)).toHaveAttribute('data-mode', 'bare');
+      const view = await settled(page);
+      expect(near(view.center, before.center, 0.05)).toBe(true);
+      expect(view.zoom).toBeLessThan(before.zoom - 1);
+      expect(view.zoom).toBeCloseTo(await continentZoom(page, view.center[1]), 1);
+    });
+  }
+
+  test('[EXR-10, EXR-11] Next after a far reveal never zooms the next open-view question in', async ({
     page,
+    isMobile,
   }) => {
-    await openExercise(page, 'item=place:honolulu_hawaii&rung=1');
-    const before = await settled(page);
-    await page.getByRole('combobox', { name: 'Rung' }).selectOption('3');
-    await expect(mode(page)).toHaveAttribute('data-mode', 'bare');
+    await openExercise(page, 'item=country:france&rung=2');
+    // A hold at the answer's antipode: the reveal flies a whole-globe move.
+    await holdGlobe(page, isMobile, antipode(await itemAnswer(page)));
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByTestId('item-id')).not.toHaveText('country:france');
     const view = await settled(page);
-    expect(near(view.center, before.center, 0.05)).toBe(true);
-    expect(view.zoom).toBeLessThan(before.zoom - 1);
-    expect(view.zoom).toBeCloseTo(await continentZoom(page, view.center[1]), 1);
+    expect(view.zoom).toBeLessThanOrEqual((await continentZoom(page, view.center[1])) + 0.1);
   });
 
   test('[EXR-10, GLB-20, GLB-C13] L3: a view as wide as the continent view or wider does not move', async ({ page }) => {
