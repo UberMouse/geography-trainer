@@ -169,8 +169,11 @@ async function main(): Promise<number> {
   }));
 
   // NE land no country is made of (the islands behind the point-only countries) still blocks.
-  const claimed = new Set(matched.flatMap((c) => c.ne));
-  const unclaimed = ne.mapUnits.filter((u) => !claimed.has(u.code)).map((u) => u.geometry);
+  // A country built from subunits (Saint Helena's three) claims their map unit by its GU_A3.
+  const claimed = new Set(matched.flatMap((c) => [...c.ne, ...c.guA3]));
+  const unclaimed = ne.mapUnits
+    .filter((u) => !claimed.has(u.code) && !claimed.has(u.guA3))
+    .map((u) => u.geometry);
   const hits = hitAreas(matched, ne.reefs, unclaimed);
   const countryShapes: ShapeOut[] = matched.map((c) => ({
     id: c.id,

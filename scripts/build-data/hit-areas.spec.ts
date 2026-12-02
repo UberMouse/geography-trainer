@@ -117,6 +117,16 @@ describe('[DAT-33] a reef line belongs to the country whose land is nearest', ()
     expect(inside(result.areas.get('c')!, 0.015, 0.005)).toBe(true);
   });
 
+  it('belongs to the land it crosses, though its ends are out at sea', () => {
+    // The reef runs across a 5.5 km islet, its ends 2 km out and its corners 2.8 km from the
+    // reef; unclaimed land is 1.5 km past one end.
+    const islet = { id: 'c', area: square(-0.02, 0, 0.05) };
+    const crossing = reef([0.005, -0.018], [0.005, 0.068]);
+    const unclaimed = square(0.003, 0.0815, 0.004);
+    const result = hitAreas([islet], [crossing], [unclaimed]);
+    expect(result.reefs.get('c')).toBe(1);
+  });
+
   it('groups reef lines that run within 15 km though no two of their points are', () => {
     // Two straight reefs 13 km apart, their end points 17 km apart, an islet by the first.
     const lines = [reef([0, 0], [0, 0.4]), reef([0.12, -0.1], [0.12, 0.5])];

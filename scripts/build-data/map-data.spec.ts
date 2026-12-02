@@ -152,12 +152,10 @@ describe('committed map data, as the loaders return it', () => {
         const lngs = aw > ae || bw > be || (aw <= be && bw <= ae);
         return lngs && as <= bn && bs <= an;
       };
-      // Hit areas belong to the countries whose main part is under 10 000 km².
-      const small = polygons.filter((f) => geoArea(mainPart(f)) * 6371 ** 2 < 10_000);
       const overlaps: string[] = [];
-      for (const a of small) {
-        for (const b of polygons) {
-          if (a === b || !meets(a, b)) continue;
+      for (const [i, a] of polygons.entries()) {
+        for (const b of polygons.slice(i + 1)) {
+          if (!meets(a, b)) continue;
           const shared = intersect(featureCollection([a, b]));
           const km2 = shared ? planarKm2(shared.geometry) : 0;
           if (km2 > 0.1) overlaps.push(`${a.id} × ${b.id}: ${km2.toFixed(2)} km²`);

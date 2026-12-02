@@ -72,19 +72,41 @@ function kmToArea(area: Area, box: BBox, [lng, lat]: Position): number {
   return areaContains(area, box, lng!, lat!) ? 0 : distanceToEdgeKm(area, lng!, lat!);
 }
 
+/** Whether segments ab and cd cross or touch (planar, in degrees). */
+function segmentsMeet(a: Position, b: Position, c: Position, d: Position): boolean {
+  const side = (p: Position, q: Position, r: Position) =>
+    Math.sign((q[0]! - p[0]!) * (r[1]! - p[1]!) - (q[1]! - p[1]!) * (r[0]! - p[0]!));
+  return side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0;
+}
+
 /**
- * km from a reef line to an area: 0 when a point of it is inside, else the least distance from a
- * point of either to a segment of the other. Only the area's points inside `near` (the line's box,
- * grown by the reach) are tried against the line.
+ * km from a reef line to an area: 0 when a point of it is inside or a segment of it crosses the
+ * area's outline, else the least distance from a point of either to a segment of the other. Only
+ * the area's points inside `near` (the line's box, grown by the reach; longitudes wrapped to it)
+ * are tried against the line.
  */
 function kmLineToArea(line: Position[], near: BBox, area: Area, box: BBox): number {
   let best = Math.min(...line.map((p) => kmToArea(area, box, p)));
   if (best === 0) return 0;
   const segments: Area = { type: 'Polygon', coordinates: [line] };
+  const middle = (near[0] + near[2]) / 2;
+  const wrap = ([lng, lat]: Position): Position => [
+    lng! + 360 * Math.round((middle - lng!) / 360),
+    lat!,
+  ];
+  const isNear = ([lng, lat]: Position) =>
+    lng! >= near[0] && lng! <= near[2] && lat! >= near[1] && lat! <= near[3];
   for (const polygon of polygonsOf(area)) {
-    for (const [lng, lat] of polygon[0] ?? []) {
-      if (lng! < near[0] || lng! > near[2] || lat! < near[1] || lat! > near[3]) continue;
-      best = Math.min(best, distanceToEdgeKm(segments, lng!, lat!));
+    const ring = (polygon[0] ?? []).map(wrap);
+    for (let i = 0; i < ring.length; i++) {
+      const vertex = ring[i]!;
+      if (!isNear(vertex)) continue;
+      best = Math.min(best, distanceToEdgeKm(segments, vertex[0]!, vertex[1]!));
+      const next = ring[i + 1];
+      if (!next) continue;
+      for (let j = 1; j < line.length; j++) {
+        if (segmentsMeet(line[j - 1]!, line[j]!, vertex, next)) return 0;
+      }
     }
   }
   return best;
