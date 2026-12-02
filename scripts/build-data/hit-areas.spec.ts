@@ -108,6 +108,22 @@ describe('[DAT-33] a reef line belongs to the country whose land is nearest', ()
     expect(inside(result.areas.get('c')!, 0.4, 0.05)).toBe(false);
   });
 
+  it('is no one’s when unclaimed land is nearer, and unclaimed land is cut out', () => {
+    // Unclaimed land (no country is made of it) 2 km east of the islet, with a reef beside it.
+    const unclaimed = square(0.028, 0, 0.02);
+    const result = hitAreas([country], [reef([0.06, 0], [0.06, 0.02])], [unclaimed]);
+    expect(result.reefs.size).toBe(0);
+    expect(inside(result.areas.get('c')!, 0.035, 0.01)).toBe(false);
+    expect(inside(result.areas.get('c')!, 0.015, 0.005)).toBe(true);
+  });
+
+  it('groups reef lines that run within 15 km though no two of their points are', () => {
+    // Two straight reefs 13 km apart, their end points 17 km apart, an islet by the first.
+    const lines = [reef([0, 0], [0, 0.4]), reef([0.12, -0.1], [0.12, 0.5])];
+    const hit = hitAreas([{ id: 'c', area: islets([-0.02, 0.2]) }], lines).areas.get('c')!;
+    expect(inside(hit, 0.06, 0.2)).toBe(true);
+  });
+
   it('is no one’s when a large country’s land is nearer', () => {
     const result = hitAreas([country, mainland(0.5)], [reef([0.45, 0], [0.45, 0.1])]);
     expect(result.reefs.size).toBe(0);

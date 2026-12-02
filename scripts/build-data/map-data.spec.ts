@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { geoArea, geoContains } from 'd3-geo';
+import intersect from '@turf/intersect';
+import { featureCollection } from '@turf/helpers';
+import { geoArea, geoBounds, geoContains } from 'd3-geo';
+import type { MultiPolygon, Polygon } from 'geojson';
 import { buildExerciseItem } from '../../src/exercises/item';
 import { loadCountries, loadPlaces, loadRegions } from '../../src/data/loaders';
 import {
@@ -12,6 +15,23 @@ import {
 } from '../../src/maps/geo';
 
 const dir = new URL('../../public/data/', import.meta.url);
+
+/** Approximate km² of a polygon (planar, each ring scaled at its first point's latitude). */
+function planarKm2(geometry: Polygon | MultiPolygon): number {
+  const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+  let total = 0;
+  for (const rings of polygons) {
+    rings.forEach((ring, k) => {
+      let sum = 0;
+      for (let i = 1; i < ring.length; i++) {
+        sum += ring[i - 1]![0]! * ring[i]![1]! - ring[i]![0]! * ring[i - 1]![1]!;
+      }
+      const km2 = (Math.abs(sum) / 2) * 111.19 ** 2 * Math.cos((ring[0]![1]! * Math.PI) / 180);
+      total += k === 0 ? km2 : -km2;
+    });
+  }
+  return total;
+}
 
 // Serve the committed files to the loaders, as the browser would fetch them.
 beforeAll(() => {
@@ -113,7 +133,39 @@ describe('committed map data, as the loaders return it', () => {
     expect(tap('marshall-islands', [171.2, 7.13])).toBe(true); // Majuro's lagoon
     expect(tap('tuvalu', [179.1, -8.55])).toBe(true); // Funafuti's lagoon
     expect(tap('singapore', [103.76, 1.49])).toBe(false); // Johor Bahru
+    // Sint Eustatius is a point-only country, 13 km from St Kitts; its island is still cut out.
+    expect(tap('saint-kitts-and-nevis', [-62.98, 17.49])).toBe(false);
   });
+
+  it(
+    '[DAT-33] has no two countries overlapping by more than 0.1 km²',
+    { timeout: 120_000 },
+    async () => {
+      const { features } = await loadCountries();
+      const polygons = features.filter((f) => !f.properties.pointOnly);
+      const box = new Map(polygons.map((f) => [f, geoBounds(f)]));
+      type Country = (typeof polygons)[number];
+      const meets = (a: Country, b: Country) => {
+        const [[aw, as], [ae, an]] = box.get(a)!;
+        const [[bw, bs], [be, bn]] = box.get(b)!;
+        // A box that crosses ±180° (west > east) is taken as meeting anything at its latitudes.
+        const lngs = aw > ae || bw > be || (aw <= be && bw <= ae);
+        return lngs && as <= bn && bs <= an;
+      };
+      // Hit areas belong to the countries whose main part is under 10 000 km².
+      const small = polygons.filter((f) => geoArea(mainPart(f)) * 6371 ** 2 < 10_000);
+      const overlaps: string[] = [];
+      for (const a of small) {
+        for (const b of polygons) {
+          if (a === b || !meets(a, b)) continue;
+          const shared = intersect(featureCollection([a, b]));
+          const km2 = shared ? planarKm2(shared.geometry) : 0;
+          if (km2 > 0.1) overlaps.push(`${a.id} × ${b.id}: ${km2.toFixed(2)} km²`);
+        }
+      }
+      expect(overlaps).toEqual([]);
+    },
+  );
 });
 
 describe('[DAT-31] main parts of the committed countries', () => {

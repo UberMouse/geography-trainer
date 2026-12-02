@@ -168,7 +168,10 @@ async function main(): Promise<number> {
     ...(typeof entry.population === 'number' ? { pop: entry.population } : {}),
   }));
 
-  const hits = hitAreas(matched, ne.reefs);
+  // NE land no country is made of (the islands behind the point-only countries) still blocks.
+  const claimed = new Set(matched.flatMap((c) => c.ne));
+  const unclaimed = ne.mapUnits.filter((u) => !claimed.has(u.code)).map((u) => u.geometry);
+  const hits = hitAreas(matched, ne.reefs, unclaimed);
   const countryShapes: ShapeOut[] = matched.map((c) => ({
     id: c.id,
     areas: c.area ? [hits.areas.get(c.id) ?? c.area] : [],

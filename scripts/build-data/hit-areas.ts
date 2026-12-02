@@ -72,21 +72,45 @@ function kmToArea(area: Area, box: BBox, [lng, lat]: Position): number {
   return areaContains(area, box, lng!, lat!) ? 0 : distanceToEdgeKm(area, lng!, lat!);
 }
 
+/**
+ * km from a reef line to an area: 0 when a point of it is inside, else the least distance from a
+ * point of either to a segment of the other. Only the area's points inside `near` (the line's box,
+ * grown by the reach) are tried against the line.
+ */
+function kmLineToArea(line: Position[], near: BBox, area: Area, box: BBox): number {
+  let best = Math.min(...line.map((p) => kmToArea(area, box, p)));
+  if (best === 0) return 0;
+  const segments: Area = { type: 'Polygon', coordinates: [line] };
+  for (const polygon of polygonsOf(area)) {
+    for (const [lng, lat] of polygon[0] ?? []) {
+      if (lng! < near[0] || lng! > near[2] || lat! < near[1] || lat! > near[3]) continue;
+      best = Math.min(best, distanceToEdgeKm(segments, lng!, lat!));
+    }
+  }
+  return best;
+}
+
 /** An atoll's pieces: each a set of points, a land polygon's outer ring or a reef line. */
 interface Piece {
   points: Position[];
   box: BBox;
 }
 
-/** km between two pieces, by their closest pair of points (equirectangular at their latitude). */
+/**
+ * km between two pieces: the least distance from a point of either to a segment of the other, so
+ * two long straight reef lines that run close together meet even where no two points do.
+ */
 function pieceGapKm(a: Piece, b: Piece, limitKm: number): number {
   if (!overlaps(grow(a.box, limitKm), b.box)) return Infinity;
   let best = Infinity;
-  for (const [aLng, aLat] of a.points) {
-    const kx = Math.cos((aLat! * Math.PI) / 180) * KM_PER_DEGREE;
-    for (const [bLng, bLat] of b.points) {
-      const d = Math.hypot((aLng! - bLng!) * kx, (aLat! - bLat!) * KM_PER_DEGREE);
-      if (d < best) best = d;
+  for (const [from, to] of [
+    [a, b],
+    [b, a],
+  ] as const) {
+    // A piece's points as one ring: distanceToEdgeKm measures to each of its segments.
+    const edges: Area = { type: 'Polygon', coordinates: [to.points] };
+    for (const [lng, lat] of from.points) {
+      best = Math.min(best, distanceToEdgeKm(edges, lng!, lat!));
       if (best <= limitKm) return best;
     }
   }
@@ -163,12 +187,22 @@ const difference = (a: Area, b: Area): Area | null =>
  * Hit areas for every country whose largest part is under `HIT_AREA_MAX_PART_KM2`: each reef
  * line goes to the country whose land is nearest, within `REEF_REACH_KM`; a country's land parts
  * and reefs are grouped into atolls (pieces within `ATOLL_GAP_KM`); each atoll becomes its convex
- * hull grown by `HIT_MARGIN_KM`; and every other country's land is cut out of the result.
+ * hull grown by `HIT_MARGIN_KM`; and all other land is cut out of the result. `unclaimed` is
+ * Natural Earth land no country is made of (the islands behind the point-only countries): it is
+ * cut out too, and a reef nearest it is no one's.
  */
-export function hitAreas(countries: HitAreaCountry[], reefs: Reef[]): HitAreaResult {
+export function hitAreas(
+  countries: HitAreaCountry[],
+  reefs: Reef[],
+  unclaimed: Area[] = [],
+): HitAreaResult {
   const withArea = countries
     .filter((c): c is HitAreaCountry & { area: Area } => c.area !== null)
     .map((c) => ({ ...c, box: bboxOf(c.area) }));
+  const land: Array<{ id: string | null; area: Area; box: BBox }> = [
+    ...withArea,
+    ...unclaimed.map((area) => ({ id: null, area, box: bboxOf(area) })),
+  ];
   const small = withArea.filter((c) => largestPartKm2(c.area) < HIT_AREA_MAX_PART_KM2);
   const smallIds = new Set(small.map((c) => c.id));
 
@@ -177,13 +211,13 @@ export function hitAreas(countries: HitAreaCountry[], reefs: Reef[]): HitAreaRes
     for (const line of linesOf(reef)) {
       const box = grow(pointsBox(line), REEF_REACH_KM);
       if (!small.some((c) => overlaps(box, c.box))) continue;
-      let nearest: { id: string; km: number } | null = null;
-      for (const c of withArea) {
+      let nearest: { id: string | null; km: number } | null = null;
+      for (const c of land) {
         if (!overlaps(box, c.box)) continue;
-        const km = Math.min(...line.map((p) => kmToArea(c.area, c.box, p)));
+        const km = kmLineToArea(line, box, c.area, c.box);
         if (!nearest || km < nearest.km) nearest = { id: c.id, km };
       }
-      if (nearest && nearest.km <= REEF_REACH_KM && smallIds.has(nearest.id)) {
+      if (nearest?.id && nearest.km <= REEF_REACH_KM && smallIds.has(nearest.id)) {
         reefsOf.set(nearest.id, [...(reefsOf.get(nearest.id) ?? []), line]);
       }
     }
@@ -206,7 +240,7 @@ export function hitAreas(countries: HitAreaCountry[], reefs: Reef[]): HitAreaRes
       hit = hit ? union(hit, hull) : hull;
     }
     const hitBox = bboxOf(hit!);
-    for (const other of withArea) {
+    for (const other of land) {
       if (other.id === c.id || !overlaps(hitBox, other.box)) continue;
       hit = hit && difference(hit, other.area);
     }
