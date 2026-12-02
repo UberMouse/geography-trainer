@@ -11,6 +11,8 @@ import {
   hitAreas,
   largestPartKm2,
   marginHull,
+  segmentsMeet,
+  unclaimedLand,
 } from './hit-areas';
 
 /** Degrees of longitude (at the equator) for a distance in km. */
@@ -84,6 +86,29 @@ describe('[DAT-33] a small country is drawn and graded as its atolls', () => {
   });
 });
 
+describe('[DAT-33, DAT-C21] unclaimed land', () => {
+  const unit = (code: string, guA3: string, lng: number) => ({
+    code,
+    guA3,
+    geometry: square(lng, 0, 0.1),
+  });
+
+  it('is every map unit no country is made of, or claims through all its subunits', () => {
+    const units = [unit('AAA', 'AAA', 0), unit('NLY', 'NLY', 1), unit('SHN', 'SHN', 2)];
+    const subunits = [
+      { code: 'SHS', guA3: 'SHN' },
+      { code: 'BAC', guA3: 'SHN' },
+    ];
+    const countries = [{ ne: ['AAA'] }, { ne: ['SHS'] }, { ne: ['BAC'] }];
+    expect(unclaimedLand(countries, units, subunits)).toEqual([units[1]!.geometry]);
+    // With one of its subunits unclaimed, the whole map unit is unclaimed.
+    expect(unclaimedLand(countries.slice(0, 2), units, subunits)).toEqual([
+      units[1]!.geometry,
+      units[2]!.geometry,
+    ]);
+  });
+});
+
 describe('[DAT-33] a reef line belongs to the country whose land is nearest', () => {
   const country = { id: 'c', area: islets([0, 0]) };
 
@@ -125,6 +150,22 @@ describe('[DAT-33] a reef line belongs to the country whose land is nearest', ()
     const unclaimed = square(0.003, 0.0815, 0.004);
     const result = hitAreas([islet], [crossing], [unclaimed]);
     expect(result.reefs.get('c')).toBe(1);
+  });
+
+  it('measures across ±180° to land on the other side', () => {
+    // The reef is 17 km west of the antimeridian, the islet 10 km east of it: 27 km apart, so
+    // the reef is the islet's, as a group of its own (no hull crosses ±180°).
+    const islet = { id: 'c', area: square(-179.91, 0, 0.01) };
+    const result = hitAreas([islet], [reef([179.85, 0], [179.85, 0.01])]);
+    expect(result.reefs.get('c')).toBe(1);
+  });
+
+  it('is not 0 km from land on its line but beyond its end', () => {
+    // Collinear segments that do not overlap do not meet; a zero-length one meets nothing.
+    expect(segmentsMeet([0, 0], [0, 0.1], [0, 0.2], [0, 0.3])).toBe(false);
+    expect(segmentsMeet([0, 0], [0, 0.2], [0, 0.1], [0, 0.3])).toBe(true);
+    expect(segmentsMeet([0, 0.5], [0, 0.5], [0, 0], [0, 1])).toBe(false);
+    expect(segmentsMeet([0, 0], [1, 1], [0, 1], [1, 0])).toBe(true);
   });
 
   it('groups reef lines that run within 15 km though no two of their points are', () => {

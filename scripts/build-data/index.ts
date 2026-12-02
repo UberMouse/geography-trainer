@@ -42,7 +42,7 @@ import {
   REGION_NAME_OVERRIDES,
   TERRITORY_MOVES,
 } from './overrides';
-import { hitAreas } from './hit-areas';
+import { hitAreas, unclaimedLand } from './hit-areas';
 import { applyTerritoryMoves } from './territory';
 import { validateDataDir } from './validate';
 
@@ -169,12 +169,7 @@ async function main(): Promise<number> {
   }));
 
   // NE land no country is made of (the islands behind the point-only countries) still blocks.
-  // A country built from subunits (Saint Helena's three) claims their map unit by its GU_A3.
-  const claimed = new Set(matched.flatMap((c) => [...c.ne, ...c.guA3]));
-  const unclaimed = ne.mapUnits
-    .filter((u) => !claimed.has(u.code) && !claimed.has(u.guA3))
-    .map((u) => u.geometry);
-  const hits = hitAreas(matched, ne.reefs, unclaimed);
+  const hits = hitAreas(matched, ne.reefs, unclaimedLand(matched, ne.mapUnits, ne.mapSubunits));
   const countryShapes: ShapeOut[] = matched.map((c) => ({
     id: c.id,
     areas: c.area ? [hits.areas.get(c.id) ?? c.area] : [],

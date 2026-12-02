@@ -55,7 +55,11 @@ const grow = (box: BBox, km: number): BBox => {
   const dLat = km / KM_PER_DEGREE;
   return [box[0] - dLng, box[1] - dLat, box[2] + dLng, box[3] + dLat];
 };
-const overlaps = (a: BBox, b: BBox) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+/** Whether two boxes meet, either of them also tried a turn east or west (across ±180°). */
+const overlaps = (a: BBox, b: BBox) =>
+  a[1] <= b[3] &&
+  b[1] <= a[3] &&
+  [-360, 0, 360].some((shift) => a[0] <= b[2] + shift && b[0] + shift <= a[2]);
 const pointsBox = (points: Position[]): BBox => {
   const box: BBox = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [lng, lat] of points) {
@@ -72,11 +76,27 @@ function kmToArea(area: Area, box: BBox, [lng, lat]: Position): number {
   return areaContains(area, box, lng!, lat!) ? 0 : distanceToEdgeKm(area, lng!, lat!);
 }
 
-/** Whether segments ab and cd cross or touch (planar, in degrees). */
-function segmentsMeet(a: Position, b: Position, c: Position, d: Position): boolean {
+/**
+ * Whether segments ab and cd cross or touch (planar, in degrees). Collinear segments meet only
+ * where they overlap; a segment of zero length meets nothing.
+ */
+export function segmentsMeet(a: Position, b: Position, c: Position, d: Position): boolean {
+  const same = (p: Position, q: Position) => p[0] === q[0] && p[1] === q[1];
+  if (same(a, b) || same(c, d)) return false;
   const side = (p: Position, q: Position, r: Position) =>
     Math.sign((q[0]! - p[0]!) * (r[1]! - p[1]!) - (q[1]! - p[1]!) * (r[0]! - p[0]!));
-  return side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0;
+  const [abc, abd, cda, cdb] = [side(a, b, c), side(a, b, d), side(c, d, a), side(c, d, b)];
+  if (abc === 0 && abd === 0) {
+    // On one line: their boxes must overlap.
+    const span = (p: Position, q: Position, k: 0 | 1) =>
+      [Math.min(p[k]!, q[k]!), Math.max(p[k]!, q[k]!)] as const;
+    return ([0, 1] as const).every((k) => {
+      const [lo1, hi1] = span(a, b, k);
+      const [lo2, hi2] = span(c, d, k);
+      return lo1 <= hi2 && lo2 <= hi1;
+    });
+  }
+  return abc * abd <= 0 && cda * cdb <= 0;
 }
 
 /**
@@ -100,9 +120,12 @@ function kmLineToArea(line: Position[], near: BBox, area: Area, box: BBox): numb
     const ring = (polygon[0] ?? []).map(wrap);
     for (let i = 0; i < ring.length; i++) {
       const vertex = ring[i]!;
-      if (!isNear(vertex)) continue;
-      best = Math.min(best, distanceToEdgeKm(segments, vertex[0]!, vertex[1]!));
       const next = ring[i + 1];
+      if (isNear(vertex)) {
+        best = Math.min(best, distanceToEdgeKm(segments, vertex[0]!, vertex[1]!));
+      } else if (!next || !isNear(next)) {
+        continue;
+      }
       if (!next) continue;
       for (let j = 1; j < line.length; j++) {
         if (segmentsMeet(line[j - 1]!, line[j]!, vertex, next)) return 0;
@@ -271,4 +294,25 @@ export function hitAreas(
     if (lines.length > 0) reefCounts.set(c.id, lines.length);
   }
   return { areas, reefs: reefCounts };
+}
+
+/**
+ * Natural Earth land no matched country is made of, for `hitAreas`' `unclaimed`: every map unit
+ * whose code no country's `ne` names, unless every subunit of its geounit (same GU_A3) is named
+ * (Saint Helena's map unit, which its three subunit countries share).
+ */
+export function unclaimedLand(
+  countries: Array<{ ne: string[] }>,
+  mapUnits: Array<{ code: string; guA3: string; geometry: Area }>,
+  mapSubunits: Array<{ code: string; guA3: string }>,
+): Area[] {
+  const named = new Set(countries.flatMap((c) => c.ne));
+  const subunitsOf = new Map<string, string[]>();
+  for (const s of mapSubunits) subunitsOf.set(s.guA3, [...(subunitsOf.get(s.guA3) ?? []), s.code]);
+  const claimed = (u: { code: string; guA3: string }) => {
+    if (named.has(u.code)) return true;
+    const subunits = subunitsOf.get(u.guA3) ?? [];
+    return subunits.length > 0 && subunits.every((code) => named.has(code));
+  };
+  return mapUnits.filter((u) => !claimed(u)).map((u) => u.geometry);
 }
