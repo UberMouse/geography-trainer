@@ -67,6 +67,7 @@ describe('[DAT-C15] places.json', () => {
     'island',
     'natural_wonder',
     'national_park',
+    'lake',
   ]);
   const KEYS = ['id', 'name', 'country', 'region', 'lat', 'lng', 'type', 'level'];
 
@@ -263,7 +264,7 @@ describe('[DAT-26, DAT-C19] SOURCE.md', () => {
 
 describe('[DAT-29, DAT-C20] the committed counts', () => {
   it('are the ones the contract gives', () => {
-    expect(manifest.counts).toEqual({ total: 9462, active: 6612, kept: 6607, excluded: 5 });
+    expect(manifest.counts).toEqual({ total: 9582, active: 6666, kept: 6661, excluded: 5 });
     expect(new Set(manifest.excluded.map((e) => e.reason))).toEqual(
       new Set(['open ocean: no country polygon']),
     );
@@ -274,8 +275,8 @@ describe('[DAT-29, DAT-C20] the committed counts', () => {
       excludedNames: ['Arctic Ocean', 'North Atlantic', 'North Sea', 'Pacific Ocean'],
     });
     expect(countries.length).toBe(243);
-    expect(regionTopos.size).toBe(93);
-    expect(places.filter((p) => p.region === null).length).toBe(817);
+    expect(regionTopos.size).toBe(94);
+    expect(places.filter((p) => p.region === null).length).toBe(827);
   });
 });
 

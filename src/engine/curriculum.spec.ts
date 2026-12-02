@@ -614,16 +614,16 @@ describe('[GRD-15, CUR-14] mastery', () => {
   });
 });
 
-/** The United States (629 places over 4 regions), Poland (41 places over 4 regions), Tuvalu (1
+/** The United States (627 places over 4 regions), Poland (41 places over 4 regions), Tuvalu (1
  * place, no regions tier) and FILLERS. */
 function gateWorld(): Curriculum {
   const regionsOf = (c: string) => Array.from({ length: 4 }, (_, r) => region(`${c}.r${r}`, c, 0));
   const placesOf = (c: string, n: number, withRegions: boolean) =>
     Array.from({ length: n }, (_, i) => place(`${c}-${i}`, c, withRegions ? `${c}.r${i % 4}` : null, 1 + (i % 5)));
   return buildCurriculum(
-    [country('united-states', 629, true), country('poland', 41, true), country('tuvalu', 1, false), ...FILLERS],
+    [country('united-states', 627, true), country('poland', 41, true), country('tuvalu', 1, false), ...FILLERS],
     [...regionsOf('united-states'), ...regionsOf('poland')],
-    [...placesOf('united-states', 629, true), ...placesOf('poland', 41, true), ...placesOf('tuvalu', 1, false)],
+    [...placesOf('united-states', 627, true), ...placesOf('poland', 41, true), ...placesOf('tuvalu', 1, false)],
   );
 }
 
@@ -769,7 +769,7 @@ describe('[CUR-19, CUR-C06] a band-1 region sorts among band-4 countries', () =>
       countryPlaceCount: new Map([
         ['country:three', 5],
         ['country:four', 10],
-        [us, 629],
+        [us, 627],
       ]),
     };
     const progress = withFillersMastered({ [us]: mastered(us) }, mastered('country:filler'), gateFillers(GATE_WAVE1_MASTERED_COUNTRIES - 1));

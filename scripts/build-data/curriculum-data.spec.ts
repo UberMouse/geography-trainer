@@ -66,7 +66,7 @@ describe('[DAT-32, CUR-03, CUR-19] curriculum on the committed data', () => {
     const byPlaces = [...c.countryPlaceCount].sort((a, b) => b[1] - a[1]);
     const first = byPlaces.filter(([id]) => countryGate(c, id) === GATE_WAVE1_MASTERED_COUNTRIES);
     expect(first).toHaveLength(28);
-    expect(first[0]).toEqual(['country:united-states', 629]);
+    expect(first[0]).toEqual(['country:united-states', 627]);
     expect(first.at(-1)).toEqual(['country:south-africa', 52]);
     expect(byPlaces.slice(0, 28)).toEqual(first);
     for (const [id] of byPlaces.slice(28)) expect(countryGate(c, id), id).toBe(GATE_WAVE2_MASTERED_COUNTRIES);
