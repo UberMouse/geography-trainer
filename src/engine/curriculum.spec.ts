@@ -568,7 +568,7 @@ describe('[CUR-04] landmarks on the committed data', () => {
       expect(item.parent).toBe(tiered.has(p.country) ? `region:${p.region}` : `country:${p.country}`);
       expect(c.items.get(item.parent!)!.children).toContain(item.id);
     }
-    for (const t of ['city', 'capital', 'monument', 'mountain', 'island', 'natural_wonder', 'national_park']) {
+    for (const t of ['city', 'capital', 'monument', 'mountain', 'island', 'natural_wonder', 'national_park', 'lake']) {
       expect(types, t).toContain(t);
     }
   });
