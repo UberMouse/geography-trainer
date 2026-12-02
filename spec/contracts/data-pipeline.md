@@ -225,7 +225,8 @@ country's land and the `unclaimed` land, and unions the country's own land back.
 country's `ne` names, unless every subunit of its geounit (same GU_A3) is named (Saint Helena's
 unit, shared by its three subunit countries). The islands behind the point-only countries are
 among it: it competes for reefs, and a reef nearest it is no one's. Distances and box tests wrap across ±180°, so land on the far side
-of it competes for a reef; segments that lie on one line meet only where they overlap.
+of it competes for a reef (grouping and cutting do not wrap, so no hull spans ±180°); an outline
+edge is tried for a crossing when its own box meets the reef's grown box; segments that lie on one line meet only where they overlap.
 `marginHull` throws `a hit area around <lng>, <lat> crosses ±180°` when a point of the result
 lies past ±180°. The
 build gives the result to `toTopology` in place of the country's Natural Earth area; regions and

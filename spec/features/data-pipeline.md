@@ -457,8 +457,8 @@ Scenario: a reef line belongs to the country whose land is nearest
 Scenario: other land is never inside
   Given a small country's grown shape that reaches other land (Singapore's reaches Johor)
   Then that land is cut out of it, a country's or Natural Earth land no country is made of
-    And in the committed countries no two countries overlap by more than 0.1 km², even where two
-      small countries' margins meet over the sea (Saint-Martin and Sint Maarten)
+    And in the committed countries no hit area overlaps another country by more than 0.1 km², even
+      where two small countries' margins meet over the sea (Saint-Martin and Sint Maarten)
 
 Scenario: a shape that would cross ±180° fails the build
   Given an atoll whose grown hull would cross the antimeridian
