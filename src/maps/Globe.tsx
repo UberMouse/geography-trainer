@@ -727,8 +727,8 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHold, 
         camera.current.held = null;
         mapRef.current?.stop();
         move((map) => {
-          map.stop();
-          const zoom = Math.max(spanZoom(km, shortSide(), map.getCenter().lat), map.getMinZoom());
+          const lat = map.getCenter().lat;
+          const zoom = Math.max(spanZoom(km, shortSide(), lat), map.getMinZoom() + latAllowance(lat));
           if (zoom < map.getZoom()) map.easeTo({ zoom });
         });
       },
