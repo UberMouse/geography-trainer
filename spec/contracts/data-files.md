@@ -129,7 +129,7 @@ The build's record of what it kept and why; validation reads it, the app does no
 
 | Field | Meaning |
 |---|---|
-| `naturalEarth.files` | the four `NE_FILES` with `.geojson`, in the order `mapUnits`, `mapSubunits`, `admin1`, `disputedAreas` |
+| `naturalEarth.files` | the five `NE_FILES` with `.geojson`, in the order `mapUnits`, `mapSubunits`, `admin1`, `disputedAreas`, `reefs` |
 | `counts` | `total` entries, `active` (not disabled), `kept` (in `places.json`), `excluded`; `kept + excluded = active` |
 | `excluded` | each excluded place, in id order, with its maptap country and the override's reason |
 | `countries` | countries matched by name, by a `units` override, and by a `point` override; the excluded maptap names, sorted |
