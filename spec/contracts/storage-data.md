@@ -15,7 +15,8 @@ so the site works from a sub-path.
 | `loadPlaces()` | `data/places.json` | – | `Place[]` as stored |
 | `loadRegions(countryId)` | `data/regions/<countryId>.topo.json` | `regions` | `{ features: RegionFeature[], regions: Region[] }` |
 
-- A country's `id` is the feature id; `Country` is `{ id, name, places, hasRegions }` from its properties.
+- A country's `id` is the feature id; `Country` is `{ id, name, places, hasRegions, regions }` from its
+  properties, `regions` being `[]` for a country without the property.
 - A region's `id` is the feature id (`<country>.<region>`); `Region` is `{ id, name, country: countryId, places }`.
 - `loadRegions` first loads the countries; it throws `Unknown country "<id>"` or
   `Country "<id>" has no regions tier` before fetching anything else.

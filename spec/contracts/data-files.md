@@ -75,7 +75,8 @@ A TopoJSON `Topology` (`type`, `arcs`, `transform`, `objects`) quantized at `1e5
     "name": "France",
     "ne": ["ATF", "FXX", "GLP", "GUF", "MTQ", "MYT", "REU"],
     "places": 101,
-    "hasRegions": true
+    "hasRegions": true,
+    "regions": ["france.alsace", "…"]
   }
 }
 ```
@@ -88,6 +89,7 @@ A TopoJSON `Topology` (`type`, `arcs`, `transform`, `objects`) quantized at `1e5
 | `properties.ne` | string[] | the Natural Earth `SU_A3` codes it is made of, sorted; `[]` for a point-only country |
 | `properties.places` | number | how many places in `places.json` have this country, ≥ 1 |
 | `properties.hasRegions` | boolean | whether it has a regions tier, and so a region file |
+| `properties.regions` | string[], regions-tier countries only | the id of every region in its region file, those with no places too, sorted |
 | `properties.radiusKm` | number, point-only countries only | the circle's radius |
 
 A country's geometry may have so little area after quantization that the loader treats it as

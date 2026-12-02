@@ -35,8 +35,9 @@ Live in `src/engine/config.ts`.
 - `count === 0` gives `Infinity`, and the item takes no rank.
 
 `buildCurriculum` bands every country against all countries and each country's regions against
-each other, with `count` and `meanLevel` over the item's own places. A place's `difficulty` is its
-`level` (maptap's `difficultyLevel`, 1–8).
+each other, with `count` and `meanLevel` over the item's own places. A region with no places takes
+no rank, and its `difficulty` is `DIFFICULTY_LEVELS` (8). A place's `difficulty` is its `level`
+(maptap's `difficultyLevel`, 1–8).
 
 ### CUR-C04 Item ids and the item shape
 Up: CUR-03, CUR-05
@@ -64,21 +65,25 @@ interface Curriculum {
 ```
 
 ### CUR-C05 Building the tree
-Up: CUR-03, CUR-06, CUR-07
+Up: CUR-03, CUR-06, CUR-07, CUR-20
 
 `buildCurriculum(countries: Country[], regions: {id, country}[], places: Place[]): Curriculum`
 
 - A place's parent is its region when its country has `hasRegions`, else its country.
-- A region left with no places is dropped: not an item, not a child.
+- Every region passed in is an item and its country's child, in the order passed, whether or not
+  it holds places; one with no places has no children and `center: null`.
 - Throws an `Error` naming the id on a duplicate country, region or place id; a region or place of
   an unknown country; a place in a `hasRegions` country whose `region` is null or unknown; a place
   whose region belongs to another country.
 - A `Country`'s own `places` field is not read: counts come from `places`.
 
-`regionsFromPlaces(countries, places): {id, country}[]`: one entry per distinct region id named by
-a place of a `hasRegions` country, in first-seen order. Places with `region: null` and places of
-other countries add nothing. The app builds its tree as
-`buildCurriculum(countries, regionsFromPlaces(countries, places), places)`.
+`curriculumRegions(countries, places): {id, country}[]` (replacing `regionsFromPlaces`): for each
+`hasRegions` country, in `countries` order, first one entry per distinct region id named by its
+places, in first-seen order, then every other id in the country's `regions` list (DAT-C16), in
+that list's order. Places with `region: null` and countries without `hasRegions` add nothing. The
+app builds its tree as `buildCurriculum(countries, curriculumRegions(countries, places), places)`.
+A `Country` gains `regions: readonly string[]` (`[]` without a regions tier), read from the
+countries file.
 
 ### CUR-C06 Unlocked and new items
 Up: CUR-01, CUR-08, CUR-09, CUR-10, CUR-11, CUR-12, CUR-18, CUR-19
@@ -90,14 +95,15 @@ newItems(curriculum, progress, opts?): CurriculumItem[]
 ```
 
 - `unlockedItems`: in `items` order, the items whose parent is null; or whose parent is a region
-  that `isMastered` (GRD-C08); or whose parent is a country that `isMastered` and either
-  `gateOpen` holds for it (CUR-C08) or the item itself `isIntroduced`. Only the direct parent is
-  checked. With `placeTypes`, places of other types and regions with no child of those types are
-  dropped; countries are always kept.
+  that `isMastered` (GRD-C08); or whose parent is a country that `isMastered` and either the
+  item itself `isIntroduced`, or `gateOpen` holds for it (CUR-C08) and, for a region with no
+  children, every sibling region that has children `isMastered`. Only the direct parent and the
+  siblings are checked. With `placeTypes`, places of other types and regions with no child of
+  those types (so every region with no children) are dropped; countries are always kept.
 - `newItems`: `unlockedItems` without the ones that are `isIntroduced` (some card has
-  `reps > 0`), sorted by `difficulty` ascending (plus `DEEPER_TIER_ORDER_OFFSET` for a region or
-  a place; the item's own `difficulty` is unchanged), then `countryPlaceCount` of the owning
-  country descending, then id ascending.
+  `reps > 0`), sorted by `difficulty` ascending (plus `DEEPER_TIER_ORDER_OFFSET` for a place, and
+  for a region whose country is not `isEarlyCountry`; the item's own `difficulty` is
+  unchanged), then `countryPlaceCount` of the owning country descending, then id ascending.
 
 ### CUR-C07 States and counts
 Up: CUR-14, CUR-15, CUR-16, CUR-17
@@ -125,17 +131,19 @@ Up: CUR-19, CUR-21, CUR-22
 
 | Constant | Value | Meaning |
 |---|---|---|
+| `GATE_EARLY_COUNTRIES` | 8 | the countries with the most places (`countryPlaceCount`, unfiltered; ties by id), whose children open once the country itself is mastered |
 | `GATE_WAVE1_MIN_PLACES` | 50 | a country with at least this many places (`countryPlaceCount`, unfiltered) is in the first wave |
 | `GATE_WAVE1_MASTERED_COUNTRIES` | 60 | mastered countries that open a first-wave country's children |
 | `GATE_WAVE2_MASTERED_COUNTRIES` | 150 | mastered countries that open every other country's children |
-| `DEEPER_TIER_ORDER_OFFSET` | 3 | bands added to a region's or a place's difficulty when ordering new items |
+| `DEEPER_TIER_ORDER_OFFSET` | 3 | bands added to a place's difficulty, and to a region's outside the early countries, when ordering new items |
 
 Live in `src/engine/config.ts`. In `src/engine/curriculum.ts`:
 
 ```ts
 masteredCountryCount(curriculum, progress): number        // country items that isMastered; ids not in items ignored
-countryGate(curriculum, countryItemId): number            // 60 when countryPlaceCount >= 50, else 150
+isEarlyCountry(curriculum, countryItemId): boolean        // among the GATE_EARLY_COUNTRIES with the most places
+countryGate(curriculum, countryItemId): number            // 0 for an early country, else 60 when countryPlaceCount >= 50, else 150
 gateOpen(curriculum, progress, countryItemId): boolean    // masteredCountryCount >= countryGate
 ```
 
-`countryGate` and `gateOpen` throw an `Error` for an id that is not a country item.
+`isEarlyCountry`, `countryGate` and `gateOpen` throw an `Error` for an id that is not a country item.

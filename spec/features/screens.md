@@ -238,7 +238,7 @@ Scenario Outline: what the address names
     | an unknown country, with or without a region     | not found, with a link back to the world      |
     | a country and one of its regions, by full id     | the region's page                             |
     | a country and another country's region           | not found, with a link back to the country    |
-    | a country and its region that has no places      | not found, with a link back to the country    |
+    | a country and its region that has no places      | the region's page                             |
     | a country and an unknown region                  | not found, with a link back to the country    |
     | a country without regions and any region         | not found, with a link back to the country    |
     | a country and one of its place ids as the region | not found, with a link back to the country    |
@@ -268,6 +268,13 @@ Scenario: children held by the gate
     countries is mastered, with how many are mastered now
     And a child already answered shows its own state (CUR-22)
 
+Scenario: regions with no places held until the others are mastered
+  Given the item is a mastered country whose gate is open, with regions that hold no places
+    And not every one of its regions that holds places is mastered
+  Then each region row with no places, never answered, is locked, and says it opens once the
+    country's regions with places are all mastered, with how many of them are mastered now
+    And the rows of the regions that hold places read as CUR-14 says
+
 Scenario: unlocked children
   Given the item is mastered, and is a region or a country whose gate is open
   Then its children read new, with no unlock note
@@ -275,6 +282,11 @@ Scenario: unlocked children
 Scenario: no children
   Given a country with no places
   Then the page says there are no regions or places to learn there
+
+Scenario: a region with no places
+  Given a region that holds no place
+  When its page opens
+  Then the page says there are no places to learn there
 ```
 
 ### SCR-15 A country page's globe
@@ -284,9 +296,9 @@ Up: PRD-07, PRD-08
 Scenario: a country with regions
   Given the country has a regions tier
   When its page opens
-  Then the globe draws the country's regions, each filled in its progress colour
-    And a region with no places is drawn but not filled
-  When the learner taps a region that has places
+  Then the globe draws the country's regions, each filled in its progress colour, those with no
+    places too
+  When the learner taps a region
   Then that region's page opens
 
 Scenario: a country without regions

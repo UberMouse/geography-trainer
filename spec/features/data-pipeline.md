@@ -392,6 +392,7 @@ Scenario: only regions-tier countries ship regions
   Given a country without a regions tier
   Then it has no region file, and its places have no region
     And a regions-tier country's region file holds all its regions, those with no places too
+    And the countries file lists every one of those regions' ids under the country
 ```
 
 ## Geometry

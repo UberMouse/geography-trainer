@@ -152,6 +152,10 @@ Up: SCR-13, SCR-14, SCR-16, SCR-18
   country is mastered with its `gateOpen` false ("Opens once you've mastered Poland and 150
   countries in all, 23 so far"). For a mastered country whose gate is shut it gives the gate's
   count and `masteredCountryCount` alone ("Opens once you've mastered 60 countries, 23 so far").
+  For a region with no children held only by its siblings (CUR-C06: its country is mastered with
+  `gateOpen` true, and it is not `isIntroduced`) it gives how many of the country's regions with
+  children there are and how many are mastered ("Opens once you've mastered China's 35 regions
+  with places, 12 so far").
   `href` is set only for a region. A name missing from `names` shows the id. An unknown `itemId`
   gives `[]`.
 - `splitByFrame(frame, items, at) → { onMap, off }`: by `frameTest(frame)` (the padded extent of

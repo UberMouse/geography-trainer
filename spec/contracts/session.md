@@ -195,6 +195,9 @@ Up: SES-10, SES-14, SES-21, SES-23, SES-25
   unlocks a tier (`unlockedBy`), `{ id, text }`, the text naming the item, the unlocked tier, and
   for a region its country. For a country whose `gateOpen` (CUR-C08) is false in `progress`, the
   text instead names the gate's count and `masteredCountryCount`, and the item is not `testable`.
+  For a region whose mastery opened its country's regions with no children (CUR-C06: the country
+  is mastered with `gateOpen`, and every sibling region with children is now mastered), the text
+  also says those regions of the country are open.
 - `gateOpenedLines(curriculum, progress, masteredIds)`: one `{ id: 'gate:<count>', text, opened }`
   per gate count (60, 150) that `masteredCountryCount(progress)` reaches while the count before
   the round (it, less the country ids in `masteredIds`) is below it. `opened` is how many mastered

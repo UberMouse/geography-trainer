@@ -150,11 +150,12 @@ An item that already has a row is skipped.
 Up: PLC-01, PLC-02, PLC-24
 
 - `placementPool(curriculum, progress, scope)`: `scope` is `'countries'` (every country item) or
-  an item id (its unlocked children, `[]` for a place). Items with a progress row are left out;
-  the rest come in curriculum order as `{ itemId, level: difficulty, area: worldArea(center) }`.
+  an item id (its testable children, `[]` for a place). A testable child is a place, or a region
+  that has children: a region with no places is never tested out. Items with a progress row are
+  left out; the rest come in curriculum order as `{ itemId, level: difficulty, area: worldArea(center) }`.
   Throws for an id not in the curriculum.
 - `canTestOut(curriculum, progress, itemId)`: the item is mastered, has children, at least one
-  child has no row, no child `isStudied`, and, for a country, `gateOpen` (CUR-C08) holds. Throws for an id not in the curriculum.
+  testable child has no row, no child `isStudied`, and, for a country, `gateOpen` (CUR-C08) holds. Throws for an id not in the curriculum.
 - `showsTestOutLink(curriculum, progress, finishedTests, itemId)` (`src/pages/testOutView.ts`):
   `canTestOut` and no marker for the item in `finishedTests`.
 

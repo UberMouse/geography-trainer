@@ -33,7 +33,7 @@ Scenario Outline: the children of the tested item are the questions
   Then the questions are its <children> that have no progress row
     Examples:
       | item                             | children |
-      | a country with a regions tier    | regions  |
+      | a country with a regions tier    | regions that hold places |
       | a country without a regions tier | places   |
       | a region                         | places   |
       | a place                          | (none)   |
@@ -557,6 +557,7 @@ Scenario Outline: when the link shows
       | a mastered item with a child that has only a placement seed           | shows        |
       | a mastered item with a child answered in a study session              | is hidden    |
       | a mastered item every one of whose children has a row                 | is hidden    |
+      | a mastered country whose only children with no row hold no places     | is hidden    |
       | a mastered country whose gate (CUR-21) is shut                        | is hidden    |
       | an item that is not mastered or has no progress                       | is hidden    |
       | a mastered item with no children                                      | is hidden    |

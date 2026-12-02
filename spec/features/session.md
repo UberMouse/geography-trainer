@@ -441,6 +441,7 @@ Scenario Outline: an item mastered this round
     | a country with a regions tier       | the country's regions                       |
     | a country without one               | the country's places                        |
     | a region                            | the region's places, naming its country     |
+    | the last of a country's regions that hold places to be mastered, in a country whose gate is open and with regions that hold none | the region's places, naming its country, and the country's regions with no places |
 
 Scenario: a country mastered while its gate is shut
   Given a country was mastered during the round

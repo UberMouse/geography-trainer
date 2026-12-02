@@ -24,7 +24,8 @@ Up: PRD-02
 ```gherkin
 Scenario: a regions-tier country
   Given a country with a regions tier
-  Then its children are its regions, in the order its places first name them
+  Then its children are its regions: first the ones holding places, in the order its places first
+    name them, then the ones holding none, by id
     And each region's children are its places
     And every one of its places belongs to one of its regions
 
@@ -32,9 +33,10 @@ Scenario: a country without a regions tier
   Given a country without a regions tier
   Then its children are its places directly, and it has no region items
 
-Scenario: a region with no places is not part of the tree
-  Given a region that holds no place
-  Then it is not an item and is not listed under its country
+Scenario: a region maptap has no places in is still one of its country's regions
+  Given a region of a regions-tier country that holds no place (Wan Chai, a Hong Kong district of
+    China)
+  Then it is a region item of its country, with no children
 ```
 
 ### CUR-04 Landmarks are places, beside the cities
@@ -83,6 +85,7 @@ Scenario: the centre is the spherical mean of the item's places
   Then its centre is the mean of its places' points on the sphere
     And a group of places across the antimeridian has its centre near 180°, not near 0°
     And a place's centre is its own point
+    And a region with no places has no centre
 ```
 
 ## Unlocking
@@ -100,12 +103,18 @@ Scenario Outline: what a mastered country unlocks once its gate is open
     And the regions' places stay locked
   Examples:
     | country                          | unlocked          |
-    | France (a regions-tier country)  | France's regions  |
+    | France (a regions-tier country)  | France's regions that hold places |
     | Tuvalu (no regions tier)         | Tuvalu's places   |
 
 Scenario: the next session asks the newly unlocked regions once easier countries are learned
-  Given a learner who has mastered the United States and opened its gate
+  Given a learner who has mastered Germany and opened its gate
     And no new country of band 4 or easier is left
+  When they start a session
+  Then a Germany region is asked within the first round
+
+Scenario: an early country's regions are asked soon after it is mastered
+  Given a learner who has mastered the United States and 1 country in all
+    And no new country of band 1 is left
   When they start a session
   Then a United States region is asked within the first round
 ```
@@ -142,12 +151,13 @@ Scenario: a mastered country is missed at the top rung
     And Tuvalu's places stay unlocked
 ```
 
-### CUR-21 Nothing below a country opens until enough countries are mastered
+### CUR-21 Nothing below a country opens until enough countries are mastered, but for maptap's top eight
 Up: PRD-02
 
 *Why:* regions and a country's places are niche next to the countries themselves, so the learner
 masters a broad base of countries first, and the deeper tiers open first for the countries
-maptap asks about most.
+maptap asks about most. The regions of the eight countries with the most places matter most for
+maptap, so those open as soon as the country itself is mastered.
 
 ```gherkin
 Scenario Outline: a country's gate
@@ -156,8 +166,10 @@ Scenario Outline: a country's gate
   Then <country>'s children are <state>
   Examples:
     | country                        | mastered | state    |
-    | the United States (627 places) | 59       | locked   |
-    | the United States (627 places) | 60       | unlocked |
+    | the United States (627 places) | 1        | unlocked |
+    | Japan (129 places, 8th)        | 1        | unlocked |
+    | Türkiye (115 places, 9th)      | 59       | locked   |
+    | Türkiye (115 places, 9th)      | 60       | unlocked |
     | Poland (41 places)             | 60       | locked   |
     | Poland (41 places)             | 149      | locked   |
     | Poland (41 places)             | 150      | unlocked |
@@ -168,10 +180,12 @@ Scenario: the gate is on the country's own children only
   Given a country whose gate is open, and one of its regions mastered
   Then that region's places unlock as CUR-09 says, with no gate of their own
 
-Scenario: the first wave on the committed data
+Scenario: the waves on the committed data
   Given the committed countries and places
-  Then the countries in the first wave are the 28 with 50 or more places,
-    from the United States (627) down to South Africa (52)
+  Then the early countries are the 8 with the most places: the United States, China, India,
+    Brazil, Russia, Indonesia, Canada and Japan
+    And the countries in the first wave are the other 20 with 50 or more places,
+    from Türkiye (115) down to South Africa (52)
     And every other country is in the second wave
 
 Scenario: a gate that has opened stays open
@@ -187,11 +201,11 @@ Up: PRD-02, PRD-04
 
 ```gherkin
 Scenario: a region answered before the gate
-  Given a learner who has mastered the United States and 10 countries in all
-    And has answered California in a session
+  Given a learner who has mastered Germany and 10 countries in all
+    And has answered Bayern in a session
   When the unlocked items are listed
-  Then California is unlocked and keeps its state
-    And the United States regions never answered stay locked
+  Then Bayern is unlocked and keeps its state
+    And the Germany regions never answered stay locked
 
 Scenario: a test-out pass counts as answered
   Given a region passed in a test-out, so its progress has an answered card
@@ -200,6 +214,47 @@ Scenario: a test-out pass counts as answered
 Scenario: a seed that was never answered is held
   Given a region with only a close-miss or failed placement seed, and its country's gate shut
   Then it is locked
+```
+
+### CUR-23 A country's regions maptap has no places in open after the ones it has
+Up: PRD-02
+
+*Why:* the app trains for maptap, so a country teaches the regions maptap asks about first; the
+others are extra, for once those are known.
+
+```gherkin
+Scenario Outline: a region with no places waits for its country's other regions
+  Given a learner who has mastered China, whose gate is open (CUR-21)
+    And <mastered> of China's 35 regions that hold places are mastered
+  When the unlocked items are listed
+  Then Wan Chai, a China region that holds no place, is <state>
+  Examples:
+    | mastered | state    |
+    | 0        | locked   |
+    | 34       | locked   |
+    | 35       | unlocked |
+
+Scenario: a country whose regions all hold places
+  Given a learner who has mastered the United States, where every region holds a place
+  When the unlocked items are listed
+  Then all of its regions are unlocked
+
+Scenario: a region with no places already answered stays unlocked
+  Given a learner who has answered Wan Chai in a session
+    And not every China region that holds places is mastered
+  When the unlocked items are listed
+  Then Wan Chai is unlocked and keeps its state
+
+Scenario: a lapse does not re-lock them
+  Given a learner whose China regions with no places have opened
+  When a China region that holds places lapses at the top rung
+  Then it is still mastered (GRD-15), and they stay open
+
+Scenario: a place-type filter
+  Given a place-type filter
+  When the unlocked or new items are listed
+  Then a region with no places is left out, as CUR-12 says for any region with no place of the
+    chosen types
 ```
 
 ### CUR-12 A place-type filter narrows the places, never the countries
@@ -231,6 +286,7 @@ Scenario Outline: an item's state
     | whose parent is not mastered                                 | locked   |
     | a country's child, never answered, while its gate is shut   | locked   |
     | a country's child already answered, while its gate is shut  | as if the gate were open |
+    | a region with no places, never answered, while a region of its country that holds places is not mastered | locked |
     | that is unlocked and has never been answered                 | new      |
     | that is unlocked with only a placement result, unanswered    | new      |
     | that has been answered in a session and is not mastered      | learning |
@@ -266,7 +322,7 @@ Up: PRD-02
 Scenario: what an item unlocks
   Given an item
   Then what mastering it unlocks is its children and their tier (regions or places)
-    And a place, or a country with nothing under it, unlocks nothing
+    And a place, a region with no places, or a country with nothing under it, unlocks nothing
 ```
 
 ## New items
@@ -288,21 +344,29 @@ Up: PRD-02, PRD-06
 
 *Why:* maptap asks most about the countries with the most places, so those come first among equals.
 A region or place counts as three bands harder than it is, so new countries keep arriving after
-a gate opens instead of being swamped by the easiest regions.
+a gate opens instead of being swamped by the easiest regions. The regions of the eight early
+countries (CUR-21) are the exception: they matter more to maptap than most countries do, so they
+count as hard as they are.
 
 ```gherkin
 Scenario: the order of new items
   Given new items of any tiers
   Then they are ordered by difficulty, lowest first,
-    a region's or a place's counting three bands more than its own
+    a region's or a place's counting three bands more than its own,
+    except a region of an early country (CUR-21), which counts its own
     And ties go to the item whose country has more places
     And remaining ties are broken by id
     And a place-type filter changes which items are listed, not their difficulty or country counts
 
 Scenario: a band-1 region sorts among band-4 countries
-  Given new items: a band-3 country, a band-4 country with fewer places than the United States,
-    and a band-1 United States region
-  Then the order is the band-3 country, the United States region, the band-4 country
+  Given new items: a band-3 country, a band-4 country with fewer places than Germany,
+    and a band-1 Germany region
+  Then the order is the band-3 country, the Germany region, the band-4 country
+
+Scenario: an early country's band-1 region sorts among band-1 countries
+  Given new items: a band-1 country with fewer places than the United States, a band-2 country,
+    a band-1 United States region, and a band-1 place of a United States region
+  Then the order is the United States region, the band-1 country, the band-2 country, the place
 ```
 
 ## Difficulty
@@ -316,7 +380,7 @@ Scenario: banding siblings
   When they are ranked by many places first, and easy places next
   Then the ranking is cut into eight equal bands, 1 the easiest
     And of two items with as many places, the one with harder places ranks harder
-    And an item with no places is harder than every band
+    And a region with no places is in the hardest band, 8
 
 Scenario: the committed data
   Given the committed countries and places
