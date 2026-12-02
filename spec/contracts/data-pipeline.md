@@ -221,9 +221,13 @@ Up: DAT-33
 (`marginHull`: in an equirectangular plane centred on the group, the hull of 16-point circles of
 radius `HIT_MARGIN_KM` around the hull of the group's points), unions them, cuts out every other
 country's land and the `unclaimed` land, and unions the country's own land back. `unclaimed` is
-every NE map unit that no matched country's `ne` or `guA3` names (the islands behind the
-point-only countries among them; Saint Helena's unit is claimed through its subunits' GU_A3): it competes for reefs, and a reef nearest it is no one's. `marginHull` throws
-`a hit area around <lng>, <lat> crosses ±180°` when a point of the result lies past ±180°. The
+`unclaimedLand(countries, mapUnits, mapSubunits)`: every NE map unit whose code no matched
+country's `ne` names, unless every subunit of its geounit (same GU_A3) is named (Saint Helena's
+unit, shared by its three subunit countries). The islands behind the point-only countries are
+among it: it competes for reefs, and a reef nearest it is no one's. Distances and box tests wrap across ±180°, so land on the far side
+of it competes for a reef; segments that lie on one line meet only where they overlap.
+`marginHull` throws `a hit area around <lng>, <lat> crosses ±180°` when a point of the result
+lies past ±180°. The
 build gives the result to `toTopology` in place of the country's Natural Earth area; regions and
 point-only countries are untouched.
 
