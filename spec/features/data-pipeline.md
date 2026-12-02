@@ -401,7 +401,8 @@ Up: PRD-08, PRD-12
 
 *Why:* simplifying at the global rate cut a small island nation's islets to a few points each,
 leaving it with half its area or less (Tuvalu 44%, the Maldives 63%), far smaller than the
-imagery shows. Keeping nearly every point of the small features costs little data.
+imagery shows. Sparing the small countries costs little data; regions keep the global rate,
+since sparing every small county would grow the region files by a sixth.
 
 ```gherkin
 Scenario: every polygon part survives simplification
@@ -411,11 +412,11 @@ Scenario: every polygon part survives simplification
     And each feature's parts are merged back into one geometry with its id
     And point-only countries pass through as points in the same object
 
-Scenario: a small country or region keeps its whole outline
-  Given a country or region whose parts add up to less than 5 000 km², such as an atoll nation
-  When its geometry is simplified for the data files
-  Then nearly every point of its outline is kept
-    And its islands are as large as Natural Earth draws them
+Scenario: a small country keeps its area
+  Given a country whose parts add up to less than 5 000 km², such as an atoll nation
+  When its geometry is simplified for the countries file, beside large detailed countries
+  Then it is simplified far less than they are
+    And its islands keep the area Natural Earth draws them with
 
 Scenario: a feature that comes out empty fails the build
   Given a feature with no geometry left after simplification

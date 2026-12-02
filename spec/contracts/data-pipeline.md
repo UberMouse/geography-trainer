@@ -188,12 +188,18 @@ Up: DAT-22
 | Name | Value |
 |---|---|
 | `SIMPLIFY` | `27%` of points retained, with `keep-shapes` |
-| `SMALL_SHAPE_KM2` | `5000`: a shape whose areas add up to less (`approxAreaKm2`) is simplified at `SMALL_SIMPLIFY` |
-| `SMALL_SIMPLIFY` | `99%` of points retained, with `keep-shapes` (at 100% mapshaper skips `keep-shapes`, and quantization collapses the Vatican) |
+| `SMALL_SHAPE_KM2` | `5000`: with `small`, a shape whose areas add up to less (`approxAreaKm2`) is simplified at `SMALL_SIMPLIFY` |
+| `SMALL_SIMPLIFY` | `99%`, with `keep-shapes` |
+
+Both percentages go to mapshaper's `-simplify variable`, which turns each into one threshold over
+the whole object: a small shape keeps every point more significant than the object's least
+significant 1%, not 99% of its own points. Not 100%: at 100% the Vatican keeps every one of its
+closely spaced points, and quantization collapses its ring.
 | `QUANTIZATION` | `1e5` |
 
-`toTopology(name, shapes)`: each shape's polygons are exploded into parts, simplified (`SIMPLIFY`,
-or `SMALL_SIMPLIFY` for a shape under `SMALL_SHAPE_KM2`), dissolved
+`toTopology(name, shapes, { small })`: each shape's polygons are exploded into parts, simplified
+(`SIMPLIFY`, or with `small` set `SMALL_SIMPLIFY` for a shape under `SMALL_SHAPE_KM2`; the build
+sets it for `countries`, not for `regions`), dissolved
 by `id`, and written as one TopoJSON object `name`; point shapes join that object as `Point`
 geometries sharing its transform. Each geometry's `properties` are the shape's, verbatim. Fails
 `<name>: simplification lost <ids>` when a shape comes out with no geometry.
