@@ -6,7 +6,8 @@
       "ne_10m_admin_0_map_units.geojson",
       "ne_10m_admin_0_map_subunits.geojson",
       "ne_10m_admin_1_states_provinces.geojson",
-      "ne_10m_admin_0_disputed_areas.geojson"
+      "ne_10m_admin_0_disputed_areas.geojson",
+      "ne_10m_reefs.geojson"
     ]
   },
   "counts": {
@@ -169,13 +170,6 @@
       "reason": "no NE 10m land of this country at this point"
     },
     {
-      "id": "bikini_atoll_marshall_islands",
-      "country": "marshall-islands",
-      "region": null,
-      "km": 15.6,
-      "reason": "no NE 10m land of this country at this point"
-    },
-    {
       "id": "capri",
       "country": "italy",
       "region": "italy.campania",
@@ -228,7 +222,7 @@
       "id": "inaccessible_island_tristan_da_cunha",
       "country": "tristan-da-cunha",
       "region": null,
-      "km": 37.4,
+      "km": 34.4,
       "reason": "no NE 10m land of this country at this point"
     },
     {
@@ -242,7 +236,7 @@
       "id": "kavachi_volcano_solomon_islands",
       "country": "solomon-islands",
       "region": null,
-      "km": 26,
+      "km": 15,
       "reason": "a feature on open water: no land at this point"
     },
     {
@@ -305,7 +299,7 @@
       "id": "nukunonu_new_zealand",
       "country": "tokelau",
       "region": null,
-      "km": 68.8,
+      "km": 56.3,
       "reason": "no NE 10m land of this country at this point"
     },
     {
@@ -333,7 +327,7 @@
       "id": "skellig_michael_ireland",
       "country": "ireland",
       "region": "ireland.kerry",
-      "km": 13.5,
+      "km": 13.8,
       "reason": "no NE 10m land of this country at this point"
     }
   ],
