@@ -30,7 +30,7 @@ describe('[DAT-32, CUR-03, CUR-19] curriculum on the committed data', () => {
     id: string;
     properties: { name: string; places: number; hasRegions: boolean };
   }[];
-  const countries: Country[] = countryGeoms.map((g) => ({ id: g.id, ...g.properties }));
+  const countries: Country[] = countryGeoms.map((g) => ({ id: g.id, ...g.properties, regions: [] }));
   const regions: Region[] = countries
     .filter((c) => c.hasRegions)
     .flatMap((c) => {

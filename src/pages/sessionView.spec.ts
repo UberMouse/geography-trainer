@@ -128,11 +128,11 @@ describe('[SES-16, SES-C06] answerEntry', () => {
 
 describe('the full tree', () => {
   const countries: Country[] = [
-    { id: 'fr', name: 'France', places: 2, hasRegions: true },
-    { id: 'jp', name: 'Japan', places: 1, hasRegions: false },
-    { id: 'xx', name: 'Nowhere', places: 0, hasRegions: false },
-    { id: 'be', name: 'Belgium', places: 1, hasRegions: true },
-    { id: 'lu', name: 'Luxembourg', places: 1, hasRegions: false },
+    { id: 'fr', name: 'France', places: 2, hasRegions: true, regions: [] },
+    { id: 'jp', name: 'Japan', places: 1, hasRegions: false, regions: [] },
+    { id: 'xx', name: 'Nowhere', places: 0, hasRegions: false, regions: [] },
+    { id: 'be', name: 'Belgium', places: 1, hasRegions: true, regions: [] },
+    { id: 'lu', name: 'Luxembourg', places: 1, hasRegions: false, regions: [] },
   ];
   const place = (id: string, country: string, region: string | null): Place => ({
     id,
@@ -241,9 +241,9 @@ describe('[SES-23, SES-C07] gateOpenedLines', () => {
   });
   const curriculum = buildCurriculum(
     [
-      { id: 'big', name: 'Big', places: 50, hasRegions: false },
-      { id: 'big2', name: 'Big 2', places: 50, hasRegions: false },
-      { id: 'small', name: 'Small', places: 1, hasRegions: false },
+      { id: 'big', name: 'Big', places: 50, hasRegions: false, regions: [] },
+      { id: 'big2', name: 'Big 2', places: 50, hasRegions: false, regions: [] },
+      { id: 'small', name: 'Small', places: 1, hasRegions: false, regions: [] },
       ...fillers,
     ],
     [],
@@ -437,6 +437,7 @@ describe('[SES-10, SES-11] a fresh learner answering correctly and unhurried', (
       name: `c${i}`,
       places: 0,
       hasRegions: false,
+      regions: [],
     }));
     const curriculum = buildCurriculum(countries, [], []);
     const progress: Record<string, ItemProgress> = {};

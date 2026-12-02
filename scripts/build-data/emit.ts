@@ -198,3 +198,21 @@ export async function publishData(
     if (!keepPrevious) await rm(previous, { recursive: true, force: true });
   }
 }
+
+/**
+ * The `properties` of a country's shape. A regions-tier country (`regionIds` given) lists the id
+ * of every region in its region file, those with no places too, sorted; others have no `regions`.
+ */
+export function countryProperties(
+  base: { name: string; ne: string[]; places: number; radiusKm?: number },
+  regionIds: readonly string[] | undefined,
+): Record<string, unknown> {
+  return {
+    name: base.name,
+    ne: base.ne,
+    places: base.places,
+    hasRegions: regionIds !== undefined,
+    ...(regionIds ? { regions: [...regionIds].sort() } : {}),
+    ...(base.radiusKm !== undefined ? { radiusKm: base.radiusKm } : {}),
+  };
+}

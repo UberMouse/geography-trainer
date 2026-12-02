@@ -35,6 +35,7 @@ function fixture(n: number): Curriculum {
     name: `c${i}`,
     places: 1,
     hasRegions: false,
+    regions: [],
   }));
   return buildCurriculum(
     countries,
@@ -110,7 +111,7 @@ describe('buildSession', () => {
 
   it('[SES-01] orders items with equal due times by item id, not curriculum order', () => {
     // The easier countries come first in the curriculum but have the larger ids.
-    const countries = ['z', 'y', 'x'].map((id) => ({ id, name: id, places: 1, hasRegions: false }));
+    const countries = ['z', 'y', 'x'].map((id) => ({ id, name: id, places: 1, hasRegions: false, regions: [] }));
     const rev = buildCurriculum(
       countries,
       [],
@@ -125,7 +126,7 @@ describe('buildSession', () => {
 
   it('[SES-05] leaves out a locked item that has due progress', () => {
     const locked = buildCurriculum(
-      [{ id: 'big', name: 'big', places: 20, hasRegions: false }],
+      [{ id: 'big', name: 'big', places: 20, hasRegions: false, regions: [] }],
       [],
       Array.from({ length: 20 }, (_, i) => place(`x${i}`, 'big', 'city', 1)),
     );
@@ -142,7 +143,7 @@ describe('buildSession', () => {
 
   it('[SES-02, SES-05, CUR-22] behind a shut gate, asks an answered child that is due, not a due seed', () => {
     const c = buildCurriculum(
-      [{ id: 'small', name: 'small', places: 3, hasRegions: false }],
+      [{ id: 'small', name: 'small', places: 3, hasRegions: false, regions: [] }],
       [],
       [place('p0', 'small', 'city', 1), place('p1', 'small', 'city', 1), place('p2', 'small', 'city', 1)],
     );
@@ -178,7 +179,7 @@ describe('buildSession', () => {
 
   it('[SES-05] never includes locked items', () => {
     const locked = buildCurriculum(
-      [{ id: 'big', name: 'big', places: 20, hasRegions: false }],
+      [{ id: 'big', name: 'big', places: 20, hasRegions: false, regions: [] }],
       [],
       Array.from({ length: 20 }, (_, i) => place(`x${i}`, 'big', 'city', 1)),
     );
@@ -191,7 +192,7 @@ describe('buildSession', () => {
     // With every filler country mastered too (not due, as `mastered`), a's gate (CUR-21) is open.
     const fillers = gateFillers();
     const c = buildCurriculum(
-      [{ id: 'a', name: 'a', places: 3, hasRegions: false }, ...fillers],
+      [{ id: 'a', name: 'a', places: 3, hasRegions: false, regions: [] }, ...fillers],
       [],
       [place('m', 'a', 'mountain', 1), place('c', 'a', 'city', 1), place('d', 'a', 'city', 2)],
     );

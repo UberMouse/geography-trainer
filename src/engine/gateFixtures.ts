@@ -14,7 +14,7 @@ import type { Country } from './types';
 export const gateFillers = (n: number = GATE_WAVE2_MASTERED_COUNTRIES): Country[] =>
   Array.from({ length: n }, (_, i) => {
     const id = `filler-${String(i).padStart(3, '0')}`;
-    return { id, name: id, places: 0, hasRegions: false };
+    return { id, name: id, places: 0, hasRegions: false, regions: [] };
   });
 
 /** `progress` plus every country of `fillers` mastered, each a copy of `mastered` (a mastered

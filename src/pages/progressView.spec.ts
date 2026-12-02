@@ -56,7 +56,7 @@ describe('[SCR-C01] mixOklab', () => {
 });
 
 describe('[SCR-12, SCR-C07] startedCountries', () => {
-  const country = (id: string, name: string) => ({ id, name, places: 1, hasRegions: false });
+  const country = (id: string, name: string) => ({ id, name, places: 1, hasRegions: false, regions: [] });
   const countries = [
     country('c', 'Chad'),
     country('a', 'Albania'),
@@ -96,7 +96,7 @@ describe('[SCR-09, SCR-C07] tierCountText', () => {
 
 describe('[SCR-11, SCR-C07] countryOptions', () => {
   it('lists every country, alphabetical by name, as id and name only', () => {
-    const country = (id: string, name: string) => ({ id, name, places: 1, hasRegions: false });
+    const country = (id: string, name: string) => ({ id, name, places: 1, hasRegions: false, regions: [] });
     expect(
       countryOptions([country('c', 'Chad'), country('a', 'Albania'), country('b', 'Brazil')]),
     ).toEqual([
@@ -129,8 +129,8 @@ describe('[SCR-C01] PROGRESS_COLOURS', () => {
 
 describe('[SCR-06, SCR-10, SCR-C07] the looks of items and countries', () => {
   const countries: Country[] = [
-    { id: 'fr', name: 'France', places: 2, hasRegions: false },
-    { id: 'pe', name: 'Peru', places: 1, hasRegions: false },
+    { id: 'fr', name: 'France', places: 2, hasRegions: false, regions: [] },
+    { id: 'pe', name: 'Peru', places: 1, hasRegions: false, regions: [] },
   ];
   const place = (id: string, country: string): Place => ({
     id,
@@ -176,7 +176,7 @@ describe('[SCR-06, SCR-10, SCR-C07] the looks of items and countries', () => {
   });
 
   it('has a look per curriculum country, and a feature without one reads as locked', () => {
-    const extra: Country = { id: 'xx', name: 'X', places: 0, hasRegions: false };
+    const extra: Country = { id: 'xx', name: 'X', places: 0, hasRegions: false, regions: [] };
     const looks = countryLooks(curriculum, { [fr]: mastered(fr) }, [...countries, extra]);
     expect([...looks.keys()]).toEqual(['fr', 'pe']);
     expect(looks.get('fr')).toEqual({ state: 'mastered', fill: PROGRESS_COLOURS.mastered });

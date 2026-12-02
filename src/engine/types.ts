@@ -20,6 +20,8 @@ export interface Country {
   name: string;
   places: number;
   hasRegions: boolean;
+  /** The id of every region of a regions-tier country, `[]` for any other. */
+  regions: readonly string[];
 }
 
 export interface Region {

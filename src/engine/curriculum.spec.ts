@@ -57,6 +57,7 @@ const country = (id: string, places: number, hasRegions: boolean): Country => ({
   name: id,
   places,
   hasRegions,
+  regions: [],
 });
 const region = (id: string, c: string, places: number): Region => ({ id, name: id, country: c, places });
 const place = (id: string, c: string, r: string | null, level: number, type = 'city'): Place => ({

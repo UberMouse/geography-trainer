@@ -19,7 +19,7 @@ function mastered(itemId: string): ItemProgress {
   return p;
 }
 
-const country = (id: string, hasRegions: boolean): Country => ({ id, name: id, places: 1, hasRegions });
+const country = (id: string, hasRegions: boolean): Country => ({ id, name: id, places: 1, hasRegions, regions: [] });
 const region = (id: string, c: string): Region => ({ id, name: id, country: c, places: 1 });
 const place = (id: string, c: string, r: string | null): Place => ({
   id,

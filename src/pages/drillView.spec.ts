@@ -16,10 +16,10 @@ import { childRows, drillGlobe, resolveDrillRoute, sortOffMap, splitByFrame } fr
 import { showsTestOutLink, testOutLabel, testOutPath } from './testOutView';
 
 const countries: Country[] = [
-  { id: 'fr', name: 'France', places: 2, hasRegions: true },
-  { id: 'de', name: 'Germany', places: 1, hasRegions: true },
-  { id: 'sg', name: 'Singapore', places: 1, hasRegions: false },
-  { id: 'nowhere', name: 'Nowhere', places: 0, hasRegions: false },
+  { id: 'fr', name: 'France', places: 2, hasRegions: true, regions: [] },
+  { id: 'de', name: 'Germany', places: 1, hasRegions: true, regions: [] },
+  { id: 'sg', name: 'Singapore', places: 1, hasRegions: false, regions: [] },
+  { id: 'nowhere', name: 'Nowhere', places: 0, hasRegions: false, regions: [] },
 ];
 const place = (id: string, country: string, region: string | null): Place => ({
   id,

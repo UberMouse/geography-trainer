@@ -8,7 +8,7 @@ import { itemsLeft, newTodayText, offersPlacement, showsPlacementOffer } from '.
 
 const NOW = new Date('2026-03-04T23:30:00Z');
 
-const countries: Country[] = ['france', 'peru'].map((id) => ({ id, name: id, places: 1, hasRegions: false }));
+const countries: Country[] = ['france', 'peru'].map((id) => ({ id, name: id, places: 1, hasRegions: false, regions: [] }));
 const curriculum = buildCurriculum(
   countries,
   [],

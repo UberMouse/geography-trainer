@@ -12,6 +12,7 @@ import {
   SIMPLIFY,
   SMALL_SHAPE_KM2,
   SMALL_SIMPLIFY,
+  countryProperties,
   publishData,
   toTopology,
 } from './emit';
@@ -250,5 +251,23 @@ describe('[DAT-C14] the written files', () => {
     expect(await read('regions/aland.topo.json')).toBe(`${JSON.stringify(regions)}\n`);
     expect(await read('manifest.json')).toBe(`${JSON.stringify(manifest, null, 2)}\n`);
     expect(await read('SOURCE.md')).toBe('# Data source\n');
+  });
+});
+
+describe('[DAT-21, DAT-C16] countryProperties', () => {
+  const base = { name: 'China', ne: ['CHN'], places: 3 };
+
+  it('lists every region id of a regions-tier country, sorted, those with no places too', () => {
+    expect(countryProperties(base, ['zhejiang', 'hong-kong-kwun-tong', 'anhui'])).toEqual({
+      ...base,
+      hasRegions: true,
+      regions: ['anhui', 'hong-kong-kwun-tong', 'zhejiang'],
+    });
+  });
+
+  it('gives a country without a regions tier no regions key', () => {
+    const props = countryProperties({ ...base, radiusKm: 4 }, undefined);
+    expect(props).toEqual({ ...base, hasRegions: false, radiusKm: 4 });
+    expect('regions' in props).toBe(false);
   });
 });

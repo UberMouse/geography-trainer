@@ -30,6 +30,7 @@ const files: Record<string, unknown> = {
     ne: ['FRA'],
     places: 5,
     hasRegions: true,
+    regions: ['alsace', 'bretagne'],
   }),
   '/data/places.json': [
     {
@@ -75,10 +76,24 @@ describe('[STO-C10] loaders', () => {
       id: 'france',
       properties: { name: 'France', places: 5 },
     });
-    expect(a.countries).toEqual([{ id: 'france', name: 'France', places: 5, hasRegions: true }]);
+    expect(a.countries).toEqual([
+      { id: 'france', name: 'France', places: 5, hasRegions: true, regions: ['alsace', 'bretagne'] },
+    ]);
     await loadCountries();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith('/data/countries.topo.json');
+  });
+
+  it('[STO-C10] loadCountries gives a country without the regions property `regions: []`', async () => {
+    files['/data/countries.topo.json'] = topology('countries', 'saba', {
+      name: 'Saba',
+      places: 1,
+      hasRegions: false,
+    });
+    const { countries } = await loadCountries();
+    expect(countries).toEqual([
+      { id: 'saba', name: 'Saba', places: 1, hasRegions: false, regions: [] },
+    ]);
   });
 
   it('[STO-20] loadCountries marks a country stored as a point, and only that one', async () => {

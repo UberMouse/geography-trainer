@@ -14,6 +14,7 @@ const countries: Country[] = Array.from({ length: 20 }, (_, i) => ({
   name: `c${i}`,
   places: 1,
   hasRegions: false,
+  regions: [],
 }));
 const places: Place[] = countries.map((c) => ({
   id: `p${c.id}`,
@@ -120,8 +121,8 @@ describe('today', () => {
 describe('[SES-09] today across tiers', () => {
   const NOW = new Date('2026-03-10T12:00:00Z');
   const cs: Country[] = [
-    { id: 'rc', name: 'rc', places: 2, hasRegions: true },
-    ...[0, 1, 2].map((i) => ({ id: `s${i}`, name: `s${i}`, places: 1, hasRegions: false })),
+    { id: 'rc', name: 'rc', places: 2, hasRegions: true, regions: [] },
+    ...[0, 1, 2].map((i) => ({ id: `s${i}`, name: `s${i}`, places: 1, hasRegions: false, regions: [] })),
   ];
   const place = (id: string, country: string, region: string | null): Place => ({
     id,

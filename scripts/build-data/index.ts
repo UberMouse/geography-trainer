@@ -25,6 +25,7 @@ import {
 } from './country-match';
 import {
   type Manifest,
+  countryProperties,
   type PlaceOut,
   type ShapeOut,
   type Topology,
@@ -174,13 +175,15 @@ async function main(): Promise<number> {
     id: c.id,
     areas: c.area ? [hits.areas.get(c.id) ?? c.area] : [],
     ...(c.point ? { point: [c.point.lng, c.point.lat] as [number, number] } : {}),
-    properties: {
-      name: c.name,
-      ne: c.ne,
-      places: placesPerCountry.get(c.id) ?? 0,
-      hasRegions: tier.has(c.id),
-      ...(c.point ? { radiusKm: c.point.radiusKm } : {}),
-    },
+    properties: countryProperties(
+      {
+        name: c.name,
+        ne: c.ne,
+        places: placesPerCountry.get(c.id) ?? 0,
+        ...(c.point ? { radiusKm: c.point.radiusKm } : {}),
+      },
+      tier.has(c.id) ? regionsByCountry.get(c.id)!.map((r) => r.id) : undefined,
+    ),
   }));
   const countries = await toTopology('countries', countryShapes, { small: true });
   const regions = new Map<string, Topology>();

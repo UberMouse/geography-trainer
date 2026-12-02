@@ -89,7 +89,7 @@ export const PLACES: Place[] = [
 const features = [alpha, beta, gamma];
 export const COUNTRIES: CountriesData = {
   features,
-  countries: features.map((f) => ({ id: f.id, ...f.properties })),
+  countries: features.map((f) => ({ id: f.id, ...f.properties, regions: f.properties.regions ?? [] })),
 };
 
 export const ALPHA_REGIONS: RegionsData = {

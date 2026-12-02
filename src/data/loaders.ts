@@ -9,6 +9,8 @@ export type CountryProps = {
   name: string;
   places: number;
   hasRegions: boolean;
+  /** Every region id of a regions-tier country; absent on the rest. */
+  regions?: string[];
   /**
    * No area of its own (stored as a point, or with zero area), so its outline is just a disc: set
    * by `loadCountries`, absent on the rest.
@@ -51,6 +53,7 @@ export function loadCountries(): Promise<CountriesData> {
       name: f.properties.name,
       places: f.properties.places,
       hasRegions: f.properties.hasRegions,
+      regions: f.properties.regions ?? [],
     }));
     return { features, countries };
   });
