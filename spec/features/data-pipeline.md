@@ -424,6 +424,41 @@ Scenario: a feature that comes out empty fails the build
   Then the build fails naming it
 ```
 
+### DAT-33 A small island country's shape covers its atolls and lagoons
+Up: PRD-01, PRD-08
+
+*Why:* the imagery shows an atoll as a ring of reef around a lagoon, tens of km across, but Natural
+Earth draws only its islets, a few hundred metres wide, and some atolls not at all. Only a tap
+inside a country passes, so a tap on the atoll the learner sees has to be inside it.
+
+```gherkin
+Scenario: a small country's shape is its atolls and island groups
+  Given a country whose largest part is under 10 000 km², such as the Maldives or Singapore
+  When the countries file is made
+  Then its shape is, for each atoll or island group, the convex hull of its land and of the reef
+      lines that are its own, grown by 3 km
+    And land and reefs less than 15 km apart are one group
+    And it is that shape the globe draws and a tap is measured against
+    And a country with a part of 10 000 km² or more (Fiji) keeps its Natural Earth outline
+
+Scenario: a reef line belongs to the country whose land is nearest
+  Given a Natural Earth reef line
+  When the land nearest to it is a small country's, within 30 km
+  Then the reef is part of that country's shape
+    And a reef nearer a large country's land, or more than 30 km from any, is part of none
+
+Scenario: another country's land is never inside
+  Given a small country's grown shape that reaches another country's land (Singapore's reaches Johor)
+  Then that land is cut out of it
+    And where two small countries' margins overlap over the sea (Saint-Martin and Sint Maarten),
+      a tap there is inside both
+
+Scenario: a shape that would cross ±180° fails the build
+  Given an atoll whose grown hull would cross the antimeridian
+  When the countries file is made
+  Then the build fails naming where
+```
+
 ### DAT-23 Every place lies within tolerance of its country and region
 Up: PRD-08, PRD-12
 
@@ -548,6 +583,7 @@ Scenario: a successful build prints what a reviewer should look at
       them), the snapped points with their distances, and the dropped admin-1 rows
     And the boundary decisions and the territory-move slivers
     And the allow-listed places beyond the tolerance, with distance and reason
+    And the countries given a hit area, with how many reef lines each took
     And whether validation passed, or each problem it found, exiting non-zero on any problem
 ```
 
@@ -589,6 +625,12 @@ Scenario: the country geometry includes the far parts
     And Chile includes Tierra del Fuego and Easter Island, Japan Hokkaido, Italy Sicily,
       and Portugal the Azores
     And a tap in Paris is inside France, and a tap 100 km west of Ushant is 70 to 130 km outside
+
+Scenario: the committed atolls are their lagoons
+  Given the committed countries
+  Then a tap in the middle of Huvadhu atoll's lagoon is inside the Maldives
+    And a tap in Majuro's lagoon is inside the Marshall Islands, and one in Funafuti's inside Tuvalu
+    And a tap in Johor Bahru is outside Singapore
 ```
 
 ### DAT-32 The committed data builds the curriculum

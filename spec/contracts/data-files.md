@@ -91,7 +91,8 @@ A TopoJSON `Topology` (`type`, `arcs`, `transform`, `objects`) quantized at `1e5
 | `properties.radiusKm` | number, point-only countries only | the circle's radius |
 
 A country's geometry may have so little area after quantization that the loader treats it as
-point-only too (Vatican City).
+point-only too (Vatican City). A small island country's geometry is its hit area (DAT-C21), not
+its Natural Earth land.
 
 ### DAT-C17 regions/&lt;country id&gt;.topo.json
 Up: DAT-15, DAT-16, DAT-17, DAT-18, DAT-21

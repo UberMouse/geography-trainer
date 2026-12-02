@@ -12,7 +12,7 @@ Up: DAT-01, DAT-04, DAT-05
 | Place-array marker | `const masterLocationsV2 = ` (the `[` must follow it directly) | `fetch-maptap.ts` `MARKER` |
 | maptap fetch limit | 60 000 ms, for the whole response | `fetch-maptap.ts` `FETCH_TIMEOUT_MS` |
 | Natural Earth release | `v5.1.2` | `natural-earth.ts` `NE_VERSION` |
-| Natural Earth files | `mapUnits`: `ne_10m_admin_0_map_units`, `mapSubunits`: `ne_10m_admin_0_map_subunits`, `admin1`: `ne_10m_admin_1_states_provinces`, `disputedAreas`: `ne_10m_admin_0_disputed_areas` | `natural-earth.ts` `NE_FILES` |
+| Natural Earth files | `mapUnits`: `ne_10m_admin_0_map_units`, `mapSubunits`: `ne_10m_admin_0_map_subunits`, `admin1`: `ne_10m_admin_1_states_provinces`, `disputedAreas`: `ne_10m_admin_0_disputed_areas`, `reefs`: `ne_10m_reefs` | `natural-earth.ts` `NE_FILES` |
 | Natural Earth URL | `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/<release>/geojson/<file>.geojson` | `natural-earth.ts` `naturalEarthUrl` |
 | Natural Earth download limit | 120 000 ms per file | `natural-earth.ts` `DOWNLOAD_TIMEOUT_MS` |
 | Cache | `<repo>/.cache/natural-earth/<release>/<file>.geojson`, gitignored; a download is written to `<file>.geojson.part` and renamed | `index.ts` `CACHE_DIR`, `natural-earth.ts` |
@@ -174,7 +174,7 @@ on the emitted (simplified, quantized) geometry; a point-only country counts as 
 
 | Reason | Place ids |
 |---|---|
-| `no NE 10m land of this country at this point` | ailsa_craig_scotland, balls_pyramid_australia, bikini_atoll_marshall_islands, danger_islands_antarctica, devil, fort_jefferson_dry_tortugas_national_park_united_states, ilha_da_queimada_grande_sao_paulo_brazil, inaccessible_island_tristan_da_cunha, isla_martin_garcia_buenos_aires_argentina, krakatoa, machias_seal_island_usa_canada, maya_bay, mer_torres_strait_islands_queensland_australia, montebello_islands_western_australia_australia, nangan_matsu_islands_taiwan, nukunonu_new_zealand, perhentian_islands_malaysia, saint_martin_s_island_bangladesh, santa_cruz_del_islote_colombia, skellig_michael_ireland |
+| `no NE 10m land of this country at this point` | ailsa_craig_scotland, balls_pyramid_australia, danger_islands_antarctica, devil, fort_jefferson_dry_tortugas_national_park_united_states, ilha_da_queimada_grande_sao_paulo_brazil, inaccessible_island_tristan_da_cunha, isla_martin_garcia_buenos_aires_argentina, krakatoa, machias_seal_island_usa_canada, maya_bay, mer_torres_strait_islands_queensland_australia, montebello_islands_western_australia_australia, nangan_matsu_islands_taiwan, nukunonu_new_zealand, perhentian_islands_malaysia, saint_martin_s_island_bangladesh, santa_cruz_del_islote_colombia, skellig_michael_ireland |
 | `a feature on open water: no land at this point` | great_blue_hole, kavachi_volcano_solomon_islands, lake_pontchartrain_causeway_louisiana_usa |
 | `border place resolved to the nearest country; NE 10m has no land of its own here` | navassa_island_usa_haiti |
 | `on NE 10m land; the simplified outline cuts this headland or peninsula` | hel_poland |
@@ -203,6 +203,26 @@ sets it for `countries`, not for `regions`), dissolved
 by `id`, and written as one TopoJSON object `name`; point shapes join that object as `Point`
 geometries sharing its transform. Each geometry's `properties` are the shape's, verbatim. Fails
 `<name>: simplification lost <ids>` when a shape comes out with no geometry.
+
+### DAT-C21 Hit areas
+Up: DAT-33
+
+`hit-areas.ts`:
+
+| Name | Value |
+|---|---|
+| `HIT_AREA_MAX_PART_KM2` | `10000`: a country whose largest polygon part (`largestPartKm2`, by `approxAreaKm2`) is smaller gets a hit area |
+| `REEF_REACH_KM` | `30`: a reef line goes to the country whose land is nearest (km from any of its points; 0 inside), when that is within this and the country is small |
+| `ATOLL_GAP_KM` | `15`: land parts (their outer rings) and reef lines with a pair of points closer than this are one group (single linkage) |
+| `HIT_MARGIN_KM` | `3`: how far the hull is grown |
+
+`hitAreas(countries, reefs)` builds, for each small country, one convex hull per group
+(`marginHull`: in an equirectangular plane centred on the group, the hull of 16-point circles of
+radius `HIT_MARGIN_KM` around the hull of the group's points), unions them, cuts out every other
+country's land, and unions the country's own land back. `marginHull` throws
+`a hit area around <lng>, <lat> crosses ±180°` when a point of the result lies past ±180°. The
+build gives the result to `toTopology` in place of the country's Natural Earth area; regions and
+point-only countries are untouched.
 
 ### DAT-C11 File size limits
 Up: DAT-25
@@ -237,12 +257,13 @@ Verified: typecheck — the signatures below are the modules' exported types, wh
 | Stage | Signature |
 |---|---|
 | read maptap | `fetchMaptap(url?): Promise<MaptapList>`, `parseMaptap(source)`, `sliceArrayLiteral(source, marker)` |
-| load NE | `loadNaturalEarth(cacheDir): Promise<NaturalEarth>` (`mapUnits`, `mapSubunits`, `admin1`, `disputedAreas` by `BRK_A3`) |
+| load NE | `loadNaturalEarth(cacheDir): Promise<NaturalEarth>` (`mapUnits`, `mapSubunits`, `admin1`, `disputedAreas` by `BRK_A3`, `reefs` as lines) |
 | match | `matchCountries(names, mapUnits, mapSubunits, overrides): { countries, excluded }`; `resolveBorderCountry(countries, borderName, lng, lat, aliases?)` |
 | territories | `applyTerritoryMoves(countries, admin1, disputedAreas, moves): { countries, admin1, slivers }` |
 | regions | `applyRegionNameOverrides`, `admin1Rows(country, admin1, countries): { rows, dropped }`, `buildRegions(countryId, rows, dissolve)`, `assertNoDissolvedOverrides`, `assertOverridesReachRegions`, `assertDistinctRegionNames` |
 | assign | `assignRegion(regions, lng, lat, admin): { region, how: 'admin' \| 'inside' \| 'snapped', inside, adminMatches, snappedKm? }`; `adminDisagrees(assignment, admin)`; `hasRegionsTier` |
-| emit | `toTopology(name, shapes)`; `checkContainment(places, countries, regions, allowList): { outside, problems }`; `publishData(dir, stagingParent, data, validate): Promise<string[]>` |
+| hit areas | `hitAreas(countries, reefs): { areas, reefs }`: each small country's hit area, and how many reef lines it took |
+| emit | `toTopology(name, shapes, { small })`; `checkContainment(places, countries, regions, allowList): { outside, problems }`; `publishData(dir, stagingParent, data, validate): Promise<string[]>` |
 | validate | `validateData(files, allowList?)`, `readDataDir(dir)`, `validateDataDir(dir, allowList?)`: one line per problem, empty when consistent |
 
 Every stage throws (or returns problems) rather than writing partial data; `index.ts` runs them
