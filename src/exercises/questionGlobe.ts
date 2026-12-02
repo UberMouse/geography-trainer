@@ -55,7 +55,8 @@ const openView = (opening: boolean): CameraMove =>
  *   point-only one); when it lies outside that frame (`outsideFrame`), the whole world centred
  *   halfway between the frame's answer point and the target's, so both are well on the near side.
  * - L3: a country or place: its centre kept and out to the continent view (any flight stops where
- *   it has reached), except for a page's `opening` question, which starts from the whole world; a region: its L2 move, `opening` or not.
+ *   it has reached), except for a page's `opening` question, which starts from the whole world; a
+ *   region: its L2 move, `opening` or not.
  */
 export function questionCamera(item: ExerciseItem, rung: Rung, opening = false): CameraMove {
   const { target } = item;

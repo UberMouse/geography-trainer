@@ -645,7 +645,7 @@ test.describe('L2 and L3 name → tap', () => {
     }
   }
 
-  test('[EXR-09, EXR-10] L2 country: the camera keeps its centre and eases out to the continent view', async ({
+  test('[EXR-09, EXR-10, GLB-20, GLB-C13] L2 country: the camera keeps its centre and eases out to the continent view', async ({
     page,
   }) => {
     await openExercise(page, 'item=region:france.bretagne&rung=1');
@@ -680,7 +680,7 @@ test.describe('L2 and L3 name → tap', () => {
     expect(view.zoom).toBeCloseTo(await continentZoom(page, view.center[1]), 1);
   });
 
-  test('[EXR-10] L3: the camera keeps its centre and eases out to the continent view, for a country or a place', async ({
+  test('[EXR-10, GLB-20, GLB-C13] L3: the camera keeps its centre and eases out to the continent view, for a country or a place', async ({
     page,
   }) => {
     await openExercise(page, 'item=place:honolulu_hawaii&rung=1');
@@ -693,7 +693,7 @@ test.describe('L2 and L3 name → tap', () => {
     expect(view.zoom).toBeCloseTo(await continentZoom(page, view.center[1]), 1);
   });
 
-  test('[EXR-10] L3: a view as wide as the continent view or wider does not move', async ({ page }) => {
+  test('[EXR-10, GLB-20, GLB-C13] L3: a view as wide as the continent view or wider does not move', async ({ page }) => {
     await openExercise(page, 'item=place:honolulu_hawaii&rung=1');
     await settled(page);
     await hook.jumpTo(page, [10, 20], await hook.minZoom(page));
