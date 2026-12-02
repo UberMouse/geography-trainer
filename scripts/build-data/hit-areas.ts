@@ -55,11 +55,14 @@ const grow = (box: BBox, km: number): BBox => {
   const dLat = km / KM_PER_DEGREE;
   return [box[0] - dLng, box[1] - dLat, box[2] + dLng, box[3] + dLat];
 };
-/** Whether two boxes meet, either of them also tried a turn east or west (across ±180°). */
-const overlaps = (a: BBox, b: BBox) =>
-  a[1] <= b[3] &&
-  b[1] <= a[3] &&
-  [-360, 0, 360].some((shift) => a[0] <= b[2] + shift && b[0] + shift <= a[2]);
+/** Whether two boxes meet. */
+const overlaps = (a: BBox, b: BBox) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+/**
+ * Whether two boxes meet, `b` also tried a turn east or west (across ±180°): for which land
+ * competes for a reef. Grouping and cutting stay unwrapped, so no hull spans ±180°.
+ */
+const overlapsWrapped = (a: BBox, b: BBox) =>
+  [-360, 0, 360].some((shift) => overlaps(a, [b[0] + shift, b[1], b[2] + shift, b[3]]));
 const pointsBox = (points: Position[]): BBox => {
   const box: BBox = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [lng, lat] of points) {
@@ -123,10 +126,9 @@ function kmLineToArea(line: Position[], near: BBox, area: Area, box: BBox): numb
       const next = ring[i + 1];
       if (isNear(vertex)) {
         best = Math.min(best, distanceToEdgeKm(segments, vertex[0]!, vertex[1]!));
-      } else if (!next || !isNear(next)) {
-        continue;
       }
-      if (!next) continue;
+      // An edge is tried for a crossing when its own box meets `near`, ends inside it or not.
+      if (!next || !overlaps(pointsBox([vertex, next]), near)) continue;
       for (let j = 1; j < line.length; j++) {
         if (segmentsMeet(line[j - 1]!, line[j]!, vertex, next)) return 0;
       }
@@ -255,10 +257,10 @@ export function hitAreas(
   for (const reef of reefs) {
     for (const line of linesOf(reef)) {
       const box = grow(pointsBox(line), REEF_REACH_KM);
-      if (!small.some((c) => overlaps(box, c.box))) continue;
+      if (!small.some((c) => overlapsWrapped(box, c.box))) continue;
       let nearest: { id: string | null; km: number } | null = null;
       for (const c of land) {
-        if (!overlaps(box, c.box)) continue;
+        if (!overlapsWrapped(box, c.box)) continue;
         const km = kmLineToArea(line, box, c.area, c.box);
         if (!nearest || km < nearest.km) nearest = { id: c.id, km };
       }

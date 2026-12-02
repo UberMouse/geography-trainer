@@ -138,7 +138,7 @@ describe('committed map data, as the loaders return it', () => {
   });
 
   it(
-    '[DAT-33] has no two countries overlapping by more than 0.1 km²',
+    '[DAT-33] has no hit area overlapping another country by more than 0.1 km²',
     { timeout: 120_000 },
     async () => {
       const { features } = await loadCountries();

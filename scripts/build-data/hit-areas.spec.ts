@@ -160,6 +160,29 @@ describe('[DAT-33] a reef line belongs to the country whose land is nearest', ()
     expect(result.reefs.get('c')).toBe(1);
   });
 
+  it('never groups pieces across ±180°, so no hull spans it', () => {
+    // An islet 5 km east of the antimeridian and a reef 6.7 km west of it: 11.7 km apart,
+    // under the atoll gap, yet two groups (their margins stay clear of ±180°).
+    const islet = { id: 'c', area: square(-179.955, 0, 0.005) };
+    const result = hitAreas([islet], [reef([179.94, 0], [179.94, 0.004])]);
+    expect(result.reefs.get('c')).toBe(1);
+    // Two small shapes, one each side: no hull across the globe between them.
+    expect(inside(result.areas.get('c')!, 0, 0.002)).toBe(false);
+  });
+
+  it('is 0 km from land whose long edge crosses it, though neither end of the edge is near', () => {
+    // A strip of unclaimed land 1° long and 0.5 km wide that the reef crosses, both reef ends
+    // 4 km and more off it, the strip's corners 55 km away; the country's islet is 1 km from the
+    // reef. The crossing land wins.
+    const land = {
+      type: 'Polygon' as const,
+      coordinates: [[[-0.5, 0.04], [0.5, 0.04], [0.5, 0.045], [-0.5, 0.045], [-0.5, 0.04]]],
+    };
+    const country = { id: 'c', area: square(0.01, -0.02, 0.01) };
+    const result = hitAreas([country], [reef([0, 0], [0, 0.1])], [land]);
+    expect(result.reefs.size).toBe(0);
+  });
+
   it('is not 0 km from land on its line but beyond its end', () => {
     // Collinear segments that do not overlap do not meet; a zero-length one meets nothing.
     expect(segmentsMeet([0, 0], [0, 0.1], [0, 0.2], [0, 0.3])).toBe(false);
