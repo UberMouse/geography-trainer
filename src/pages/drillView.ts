@@ -5,9 +5,10 @@ import {
   countryGate,
   countryItemId,
   itemKey,
-  itemState,
+  itemStates,
   masteredCountryCount,
   regionItemId,
+  regionsWithPlaces,
   type Curriculum,
   type CurriculumItem,
   type ItemState,
@@ -27,9 +28,9 @@ export type DrillRoute =
 
 /**
  * What the URL names. A region id is the full `<country>.<region>` id. A region page needs a
- * region of that country that is in the curriculum (so a country without a regions tier, a region
- * of another country and a region with no places are all not found). Checking the country list
- * first keeps an unknown country from ever reaching `loadRegions`.
+ * region item of that country, one with no places too (so a country without a regions tier and a
+ * region of another country are not found). Checking the country list first keeps an unknown
+ * country from ever reaching `loadRegions`.
  */
 export function resolveDrillRoute(
   curriculum: Curriculum,
@@ -60,7 +61,8 @@ export interface ChildRow {
   /** For a locked item, what unlocks it (SCR-C09): "Master France to unlock"; when the gate also
    * holds France, "Opens once you've mastered France and 60 countries in all, 23 so far"; when
    * France is mastered and its gate is shut, "Opens once you've mastered 60 countries, 23 so far";
-   * else null. */
+   * for a region with no places held only by its siblings (CUR-23), "Opens once you've mastered
+   * China's 35 regions with places, 12 so far"; else null. */
   unlockText: string | null;
   /** The region's drill-down page; null for a place. */
   href: string | null;
@@ -111,16 +113,31 @@ export function childRows(
   if (!item) return [];
   const nameOf = (id: string) => names.get(id) ?? id;
   const unlock = unlockText(curriculum, progress, item, nameOf(itemId));
-  const rows = item.children.map((childId) => {
+  const states = itemStates(curriculum, progress, item.children);
+  // A locked region with no places under a mastered country whose gate is open is held only by
+  // its siblings (CUR-C06), so its text counts them.
+  const own = progress[item.id];
+  let siblingsText: string | null = null;
+  if (
+    item.tier === 'country' &&
+    own !== undefined &&
+    isMastered(own) &&
+    unlock.masteredCountries >= countryGate(curriculum, item.id)
+  ) {
+    const { total, mastered } = regionsWithPlaces(curriculum, progress, item.id);
+    siblingsText = `Opens once you've mastered ${nameOf(itemId)}'s ${total} regions with places, ${mastered} so far`;
+  }
+  const rows = item.children.map((childId, i) => {
     const child = curriculum.items.get(childId)!;
-    const state = itemState(curriculum, progress, childId, unlock.masteredCountries);
+    const state = states[i]!;
+    const heldBySiblings = siblingsText !== null && child.tier === 'region' && child.children.length === 0;
     return {
       itemId: childId,
       tier: child.tier,
       name: nameOf(childId),
       state,
       stateLabel: STATE_LABELS[state],
-      unlockText: state === 'locked' ? unlock.text : null,
+      unlockText: state !== 'locked' ? null : heldBySiblings ? siblingsText : unlock.text,
       href:
         child.tier === 'region'
           ? `/progress/${itemKey(item.countryId)}/${itemKey(childId)}`
@@ -208,5 +225,7 @@ export function drillGlobe({
   return { features: [outline], dots: split.onMap, offMap };
 }
 
-/** "No regions or places to learn here." for an item with no children. */
-export const NO_CHILDREN_TEXT = 'No regions or places to learn here.';
+/** What the page of an item with no children says: a region has no places to learn, a country no
+ * regions or places (SCR-14). */
+export const noChildrenText = (tier: Tier): string =>
+  tier === 'region' ? 'No places to learn here.' : 'No regions or places to learn here.';

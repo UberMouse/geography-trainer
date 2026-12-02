@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { GATE_WAVE1_MASTERED_COUNTRIES, MC_FAST_MS } from '../src/engine/config';
+import { buildCurriculum, countryItemId, curriculumRegions } from '../src/engine/curriculum';
+import type { Country, Place } from '../src/engine/types';
 import { HOLD_MS } from '../src/maps/globeOptions';
 import { globeHooked, hook, type LngLat } from './globeHook';
 import { pointer } from './press';
@@ -212,24 +214,30 @@ const COUNTRIES_BY_PLACES: string[] = (
 
 /**
  * Mastered rows, not due, for the `n` countries with the fewest places (none of them the United
- * States). They have far fewer than GATE_WAVE1_MIN_PLACES places, so their own gate (CUR-21)
- * stays shut, and with the United States mastered too, `n` of GATE_WAVE1_MASTERED_COUNTRIES - 1
- * or more opens the United States'.
+ * States or Germany). They have far fewer than GATE_WAVE1_MIN_PLACES places, so their own gate
+ * (CUR-21) stays shut, and with Germany (a first-wave country, not one of the early eight)
+ * mastered too, `n` of GATE_WAVE1_MASTERED_COUNTRIES - 1 or more opens Germany's.
  */
 function gateOpeningRows(n: number) {
-  return COUNTRIES_BY_PLACES.filter((id) => id !== 'united-states')
+  return COUNTRIES_BY_PLACES.filter((id) => id !== 'united-states' && id !== 'germany')
     .slice(0, n)
     .map((id) => masteredRow(`country:${id}`));
 }
 
-/** A progress file in which `country:united-states` is mastered (L3 passed on two different days):
- * the only mastered country, so its regions wait for the gate (CUR-21). */
+/** Rows introduced long ago and not due, at L1, for every country not in `skip`. */
+const introducedRows = (countryIds: readonly string[], skip: ReadonlySet<string>) =>
+  countryIds
+    .map((id) => `country:${id}`)
+    .filter((itemId) => !skip.has(itemId))
+    .map((itemId) => progressRow(itemId, 1, { dueInDays: 30, introducedAt: Date.now() - 60 * DAY }));
+
+/** A progress file in which `country:united-states` is mastered (L3 passed on two different days)
+ * and nothing else is stored. It is one of the early countries (CUR-21), so its regions are open. */
 export async function writeMasteredUnitedStates(path: string) {
   await writeProgressFile(path, [masteredRow('country:united-states')]);
 }
 
-/** `writeMasteredUnitedStates` with GATE_WAVE1_MASTERED_COUNTRIES countries mastered in all, so
- * the United States' gate (CUR-21) is open. */
+/** `writeMasteredUnitedStates` with GATE_WAVE1_MASTERED_COUNTRIES countries mastered in all. */
 export async function writeMasteredUnitedStatesGateOpen(path: string) {
   await writeProgressFile(path, [
     masteredRow('country:united-states'),
@@ -237,23 +245,58 @@ export async function writeMasteredUnitedStatesGateOpen(path: string) {
   ]);
 }
 
+/** A progress file in which `country:china` is mastered and nothing else is stored. It is one of
+ * the early countries (CUR-21), so its regions that hold places are open. */
+export async function writeMasteredChina(path: string) {
+  await writeProgressFile(path, [masteredRow('country:china')]);
+}
+
+/** A progress file in which `country:germany` is mastered and nothing else is stored: the only
+ * mastered country, so its regions wait for the gate (CUR-21). */
+export async function writeMasteredGermany(path: string) {
+  await writeProgressFile(path, [masteredRow('country:germany')]);
+}
+
 /**
- * A progress file with the United States' gate open (as `writeMasteredUnitedStatesGateOpen`) and
- * every other country introduced long ago and not due: no new country is left, so the new items
- * are the United States' regions.
+ * A progress file with Germany mastered and its gate (CUR-21) open, GATE_WAVE1_MASTERED_COUNTRIES
+ * countries mastered in all, and every other country introduced long ago and not due: no new
+ * country is left, so the new items are Germany's regions.
  */
-export async function writeMasteredUnitedStatesNoNewCountry(path: string) {
-  const mastered = [masteredRow('country:united-states'), ...gateOpeningRows(GATE_WAVE1_MASTERED_COUNTRIES - 1)];
-  const done = new Set(mastered.map((r) => r.itemId));
-  const introduced = COUNTRIES_BY_PLACES.map((id) => `country:${id}`)
-    .filter((itemId) => !done.has(itemId))
-    .map((itemId) => progressRow(itemId, 1, { dueInDays: 30, introducedAt: Date.now() - 60 * DAY }));
+export async function writeMasteredGermanyNoNewCountry(path: string) {
+  const mastered = [masteredRow('country:germany'), ...gateOpeningRows(GATE_WAVE1_MASTERED_COUNTRIES - 1)];
+  const introduced = introducedRows(COUNTRIES_BY_PLACES, new Set(mastered.map((r) => r.itemId)));
   await writeProgressFile(path, [...mastered, ...introduced]);
 }
 
-/** Countries introduced today in `writeUnitedStatesOnePassFromMastery`, so no new item is due. */
+/** The committed countries of difficulty band 1 (CUR-C03), as the app's curriculum bands them. */
+function band1Countries(): string[] {
+  const read = (file: string): unknown =>
+    JSON.parse(readFileSync(new URL(`../public/data/${file}`, import.meta.url), 'utf8'));
+  const topo = read('countries.topo.json') as {
+    objects: { countries: { geometries: { id: string; properties: Omit<Country, 'id' | 'regions'> & { regions?: string[] } }[] } };
+  };
+  const countries = topo.objects.countries.geometries.map(
+    (g): Country => ({ ...g.properties, id: g.id, regions: g.properties.regions ?? [] }),
+  );
+  const places = read('places.json') as Place[];
+  const curriculum = buildCurriculum(countries, curriculumRegions(countries, places), places);
+  return countries.filter((c) => curriculum.items.get(countryItemId(c.id))!.difficulty === 1).map((c) => c.id);
+}
+
+/**
+ * A progress file with the United States, one of the early countries (CUR-21), mastered and the
+ * only mastered country, and every other country of difficulty band 1 introduced long ago and not
+ * due: no new band-1 country is left.
+ */
+export async function writeMasteredUnitedStatesNoNewBand1(path: string) {
+  const introduced = introducedRows(band1Countries(), new Set(['country:united-states']));
+  await writeProgressFile(path, [masteredRow('country:united-states'), ...introduced]);
+}
+
+/** Countries introduced today in `writeUnitedStatesOnePassFromMastery`, so no new item is due.
+ * Not Germany, which the Germany fixtures store a row of their own for. */
 const INTRODUCED_TODAY = [
-  'germany',
+  'thailand',
   'france',
   'spain',
   'italy',
@@ -299,8 +342,8 @@ export async function writeOneCountryDueAtL3(path: string) {
 /**
  * A progress file whose session is one question: `country:united-states` due at L3, one pass on
  * another day from mastery. Today's 15 new items are used up by countries that are not yet due.
- * GATE_WAVE1_MASTERED_COUNTRIES other countries are mastered and not due, so the United States'
- * gate (CUR-21) is already open when it is mastered.
+ * GATE_WAVE1_MASTERED_COUNTRIES other countries are mastered and not due; the United States is
+ * an early country (CUR-21), so its gate is open when it is mastered either way.
  */
 export async function writeUnitedStatesOnePassFromMastery(path: string) {
   await writeProgressFile(path, [
@@ -315,19 +358,19 @@ export async function writeUnitedStatesOnePassFromMastery(path: string) {
 }
 
 /**
- * A progress file whose session is two questions: `region:united-states.texas` due at L3, one pass
- * from mastery, then `country:argentina` due at L3 (a country elsewhere). The United States is
- * mastered with its gate (CUR-21) shut, so of its regions only Texas, already answered, is
- * unlocked (CUR-22). Today's 15 new items are used up by other countries.
+ * A progress file whose session is two questions: `region:germany.bayern` due at L3, one pass
+ * from mastery, then `country:argentina` due at L3 (a country elsewhere). Germany is mastered
+ * with its gate (CUR-21) shut, so of its regions only Bayern, already answered, is unlocked
+ * (CUR-22). Today's 15 new items are used up by other countries.
  */
-export async function writeTexasOnePassFromMastery(path: string) {
+export async function writeBayernOnePassFromMastery(path: string) {
   await writeProgressFile(path, [
-    progressRow('country:united-states', 3, {
+    progressRow('country:germany', 3, {
       dueInDays: 30,
       l3PassDays: ['2026-01-10', '2026-01-20'],
       introducedAt: Date.now() - 60 * DAY,
     }),
-    progressRow('region:united-states.texas', 3, {
+    progressRow('region:germany.bayern', 3, {
       dueInDays: -2,
       l3PassDays: ['2026-01-10'],
       introducedAt: Date.now() - 60 * DAY,
@@ -343,19 +386,19 @@ export async function writeTexasOnePassFromMastery(path: string) {
 
 /**
  * A progress file whose session is two questions, both due at L3 and one pass from mastery:
- * `country:united-states`, due 2 days ago so asked first, then `secondId`, the country with the
+ * `country:germany`, due 2 days ago so asked first, then `secondId`, the country with the
  * (GATE_WAVE1_MASTERED_COUNTRIES - 1)th fewest places, due 1 day ago.
- * GATE_WAVE1_MASTERED_COUNTRIES - 2 other countries are mastered and not due, so the United
- * States' gate (CUR-21) is still shut when it is mastered and opens with the second answer.
+ * GATE_WAVE1_MASTERED_COUNTRIES - 2 other countries are mastered and not due, so Germany's gate
+ * (CUR-21) is still shut when it is mastered and opens with the second answer.
  * Today's 15 new items are used up by countries that are not yet due.
  */
-export async function writeUnitedStatesThenGateOpener(path: string): Promise<{ secondId: string }> {
+export async function writeGermanyThenGateOpener(path: string): Promise<{ secondId: string }> {
   const onePass = (itemId: string, dueInDays: number) =>
     progressRow(itemId, 3, { dueInDays, l3PassDays: ['2026-01-10'], introducedAt: Date.now() - 60 * DAY });
   const rows = gateOpeningRows(GATE_WAVE1_MASTERED_COUNTRIES - 1);
   const secondId = rows.pop()!.itemId;
   await writeProgressFile(path, [
-    onePass('country:united-states', -2),
+    onePass('country:germany', -2),
     onePass(secondId, -1),
     ...rows,
     ...introducedTodayRows(),

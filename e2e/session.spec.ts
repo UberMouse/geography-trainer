@@ -13,9 +13,9 @@ import {
   writeMasteredUnitedStatesWithFewDue,
   writeOneCountryDueAtL3,
   writeOneDueAtEachRung,
-  writeTexasOnePassFromMastery,
+  writeBayernOnePassFromMastery,
+  writeGermanyThenGateOpener,
   writeUnitedStatesOnePassFromMastery,
-  writeUnitedStatesThenGateOpener,
 } from './sessionHelpers';
 import { appBar, disableWebgl, expect, test, type Page } from './test';
 
@@ -251,13 +251,13 @@ test('[SES-23, SES-C05, SES-C07] a country mastered behind a shut gate gets its 
   page,
   isMobile,
 }, testInfo) => {
-  const file = testInfo.outputPath('us-then-gate-opener.json');
-  const { secondId } = await writeUnitedStatesThenGateOpener(file);
+  const file = testInfo.outputPath('germany-then-gate-opener.json');
+  const { secondId } = await writeGermanyThenGateOpener(file);
   await startWithProgress(page, file);
 
   await page.getByRole('link', { name: /^Start/ }).click();
   const first = await current(page);
-  expect(first).toMatchObject({ itemId: 'country:united-states', rung: 3 });
+  expect(first).toMatchObject({ itemId: 'country:germany', rung: 3 });
   await answer(page, isMobile, first);
   await next(page);
   const second = await current(page);
@@ -266,8 +266,8 @@ test('[SES-23, SES-C05, SES-C07] a country mastered behind a shut gate gets its 
   await next(page);
 
   await expect(summary(page)).toHaveText('Round done: 2 of 2 right', WAIT);
-  // The United States was mastered one country short of its gate; the second answer opened it.
-  const unlocked = page.getByText(/^Unlocked: United States's regions/);
+  // Germany was mastered one country short of its gate; the second answer opened it.
+  const unlocked = page.getByText(/^Unlocked: Germany's regions/);
   await expect(unlocked).toBeVisible();
   await expect(unlocked.getByRole('link', { name: 'Test out' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Test out' })).toHaveCount(1);
@@ -616,13 +616,13 @@ test('[SES-25, SES-C05, SES-C07] a reload mid-round keeps what the round has mas
   page,
   isMobile,
 }, testInfo) => {
-  const file = testInfo.outputPath('texas-one-pass-from-mastery.json');
-  await writeTexasOnePassFromMastery(file);
+  const file = testInfo.outputPath('bayern-one-pass-from-mastery.json');
+  await writeBayernOnePassFromMastery(file);
   await startWithProgress(page, file);
 
   await page.getByRole('link', { name: /^Start/ }).click();
   const first = await current(page);
-  expect(first.itemId).toBe('region:united-states.texas');
+  expect(first.itemId).toBe('region:germany.bayern');
   await answer(page, isMobile, first);
   await next(page);
   const second = await current(page);
@@ -634,5 +634,5 @@ test('[SES-25, SES-C05, SES-C07] a reload mid-round keeps what the round has mas
   await answer(page, isMobile, second);
   await next(page);
   await expect(summary(page)).toHaveText('Round done: 2 of 2 right', WAIT);
-  await expect(page.getByText("Unlocked: Texas's places (United States)")).toBeVisible();
+  await expect(page.getByText("Unlocked: Bayern's places (Germany)")).toBeVisible();
 });

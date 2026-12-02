@@ -10,9 +10,11 @@ import {
   isEarlyCountry,
   itemKey,
   itemState,
+  itemStates,
   itemTier,
   placeItemId,
   regionItemId,
+  regionsWithPlaces,
   masteredCountryCount,
   masteredShare,
   newItems,
@@ -838,6 +840,23 @@ describe('[CUR-14, CUR-17, CUR-23, CUR-C06, CUR-C07] a region with no places', (
     corse = applyAnswer(corse, corse.rung, Rating.Again, new Date(T0.getTime() + 50 * DAY), 'later');
     expect(corse.inL3Lapse).toBe(true);
     expect(itemState(c, { ...withPlacesDone, 'region:france.corse': corse }, crozet)).toBe('new');
+  });
+
+  it('waits on regionsWithPlaces: its country’s regions with children, and how many are mastered', () => {
+    expect(regionsWithPlaces(c, franceDone, 'country:france')).toEqual({ total: 2, mastered: 0 });
+    const one = { ...franceDone, 'region:france.bretagne': mastered('region:france.bretagne') };
+    expect(regionsWithPlaces(c, one, 'country:france')).toEqual({ total: 2, mastered: 1 });
+    expect(regionsWithPlaces(c, withPlacesDone, 'country:france')).toEqual({ total: 2, mastered: 2 });
+    expect(regionsWithPlaces(c, {}, 'country:tuvalu')).toEqual({ total: 0, mastered: 0 });
+    expect(() => regionsWithPlaces(c, {}, crozet)).toThrow('Not a country item');
+  });
+
+  it('itemStates gives each id its itemState', () => {
+    const one = { ...franceDone, 'region:france.bretagne': mastered('region:france.bretagne') };
+    const all = [...c.items.keys()];
+    for (const progress of [franceDone, one, withPlacesDone]) {
+      expect(itemStates(c, progress, all)).toEqual(all.map((id) => itemState(c, progress, id)));
+    }
   });
 
   it('is left out by a place-type filter', () => {

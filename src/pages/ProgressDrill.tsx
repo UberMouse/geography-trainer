@@ -14,8 +14,8 @@ import { usePageTitle } from '../components/usePageTitle';
 import { loadRegions, type RegionsData } from '../data/loaders';
 import { moveCamera, useGlobe } from '../maps/globeContext';
 import {
-  NO_CHILDREN_TEXT,
   childRows,
+  noChildrenText,
   drillGlobe,
   resolveDrillRoute,
   sortOffMap,
@@ -136,8 +136,9 @@ function Drill({
     [data.places, outline, regions, routeKind, regionId, countryId],
   );
 
-  // A region with no places is not a curriculum item: drawn unfilled, not a link. A place's dot
-  // is its state's own colour (a mastered place `mastered`, not `complete`).
+  // Every region is a curriculum item (one with no places too), so each is filled and a link; a
+  // feature that is not one stays unfilled. A place's dot is its state's own colour (a mastered
+  // place `mastered`, not `complete`).
   const progress = data.progress;
   const mode = useMemo(() => {
     const masteredCountries = masteredCountryCount(curriculum, progress);
@@ -215,7 +216,7 @@ function Drill({
         </Text>
       )}
       {rows.length === 0 ? (
-        <Text>{NO_CHILDREN_TEXT}</Text>
+        <Text>{noChildrenText(isRegion ? 'region' : 'country')}</Text>
       ) : (
         <List listStyleType="none" spacing={2} data-testid="drill-list">
           {rows.map((row) => (

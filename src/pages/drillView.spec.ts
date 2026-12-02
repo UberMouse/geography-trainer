@@ -3,6 +3,8 @@ import { GATE_WAVE2_MASTERED_COUNTRIES } from '../engine/config';
 import {
   buildCurriculum,
   countryItemId,
+  curriculumRegions,
+  itemKey,
   placeItemId,
   regionItemId,
   unlockedBy,
@@ -12,7 +14,9 @@ import { earlyCountries, gateFillers, withFillersMastered } from '../engine/gate
 import type { Country, Place } from '../engine/types';
 import type { AreaFeature } from '../maps/geo';
 import type { CountryFeature, RegionFeature, RegionsData } from '../data/loaders';
-import { childRows, drillGlobe, resolveDrillRoute, sortOffMap, splitByFrame } from './drillView';
+import { childRows, drillGlobe, noChildrenText, resolveDrillRoute, sortOffMap, splitByFrame } from './drillView';
+import { drillMode } from './progressGlobe';
+import { PROGRESS_COLOURS, itemLook } from './progressView';
 import { showsTestOutLink, testOutLabel, testOutPath } from './testOutView';
 
 const countries: Country[] = [
@@ -361,5 +365,89 @@ describe('[SCR-18, SCR-C09] the test-out link', () => {
     expect(testOutLabel('France', 'regions')).toBe("Test out of France's regions");
     expect(testOutPath(fr)).toBe('/placement/fr');
     expect(testOutPath(idf)).toBe('/placement/fr/fr.idf');
+  });
+});
+
+describe('[SCR-13, SCR-14, SCR-15, SCR-C08, SCR-C09] a region with no places', () => {
+  // China, a gated country (the early countries hold more places), with Guangdong and Beijing
+  // holding places and Wan Chai none (CUR-23).
+  const cnCountry: Country = { id: 'cn', name: 'China', places: 2, hasRegions: true, regions: ['cn.wc'] };
+  const cnPlaces = [place('canton', 'cn', 'cn.gd'), place('peking', 'cn', 'cn.bj')];
+  const cn = buildCurriculum(
+    [cnCountry, ...early.countries, ...fillers],
+    curriculumRegions([cnCountry], cnPlaces),
+    [...cnPlaces, ...early.places],
+  );
+  const china = countryItemId('cn');
+  const gd = regionItemId('cn.gd');
+  const bj = regionItemId('cn.bj');
+  const wc = regionItemId('cn.wc');
+  const names = new Map([
+    [china, 'China'],
+    [gd, 'Guangdong'],
+    [bj, 'Beijing'],
+    [wc, 'Wan Chai'],
+  ]);
+  const rowOf = (progress: Record<string, ItemProgress>, id: string) =>
+    childRows(cn, progress, china, names).find((r) => r.itemId === id);
+  const regionFeature: RegionFeature = {
+    type: 'Feature',
+    id: '',
+    properties: { name: '', places: 0 },
+    geometry: { type: 'Polygon', coordinates: [] },
+  };
+  // An answered row that is not mastered: `isIntroduced`.
+  const answered = (itemId: string) =>
+    ({ ...mastered(itemId), l3PassDays: [], cards: { 1: { reps: 1 } } }) as unknown as ItemProgress;
+
+  it('resolves to the region’s page, which has no rows and says there are no places to learn', () => {
+    expect(resolveDrillRoute(cn, [cnCountry], 'cn', 'cn.wc')).toEqual({
+      kind: 'region',
+      countryId: 'cn',
+      regionId: 'cn.wc',
+    });
+    expect(childRows(cn, {}, wc, names)).toEqual([]);
+    expect(noChildrenText('region')).toBe('No places to learn here.');
+    expect(noChildrenText('country')).toBe('No regions or places to learn here.');
+  });
+
+  it('is listed under its country, with a link', () => {
+    expect(rowOf({}, wc)).toMatchObject({ name: 'Wan Chai', tier: 'region', href: '/progress/cn/cn.wc' });
+  });
+
+  it('names the country while it is not mastered, and the gate while it is shut', () => {
+    expect(rowOf(opened({}), wc)).toMatchObject({ state: 'locked', unlockText: 'Master China to unlock' });
+    expect(rowOf({ [china]: mastered(china) }, wc)).toMatchObject({
+      state: 'locked',
+      unlockText: "Opens once you've mastered 150 countries, 1 so far",
+    });
+  });
+
+  it('counts the country’s regions with places once the gate is open, until they are all mastered', () => {
+    const progress = opened({ [china]: mastered(china) });
+    expect(rowOf(progress, wc)).toMatchObject({
+      state: 'locked',
+      unlockText: "Opens once you've mastered China's 2 regions with places, 0 so far",
+    });
+    expect(rowOf(progress, gd)).toMatchObject({ state: 'new', unlockText: null });
+    expect(rowOf({ ...progress, [gd]: mastered(gd) }, wc)).toMatchObject({
+      unlockText: "Opens once you've mastered China's 2 regions with places, 1 so far",
+    });
+    expect(rowOf({ ...progress, [gd]: mastered(gd), [bj]: mastered(bj) }, wc)).toMatchObject({
+      state: 'new',
+      unlockText: null,
+    });
+    expect(rowOf({ ...progress, [wc]: answered(wc) }, wc)).toMatchObject({ state: 'learning', unlockText: null });
+  });
+
+  it('fills every region of the country on its globe, the one with no places too', () => {
+    const progress = opened({ [china]: mastered(china) });
+    const features = [gd, bj, wc].map((id) => ({ ...regionFeature, id: itemKey(id) }));
+    const mode = drillMode(features, (id) => itemLook(cn, progress, regionItemId(id)).fill, [], () => null);
+    expect(mode.kind === 'progress' && mode.fills).toEqual({
+      'cn.gd': PROGRESS_COLOURS.new,
+      'cn.bj': PROGRESS_COLOURS.new,
+      'cn.wc': PROGRESS_COLOURS.locked,
+    });
   });
 });

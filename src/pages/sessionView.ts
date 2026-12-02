@@ -5,6 +5,7 @@ import {
   itemKey,
   itemTier,
   masteredCountryCount,
+  regionsWithPlaces,
   unlockedBy,
   type Curriculum,
 } from '../engine/curriculum';
@@ -176,7 +177,9 @@ export function withGateRecheck(round: RoundMastery, isTestable: (itemId: string
  * id: "Unlocked: France's regions", "Unlocked: Brittany's places (France)". A region's line names
  * its country, so a region and a country of the same name stay apart. A country whose gate is
  * shut in `progress` gets "United States: its regions open once you've mastered 60 countries (23
- * so far)" instead, and is never testable (`canTestOut` checks the gate). An item listed twice
+ * so far)" instead, and is never testable (`canTestOut` checks the gate). The line of a region
+ * whose mastery opened its country's regions with no places (CUR-C06) adds them: "Unlocked:
+ * Guangdong's places (China), and China's regions with no places". An item listed twice
  * counts once; one that unlocks nothing is left out. `nameOf` gives the display name of an item id.
  */
 export function unlockLines(
@@ -188,6 +191,24 @@ export function unlockLines(
   const lines: { id: string; text: string }[] = [];
   let count: number | undefined;
   const masteredCountries = () => (count ??= masteredCountryCount(curriculum, progress));
+  // Whether a region mastered this round opened its country's regions with no places (CUR-C06):
+  // the country is mastered with its gate open, has such regions, and every region with places is
+  // now mastered. Said once per country, on the first such region's line.
+  const announced = new Set<string>();
+  const opensRegionsWithoutPlaces = (countryId: string): boolean => {
+    if (announced.has(countryId)) return false;
+    const own = progress[countryId];
+    if (own === undefined || !isMastered(own)) return false;
+    if (masteredCountries() < countryGate(curriculum, countryId)) return false;
+    const hasEmpty = curriculum.items.get(countryId)!.children.some((c) => {
+      const child = curriculum.items.get(c)!;
+      return child.tier === 'region' && child.children.length === 0;
+    });
+    const regions = regionsWithPlaces(curriculum, progress, countryId);
+    if (!hasEmpty || regions.mastered < regions.total) return false;
+    announced.add(countryId);
+    return true;
+  };
   for (const id of new Set(masteredIds)) {
     const unlocked = unlockedBy(curriculum, id);
     if (!unlocked) continue;
@@ -201,7 +222,11 @@ export function unlockLines(
       continue;
     }
     const owner = item?.tier === 'region' ? ` (${nameOf(item.countryId)})` : '';
-    lines.push({ id, text: `Unlocked: ${nameOf(id)}'s ${unlocked.tier}s${owner}` });
+    const rest =
+      item?.tier === 'region' && opensRegionsWithoutPlaces(item.countryId)
+        ? `, and ${nameOf(item.countryId)}'s regions with no places`
+        : '';
+    lines.push({ id, text: `Unlocked: ${nameOf(id)}'s ${unlocked.tier}s${owner}${rest}` });
   }
   return lines;
 }

@@ -1,5 +1,5 @@
 import { hook, type LngLat } from './globeHook';
-import { tapGlobe, WAIT } from './sessionHelpers';
+import { startWithProgress, tapGlobe, WAIT, writeMasteredChina } from './sessionHelpers';
 import { expect, test, type Page } from './test';
 
 // The Progress pages load the world's map data and draw on the globe: slow on a loaded machine.
@@ -10,6 +10,8 @@ const LOCKED = '#404040';
 
 const GERMANY: LngLat = [10.4, 51.1];
 const BAYERN: LngLat = [11.4, 48.9];
+/** Inside Tunceli, a province of Türkiye that holds no place (near its centroid). */
+const TUNCELI: LngLat = [39.5, 39.2];
 
 /** The globe's progress mode once it fills or dots `id`: the page showing it has mounted. */
 async function progressShowing(page: Page, id: string) {
@@ -74,4 +76,40 @@ test('[SCR-06, SCR-15, SCR-17] a tap on Home opens a country, a tap there its re
   // nothing happened, so elapsed time is what this checks.
   await page.waitForTimeout(1_000);
   await expect(page).toHaveURL(/\/progress\/germany\/germany\.bayern$/);
+});
+
+test('[SCR-15] a country page fills its regions with no places too, and a tap on one opens its page', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/progress/turkiye');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Türkiye', WAIT);
+  // Tunceli holds no place; it is filled like the others: locked, as Türkiye is not mastered.
+  const { fills } = await progressShowing(page, 'turkiye.tunceli');
+  expect(fills['turkiye.tunceli']).toBe(LOCKED);
+  await tapGlobe(page, isMobile, TUNCELI);
+  await expect(page).toHaveURL(/\/progress\/turkiye\/turkiye\.tunceli$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Tunceli', WAIT);
+});
+
+test('[SCR-13, SCR-14] a region with no places has its own page, and its row waits for the regions with places', { tag: '@nogl' }, async ({
+  page,
+}, testInfo) => {
+  const file = testInfo.outputPath('mastered-china.json');
+  await writeMasteredChina(file);
+  await startWithProgress(page, file, '/progress/china');
+  await expect(page.getByTestId('drill-state')).toHaveText('(Mastered)', WAIT);
+  // China is early (CUR-21), so its gate is open; none of its 35 regions with places is mastered.
+  const list = page.getByTestId('drill-list');
+  const wanChai = list.locator('li[data-item-id="region:china.wan-chai"]');
+  await expect(wanChai).toHaveAttribute('data-state', 'locked');
+  await expect(wanChai).toContainText("Opens once you've mastered China's 35 regions with places, 0 so far");
+  await expect(list.locator('li[data-item-id="region:china.guangdong"]')).toHaveAttribute('data-state', 'new');
+
+  await wanChai.getByRole('link', { name: 'Wan Chai' }).click();
+  await expect(page).toHaveURL(/\/progress\/china\/china\.wan-chai$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Wan Chai', WAIT);
+  await expect(page.getByTestId('drill-state')).toHaveText('(Locked)');
+  await expect(page.getByText('No places to learn here.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to China' })).toBeVisible();
 });

@@ -280,6 +280,27 @@ export function gateOpen(
   return masteredCountryCount(curriculum, progress) >= countryGate(curriculum, countryItemId);
 }
 
+/** How many of the country's regions have children (hold places), and how many of those are
+ * mastered. Its regions with no children open (CUR-23) once the two are equal. Throws for an id
+ * that is not a country item. */
+export function regionsWithPlaces(
+  curriculum: Curriculum,
+  progress: ProgressMap,
+  countryItemId: string,
+): { total: number; mastered: number } {
+  const country = curriculum.items.get(countryItemId);
+  if (country?.tier !== 'country') throw new Error(`Not a country item ${countryItemId}`);
+  const out = { total: 0, mastered: 0 };
+  for (const id of country.children) {
+    const child = curriculum.items.get(id)!;
+    if (child.tier !== 'region' || child.children.length === 0) continue;
+    out.total++;
+    const p = progress[id];
+    if (p !== undefined && isMastered(p)) out.mastered++;
+  }
+  return out;
+}
+
 /** What `isUnlocked` reads of the progress beyond an item's own row and its parent's, each worked
  * out on first use and reused after. */
 interface UnlockContext {
@@ -296,11 +317,8 @@ function unlockContext(curriculum: Curriculum, progress: ProgressMap, masteredCo
     regionsMastered: (countryItemId) => {
       let done = regionsMastered.get(countryItemId);
       if (done === undefined) {
-        done = curriculum.items.get(countryItemId)!.children.every((id) => {
-          const child = curriculum.items.get(id)!;
-          const p = progress[id];
-          return child.tier !== 'region' || child.children.length === 0 || (p !== undefined && isMastered(p));
-        });
+        const regions = regionsWithPlaces(curriculum, progress, countryItemId);
+        done = regions.mastered === regions.total;
         regionsMastered.set(countryItemId, done);
       }
       return done;
@@ -436,6 +454,18 @@ export function itemState(
 ): ItemState {
   const item = itemOrThrow(curriculum, itemId);
   return stateOf(curriculum, item, progress, unlockContext(curriculum, progress, masteredCountries));
+}
+
+/** `itemState` of each id, in order, working out what they share of the progress (the mastered
+ * countries, whether a country's regions with places are all mastered) once for them all. Throws
+ * for an unknown id. */
+export function itemStates(
+  curriculum: Curriculum,
+  progress: ProgressMap,
+  itemIds: readonly string[],
+): ItemState[] {
+  const ctx = unlockContext(curriculum, progress);
+  return itemIds.map((id) => stateOf(curriculum, itemOrThrow(curriculum, id), progress, ctx));
 }
 
 /** Counts over every descendant of the item, in one walk of its subtree. `masteredCountries` is as

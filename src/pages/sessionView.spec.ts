@@ -227,6 +227,51 @@ describe('the full tree', () => {
       expect(showsTestOutLink(curriculum, progress, new Set(), 'country:fr')).toBe(false);
       expect(showsTestOutLink(curriculum, { ...open, ...progress }, new Set(), 'country:fr')).toBe(true);
     });
+
+    describe('a country with regions that hold no places', () => {
+      // France again, with Crozet, a region that holds no place (CUR-23).
+      const withCrozet = buildCurriculum(
+        [...countries, ...early.countries, ...fillers],
+        [
+          { id: 'fr.idf', country: 'fr' },
+          { id: 'fr.bre', country: 'fr' },
+          { id: 'fr.crozet', country: 'fr' },
+          { id: 'be.lux', country: 'be' },
+        ],
+        [...places, ...early.places],
+      );
+      const named = (id: string) => (id === 'region:fr.idf' ? 'Ile-de-France' : nameOf(id));
+      const done = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, mastered(id)]));
+
+      it('says the last region with places to be mastered also opened them, once', () => {
+        const progress = { ...open, ...done('country:fr', 'region:fr.idf', 'region:fr.bre') };
+        expect(unlockLines(withCrozet, progress, ['region:fr.bre', 'region:fr.idf'], named)).toEqual([
+          { id: 'region:fr.bre', text: "Unlocked: Brittany's places (France), and France's regions with no places" },
+          { id: 'region:fr.idf', text: "Unlocked: Ile-de-France's places (France)" },
+        ]);
+      });
+
+      it('does not while a region with places is not mastered', () => {
+        const progress = { ...open, ...done('country:fr', 'region:fr.bre') };
+        expect(unlockLines(withCrozet, progress, ['region:fr.bre'], named)).toEqual([
+          { id: 'region:fr.bre', text: "Unlocked: Brittany's places (France)" },
+        ]);
+      });
+
+      it('does not while the country’s gate is shut', () => {
+        const progress = done('country:fr', 'region:fr.idf', 'region:fr.bre');
+        expect(unlockLines(withCrozet, progress, ['region:fr.bre'], named)).toEqual([
+          { id: 'region:fr.bre', text: "Unlocked: Brittany's places (France)" },
+        ]);
+      });
+
+      it('does not for a country whose regions all hold places', () => {
+        const progress = { ...open, ...done('country:fr', 'region:fr.idf', 'region:fr.bre') };
+        expect(unlockLines(curriculum, progress, ['region:fr.bre'], named)).toEqual([
+          { id: 'region:fr.bre', text: "Unlocked: Brittany's places (France)" },
+        ]);
+      });
+    });
   });
 });
 
