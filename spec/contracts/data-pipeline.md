@@ -213,7 +213,7 @@ Up: DAT-33
 | Name | Value |
 |---|---|
 | `HIT_AREA_MAX_PART_KM2` | `10000`: a country whose largest polygon part (`largestPartKm2`, by `approxAreaKm2`) is smaller gets a hit area |
-| `REEF_REACH_KM` | `30`: a reef line goes to the country whose land is nearest (0 when a point of the line is inside it, else the least distance from a point of either to a segment of the other), when that is within this and the country is small |
+| `REEF_REACH_KM` | `30`: a reef line goes to the country whose land is nearest (0 when a point of the line is inside it or a segment of it crosses the land's outline, else the least distance from a point of either to a segment of the other), when that is within this and the country is small |
 | `ATOLL_GAP_KM` | `15`: land parts (their outer rings) and reef lines closer than this (a point of either to a segment of the other) are one group (single linkage) |
 | `HIT_MARGIN_KM` | `3`: how far the hull is grown |
 
@@ -221,8 +221,8 @@ Up: DAT-33
 (`marginHull`: in an equirectangular plane centred on the group, the hull of 16-point circles of
 radius `HIT_MARGIN_KM` around the hull of the group's points), unions them, cuts out every other
 country's land and the `unclaimed` land, and unions the country's own land back. `unclaimed` is
-every NE map unit no matched country's `ne` names (the islands behind the point-only countries
-among them): it competes for reefs, and a reef nearest it is no one's. `marginHull` throws
+every NE map unit that no matched country's `ne` or `guA3` names (the islands behind the
+point-only countries among them; Saint Helena's unit is claimed through its subunits' GU_A3): it competes for reefs, and a reef nearest it is no one's. `marginHull` throws
 `a hit area around <lng>, <lat> crosses ±180°` when a point of the result lies past ±180°. The
 build gives the result to `toTopology` in place of the country's Natural Earth area; regions and
 point-only countries are untouched.
