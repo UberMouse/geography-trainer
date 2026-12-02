@@ -156,8 +156,8 @@ Scenario Outline: a country's gate
   Then <country>'s children are <state>
   Examples:
     | country                        | mastered | state    |
-    | the United States (629 places) | 59       | locked   |
-    | the United States (629 places) | 60       | unlocked |
+    | the United States (627 places) | 59       | locked   |
+    | the United States (627 places) | 60       | unlocked |
     | Poland (41 places)             | 60       | locked   |
     | Poland (41 places)             | 149      | locked   |
     | Poland (41 places)             | 150      | unlocked |
@@ -171,7 +171,7 @@ Scenario: the gate is on the country's own children only
 Scenario: the first wave on the committed data
   Given the committed countries and places
   Then the countries in the first wave are the 28 with 50 or more places,
-    from the United States (629) down to South Africa (52)
+    from the United States (627) down to South Africa (52)
     And every other country is in the second wave
 
 Scenario: a gate that has opened stays open

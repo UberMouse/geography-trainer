@@ -54,7 +54,7 @@ An array of every kept place, sorted by `id` (code-unit order):
 | `country` | string | a country id in `countries.topo.json`; a border place's resolved country |
 | `region` | string \| null | a region id in `regions/<country>.topo.json` when the country has a regions tier, else `null` |
 | `lat`, `lng` | number | maptap's point, degrees, rounded to 4 decimals |
-| `type` | string | maptap's type: `city`, `capital`, `state_capital`, `monument`, `ancient_monument`, `religious_site`, `mountain`, `island`, `natural_wonder`, `national_park` |
+| `type` | string | maptap's type: `city`, `capital`, `state_capital`, `monument`, `ancient_monument`, `religious_site`, `mountain`, `island`, `natural_wonder`, `national_park`, `lake` |
 | `level` | number | maptap's `difficultyLevel`, 1–8 |
 | `pop` | number, optional | maptap's `population`, present only when maptap gives one |
 
@@ -118,7 +118,7 @@ The build's record of what it kept and why; validation reads it, the app does no
 {
   "source": "https://maptap.gg/data/master_locations_v2.js",
   "naturalEarth": { "version": "v5.1.2", "files": ["ne_10m_admin_0_map_units.geojson", "…"] },
-  "counts": { "total": 9462, "active": 6612, "kept": 6607, "excluded": 5 },
+  "counts": { "total": 9582, "active": 6666, "kept": 6661, "excluded": 5 },
   "excluded": [{ "id": "…", "name": "…", "country": "Pacific Ocean", "reason": "…" }],
   "countries": { "byName": 217, "byOverride": 23, "pointOnly": 3, "excludedNames": ["Arctic Ocean", "…"] },
   "regionsTierCountries": ["afghanistan", "…"],
@@ -154,16 +154,16 @@ Markdown, in this order:
 ### DAT-C20 The committed data's counts
 Up: DAT-29
 
-As fetched on 2026-11-25 (SOURCE.md's fetch time). A regeneration that changes them changes this
+As fetched on 2026-12-02 (SOURCE.md's fetch time). A regeneration that changes them changes this
 table in the same commit.
 
 | Count | Value |
 |---|---|
-| maptap entries | 9462 |
-| active | 6612 |
-| kept (places in `places.json`) | 6607 |
+| maptap entries | 9582 |
+| active | 6666 |
+| kept (places in `places.json`) | 6661 |
 | excluded | 5, all `open ocean: no country polygon` |
 | countries | 243: 217 by name, 23 by override, 3 point-only |
 | excluded country names | Arctic Ocean, North Atlantic, North Sea, Pacific Ocean |
-| regions-tier countries (region files) | 93 |
-| places with no region | 817 |
+| regions-tier countries (region files) | 94 |
+| places with no region | 827 |
