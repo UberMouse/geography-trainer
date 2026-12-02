@@ -251,6 +251,13 @@ describe('the full tree', () => {
         ]);
       });
 
+      it('says a country with such regions opens its regions with places only', () => {
+        const progress = { ...open, ...done('country:fr') };
+        expect(unlockLines(withCrozet, progress, ['country:fr'], named)).toEqual([
+          { id: 'country:fr', text: "Unlocked: France's regions with places" },
+        ]);
+      });
+
       it('does not while a region with places is not mastered', () => {
         const progress = { ...open, ...done('country:fr', 'region:fr.bre') };
         expect(unlockLines(withCrozet, progress, ['region:fr.bre'], named)).toEqual([
@@ -358,7 +365,7 @@ describe('[SES-23, SES-C07] gateOpenedLines', () => {
     expect(gateOpenedLines(curriculum, at60, fillerIds(58, 59))).toEqual([
       {
         id: 'gate:60',
-        text: "You've mastered 60 countries: the most-asked countries' regions and places open as you master each",
+        text: "You've mastered 60 countries: the other countries with 50 or more places' regions and places open as you master each",
         opened: 0,
       },
     ]);
@@ -370,7 +377,7 @@ describe('[SES-23, SES-C07] gateOpenedLines', () => {
     expect(gateOpenedLines(curriculum, at150, fillerIds(148, 149))).toEqual([
       {
         id: 'gate:150',
-        text: "You've mastered 150 countries: the other countries' regions and places open as you master each",
+        text: "You've mastered 150 countries: all other countries' regions and places open as you master each",
         opened: 0,
       },
     ]);

@@ -194,16 +194,18 @@ export function unlockLines(
   // Whether a region mastered this round opened its country's regions with no places (CUR-C06):
   // the country is mastered with its gate open, has such regions, and every region with places is
   // now mastered. Said once per country, on the first such region's line.
+  const hasRegionsWithoutPlaces = (countryId: string): boolean =>
+    curriculum.items.get(countryId)!.children.some((c) => {
+      const child = curriculum.items.get(c)!;
+      return child.tier === 'region' && child.children.length === 0;
+    });
   const announced = new Set<string>();
   const opensRegionsWithoutPlaces = (countryId: string): boolean => {
     if (announced.has(countryId)) return false;
     const own = progress[countryId];
     if (own === undefined || !isMastered(own)) return false;
     if (masteredCountries() < countryGate(curriculum, countryId)) return false;
-    const hasEmpty = curriculum.items.get(countryId)!.children.some((c) => {
-      const child = curriculum.items.get(c)!;
-      return child.tier === 'region' && child.children.length === 0;
-    });
+    const hasEmpty = hasRegionsWithoutPlaces(countryId);
     const regions = regionsWithPlaces(curriculum, progress, countryId);
     if (!hasEmpty || regions.mastered < regions.total) return false;
     announced.add(countryId);
@@ -226,7 +228,9 @@ export function unlockLines(
       item?.tier === 'region' && opensRegionsWithoutPlaces(item.countryId)
         ? `, and ${nameOf(item.countryId)}'s regions with no places`
         : '';
-    lines.push({ id, text: `Unlocked: ${nameOf(id)}'s ${unlocked.tier}s${owner}${rest}` });
+    // A regions-tier country's regions with no places stay locked until its regions with places are mastered (CUR-23).
+    const partial = item?.tier === 'country' && hasRegionsWithoutPlaces(id) ? ' with places' : '';
+    lines.push({ id, text: `Unlocked: ${nameOf(id)}'s ${unlocked.tier}s${partial}${owner}${rest}` });
   }
   return lines;
 }
@@ -256,7 +260,7 @@ export function gateOpenedLines(
       if (item.tier !== 'country' || item.children.length === 0 || !own || !isMastered(own)) continue;
       if (countryGate(curriculum, item.id) === gate) opened++;
     }
-    const wave = gate === GATE_WAVE1_MASTERED_COUNTRIES ? 'the most-asked countries' : 'the other countries';
+    const wave = gate === GATE_WAVE1_MASTERED_COUNTRIES ? 'the other countries with 50 or more places' : 'all other countries';
     lines.push({
       id: `gate:${gate}`,
       text:

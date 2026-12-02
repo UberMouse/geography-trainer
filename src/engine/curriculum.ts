@@ -244,7 +244,9 @@ function countOnce(
 const earlyCountries = new WeakMap<Curriculum, ReadonlySet<string>>();
 
 /** Whether the country is among the GATE_EARLY_COUNTRIES with the most places (`countryPlaceCount`,
- * ties by id). Throws for an id that is not a country item. */
+ * ties by id). With fewer than GATE_EARLY_COUNTRIES countries holding places, countries with no
+ * places fill the remaining ranks by id, so a small fixture makes every country early (real data
+ * never does). Throws for an id that is not a country item. */
 export function isEarlyCountry(curriculum: Curriculum, countryItemId: string): boolean {
   if (curriculum.items.get(countryItemId)?.tier !== 'country') throw new Error(`Not a country item ${countryItemId}`);
   let early = earlyCountries.get(curriculum);

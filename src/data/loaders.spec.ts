@@ -30,7 +30,7 @@ const files: Record<string, unknown> = {
     ne: ['FRA'],
     places: 5,
     hasRegions: true,
-    regions: ['alsace', 'bretagne'],
+    regions: ['france.brittany'],
   }),
   '/data/places.json': [
     {
@@ -77,7 +77,7 @@ describe('[STO-C10] loaders', () => {
       properties: { name: 'France', places: 5 },
     });
     expect(a.countries).toEqual([
-      { id: 'france', name: 'France', places: 5, hasRegions: true, regions: ['alsace', 'bretagne'] },
+      { id: 'france', name: 'France', places: 5, hasRegions: true, regions: ['france.brittany'] },
     ]);
     await loadCountries();
     expect(fetchMock).toHaveBeenCalledTimes(1);
