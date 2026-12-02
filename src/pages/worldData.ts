@@ -1,4 +1,4 @@
-import { buildCurriculum, regionsFromPlaces, type Curriculum } from '../engine/curriculum';
+import { buildCurriculum, curriculumRegions, type Curriculum } from '../engine/curriculum';
 import type { ItemProgress } from '../engine/srs';
 import type { Place } from '../engine/types';
 import { loadCountries, loadPlaces, type CountriesData } from '../data/loaders';
@@ -30,7 +30,7 @@ export const loadWorldData = async (): Promise<WorldData> => {
   ]);
   const curriculum = buildCurriculum(
     countries.countries,
-    regionsFromPlaces(countries.countries, places),
+    curriculumRegions(countries.countries, places),
     places,
   );
   return {

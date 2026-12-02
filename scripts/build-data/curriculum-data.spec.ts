@@ -2,8 +2,17 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Rating } from 'ts-fsrs';
 import { GATE_WAVE1_MASTERED_COUNTRIES, GATE_WAVE2_MASTERED_COUNTRIES } from '../../src/engine/config';
-import { buildCurriculum, countryGate, newItems } from '../../src/engine/curriculum';
-import { applyAnswer, createProgress, localDayKey, type ItemProgress } from '../../src/engine/srs';
+import {
+  buildCurriculum,
+  countryGate,
+  curriculumRegions,
+  isEarlyCountry,
+  itemState,
+  newItems,
+  unlockedItems,
+  type Curriculum,
+} from '../../src/engine/curriculum';
+import { applyAnswer, createProgress, isMastered, localDayKey, type ItemProgress } from '../../src/engine/srs';
 import type { Country, Place, Region } from '../../src/engine/types';
 
 const T0 = new Date('2026-03-01T00:00:00Z');
@@ -41,12 +50,14 @@ describe('[DAT-32, CUR-03, CUR-19] curriculum on the committed data', () => {
       return obj.geometries.map((g) => ({ id: g.id, country: c.id, ...g.properties }));
     });
 
-  it('builds, and puts London before Akron and the US before Tuvalu', () => {
-    const c = buildCurriculum(countries, regions, places);
+  /** The tree as the app builds it. */
+  const build = (): Curriculum => buildCurriculum(countries, curriculumRegions(countries, places), places);
+
+  it('builds every region of the region files, and puts London before Akron and the US before Tuvalu', () => {
+    const c = build();
     const regionItems = [...c.items.values()].filter((i) => i.tier === 'region');
-    expect(regionItems.length).toBeGreaterThan(0);
-    expect(regionItems.length).toBeLessThan(regions.length);
-    expect(regionItems.every((r) => r.children.length > 0)).toBe(true);
+    expect(regionItems.map((r) => r.id).sort()).toEqual(regions.map((r) => `region:${r.id}`).sort());
+    expect(regionItems.some((r) => r.children.length === 0)).toBe(true);
     expect(c.items.size).toBe(countries.length + regionItems.length + places.length);
     const progress: Record<string, ItemProgress> = {};
     for (const item of c.items.values()) {
@@ -61,14 +72,81 @@ describe('[DAT-32, CUR-03, CUR-19] curriculum on the committed data', () => {
     expect(fresh.indexOf('country:united-states')).toBeLessThan(fresh.indexOf('country:tuvalu'));
   });
 
-  it('[CUR-21] puts the 28 countries with 50 or more places in the first wave, the rest in the second', () => {
-    const c = buildCurriculum(countries, regions, places);
+  it('[CUR-21] has the 8 early countries, the other 20 with 50 or more places in the first wave, the rest in the second', () => {
+    const c = build();
     const byPlaces = [...c.countryPlaceCount].sort((a, b) => b[1] - a[1]);
+    const early = byPlaces.filter(([id]) => isEarlyCountry(c, id));
+    expect(early.map(([id]) => id)).toEqual(
+      ['united-states', 'china', 'india', 'brazil', 'russia', 'indonesia', 'canada', 'japan'].map((id) => `country:${id}`),
+    );
+    for (const [id] of early) expect(countryGate(c, id), id).toBe(0);
     const first = byPlaces.filter(([id]) => countryGate(c, id) === GATE_WAVE1_MASTERED_COUNTRIES);
-    expect(first).toHaveLength(28);
-    expect(first[0]).toEqual(['country:united-states', 627]);
+    expect(first).toHaveLength(20);
+    expect(first[0]).toEqual(['country:turkiye', 115]);
     expect(first.at(-1)).toEqual(['country:south-africa', 52]);
-    expect(byPlaces.slice(0, 28)).toEqual(first);
+    expect(byPlaces.slice(8, 28)).toEqual(first);
     for (const [id] of byPlaces.slice(28)) expect(countryGate(c, id), id).toBe(GATE_WAVE2_MASTERED_COUNTRIES);
+  });
+
+  describe('[CUR-03, CUR-23] China\'s regions with no places', () => {
+    const c = build();
+    const wanChai = 'region:china.wan-chai';
+    const chinaRegions = c.items.get('country:china')!.children;
+    const withPlaces = chinaRegions.filter((id) => c.items.get(id)!.children.length > 0);
+    /** China mastered (an early country: its gate is open), and the first `n` of its regions with places. */
+    const progressWith = (n: number, extra: Record<string, ItemProgress> = {}): Record<string, ItemProgress> => ({
+      'country:china': mastered('country:china'),
+      ...Object.fromEntries(withPlaces.slice(0, n).map((id) => [id, mastered(id)])),
+      ...extra,
+    });
+
+    it('lists the 35 regions with places first, then the 16 with none, by id; Wan Chai is one, with no children', () => {
+      expect(withPlaces).toHaveLength(35);
+      expect(chinaRegions.slice(0, 35)).toEqual(withPlaces);
+      const none = chinaRegions.slice(35);
+      expect(none).toHaveLength(16);
+      expect(none).toEqual([...none].sort());
+      expect(none).toContain(wanChai);
+      expect(c.items.get(wanChai)!.children).toEqual([]);
+    });
+
+    it.each([
+      [0, 'locked'],
+      [34, 'locked'],
+      [35, 'unlocked'],
+    ] as const)('with %i of the 35 mastered, Wan Chai is %s', (n, state) => {
+      const progress = progressWith(n);
+      expect(ids(unlockedItems(c, progress)).includes(wanChai)).toBe(state === 'unlocked');
+      expect(itemState(c, progress, wanChai)).toBe(state === 'locked' ? 'locked' : 'new');
+    });
+
+    it('unlocks every region of the United States, where every region holds a place', () => {
+      const us = c.items.get('country:united-states')!.children;
+      expect(us.every((id) => c.items.get(id)!.children.length > 0)).toBe(true);
+      const unlocked = new Set(ids(unlockedItems(c, { 'country:united-states': mastered('country:united-states') })));
+      for (const id of us) expect(unlocked.has(id), id).toBe(true);
+    });
+
+    it('keeps Wan Chai unlocked, in its state, once answered', () => {
+      const answered = applyAnswer(createProgress(wanChai, T0), 1, Rating.Good, T0, localDayKey(T0, 0));
+      const progress = progressWith(10, { [wanChai]: answered });
+      expect(ids(unlockedItems(c, progress))).toContain(wanChai);
+      expect(itemState(c, progress, wanChai)).toBe('learning');
+    });
+
+    it('keeps them open when a region with places lapses at the top rung', () => {
+      const first = withPlaces[0]!;
+      let lapsed = mastered(first);
+      lapsed = applyAnswer(lapsed, lapsed.rung, Rating.Again, new Date(T0.getTime() + 50 * DAY), 'later');
+      expect(lapsed.inL3Lapse).toBe(true);
+      expect(isMastered(lapsed)).toBe(true);
+      expect(ids(unlockedItems(c, progressWith(35, { [first]: lapsed })))).toContain(wanChai);
+    });
+
+    it('leaves them out under a place-type filter', () => {
+      const opts = { placeTypes: new Set(places.map((p) => p.type)) };
+      expect(ids(unlockedItems(c, progressWith(35), opts))).not.toContain(wanChai);
+      expect(ids(newItems(c, progressWith(35), opts))).not.toContain(wanChai);
+    });
   });
 });

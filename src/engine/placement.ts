@@ -261,7 +261,7 @@ export function finishPlacement(state: PlacementState): PlacementResult {
 /**
  * The items to test, in curriculum order, `level` being the item's difficulty and `area` the
  * world area of its centre. `'countries'`: every country with no progress row. An item id: its
- * children with no progress row (none for an item with no children). Throws for an id not in the
+ * testable children (`testableChildren`) with no progress row. Throws for an id not in the
  * curriculum.
  */
 export function placementPool(curriculum: Curriculum, progress: ProgressMap, scope: string): PlacementItem[] {
@@ -270,7 +270,7 @@ export function placementPool(curriculum: Curriculum, progress: ProgressMap, sco
     ids = [...curriculum.items.values()].filter((item) => item.tier === 'country').map((item) => item.id);
   } else {
     if (!curriculum.items.has(scope)) throw new Error(`Unknown item ${scope}`);
-    ids = unlockedBy(curriculum, scope)?.childIds ?? [];
+    ids = testableChildren(curriculum, scope);
   }
   return ids
     .filter((id) => !progress[id])
@@ -315,10 +315,19 @@ export function placementSeeds(
 /** Re-exported: whether an item has been answered in a study session (see `isStudied` in srs). */
 export { isStudied };
 
+/** An item's children a test-out can ask: its places, or its regions that have children (a region
+ * with no places is never tested out). */
+function testableChildren(curriculum: Curriculum, itemId: string): string[] {
+  return (unlockedBy(curriculum, itemId)?.childIds ?? []).filter((id) => {
+    const child = curriculum.items.get(id)!;
+    return child.tier !== 'region' || child.children.length > 0;
+  });
+}
+
 /**
- * Whether the item can be tested out of: mastered, with children, at least one of which has no
- * progress row, and none of which has been studied (`isStudied`). Rows a placement left (seeds)
- * do not hide it, so quitting a test-out partway keeps the link. A country also needs its gate
+ * Whether the item can be tested out of: mastered, with children, at least one testable one
+ * (`testableChildren`) with no progress row, and none studied (`isStudied`). Rows a placement left
+ * (seeds) do not hide it, so quitting a test-out partway keeps the link. A country also needs its gate
  * open (`gateOpen`). Throws for an id not in the curriculum.
  */
 export function canTestOut(curriculum: Curriculum, progress: ProgressMap, itemId: string): boolean {
@@ -330,7 +339,7 @@ export function canTestOut(curriculum: Curriculum, progress: ProgressMap, itemId
   if (item.tier === 'country' && !gateOpen(curriculum, progress, itemId)) return false;
   const { childIds } = unlocked;
   return (
-    childIds.some((id) => !progress[id]) &&
+    testableChildren(curriculum, itemId).some((id) => !progress[id]) &&
     childIds.every((id) => !progress[id] || !isStudied(progress[id]))
   );
 }

@@ -13,7 +13,7 @@ import * as config from './config';
 import { buildCurriculum, type Curriculum } from './curriculum';
 import { applyAnswer, createProgress, localDayKey, seedFromPlacement, type ItemProgress } from './srs';
 import type { Country, Place, Region } from './types';
-import { gateFillers, withFillersMastered } from './gateFixtures';
+import { earlyCountries, gateFillers, withFillersMastered } from './gateFixtures';
 import {
   abilityOf,
   answerPlacement,
@@ -379,12 +379,19 @@ const place = (id: string, c: string, r: string | null, level: number): Place =>
   level,
 });
 
-/** France, Germany and Tuvalu, plus `fillers` (placeless countries, see `gateFillers`). */
-function fixture(fillers: readonly Country[] = []): Curriculum {
+/** France (whose Crozet holds no place), Germany and Tuvalu, plus `extra` countries (such as
+ * placeless fillers, see `gateFillers`) and `extraPlaces`. */
+function fixture(extra: readonly Country[] = [], extraPlaces: readonly Place[] = []): Curriculum {
   return buildCurriculum(
-    [country('france', true), country('germany', true), country('tuvalu', false), ...fillers],
-    [region('france.bretagne', 'france'), region('france.corse', 'france'), region('germany.bayern', 'germany')],
+    [country('france', true), country('germany', true), country('tuvalu', false), ...extra],
     [
+      region('france.bretagne', 'france'),
+      region('france.corse', 'france'),
+      region('france.crozet', 'france'),
+      region('germany.bayern', 'germany'),
+    ],
+    [
+      ...extraPlaces,
       place('rennes', 'france', 'france.bretagne', 2),
       place('brest', 'france', 'france.bretagne', 3),
       place('ajaccio', 'france', 'france.corse', 4),
@@ -416,7 +423,7 @@ describe('[PLC-C07] placementPool', () => {
     expect(pool.map((i) => i.itemId)).toEqual(['country:france', 'country:tuvalu']);
   });
 
-  it('[PLC-02] a country with a regions tier lists its regions', () => {
+  it('[PLC-02] a country with a regions tier lists its regions that hold places', () => {
     expect(placementPool(c, {}, 'country:france')).toEqual([
       { itemId: 'region:france.bretagne', level: 1, area: 'africa' },
       { itemId: 'region:france.corse', level: 5, area: 'africa' },
@@ -524,9 +531,11 @@ describe('[PLC-24] isStudied', () => {
 });
 
 describe('[PLC-24, PLC-C07] canTestOut', () => {
-  // Every filler mastered: France's gate (CUR-21) is open.
+  // Every filler mastered: France's gate (CUR-21) is open. The early countries have more places than
+  // France, so it has a gate.
   const fillers = gateFillers();
-  const c = fixture(fillers);
+  const early = earlyCountries(4);
+  const c = fixture([...early.countries, ...fillers], early.places);
   const masteredFrance = withFillersMastered(
     { 'country:france': mastered('country:france') },
     mastered('country:filler'),
@@ -578,6 +587,17 @@ describe('[PLC-24, PLC-C07] canTestOut', () => {
       'region:france.bretagne': seedFromPlacement('region:france.bretagne', 'failed', T0, '2026-03-04'),
     };
     expect(canTestOut(c, { ...masteredFrance, ...seeds }, 'country:france')).toBe(false);
+  });
+
+  it('is false when the only children with no row hold no places', () => {
+    const seeds = {
+      'region:france.corse': seedFromPlacement('region:france.corse', 'passed', T0, '2026-03-04'),
+      'region:france.bretagne': seedFromPlacement('region:france.bretagne', 'failed', T0, '2026-03-04'),
+    };
+    expect(c.items.get('region:france.crozet')!.children).toEqual([]);
+    expect(canTestOut(c, { ...masteredFrance, ...seeds }, 'country:france')).toBe(false);
+    const bretagneOnly = { 'region:france.bretagne': seeds['region:france.bretagne'] };
+    expect(canTestOut(c, { ...masteredFrance, ...bretagneOnly }, 'country:france')).toBe(true);
   });
 
   it('throws for an id not in the curriculum', () => {

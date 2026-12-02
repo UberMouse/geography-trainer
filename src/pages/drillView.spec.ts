@@ -8,7 +8,7 @@ import {
   unlockedBy,
 } from '../engine/curriculum';
 import type { ItemProgress } from '../engine/srs';
-import { gateFillers, withFillersMastered } from '../engine/gateFixtures';
+import { earlyCountries, gateFillers, withFillersMastered } from '../engine/gateFixtures';
 import type { Country, Place } from '../engine/types';
 import type { AreaFeature } from '../maps/geo';
 import type { CountryFeature, RegionFeature, RegionsData } from '../data/loaders';
@@ -37,16 +37,20 @@ const places = [
   place('berlin', 'de', 'de.be'),
   place('changi', 'sg', null),
 ];
-// `fr.empty` has no places, so the curriculum drops it.
 const regions = [
   { id: 'fr.idf', country: 'fr' },
   { id: 'fr.ara', country: 'fr' },
-  { id: 'fr.empty', country: 'fr' },
   { id: 'de.be', country: 'de' },
 ];
-// The fillers (placeless countries) are in the curriculum only, so `opened` can open every gate.
+// The fillers (placeless countries) are in the curriculum only, so `opened` can open every gate;
+// so are the early countries (CUR-21), so that France, Germany and Singapore each keep a gate.
 const fillers = gateFillers();
-const curriculum = buildCurriculum([...countries, ...fillers], regions, places);
+const early = earlyCountries(3);
+const curriculum = buildCurriculum(
+  [...countries, ...early.countries, ...fillers],
+  regions,
+  [...places, ...early.places],
+);
 
 // Mastered: L3 passed on two different days.
 const mastered = (itemId: string): ItemProgress =>
@@ -89,8 +93,7 @@ describe('[SCR-13, SCR-C09] resolveDrillRoute', () => {
     expect(resolve('fr', 'de.be')).toEqual({ kind: 'not-found', back: '/progress/fr' });
   });
 
-  it('sends a region with no places, or an unknown one, back to the country', () => {
-    expect(resolve('fr', 'fr.empty')).toEqual({ kind: 'not-found', back: '/progress/fr' });
+  it('sends an unknown region back to the country', () => {
     expect(resolve('fr', 'fr.nope')).toEqual({ kind: 'not-found', back: '/progress/fr' });
   });
 

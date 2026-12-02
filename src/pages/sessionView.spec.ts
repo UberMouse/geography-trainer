@@ -3,7 +3,7 @@ import { DAILY_NEW_CAP, MC_FAST_MS, SESSION_ROUND_SIZE } from '../engine/config'
 import { buildSession } from '../engine/session';
 import { answerCurrent, startRun } from '../engine/sessionRun';
 import { createProgress, type ItemProgress } from '../engine/srs';
-import { gateFillers, withFillersMastered } from '../engine/gateFixtures';
+import { earlyCountries, gateFillers, withFillersMastered } from '../engine/gateFixtures';
 import { Rating } from 'ts-fsrs';
 import type { ExerciseResult } from '../exercises/types';
 import { buildCurriculum } from '../engine/curriculum';
@@ -149,9 +149,14 @@ describe('the full tree', () => {
     place('lux-city', 'lu', null),
   ];
   // The fillers (placeless countries) are in the curriculum only: `open` masters every one of them,
-  // which opens every gate (CUR-21).
+  // which opens every gate (CUR-21). The early countries are too, so that the others keep a gate.
   const fillers = gateFillers();
-  const curriculum = buildCurriculum([...countries, ...fillers], [{ id: 'fr.idf', country: 'fr' }, { id: 'fr.bre', country: 'fr' }, { id: 'be.lux', country: 'be' }], places);
+  const early = earlyCountries(3);
+  const curriculum = buildCurriculum(
+    [...countries, ...early.countries, ...fillers],
+    [{ id: 'fr.idf', country: 'fr' }, { id: 'fr.bre', country: 'fr' }, { id: 'be.lux', country: 'be' }],
+    [...places, ...early.places],
+  );
   const open = withFillersMastered({}, mastered('country:filler'), fillers);
   const names: Record<string, string> = {
     'country:fr': 'France',
@@ -227,8 +232,9 @@ describe('the full tree', () => {
 
 describe('[SES-23, SES-C07] gateOpenedLines', () => {
   // big and big2 are in the first wave (50 places each), small and the fillers in the second; only
-  // big, big2 and small have children.
+  // big, big2 and small have children. The early countries (CUR-21), with more places, are in neither.
   const fillers = gateFillers();
+  const early = earlyCountries(51);
   const cityIn = (country: string, id: string): Place => ({
     id,
     name: id,
@@ -244,6 +250,7 @@ describe('[SES-23, SES-C07] gateOpenedLines', () => {
       { id: 'big', name: 'Big', places: 50, hasRegions: false, regions: [] },
       { id: 'big2', name: 'Big 2', places: 50, hasRegions: false, regions: [] },
       { id: 'small', name: 'Small', places: 1, hasRegions: false, regions: [] },
+      ...early.countries,
       ...fillers,
     ],
     [],
@@ -251,6 +258,7 @@ describe('[SES-23, SES-C07] gateOpenedLines', () => {
       ...Array.from({ length: 50 }, (_, i) => cityIn('big', `b${i}`)),
       ...Array.from({ length: 50 }, (_, i) => cityIn('big2', `c${i}`)),
       cityIn('small', 's0'),
+      ...early.places,
     ],
   );
   /** big and small mastered, then `n` fillers: n + 2 mastered countries. */

@@ -2,7 +2,7 @@ import { Rating } from 'ts-fsrs';
 import { describe, expect, it } from 'vitest';
 import { buildCurriculum } from '../engine/curriculum';
 import { applyAnswer, createProgress, localDayKey, seedFromPlacement, type ItemProgress } from '../engine/srs';
-import { gateFillers, withFillersMastered } from '../engine/gateFixtures';
+import { earlyCountries, gateFillers, withFillersMastered } from '../engine/gateFixtures';
 import type { Country, Place, Region } from '../engine/types';
 import { resolveTestOutRoute, showsTestOutLink, testOutLabel, testOutPath } from './testOutView';
 
@@ -33,16 +33,19 @@ const place = (id: string, c: string, r: string | null): Place => ({
 });
 
 const countries = [country('france', true), country('germany', true), country('tuvalu', false)];
-// The fillers (placeless countries) are in the curriculum only, so `opened` can open every gate.
+// The fillers (placeless countries) are in the curriculum only, so `opened` can open every gate; so
+// are the early countries (CUR-21), so that France, Germany and Tuvalu each keep a gate.
 const fillers = gateFillers();
+const early = earlyCountries(2);
 const curriculum = buildCurriculum(
-  [...countries, ...fillers],
-  // germany.empty has no places, so it is not a curriculum item.
+  [...countries, ...early.countries, ...fillers],
+  // germany.empty has no places: a region item with no children.
   [region('france.bretagne', 'france'), region('germany.bayern', 'germany'), region('germany.empty', 'germany')],
   [
     place('rennes', 'france', 'france.bretagne'),
     place('munich', 'germany', 'germany.bayern'),
     place('funafuti', 'tuvalu', null),
+    ...early.places,
   ],
 );
 
@@ -140,8 +143,8 @@ describe('[PLC-23, PLC-C09] resolveTestOutRoute', () => {
   });
 
   it('is unavailable at the country for a region that is not in the curriculum', () => {
-    const progress = { 'region:germany.empty': mastered('region:germany.empty') };
-    expect(resolve(progress, 'germany', 'germany.empty')).toEqual({
+    const progress = { 'region:germany.gone': mastered('region:germany.gone') };
+    expect(resolve(progress, 'germany', 'germany.gone')).toEqual({
       kind: 'unavailable',
       back: '/progress/germany',
     });
@@ -185,6 +188,12 @@ describe('[PLC-24] showsTestOutLink', () => {
 
   it('ignores other items and the countries marker', () => {
     expect(show(masteredFrance, ['placement:country:germany', 'placement:countries'], 'country:france')).toBe(true);
+  });
+
+  it('[PLC-C07] hides for a mastered country whose only children with no row hold no places', () => {
+    const germany = opened({ 'country:germany': mastered('country:germany') });
+    expect(show({ ...germany, ...rowFor('region:germany.bayern') }, [], 'country:germany')).toBe(false);
+    expect(show(germany, [], 'country:germany')).toBe(true);
   });
 
   it('hides for a mastered country whose gate is shut', () => {

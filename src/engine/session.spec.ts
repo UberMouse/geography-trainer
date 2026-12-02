@@ -11,7 +11,7 @@ import {
 import { buildSession, dueQuestions } from './session';
 import { createProgress, localDayKey, nextDue, seedFromPlacement, type ItemProgress } from './srs';
 import type { Place } from './types';
-import { gateFillers, withFillersMastered } from './gateFixtures';
+import { earlyCountries, gateFillers, withFillersMastered } from './gateFixtures';
 
 const NOW = new Date('2026-03-10T12:00:00Z');
 const DAY = 86_400_000;
@@ -142,10 +142,12 @@ describe('buildSession', () => {
   });
 
   it('[SES-02, SES-05, CUR-22] behind a shut gate, asks an answered child that is due, not a due seed', () => {
+    // The early countries (CUR-21) have more places than small, so small has a gate.
+    const early = earlyCountries(4);
     const c = buildCurriculum(
-      [{ id: 'small', name: 'small', places: 3, hasRegions: false, regions: [] }],
+      [{ id: 'small', name: 'small', places: 3, hasRegions: false, regions: [] }, ...early.countries],
       [],
-      [place('p0', 'small', 'city', 1), place('p1', 'small', 'city', 1), place('p2', 'small', 'city', 1)],
+      [place('p0', 'small', 'city', 1), place('p1', 'small', 'city', 1), place('p2', 'small', 'city', 1), ...early.places],
     );
     const close = seedFromPlacement(placeItemId('p1'), 'close', NOW, localDayKey(NOW, 0));
     const closeDue = {
@@ -158,7 +160,8 @@ describe('buildSession', () => {
       [placeItemId('p1')]: closeDue,
     };
     const q = buildSession({ curriculum: c, progress, now: NOW, introducedToday: 0, rng }).map((x) => x.itemId);
-    expect(q).toEqual([placeItemId('p0')]);
+    // The early countries come as new countries; nothing of small's but p0 comes.
+    expect(q.filter((id) => !id.startsWith('country:early-'))).toEqual([placeItemId('p0')]);
   });
 
   it('[SES-03] caps new items at dailyCap minus introducedToday', () => {
