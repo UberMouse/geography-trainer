@@ -22,8 +22,11 @@ export type CameraMove =
   | { kind: 'pair'; a: LngLat; b: LngLat; feature?: AreaFeature }
   /** Fly to the whole sphere at the opening view's zoom, centred on `at` (else where it starts). */
   | { kind: 'world'; at?: LngLat }
-  /** Stop any flight where it has reached, and stay there. */
-  | { kind: 'stay' };
+  /**
+   * Stop any flight where it has reached, then ease out, centre kept, to about `km` across the
+   * shorter side; a view already that wide or wider does not move.
+   */
+  | { kind: 'zoomOut'; km: number };
 
 /** MapLibre's world is this many CSS px around at zoom 0. */
 export const TILE_PX = 512;

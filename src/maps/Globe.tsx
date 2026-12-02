@@ -60,6 +60,9 @@ export interface GlobeHandle {
   fitPoints(a: LngLat, b: LngLat, feature?: AreaFeature): void;
   /** Fly to the opening view's zoom, the whole sphere, centred on `at` (by default where it starts). */
   worldView(at?: LngLat): void;
+  /** Stop any flight where it has reached, then ease out, centre kept, to about `km` across the
+   * globe's shorter side; a view already that wide or wider (or at the minimum zoom) does not move. */
+  zoomOut(km: number): void;
   /** Stop a camera flight where it has reached (and drop one held for the opening jump). */
   stop(): void;
   /** Run `fn` once, after a render frame, when no camera movement is in progress (a drag made
@@ -720,6 +723,15 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHold, 
       // minZoom is the fitted zoom at the equator; the same allowance below it as the opening jump.
       worldView: (at = START) =>
         move((map) => map.flyTo({ center: at, zoom: map.getMinZoom() + latAllowance(at[1]) })),
+      zoomOut: (km) => {
+        camera.current.held = null;
+        mapRef.current?.stop();
+        move((map) => {
+          map.stop();
+          const zoom = Math.max(spanZoom(km, shortSide(), map.getCenter().lat), map.getMinZoom());
+          if (zoom < map.getZoom()) map.easeTo({ zoom });
+        });
+      },
       stop: () => {
         camera.current.held = null;
         mapRef.current?.stop();

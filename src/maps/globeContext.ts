@@ -18,8 +18,8 @@ export function moveCamera(camera: GlobeCamera, move: CameraMove): void {
       return camera.fitPoints(move.a, move.b, move.feature);
     case 'world':
       return camera.worldView(move.at);
-    case 'stay':
-      return camera.stop();
+    case 'zoomOut':
+      return camera.zoomOut(move.km);
   }
 }
 

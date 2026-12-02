@@ -1,7 +1,9 @@
 import { HOLD_HINT } from '../src/exercises/holdHint';
+import { CONTINENT_VIEW_KM } from '../src/exercises/questionGlobe';
+import { spanZoom } from '../src/maps/camera';
 import { globeHooked, hook, viewport, type LngLat } from './globeHook';
 import { PAST_HOLD_MS, pointer } from './press';
-import { AIM_ZOOM, antipode, holdGlobe, tap, tapGlobe } from './sessionHelpers';
+import { AIM_ZOOM, holdGlobe, tap, tapGlobe } from './sessionHelpers';
 import { advanceClock, expect, test, type Locator, type Page } from './test';
 
 // Each test loads the world's map data and draws on the globe: slow on a loaded machine.
@@ -52,6 +54,19 @@ async function settled(page: Page) {
 
 const near = (a: LngLat, b: LngLat, degrees: number) =>
   Math.abs(a[0] - b[0]) <= degrees && Math.abs(a[1] - b[1]) <= degrees;
+
+/**
+ * The zoom at which the globe shows the continent view (EXR-09) across its shorter side, centred at
+ * latitude `lat`: where an open-view question's ease ends (EXR-10), unless that is below the minimum zoom.
+ */
+async function continentZoom(page: Page, lat: number) {
+  const slot = await page.getByTestId('globe-slot').boundingBox();
+  expect(slot).not.toBeNull();
+  return Math.max(
+    spanZoom(CONTINENT_VIEW_KM, Math.min(slot!.width, slot!.height), lat),
+    await hook.minZoom(page),
+  );
+}
 
 /** The great-circle angle between two points, in degrees. */
 function arcDegrees([lng1, lat1]: LngLat, [lng2, lat2]: LngLat): number {
@@ -630,34 +645,60 @@ test.describe('L2 and L3 name → tap', () => {
     }
   }
 
-  test('[EXR-09] L2 country: the camera goes to the whole world', async ({ page }) => {
+  test('[EXR-09, EXR-10] L2 country: the camera keeps its centre and eases out to the continent view', async ({
+    page,
+  }) => {
     await openExercise(page, 'item=region:france.bretagne&rung=1');
     await settled(page);
     await page.getByRole('combobox', { name: 'Tier' }).selectOption('country');
+    // The country at L1 first (its own close view), so the move to L2 starts from a view that shows less.
+    await expect(page.getByTestId('item-id')).toHaveText(/^country:/);
+    const before = await settled(page);
     await page.getByRole('combobox', { name: 'Rung' }).selectOption('2');
     await expect(mode(page)).toHaveAttribute('data-mode', 'countryBorders');
     const view = await settled(page);
-    expect(near(view.center, [0, 20], 0.5)).toBe(true);
+    expect(near(view.center, before.center, 0.05)).toBe(true);
+    expect(view.zoom).toBeLessThan(before.zoom - 1);
+    expect(view.zoom).toBeCloseTo(await continentZoom(page, view.center[1]), 1);
   });
 
-  test('[EXR-11] Next during the reveal’s flight starts the next question’s own camera move', async ({
+  test('[EXR-11] Next during the reveal’s flight eases the next open-view question out from where the flight stopped', async ({
     page,
     isMobile,
   }) => {
     await openExercise(page, 'item=country:france&rung=2');
-    await holdGlobe(page, isMobile, antipode(await itemAnswer(page)));
+    const [lng, lat] = await itemAnswer(page);
+    // A hold well under REVEAL_WORLD_KM from the answer: the reveal flies in to frame the pair.
+    const held: LngLat = [lng, lat - 3];
+    await holdGlobe(page, isMobile, held);
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByTestId('item-id')).not.toHaveText('country:france');
-    // The next country question's whole-world view, not where the reveal was flying.
+    // The next country question is an open-view one: out to the continent view around the centre
+    // the flight had reached (near the pair), not the reveal's closer zoom and not [0, 20].
     const view = await settled(page);
-    expect(near(view.center, [0, 20], 0.5)).toBe(true);
+    expect(near(view.center, [lng, lat - 1.5], 6)).toBe(true);
+    expect(view.zoom).toBeCloseTo(await continentZoom(page, view.center[1]), 1);
   });
 
-  test('[EXR-10] L3: the camera stays where the last question left it, for a country or a place', async ({
+  test('[EXR-10] L3: the camera keeps its centre and eases out to the continent view, for a country or a place', async ({
     page,
   }) => {
     await openExercise(page, 'item=place:honolulu_hawaii&rung=1');
     const before = await settled(page);
+    await page.getByRole('combobox', { name: 'Rung' }).selectOption('3');
+    await expect(mode(page)).toHaveAttribute('data-mode', 'bare');
+    const view = await settled(page);
+    expect(near(view.center, before.center, 0.05)).toBe(true);
+    expect(view.zoom).toBeLessThan(before.zoom - 1);
+    expect(view.zoom).toBeCloseTo(await continentZoom(page, view.center[1]), 1);
+  });
+
+  test('[EXR-10] L3: a view as wide as the continent view or wider does not move', async ({ page }) => {
+    await openExercise(page, 'item=place:honolulu_hawaii&rung=1');
+    await settled(page);
+    await hook.jumpTo(page, [10, 20], await hook.minZoom(page));
+    const before = await settled(page);
+    expect(before.zoom).toBeLessThan(await continentZoom(page, 20));
     await page.getByRole('combobox', { name: 'Rung' }).selectOption('3');
     await expect(mode(page)).toHaveAttribute('data-mode', 'bare');
     expect(await settled(page)).toEqual(before);

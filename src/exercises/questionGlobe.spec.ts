@@ -5,6 +5,7 @@ import { ALPHA_REGIONS, COUNTRIES, DATA, DATA_WITH_ALPHA } from './fixtures';
 import { buildExerciseItem } from './item';
 import type { ExerciseItem } from './types';
 import {
+  CONTINENT_VIEW_KM,
   questionCamera,
   questionMarkers,
   questionMode,
@@ -193,8 +194,8 @@ describe('[EXR-09, EXR-C03] questionCamera', () => {
     });
   });
 
-  it('L2: shows the whole world for a country, and fits a region’s or place’s country', () => {
-    expect(questionCamera(country, 2)).toEqual({ kind: 'world' });
+  it('[EXR-09, EXR-10] L2: eases a country out to the continent view, and fits a region’s or place’s country', () => {
+    expect(questionCamera(country, 2)).toEqual({ kind: 'zoomOut', km: CONTINENT_VIEW_KM });
     expect(questionCamera(region, 2)).toEqual({ kind: 'fit', feature: region.frame });
     expect(questionCamera(place, 2)).toEqual({ kind: 'fit', feature: place.frame });
   });
@@ -221,8 +222,8 @@ describe('[EXR-09, EXR-C03] questionCamera', () => {
       at: answerPoint(pointOnlyPlace.frame),
       km: NEIGHBOURHOOD_VIEW_KM,
     });
-    // A point-only country itself is a country question: the whole world.
-    expect(questionCamera(pointOnlyCountry, 2)).toEqual({ kind: 'world' });
+    // A point-only country itself is a country question: out to the continent view.
+    expect(questionCamera(pointOnlyCountry, 2)).toEqual({ kind: 'zoomOut', km: CONTINENT_VIEW_KM });
   });
 
   it('[EXR-09] L3: a region gets exactly its L2 move, opening or not', () => {
@@ -239,10 +240,22 @@ describe('[EXR-09, EXR-C03] questionCamera', () => {
     });
   });
 
-  it('[EXR-10] L3: a country or place stays where the camera is, unless it opens a page', () => {
-    expect(questionCamera(country, 3)).toEqual({ kind: 'stay' });
-    expect(questionCamera(place, 3, false)).toEqual({ kind: 'stay' });
-    expect(questionCamera(place, 3, true)).toEqual({ kind: 'world' });
+  it('[EXR-10] an open-view question eases out to the continent view, unless it opens a page', () => {
+    const zoomOut = { kind: 'zoomOut', km: CONTINENT_VIEW_KM };
+    for (const [item, rung] of [
+      [country, 2],
+      [pointOnlyCountry, 2],
+      [country, 3],
+      [pointOnlyCountry, 3],
+      [place, 3],
+    ] as const) {
+      expect(questionCamera(item, rung, false), `${item.id} at L${rung}`).toEqual(zoomOut);
+      expect(questionCamera(item, rung, true), `${item.id} at L${rung} opening`).toEqual({ kind: 'world' });
+    }
+  });
+
+  it('[EXR-C06] CONTINENT_VIEW_KM is 7,500 km', () => {
+    expect(CONTINENT_VIEW_KM).toBe(7_500);
   });
 
   it('[EXR-10] L1 and L2 make their own move when they open a page', () => {

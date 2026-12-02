@@ -29,22 +29,33 @@ export const L1_CONTEXT_MAX_SCALE = 10;
 /** The narrowest view (km across) an L1 region gets; an L1 country's is `NEIGHBOURHOOD_VIEW_KM`. */
 export const REGION_CONTEXT_MIN_KM = 300;
 
+/**
+ * The continent view (EXR-09): about South America from north to south. An open-view question
+ * (EXR-10) eases out to this many km across the globe's shorter side when it shows less.
+ */
+export const CONTINENT_VIEW_KM = 7_500;
+
 const neighbourhood = (at: LngLat): CameraMove => ({
   kind: 'span',
   at,
   km: NEIGHBOURHOOD_VIEW_KM,
 });
 
+/** An open-view question's move (EXR-10): the whole world to open a page, else out to the continent view. */
+const openView = (opening: boolean): CameraMove =>
+  opening ? { kind: 'world' } : { kind: 'zoomOut', km: CONTINENT_VIEW_KM };
+
 /**
  * Where the camera goes when a question starts:
  * - L1: a country or region with an area, in its surroundings (centred on its main part, wider
  *   than it, never narrower than the floor unless that is over L1_CONTEXT_MAX_SCALE times it);
  *   the neighbourhood of a point-only country or a place.
- * - L2: a country, the whole world; a region or place, to fit its country (the neighbourhood of a
+ * - L2: a country, its centre kept and out to the continent view (the whole world for a page's
+ *   `opening` question); a region or place, to fit its country (the neighbourhood of a
  *   point-only one); when it lies outside that frame (`outsideFrame`), the whole world centred
  *   halfway between the frame's answer point and the target's, so both are well on the near side.
- * - L3: a country or place: nowhere (any flight stops where it is), except for a page's `opening`
- *   question, which starts from the whole world; a region: its L2 move, `opening` or not.
+ * - L3: a country or place: its centre kept and out to the continent view (any flight stops where
+ *   it has reached), except for a page's `opening` question, which starts from the whole world; a region: its L2 move, `opening` or not.
  */
 export function questionCamera(item: ExerciseItem, rung: Rung, opening = false): CameraMove {
   const { target } = item;
@@ -61,13 +72,13 @@ export function questionCamera(item: ExerciseItem, rung: Rung, opening = false):
     };
   }
   if (rung === 2) {
-    if (item.tier === 'country') return { kind: 'world' };
+    if (item.tier === 'country') return openView(opening);
     if (item.pointOnly) return neighbourhood(answerPoint(item.frame));
     return item.outsideFrame
       ? { kind: 'world', at: midpoint(answerPoint(item.frame), targetPoint(target)) }
       : { kind: 'fit', feature: item.frame };
   }
-  return opening ? { kind: 'world' } : { kind: 'stay' };
+  return openView(opening);
 }
 
 /** The reveal after an answer: the target, and the confirmed `tap` with the answer point (L2, L3). */

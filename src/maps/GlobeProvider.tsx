@@ -36,6 +36,7 @@ export function GlobeProvider({ children }: { children: ReactNode }) {
         flyToSpan: (at, km) => handle.current?.flyToSpan(at, km),
         fitPoints: (a, b, feature) => handle.current?.fitPoints(a, b, feature),
         worldView: (at) => handle.current?.worldView(at),
+        zoomOut: (km) => handle.current?.zoomOut(km),
         stop: () => handle.current?.stop(),
         whenStill: (fn) => {
           if (handle.current) return handle.current.whenStill(fn);
