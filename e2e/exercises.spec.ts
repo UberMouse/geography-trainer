@@ -218,10 +218,11 @@ test.describe('L1 highlighted → name', () => {
       ],
     ],
     [
+      // Monaco's hit area (DAT-33): its land and 3 km of sea.
       'country:monaco',
       [
-        [7.367, 43.718],
-        [7.436, 43.764],
+        [7.339, 43.691],
+        [7.475, 43.764],
       ],
     ],
   ];
