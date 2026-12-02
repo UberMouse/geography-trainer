@@ -84,7 +84,6 @@ const SIMPLIFIED_ISLAND = 'on NE 10m land; the simplified outline shrinks this s
 export const CONTAINMENT_ALLOW_LIST: Record<string, string> = {
   ailsa_craig_scotland: NO_LAND,
   balls_pyramid_australia: NO_LAND,
-  bikini_atoll_marshall_islands: NO_LAND,
   capri: SIMPLIFIED_ISLAND,
   danger_islands_antarctica: NO_LAND,
   devil: NO_LAND,

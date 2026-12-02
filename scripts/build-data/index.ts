@@ -42,6 +42,7 @@ import {
   REGION_NAME_OVERRIDES,
   TERRITORY_MOVES,
 } from './overrides';
+import { hitAreas } from './hit-areas';
 import { applyTerritoryMoves } from './territory';
 import { validateDataDir } from './validate';
 
@@ -167,9 +168,10 @@ async function main(): Promise<number> {
     ...(typeof entry.population === 'number' ? { pop: entry.population } : {}),
   }));
 
+  const hits = hitAreas(matched, ne.reefs);
   const countryShapes: ShapeOut[] = matched.map((c) => ({
     id: c.id,
-    areas: c.area ? [c.area] : [],
+    areas: c.area ? [hits.areas.get(c.id) ?? c.area] : [],
     ...(c.point ? { point: [c.point.lng, c.point.lat] as [number, number] } : {}),
     properties: {
       name: c.name,
@@ -254,6 +256,10 @@ async function main(): Promise<number> {
   );
   console.log(
     `beyond ${CONTAINMENT_TOLERANCE_KM} km of country or region, allow-listed (${containment.outside.length}):\n  ${containment.outside.map((o) => `${o.id} (${o.region ?? o.country}) ${o.km} km: ${o.reason}`).join('\n  ')}`,
+  );
+
+  console.log(
+    `hit areas (${hits.areas.size}): ${[...hits.areas.keys()].map((id) => `${id} (${hits.reefs.get(id) ?? 0} reefs)`).join(', ')}`,
   );
 
   const problems = await publishData(OUT_DIR, STAGING_DIR, data, (dir) => validateDataDir(dir));

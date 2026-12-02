@@ -1,7 +1,7 @@
 // Natural Earth boundaries from pinned URLs, downloaded once into a local cache and reused.
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Feature, FeatureCollection } from 'geojson';
+import type { Feature, FeatureCollection, LineString, MultiLineString } from 'geojson';
 import type { Area } from './geo';
 import { fetchWithin } from './http';
 
@@ -13,6 +13,7 @@ export const NE_FILES = {
   mapSubunits: 'ne_10m_admin_0_map_subunits',
   admin1: 'ne_10m_admin_1_states_provinces',
   disputedAreas: 'ne_10m_admin_0_disputed_areas',
+  reefs: 'ne_10m_reefs',
 } as const;
 
 export function naturalEarthUrl(file: string): string {
@@ -50,6 +51,8 @@ export interface NaturalEarth {
   admin1: NeAdmin1[];
   /** Disputed-area polygons by BRK_A3. */
   disputedAreas: Map<string, Area>;
+  /** Reef lines. */
+  reefs: Array<LineString | MultiLineString>;
 }
 
 async function exists(path: string): Promise<boolean> {
@@ -84,6 +87,14 @@ function areaOf(feature: Feature, file: string): Area {
   return geometry;
 }
 
+function reefOf(feature: Feature, file: string): LineString | MultiLineString {
+  const geometry = feature.geometry;
+  if (geometry?.type !== 'LineString' && geometry?.type !== 'MultiLineString') {
+    throw new Error(`${file}: feature without a line geometry`);
+  }
+  return geometry;
+}
+
 function toUnit(feature: Feature, file: string): NeUnit {
   const p = feature.properties ?? {};
   return {
@@ -111,11 +122,12 @@ function toAdmin1(feature: Feature, file: string): NeAdmin1 {
 }
 
 export async function loadNaturalEarth(cacheDir: string): Promise<NaturalEarth> {
-  const [mapUnits, mapSubunits, admin1, disputedAreas] = await Promise.all([
+  const [mapUnits, mapSubunits, admin1, disputedAreas, reefs] = await Promise.all([
     loadCached(cacheDir, NE_FILES.mapUnits),
     loadCached(cacheDir, NE_FILES.mapSubunits),
     loadCached(cacheDir, NE_FILES.admin1),
     loadCached(cacheDir, NE_FILES.disputedAreas),
+    loadCached(cacheDir, NE_FILES.reefs),
   ]);
   return {
     mapUnits: mapUnits.features.map((f) => toUnit(f, NE_FILES.mapUnits)),
@@ -131,5 +143,6 @@ export async function loadNaturalEarth(cacheDir: string): Promise<NaturalEarth> 
         areaOf(f, NE_FILES.disputedAreas),
       ]),
     ),
+    reefs: reefs.features.map((f) => reefOf(f, NE_FILES.reefs)),
   };
 }

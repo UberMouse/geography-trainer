@@ -46,7 +46,7 @@ const admin1Feature = (code: string, name: string | null): Feature => ({
   geometry: square(0, 0),
 });
 
-/** The four files of a tiny release, by NE file name. */
+/** The five files of a tiny release, by NE file name. */
 const RELEASE: Record<string, FeatureCollection> = {
   [NE_FILES.mapUnits]: collection([unitFeature('AAA')]),
   [NE_FILES.mapSubunits]: collection([unitFeature('AAS')]),
@@ -54,16 +54,24 @@ const RELEASE: Record<string, FeatureCollection> = {
   [NE_FILES.disputedAreas]: collection([
     { type: 'Feature', properties: { BRK_A3: 'B19' }, geometry: square(1, 0) },
   ]),
+  [NE_FILES.reefs]: collection([
+    {
+      type: 'Feature',
+      properties: { featurecla: 'Reefs' },
+      geometry: { type: 'LineString', coordinates: [[2, 0], [2, 1]] },
+    },
+  ]),
 };
 
 describe('[DAT-C01] Natural Earth source', () => {
-  it('pins release v5.1.2, its four 10m files, their URL and a 120 s download limit', () => {
+  it('pins release v5.1.2, its five 10m files, their URL and a 120 s download limit', () => {
     expect(NE_VERSION).toBe('v5.1.2');
     expect(NE_FILES).toEqual({
       mapUnits: 'ne_10m_admin_0_map_units',
       mapSubunits: 'ne_10m_admin_0_map_subunits',
       admin1: 'ne_10m_admin_1_states_provinces',
       disputedAreas: 'ne_10m_admin_0_disputed_areas',
+      reefs: 'ne_10m_reefs',
     });
     expect(naturalEarthUrl('ne_10m_admin_0_map_units')).toBe(
       'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_0_map_units.geojson',
@@ -109,6 +117,7 @@ describe('[DAT-05] loadNaturalEarth', () => {
       { code: 'AAA-1', name: 'North', nameEn: 'North', region: null, label: [0.5, 0.25] },
     ]);
     expect([...ne.disputedAreas.keys()]).toEqual(['B19']);
+    expect(ne.reefs).toEqual([{ type: 'LineString', coordinates: [[2, 0], [2, 1]] }]);
   });
 
   it('downloads a missing file from the pinned release into the cache, once', async () => {

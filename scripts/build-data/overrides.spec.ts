@@ -132,7 +132,6 @@ describe('[DAT-C09] containment allow-list', () => {
       [NO_LAND]: [
         'ailsa_craig_scotland',
         'balls_pyramid_australia',
-        'bikini_atoll_marshall_islands',
         'danger_islands_antarctica',
         'devil',
         'fort_jefferson_dry_tortugas_national_park_united_states',

@@ -193,9 +193,13 @@ describe('[DAT-C18] manifest.json', () => {
     expect(manifest.source).toBe(MAPTAP_URL);
     expect(manifest.naturalEarth).toEqual({
       version: NE_VERSION,
-      files: [NE_FILES.mapUnits, NE_FILES.mapSubunits, NE_FILES.admin1, NE_FILES.disputedAreas].map(
-        (f) => `${f}.geojson`,
-      ),
+      files: [
+        NE_FILES.mapUnits,
+        NE_FILES.mapSubunits,
+        NE_FILES.admin1,
+        NE_FILES.disputedAreas,
+        NE_FILES.reefs,
+      ].map((f) => `${f}.geojson`),
     });
     expect(manifest.counts.kept).toBe(places.length);
     expect(manifest.counts.excluded).toBe(manifest.excluded.length);

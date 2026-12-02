@@ -102,6 +102,18 @@ describe('committed map data, as the loaders return it', () => {
     expect(m.kmOutsideBorder).toBeGreaterThan(70);
     expect(m.kmOutsideBorder).toBeLessThan(130);
   });
+
+  it('[DAT-31, DAT-33] counts a tap in an atoll’s lagoon as inside its country', async () => {
+    const { features } = await loadCountries();
+    const tap = (id: string, at: LngLat) => {
+      const feature = features.find((f) => f.id === id)!;
+      return measureTap({ feature, answer: answerPoint(feature) }, at).inside;
+    };
+    expect(tap('maldives', [73.2, 0.5])).toBe(true); // Huvadhu atoll's lagoon
+    expect(tap('marshall-islands', [171.2, 7.13])).toBe(true); // Majuro's lagoon
+    expect(tap('tuvalu', [179.1, -8.55])).toBe(true); // Funafuti's lagoon
+    expect(tap('singapore', [103.76, 1.49])).toBe(false); // Johor Bahru
+  });
 });
 
 describe('[DAT-31] main parts of the committed countries', () => {

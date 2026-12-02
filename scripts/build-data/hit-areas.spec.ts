@@ -1,0 +1,116 @@
+import type { LineString, MultiPolygon } from 'geojson';
+import { describe, expect, it } from 'vitest';
+import { square } from './fixtures/geometry';
+import { type Area, areaContains, bboxOf } from './geo';
+import {
+  ATOLL_GAP_KM,
+  HIT_AREA_MAX_PART_KM2,
+  HIT_MARGIN_KM,
+  REEF_REACH_KM,
+  type HitAreaCountry,
+  hitAreas,
+  largestPartKm2,
+  marginHull,
+} from './hit-areas';
+
+/** Degrees of longitude (at the equator) for a distance in km. */
+const deg = (km: number) => km / 111.19;
+
+const islets = (...corners: Array<[number, number]>): MultiPolygon => ({
+  type: 'MultiPolygon',
+  coordinates: corners.map(([lng, lat]) => square(lng, lat, 0.01).coordinates),
+});
+const reef = (...points: Array<[number, number]>): LineString => ({
+  type: 'LineString',
+  coordinates: points,
+});
+const inside = (area: Area, lng: number, lat: number) =>
+  areaContains(area, bboxOf(area), lng, lat);
+
+/** A large country (largest part about 27 800 km²) whose west coast is at `lng`. */
+const mainland = (lng: number): HitAreaCountry => ({ id: 'mainland', area: square(lng, -0.7, 1.5) });
+
+describe('[DAT-C21] hit-area constants', () => {
+  it('are the values the contract gives', () => {
+    expect(HIT_AREA_MAX_PART_KM2).toBe(10_000);
+    expect(REEF_REACH_KM).toBe(30);
+    expect(ATOLL_GAP_KM).toBe(15);
+    expect(HIT_MARGIN_KM).toBe(3);
+  });
+});
+
+describe('[DAT-33] a small country is drawn and graded as its atolls', () => {
+  it('covers the lagoon between islets of one atoll, and keeps the land', () => {
+    // Three islets about 13 km apart, around a lagoon.
+    const atoll = islets([0, 0], [0.12, 0], [0.06, 0.1]);
+    const hit = hitAreas([{ id: 'atoll', area: atoll }], []).areas.get('atoll')!;
+    expect(inside(hit, 0.065, 0.035)).toBe(true);
+    expect(inside(hit, 0.005, 0.005)).toBe(true);
+  });
+
+  it('keeps islets more than 15 km apart as separate groups', () => {
+    const near = hitAreas([{ id: 'c', area: islets([0, 0], [0.12, 0]) }], []).areas.get('c')!;
+    expect(inside(near, 0.065, 0.005)).toBe(true);
+    const far = hitAreas([{ id: 'c', area: islets([0, 0], [0.2, 0]) }], []).areas.get('c')!;
+    expect(inside(far, 0.105, 0.005)).toBe(false);
+  });
+
+  it('grows the hull by 3 km', () => {
+    const hit = hitAreas([{ id: 'c', area: islets([0, 0]) }], []).areas.get('c')!;
+    expect(inside(hit, 0.01 + deg(2.5), 0.005)).toBe(true);
+    expect(inside(hit, 0.01 + deg(3.5), 0.005)).toBe(false);
+  });
+
+  it('leaves a country with a part of 10 000 km² or more as it is', () => {
+    const result = hitAreas([mainland(1), { id: 'c', area: islets([0, 0]) }], []);
+    expect([...result.areas.keys()]).toEqual(['c']);
+    expect(largestPartKm2(mainland(1).area!)).toBeGreaterThan(HIT_AREA_MAX_PART_KM2);
+  });
+
+  it('cuts out another country’s land', () => {
+    // The mainland's coast is about 2.8 km east of the islet: inside its 3 km margin.
+    const result = hitAreas([mainland(0.035), { id: 'c', area: islets([0, 0]) }], []);
+    const hit = result.areas.get('c')!;
+    expect(inside(hit, 0.02, 0.005)).toBe(true);
+    expect(inside(hit, 0.037, 0.005)).toBe(false);
+  });
+
+  it('fails when a hull would cross ±180°', () => {
+    const edge = islets([179.985, 0]);
+    expect(() => hitAreas([{ id: 'c', area: edge }], [])).toThrow(/crosses ±180°/);
+    expect(() => marginHull([[179.99, 0]], HIT_MARGIN_KM)).toThrow(
+      'a hit area around 179.99, 0.00 crosses ±180°',
+    );
+  });
+});
+
+describe('[DAT-33] a reef line belongs to the country whose land is nearest', () => {
+  const country = { id: 'c', area: islets([0, 0]) };
+
+  it('joins the nearest small country within 30 km, as a group of its own when far enough', () => {
+    // About 15.6 km east of the islet: within reach, past the atoll gap.
+    const result = hitAreas([country], [reef([0.15, 0], [0.15, 0.1])]);
+    expect(result.reefs.get('c')).toBe(1);
+    expect(inside(result.areas.get('c')!, 0.15, 0.05)).toBe(true);
+    expect(inside(result.areas.get('c')!, 0.08, 0.05)).toBe(false);
+  });
+
+  it('closes an atoll whose land is only on one side', () => {
+    // The reef rings a lagoon 10 km across with the islet on its west rim.
+    const ring = reef([0.01, 0], [0.05, -0.04], [0.1, 0], [0.05, 0.04], [0.01, 0]);
+    const hit = hitAreas([country], [ring]).areas.get('c')!;
+    expect(inside(hit, 0.05, 0)).toBe(true);
+  });
+
+  it('is no one’s when more than 30 km from land', () => {
+    const result = hitAreas([country], [reef([0.4, 0], [0.4, 0.1])]);
+    expect(result.reefs.size).toBe(0);
+    expect(inside(result.areas.get('c')!, 0.4, 0.05)).toBe(false);
+  });
+
+  it('is no one’s when a large country’s land is nearer', () => {
+    const result = hitAreas([country, mainland(0.5)], [reef([0.45, 0], [0.45, 0.1])]);
+    expect(result.reefs.size).toBe(0);
+    expect(inside(result.areas.get('c')!, 0.45, 0.05)).toBe(false);
+  });
+});
