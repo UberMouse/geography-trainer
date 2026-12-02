@@ -230,6 +230,8 @@ test('[GLB-18, GLB-C11] on Home a tap on a dot, or a fingertip from it at sea, s
   page,
   isMobile,
 }) => {
+  // Three page loads, each starting the globe on software WebGL: near 30 s on a busy machine.
+  test.setTimeout(90_000);
   const tapNear = async (dx: number) => {
     await page.goto('/');
     await globeHooked(page);
