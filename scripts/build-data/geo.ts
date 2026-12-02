@@ -137,7 +137,10 @@ export function planarArea(area: Area): number {
   return total;
 }
 
-/** Approximate area in km² (planar, scaled at the middle latitude of its box): for reports. */
+/**
+ * Approximate area in km² (planar, scaled at the middle latitude of its box): for reports, and for
+ * `toTopology`'s small-shape test, where a few percent either way does not matter.
+ */
 export function approxAreaKm2(area: Area): number {
   const [, south, , north] = bboxOf(area);
   const midLat = ((south + north) / 2) * (Math.PI / 180);

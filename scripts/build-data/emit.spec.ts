@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   type DataOut,
   type Manifest,
+  type ShapeOut,
+  type Topology,
   QUANTIZATION,
   SIMPLIFY,
   SMALL_SHAPE_KM2,
@@ -116,37 +118,68 @@ describe('[DAT-C10] simplification settings', () => {
   });
 });
 
-/** A wavy ring of 400 points around (lng, 0) with the given radius in degrees. */
-function wavy(lng: number, radius: number): Polygon {
+/** A ring of `n` points around (lng, lat), its radius (degrees) a sawtooth between r and r·(1 − teeth). */
+function jagged(lng: number, lat: number, r: number, n: number, teeth: number): Polygon {
   const ring: [number, number][] = [];
-  for (let i = 0; i < 400; i++) {
-    const a = (2 * Math.PI * i) / 400;
-    const r = radius * (1 + 0.01 * Math.sin(37 * a));
-    ring.push([lng + r * Math.cos(a), r * Math.sin(a)]);
+  for (let i = 0; i < n; i++) {
+    const a = (2 * Math.PI * i) / n;
+    const radius = r * (i % 2 === 0 ? 1 : 1 - teeth);
+    ring.push([lng + radius * Math.cos(a), lat + radius * Math.sin(a)]);
   }
   ring.push(ring[0]!);
   return { type: 'Polygon', coordinates: [ring] };
 }
 
-describe('[DAT-22] a small country or region keeps nearly its whole outline', () => {
-  const points = async (radius: number) => {
-    const topology = await toTopology('countries', [
-      { id: 'isle', areas: [wavy(0, radius)], properties: {} },
-    ]);
-    // One ring is one arc, a position per point.
-    const arcs = topology.arcs as number[][][];
-    expect(arcs).toHaveLength(1);
-    return arcs[0]!.length;
-  };
+/** Planar area (square degrees) of a closed ring. */
+function ringArea(ring: ReadonlyArray<readonly number[]>): number {
+  let sum = 0;
+  for (let i = 1; i < ring.length; i++) {
+    sum += ring[i - 1]![0]! * ring[i]![1]! - ring[i]![0]! * ring[i - 1]![1]!;
+  }
+  return Math.abs(sum) / 2;
+}
 
-  it('keeps nearly every point of a shape just under 5000 km²', async () => {
-    // A circle of radius 0.35° is about 4700 km² at the equator.
-    expect(await points(0.35)).toBeGreaterThanOrEqual(0.98 * 401);
+/** The area and point count of a one-ring geometry in `topology`, its arc decoded. */
+function decodedRing(topology: Topology, id: string): { area: number; points: number } {
+  const { scale, translate } = topology.transform as { scale: number[]; translate: number[] };
+  const geometry = topology.objects.countries!.geometries.find((g) => g.id === id)!;
+  const index = (geometry.arcs as number[][])[0]![0]!;
+  const arc = (topology.arcs as number[][][])[index < 0 ? -1 - index : index]!;
+  let x = 0;
+  let y = 0;
+  const ring = arc.map(([dx, dy]) => {
+    x += dx!;
+    y += dy!;
+    return [x * scale[0]! + translate[0]!, y * scale[1]! + translate[1]!];
+  });
+  return { area: ringArea(ring), points: ring.length };
+}
+
+describe('[DAT-22] a small country keeps its area', () => {
+  // A jagged island of about 3000 km² beside a large, much more detailed country.
+  const isle = jagged(40, 0, 0.3, 400, 0.1);
+  const mainland: ShapeOut = {
+    id: 'mainland',
+    areas: [jagged(0, 0, 5, 20000, 0.05)],
+    properties: {},
+  };
+  const withIsle = (area: Polygon, small: boolean) =>
+    toTopology('countries', [{ id: 'isle', areas: [area], properties: {} }, mainland], { small });
+
+  it('is simplified far less than the large country beside it, keeping its area', async () => {
+    const spared = decodedRing(await withIsle(isle, true), 'isle');
+    const plain = decodedRing(await withIsle(isle, false), 'isle');
+    const original = ringArea(isle.coordinates[0]!);
+    expect(spared.points).toBeGreaterThan(4 * plain.points);
+    expect(spared.area).toBeGreaterThan(0.9 * original);
+    expect(spared.area).toBeGreaterThan(plain.area);
   });
 
-  it('simplifies a shape just over 5000 km²', async () => {
-    // A circle of radius 0.38° is about 5600 km².
-    expect(await points(0.38)).toBeLessThan(401 * 0.3);
+  it('applies only to a shape under 5000 km²', async () => {
+    // Radius 0.42° with these teeth is about 6200 km².
+    const big = decodedRing(await withIsle(jagged(40, 0, 0.42, 400, 0.1), true), 'isle');
+    const small = decodedRing(await withIsle(isle, true), 'isle');
+    expect(big.points).toBeLessThan(small.points / 2);
   });
 });
 

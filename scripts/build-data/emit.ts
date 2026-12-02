@@ -12,8 +12,11 @@ import { compareStrings } from './normalize';
 export const SIMPLIFY = '27%';
 export const QUANTIZATION = '1e5';
 /**
- * A shape whose areas add up to less than this (km²), an atoll nation say, is simplified at
- * SMALL_SIMPLIFY. Not 100%: mapshaper then skips keep-shapes, and quantization collapses the Vatican.
+ * With `small`, a shape whose areas add up to less than this (km²), an atoll nation say, is
+ * simplified at SMALL_SIMPLIFY. mapshaper's variable percentage is one threshold over the whole
+ * object, so a small shape keeps every point more significant than its least significant 1%. Not
+ * 100%: the Vatican would keep every one of its closely spaced points, and quantization would
+ * collapse its ring.
  */
 export const SMALL_SHAPE_KM2 = 5000;
 export const SMALL_SIMPLIFY = '99%';
@@ -66,17 +69,22 @@ export interface ShapeOut {
 
 /**
  * One TopoJSON object named `name` holding one geometry per shape, sorted by id: polygons are
- * exploded into parts, simplified keeping every part (so no island vanishes; a shape under
- * `SMALL_SHAPE_KM2` keeps nearly every point), then dissolved by id; points pass through. Fails
- * when a shape comes out empty.
+ * exploded into parts, simplified keeping every part (so no island vanishes; with `small`, a shape
+ * under `SMALL_SHAPE_KM2` is simplified at `SMALL_SIMPLIFY`), then dissolved by id; points pass
+ * through. Fails when a shape comes out empty.
  */
-export async function toTopology(name: string, shapes: ShapeOut[]): Promise<Topology> {
+export async function toTopology(
+  name: string,
+  shapes: ShapeOut[],
+  { small: spareSmall = false }: { small?: boolean } = {},
+): Promise<Topology> {
   const feature = (id: string, geometry: Feature['geometry'], small = false): Feature => ({
     type: 'Feature',
     properties: { id, small },
     geometry,
   });
   const isSmall = (s: ShapeOut) =>
+    spareSmall &&
     s.areas.reduce((sum, area) => sum + approxAreaKm2(area), 0) < SMALL_SHAPE_KM2;
   const polygons: FeatureCollection = {
     type: 'FeatureCollection',

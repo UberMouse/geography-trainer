@@ -179,7 +179,7 @@ async function main(): Promise<number> {
       ...(c.point ? { radiusKm: c.point.radiusKm } : {}),
     },
   }));
-  const countries = await toTopology('countries', countryShapes);
+  const countries = await toTopology('countries', countryShapes, { small: true });
   const regions = new Map<string, Topology>();
   for (const countryId of [...tier].sort()) {
     const shapes = regionsByCountry.get(countryId)!.map((r) => ({
