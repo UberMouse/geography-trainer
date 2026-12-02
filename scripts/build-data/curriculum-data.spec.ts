@@ -28,9 +28,9 @@ describe('[DAT-32, CUR-03, CUR-19] curriculum on the committed data', () => {
   const places: Place[] = read('places.json');
   const countryGeoms = read('countries.topo.json').objects.countries.geometries as {
     id: string;
-    properties: { name: string; places: number; hasRegions: boolean };
+    properties: { name: string; places: number; hasRegions: boolean; regions?: string[] };
   }[];
-  const countries: Country[] = countryGeoms.map((g) => ({ id: g.id, ...g.properties, regions: [] }));
+  const countries: Country[] = countryGeoms.map((g) => ({ id: g.id, ...g.properties, regions: g.properties.regions ?? [] }));
   const regions: Region[] = countries
     .filter((c) => c.hasRegions)
     .flatMap((c) => {

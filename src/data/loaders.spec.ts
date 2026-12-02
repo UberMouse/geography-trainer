@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { clearDataCache } from './fetchJson';
 import { loadCountries, loadPlaces, loadRegions } from './loaders';
 
@@ -85,6 +85,10 @@ describe('[STO-C10] loaders', () => {
   });
 
   it('[STO-C10] loadCountries gives a country without the regions property `regions: []`', async () => {
+    const original = files['/data/countries.topo.json'];
+    onTestFinished(() => {
+      files['/data/countries.topo.json'] = original;
+    });
     files['/data/countries.topo.json'] = topology('countries', 'saba', {
       name: 'Saba',
       places: 1,

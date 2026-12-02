@@ -108,10 +108,18 @@ describe('[DAT-C16] countries.topo.json', () => {
         ne: string[];
         places: number;
         hasRegions: unknown;
+        regions?: unknown;
         radiusKm?: unknown;
       };
       const point = g.type === 'Point';
-      const keys = ['name', 'ne', 'places', 'hasRegions', ...(point ? ['radiusKm'] : [])];
+      const keys = [
+        'name',
+        'ne',
+        'places',
+        'hasRegions',
+        ...(p.hasRegions === true ? ['regions'] : []),
+        ...(point ? ['radiusKm'] : []),
+      ];
       return !(
         ['Polygon', 'MultiPolygon', 'Point'].includes(g.type!) &&
         Object.keys(p).join() === keys.join() &&
@@ -126,6 +134,19 @@ describe('[DAT-C16] countries.topo.json', () => {
     });
     expect(bad).toEqual([]);
     expect(countries.length).toBe(new Set(places.map((p) => p.country)).size);
+  });
+});
+
+describe('[DAT-21, DAT-C16] the regions a country lists', () => {
+  it('is the sorted ids of its region file, and only regions-tier countries have it', () => {
+    const wrong = countries.filter((g) => {
+      const listed = (g.properties as { regions?: string[] }).regions;
+      if (g.properties.hasRegions !== true) return listed !== undefined;
+      const ids = regionTopos.get(g.id)!.objects.regions!.geometries.map((r) => r.id);
+      return JSON.stringify(listed) !== JSON.stringify([...ids].sort(compareStrings));
+    });
+    expect(wrong.map((g) => g.id)).toEqual([]);
+    expect(countries.some((g) => g.properties.hasRegions === true)).toBe(true);
   });
 });
 
