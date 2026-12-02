@@ -183,7 +183,7 @@ type CameraMove =
   | { kind: 'span'; at: LngLat; km: number }                       // flyTo(at, spanZoom(km, shorter side, lat))
   | { kind: 'pair'; a: LngLat; b: LngLat; feature?: AreaFeature }  // fitBounds(pairBounds ∪ featureBounds, padding REVEAL_PADDING, maxZoom spanZoom(NEIGHBOURHOOD_VIEW_KM, …))
   | { kind: 'world'; at?: LngLat }                                 // flyTo(at ?? START, minZoom + latAllowance(lat))
-  | { kind: 'stay' };                                              // stop()
+  | { kind: 'zoomOut'; km: number };                              // stop(), then easeTo(zoom spanZoom(km, shorter side, centre lat)), centre kept, only when that zoom is below getZoom()
 ```
 
 | Function (`src/maps/camera.ts`, `globeLayers.ts`) | Contract |

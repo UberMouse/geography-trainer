@@ -163,7 +163,8 @@ Scenario: an unanswered question
 Up: PRD-08
 
 A country's *main part* is its largest landmass; an item *outside it* is defined in EXR-12. The
-*neighbourhood* is a view about 600 km across; the *whole world* is the zoom the app opens on.
+*neighbourhood* is a view about 600 km across; the *continent view* is about 7,500 km across,
+about South America from north to south; the *whole world* is the zoom the app opens on.
 An area *in its surroundings* is a view centred on its main part, wide enough that the main part
 takes up about two fifths of the globe area's shorter side, and never closer than the
 neighbourhood for a country or about 300 km across for a region, unless that would shrink the
@@ -180,8 +181,8 @@ Scenario Outline: the camera as a question starts
   When it is asked at L2, the camera goes to <L2>
   Examples:
     | item                                   | L1                              | L2                                                                       |
-    | country with an area                   | the country in its surroundings | the whole world                                                          |
-    | point-only country                     | the neighbourhood of its point  | the whole world                                                          |
+    | country with an area                   | the country in its surroundings | its centre kept, out to the continent view (EXR-10)                      |
+    | point-only country                     | the neighbourhood of its point  | its centre kept, out to the continent view (EXR-10)                      |
     | region                                 | the region in its surroundings  | fit its country's main part                                              |
     | region outside its country's main part | the region in its surroundings  | the whole world, centred halfway between the main part and the region   |
     | place                                  | the neighbourhood of the place  | fit its country's main part                                              |
@@ -210,24 +211,50 @@ Scenario Outline: a region at L3 is framed as at L2
     | region outside its country's main part | the whole world, centred halfway between the main part and the region |
 ```
 
-### EXR-10 L3 never moves the camera for a country or a place
+### EXR-10 An open-view question keeps the centre and zooms out to the continent view
 Up: PRD-01, PRD-08
 
-*Why:* in a maptap round the globe stays where the last question left it. maptap never asks a
-region, so an L3 region is framed on its country instead (EXR-09).
+An *open-view question* is a country question at L2 or L3, or a place question at L3: the
+learner finds the answer on the globe from wherever it is looking.
+
+*Why:* in a maptap round the globe stays where the last question left it, and the camera never
+hints where to look. The reveal leaves it close up on the last answer, though, and from there the
+learner had to zoom out by hand before panning to the next guess; an L2 country question used to
+jump to the whole world around a fixed point instead, so every guess started from the same place.
+So an open-view question eases out to the continent view around the same centre, and never pans.
+maptap never asks a region, so an L3 region is framed on its country instead (EXR-09).
 
 ```gherkin
-Scenario: an L3 country or place question keeps the view
-  Given the camera is where the last question left it
-  When an L3 country or place question starts
+Scenario: an open-view question after a close-up
+  Given the camera shows less than the continent view, as the reveal of the last answer leaves it
+  When an open-view question starts
+  Then the camera eases out until it shows about the continent view across the globe's shorter side
+    And its centre stays where it was
+
+Scenario: a view already as wide as the continent view
+  Given the camera shows the continent view or more
+  When an open-view question starts
   Then the camera does not move
 
+Scenario: Next while the reveal is still flying
+  Given the camera is flying to a reveal's framing
+  When the learner presses Next and the next question is an open-view question
+  Then the flight stops where it has reached
+    And the camera eases out from there to the continent view, its centre where the flight stopped,
+      unless it already shows that much or more
+
+Scenario: the learner takes the globe while it eases out
+  Given the camera is easing out for an open-view question
+  When the learner presses or drags the globe
+  Then the easing stops where it has reached
+    And the learner's own move takes over
+
 Scenario: the first question a page shows
-  Given a page opens on an L3 country or place question
+  Given a page opens on an open-view question
   When it starts
   Then the camera goes to the whole world first
-    And L1 and L2 questions, and L3 region questions, make their own move whether or not they
-      open a page
+    And L1 questions, L2 region and place questions, and L3 region questions make their own move
+      whether or not they open a page
 ```
 
 ### EXR-11 A new question's move replaces the reveal's flight

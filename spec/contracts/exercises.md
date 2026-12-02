@@ -56,7 +56,7 @@ shared globe (`useGlobe`, `moveCamera` in `src/maps/globeContext.ts`).
 | Function | Returns |
 |---|---|
 | `questionMode(item, rung)` | `item.highlightMode` (L1), `item.bordersMode` (L2), or `item.bareMode` (L3), the same object every call so the globe does not redraw |
-| `questionCamera(item, rung, opening = false)` | a `CameraMove`: `fit` (a feature), `span` (the neighbourhood of a point, or an area in its surroundings, EXR-C06), `world` (optionally `at`), or `stay`, per EXR-09 and EXR-10; a region at L3 gets exactly its L2 move, `opening` or not |
+| `questionCamera(item, rung, opening = false)` | a `CameraMove`: `fit` (a feature), `span` (the neighbourhood of a point, or an area in its surroundings, EXR-C06), `world` (optionally `at`), or `zoomOut` (`km` `CONTINENT_VIEW_KM`, for an open-view question, a country at L2 or L3 or a place at L3, that does not open a page; `world` with no `at` when it does), per EXR-09 and EXR-10; a region at L3 gets exactly its L2 move, `opening` or not |
 | `questionReveal(item, tap?)` | `{ target: {kind:'area', feature} \| {kind:'point', at}, tap?: { at: tap, answer: targetPoint(target) } }` |
 | `revealCamera(item, tap)` | `pair` (`a: tap`, `b: answer`, `feature` for an area target), or `world` centred on the midpoint or the answer, per EXR-16 |
 | `questionMarkers(item, answered)` | unanswered: `[]`; answered: `[{kind:'name', at: targetPoint(target), text: item.name}]` (the name, not the label) |
@@ -102,7 +102,7 @@ for a country or region "inside the border" at exactly 0, else `<formatKm> km ou
 `RATING_LABEL` names each `Grade` for the playground: Again, Hard, Good, Easy.
 
 ### EXR-C06 Camera distances
-Up: EXR-09, EXR-16
+Up: EXR-09, EXR-10, EXR-16
 
 | Constant | Value | Lives in | Is |
 |---|---|---|---|
@@ -111,6 +111,7 @@ Up: EXR-09, EXR-16
 | `L1_CONTEXT_SCALE` | 2.5 | `src/exercises/questionGlobe.ts` | an L1 area's view is this many times its main part's span, so the main part takes about 2/5 of the shorter side |
 | `REGION_CONTEXT_MIN_KM` | 300 km | `src/exercises/questionGlobe.ts` | the narrowest view an L1 region gets; an L1 country's is `NEIGHBOURHOOD_VIEW_KM` |
 | `L1_CONTEXT_MAX_SCALE` | 10 | `src/exercises/questionGlobe.ts` | an L1 area's view is never more than this many times its main part's span, so a tiny one (Monaco, a city district) still takes about a tenth of the shorter side |
+| `CONTINENT_VIEW_KM` | 7,500 km | `src/exercises/questionGlobe.ts` | the continent view (EXR-09): an open-view question (EXR-10) eases out to about this many km across the globe's shorter side, around the centre it finds, when it shows less |
 
 A question's `span` move shows `NEIGHBOURHOOD_VIEW_KM` (GLB-C13) around a place or a point-only
 country. An L1 country or region with an area (its `target.feature`) gets

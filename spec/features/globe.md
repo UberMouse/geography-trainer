@@ -395,7 +395,7 @@ Scenario Outline: a page moves the camera
     | show a span around a point        | the point centred, about that many km across the globe's shorter side                  |
     | frame two points                  | both points (and a feature too, when given) framed with room for pins and a name, never closer than the neighbourhood span |
     | show the world around a point     | the whole sphere at the opening zoom, centred on the point (else the opening centre)  |
-    | stay                              | wherever a flight in progress has reached, and it stops there                         |
+    | zoom out to a span                | the centre wherever a flight in progress has reached, eased out to about that many km across the globe's shorter side; a view already that wide or wider stops there and does not move |
 
 Scenario: framing across the antimeridian
   When the camera frames a feature or two points either side of 180°
