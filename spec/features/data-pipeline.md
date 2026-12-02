@@ -399,10 +399,11 @@ Scenario: only regions-tier countries ship regions
 ### DAT-22 Geometry is simplified without losing any shape
 Up: PRD-08, PRD-12
 
-*Why:* simplifying at the global rate cut a small island nation's islets to a few points each,
-leaving it with half its area or less (Tuvalu 44%, the Maldives 63%), far smaller than the
-imagery shows. Sparing the small countries costs little data; regions keep the global rate,
-since sparing every small county would grow the region files by a sixth.
+*Why:* simplifying at the global rate cut small countries' outlines to a few points each: an
+island nation's islets lost half their area or more. Most small countries are now drawn as their
+hit areas (DAT-33), and the rule keeps those shapes, and the enclaves (Monaco, San Marino), true
+to what the build made. Sparing the small countries costs little data; regions keep the global
+rate, since sparing every small county would grow the region files by a sixth.
 
 ```gherkin
 Scenario: every polygon part survives simplification
@@ -413,7 +414,7 @@ Scenario: every polygon part survives simplification
     And point-only countries pass through as points in the same object
 
 Scenario: a small country keeps its area
-  Given a country whose parts add up to less than 5 000 km², such as an atoll nation
+  Given a country whose shape, as the countries file will hold it, adds up to less than 5 000 km²
   When its geometry is simplified for the countries file, beside large detailed countries
   Then it is simplified far less than they are
     And its islands keep the area Natural Earth draws them with
@@ -433,25 +434,31 @@ inside a country passes, so a tap on the atoll the learner sees has to be inside
 
 ```gherkin
 Scenario: a small country's shape is its atolls and island groups
-  Given a country whose largest part is under 10 000 km², such as the Maldives or Singapore
+  Given a country whose largest part is under 10 000 km², island or not: the Maldives, Singapore,
+    Monaco, or landlocked Luxembourg
   When the countries file is made
   Then its shape is, for each atoll or island group, the convex hull of its land and of the reef
       lines that are its own, grown by 3 km
     And land and reefs less than 15 km apart are one group
-    And it is that shape the globe draws and a tap is measured against
+    And it is that shape the globe draws and a tap is measured against, so its answer point,
+      main part and size (the Easy test) come from it too
+    And a landlocked country's shape comes back to its own land, once its neighbours are cut out
     And a country with a part of 10 000 km² or more (Fiji) keeps its Natural Earth outline
 
 Scenario: a reef line belongs to the country whose land is nearest
   Given a Natural Earth reef line
   When the land nearest to it is a small country's, within 30 km
   Then the reef is part of that country's shape
-    And a reef nearer a large country's land, or more than 30 km from any, is part of none
+    And a reef nearer a large country's land, or Natural Earth land no country is made of, or
+      more than 30 km from any, is part of none
+    And distances are measured to the nearest segment, so two long straight reefs 13 km apart
+      are one atoll even where their end points are farther
 
-Scenario: another country's land is never inside
-  Given a small country's grown shape that reaches another country's land (Singapore's reaches Johor)
-  Then that land is cut out of it
-    And where two small countries' margins overlap over the sea (Saint-Martin and Sint Maarten),
-      a tap there is inside both
+Scenario: other land is never inside
+  Given a small country's grown shape that reaches other land (Singapore's reaches Johor)
+  Then that land is cut out of it, a country's or Natural Earth land no country is made of
+    And in the committed countries no two countries overlap by more than 0.1 km², even where two
+      small countries' margins meet over the sea (Saint-Martin and Sint Maarten)
 
 Scenario: a shape that would cross ±180° fails the build
   Given an atoll whose grown hull would cross the antimeridian

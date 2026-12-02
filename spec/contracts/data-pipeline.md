@@ -190,12 +190,13 @@ Up: DAT-22
 | `SIMPLIFY` | `27%` of points retained, with `keep-shapes` |
 | `SMALL_SHAPE_KM2` | `5000`: with `small`, a shape whose areas add up to less (`approxAreaKm2`) is simplified at `SMALL_SIMPLIFY` |
 | `SMALL_SIMPLIFY` | `99%`, with `keep-shapes` |
+| `QUANTIZATION` | `1e5` |
 
 Both percentages go to mapshaper's `-simplify variable`, which turns each into one threshold over
 the whole object: a small shape keeps every point more significant than the object's least
 significant 1%, not 99% of its own points. Not 100%: at 100% the Vatican keeps every one of its
-closely spaced points, and quantization collapses its ring.
-| `QUANTIZATION` | `1e5` |
+closely spaced points, and quantization collapses its ring. The test measures the shape as
+emitted, so a country with a hit area (DAT-C21) is measured by its hit area.
 
 `toTopology(name, shapes, { small })`: each shape's polygons are exploded into parts, simplified
 (`SIMPLIFY`, or with `small` set `SMALL_SIMPLIFY` for a shape under `SMALL_SHAPE_KM2`; the build
@@ -212,14 +213,16 @@ Up: DAT-33
 | Name | Value |
 |---|---|
 | `HIT_AREA_MAX_PART_KM2` | `10000`: a country whose largest polygon part (`largestPartKm2`, by `approxAreaKm2`) is smaller gets a hit area |
-| `REEF_REACH_KM` | `30`: a reef line goes to the country whose land is nearest (km from any of its points; 0 inside), when that is within this and the country is small |
-| `ATOLL_GAP_KM` | `15`: land parts (their outer rings) and reef lines with a pair of points closer than this are one group (single linkage) |
+| `REEF_REACH_KM` | `30`: a reef line goes to the country whose land is nearest (0 when a point of the line is inside it, else the least distance from a point of either to a segment of the other), when that is within this and the country is small |
+| `ATOLL_GAP_KM` | `15`: land parts (their outer rings) and reef lines closer than this (a point of either to a segment of the other) are one group (single linkage) |
 | `HIT_MARGIN_KM` | `3`: how far the hull is grown |
 
-`hitAreas(countries, reefs)` builds, for each small country, one convex hull per group
+`hitAreas(countries, reefs, unclaimed)` builds, for each small country, one convex hull per group
 (`marginHull`: in an equirectangular plane centred on the group, the hull of 16-point circles of
 radius `HIT_MARGIN_KM` around the hull of the group's points), unions them, cuts out every other
-country's land, and unions the country's own land back. `marginHull` throws
+country's land and the `unclaimed` land, and unions the country's own land back. `unclaimed` is
+every NE map unit no matched country's `ne` names (the islands behind the point-only countries
+among them): it competes for reefs, and a reef nearest it is no one's. `marginHull` throws
 `a hit area around <lng>, <lat> crosses ±180°` when a point of the result lies past ±180°. The
 build gives the result to `toTopology` in place of the country's Natural Earth area; regions and
 point-only countries are untouched.
@@ -262,7 +265,7 @@ Verified: typecheck — the signatures below are the modules' exported types, wh
 | territories | `applyTerritoryMoves(countries, admin1, disputedAreas, moves): { countries, admin1, slivers }` |
 | regions | `applyRegionNameOverrides`, `admin1Rows(country, admin1, countries): { rows, dropped }`, `buildRegions(countryId, rows, dissolve)`, `assertNoDissolvedOverrides`, `assertOverridesReachRegions`, `assertDistinctRegionNames` |
 | assign | `assignRegion(regions, lng, lat, admin): { region, how: 'admin' \| 'inside' \| 'snapped', inside, adminMatches, snappedKm? }`; `adminDisagrees(assignment, admin)`; `hasRegionsTier` |
-| hit areas | `hitAreas(countries, reefs): { areas, reefs }`: each small country's hit area, and how many reef lines it took |
+| hit areas | `hitAreas(countries, reefs, unclaimed): { areas, reefs }`: each small country's hit area, and how many reef lines it took |
 | emit | `toTopology(name, shapes, { small })`; `checkContainment(places, countries, regions, allowList): { outside, problems }`; `publishData(dir, stagingParent, data, validate): Promise<string[]>` |
 | validate | `validateData(files, allowList?)`, `readDataDir(dir)`, `validateDataDir(dir, allowList?)`: one line per problem, empty when consistent |
 
