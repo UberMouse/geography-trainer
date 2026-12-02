@@ -43,7 +43,7 @@ Up: PRD-02
 ```gherkin
 Scenario: every maptap place type is in the places tier
   Given the committed place list, with cities, capitals, monuments, mountains, islands,
-    religious sites, natural wonders, national parks and the rest
+    religious sites, natural wonders, national parks, lakes and the rest
   When the tree is built
   Then each of them is a place item under its region or country, exactly as a city is
 ```
