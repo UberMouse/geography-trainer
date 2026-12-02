@@ -11,9 +11,9 @@
     ]
   },
   "counts": {
-    "total": 9462,
-    "active": 6612,
-    "kept": 6607,
+    "total": 9582,
+    "active": 6666,
+    "kept": 6661,
     "excluded": 5
   },
   "excluded": [
@@ -131,6 +131,7 @@
     "saudi-arabia",
     "scotland",
     "senegal",
+    "serbia",
     "somalia",
     "south-africa",
     "south-korea",
@@ -294,6 +295,13 @@
       "region": null,
       "km": 55.3,
       "reason": "border place resolved to the nearest country; NE 10m has no land of its own here"
+    },
+    {
+      "id": "neft_dashlari_azerbaijan",
+      "country": "azerbaijan",
+      "region": null,
+      "km": 21.6,
+      "reason": "a feature on open water: no land at this point"
     },
     {
       "id": "nukunonu_new_zealand",
