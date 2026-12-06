@@ -161,6 +161,7 @@ describe('[DAT-C09] containment allow-list', () => {
         'neft_dashlari_azerbaijan',
       ],
       'border place resolved to the nearest country; NE 10m has no land of its own here': [
+        'market_sweden_finland',
         'navassa_island_usa_haiti',
       ],
       'on NE 10m land; the simplified outline cuts this headland or peninsula': ['hel_poland'],

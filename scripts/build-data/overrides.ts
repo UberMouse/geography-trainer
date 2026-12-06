@@ -119,6 +119,7 @@ export const CONTAINMENT_ALLOW_LIST: Record<string, string> = {
   krakatoa: NO_LAND,
   lake_pontchartrain_causeway_louisiana_usa: WATER,
   machias_seal_island_usa_canada: NO_LAND,
+  market_sweden_finland: BORDER,
   maya_bay: NO_LAND,
   mer_torres_strait_islands_queensland_australia: NO_LAND,
   montebello_islands_western_australia_australia: NO_LAND,
