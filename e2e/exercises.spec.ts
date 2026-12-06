@@ -374,6 +374,17 @@ test.describe('L2 and L3 name → tap', () => {
     // West Africa: a few thousand km from Cyprus, so the reveal frames the tap and the answer.
     await holdGlobe(page, isMobile, [-15, 15]);
     await expect(verdict(page)).toHaveText(/^Incorrect/);
+    // Under load the reveal's flight starts late: wait until it has framed the answer, then settle.
+    const answer = await itemAnswer(page);
+    await expect
+      .poll(
+        async () => {
+          const [{ x, y }, area] = [await hook.project(page, answer), await page.getByTestId('globe-slot').boundingBox()];
+          return x > area!.x && x < area!.x + area!.width && y > area!.y && y < area!.y + area!.height;
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(true);
     await settled(page);
     const slot = page.getByTestId('globe-slot');
     const name = slot.getByText('United Kingdom (Gibraltar and the Cyprus bases)');
