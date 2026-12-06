@@ -11,10 +11,7 @@ import {
   startRun,
   type SessionRun,
 } from './sessionRun';
-import { applyAnswer, createProgress, localDayKey, type ItemProgress, type Rung } from './srs';
-
-const T0 = new Date('2026-03-01T00:00:00Z');
-const HOUR = 3_600_000;
+import type { Rung } from './srs';
 
 type Grade = 1 | 2 | 3 | 4;
 
@@ -23,25 +20,9 @@ const queueOf = (count: number, rung: Rung = 1): SessionQuestion[] =>
   Array.from({ length: count }, (_, i) => q(i, rung));
 const ids = (run: SessionRun) => run.queue.map((x) => x.itemId.replace('country:c', ''));
 
-/** Progress of an item answered Good, 3 hours apart, until it sits at `rung` with one pass in its
- * run there (none at L3), so a counted pass at L1 or L2 climbs it. */
-function atRung(rung: Rung): ItemProgress {
-  let p = createProgress('country:x', T0);
-  let t = 0;
-  while (p.rung < rung || (rung < 3 && !p.ladder?.passes)) {
-    t += 3 * HOUR;
-    const now = new Date(T0.getTime() + t);
-    p = applyAnswer(p, p.rung, Rating.Good, now, localDayKey(now, 0));
-  }
-  return p;
-}
-
-/** Answers the head of the queue, applying `rating` to `before` (progress at the asked rung), a
- * day after `atRung`'s answers, so the answer is counted. */
-function answer(run: SessionRun, before: ItemProgress, rating: Grade): SessionRun {
-  const now = new Date(T0.getTime() + 24 * HOUR);
-  const next = applyAnswer(before, before.rung, rating, now, localDayKey(now, 0));
-  return answerCurrent(run, { rating, correct: rating !== Rating.Again, after: next });
+/** Answers the head of the queue with `rating`. */
+function answer(run: SessionRun, rating: Grade): SessionRun {
+  return answerCurrent(run, { correct: rating !== Rating.Again });
 }
 
 describe('sessionRun', () => {
@@ -63,7 +44,7 @@ describe('sessionRun', () => {
     [3, Rating.Good],
   ] as const)('[SES-11, SES-C04] an item asked at L%i and answered %i is not asked again in the session', (rung, rating) => {
     const queue = [q(0, rung), ...Array.from({ length: 6 }, (_, i) => q(i + 1, 3))];
-    let run = answer(startRun(queue), atRung(rung), rating);
+    let run = answer(startRun(queue), rating);
     expect(run).toMatchObject({ answered: 1, answeredInRound: 1, asks: { 'country:c0': 1 } });
     expect(run.correctInRound).toBe(rating === Rating.Again ? 0 : 1);
     expect(ids(run)).toEqual(['1', '2', '3', '4', '5', '6']);
@@ -71,25 +52,12 @@ describe('sessionRun', () => {
     run = nextRound(run);
     while (questionsRemain(run)) {
       expect(ids(run)).not.toContain('0');
-      run = answer(run, atRung(3), Rating.Good);
+      run = answer(run, Rating.Good);
     }
   });
 
-  it('[SES-11, SES-C04] an item that climbed on its answer is not asked again', () => {
-    const climbed = atRung(1);
-    const after = applyAnswer(climbed, 1, Rating.Good, new Date(T0.getTime() + 24 * HOUR), '2026-03-02');
-    expect(after.rung).toBe(2);
-    expect(ids(answerCurrent(startRun(queueOf(6)), { rating: Rating.Good, correct: true, after }))).toEqual([
-      '1',
-      '2',
-      '3',
-      '4',
-      '5',
-    ]);
-  });
-
   it('[SES-11] ends the last round when the only question left is missed', () => {
-    const run = answer(startRun(queueOf(1)), atRung(1), Rating.Again);
+    const run = answer(startRun(queueOf(1)), Rating.Again);
     expect(run.queue).toEqual([]);
     expect(roundEnded(run)).toBe(true);
     expect(questionsRemain(run)).toBe(false);
@@ -99,7 +67,7 @@ describe('sessionRun', () => {
     let run = startRun(queueOf(25, 3));
     for (let i = 0; i < SESSION_ROUND_SIZE; i++) {
       expect(roundEnded(run)).toBe(false);
-      run = answer(run, atRung(3), Rating.Good);
+      run = answer(run, Rating.Good);
     }
     expect(roundEnded(run)).toBe(true);
     expect(questionsRemain(run)).toBe(true);
@@ -112,34 +80,31 @@ describe('sessionRun', () => {
 
   it('[SES-13] ends a round when the queue empties, with nothing remaining', () => {
     let run = startRun([q(0, 3), q(1, 3), q(2, 3), q(3, 3), q(4, 3)]);
-    run = answer(run, atRung(3), Rating.Good);
+    run = answer(run, Rating.Good);
     expect(roundEnded(run)).toBe(false);
-    run = answer(run, atRung(3), Rating.Again);
-    for (let i = 0; i < 2; i++) run = answer(run, atRung(3), Rating.Good);
+    run = answer(run, Rating.Again);
+    for (let i = 0; i < 2; i++) run = answer(run, Rating.Good);
     expect(roundEnded(run)).toBe(false);
     expect(run.queue).toHaveLength(1);
-    run = answer(run, atRung(3), Rating.Hard);
+    run = answer(run, Rating.Hard);
     expect(roundEnded(run)).toBe(true);
     expect(questionsRemain(run)).toBe(false);
   });
 
   it('[SES-C04] keeps the displayed total at the answers plus the questions left, capped at the round size', () => {
-    const small = answer(startRun([q(0, 3), q(1, 3), q(2, 3), q(3, 3)]), atRung(3), Rating.Again);
+    const small = answer(startRun([q(0, 3), q(1, 3), q(2, 3), q(3, 3)]), Rating.Again);
     expect(small.roundTotal).toBe(4);
-    expect(answer(startRun(queueOf(19)), atRung(1), Rating.Good).roundTotal).toBe(19);
-    expect(answer(startRun(queueOf(40)), atRung(1), Rating.Good).roundTotal).toBe(20);
+    expect(answer(startRun(queueOf(19)), Rating.Good).roundTotal).toBe(19);
+    expect(answer(startRun(queueOf(40)), Rating.Good).roundTotal).toBe(20);
   });
 
   it('[SES-C04] does not mutate its inputs', () => {
     const queue = queueOf(5);
     const run = startRun(queue);
     const runSnapshot = JSON.stringify(run);
-    const progress = atRung(1);
-    const progressSnapshot = JSON.stringify(progress);
-    const next = answer(run, progress, Rating.Good);
+    const next = answer(run, Rating.Good);
     nextRound(next);
     expect(JSON.stringify(run)).toBe(runSnapshot);
-    expect(JSON.stringify(progress)).toBe(progressSnapshot);
     expect(queue).toEqual(queueOf(5));
   });
 

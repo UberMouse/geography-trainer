@@ -226,7 +226,7 @@ function Runner({ data }: { data: SessionData }) {
     const mastered = newlyMastered ? withMastered(round, question.itemId, isTestable(question.itemId)) : round;
     // A country mastered while its gate was shut gets its Test out link once this answer opens it.
     const roundAfter = withGateRecheck(mastered, isTestable);
-    const next = answerCurrent(run, { rating: result.rating, correct: result.correct, after });
+    const next = answerCurrent(run, { correct: result.correct });
     // Saved as answered, so a reload carries on after this question rather than asking it again.
     saveSessionRun(data.dayKey, next, roundAfter.mastered, roundAfter.testable);
     dispatch({ type: 'answered', progress: progressAfter, round: roundAfter, answeredRun: next });

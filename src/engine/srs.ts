@@ -259,11 +259,18 @@ export function dueRung(progress: ItemProgress): Rung {
   return progress.rung;
 }
 
-/** When the item is next due, in epoch ms: the current rung's card, held back until ANSWER_GAP_MS after the last counted answer. */
+/**
+ * When the item is next due, in epoch ms: the current rung's card, held back until ANSWER_GAP_MS
+ * after its last answer at that rung (the card's `last_review`, counted or not) and after the last
+ * counted answer (`ladder.at`).
+ */
 export function nextDue(progress: ItemProgress): number {
   const card = progress.cards[progress.rung];
   if (!card) throw new Error(`No card for rung ${progress.rung}`);
-  return progress.ladder ? Math.max(card.due, progress.ladder.at + ANSWER_GAP_MS) : card.due;
+  let due = card.due;
+  if (card.last_review !== undefined) due = Math.max(due, card.last_review + ANSWER_GAP_MS);
+  if (progress.ladder) due = Math.max(due, progress.ladder.at + ANSWER_GAP_MS);
+  return due;
 }
 
 /**

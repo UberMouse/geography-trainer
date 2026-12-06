@@ -48,7 +48,7 @@ function fixture(n: number): Curriculum {
 const cid = (n: number) => countryItemId(`c${String(n).padStart(2, '0')}`);
 
 /** Answered (introduced) progress on `rung` whose current card fell due `daysAgo` days before NOW
- * (negative: in the future). */
+ * (negative: in the future), last reviewed a day before that, so the 2-hour hold is long past. */
 function dueProgress(itemId: string, rung: 1 | 2 | 3, daysAgo: number): ItemProgress {
   const base: ItemProgress =
     rung === 3
@@ -58,7 +58,8 @@ function dueProgress(itemId: string, rung: 1 | 2 | 3, daysAgo: number): ItemProg
         : createProgress(itemId, NOW);
   const card = base.cards[base.rung]!;
   const due = NOW.getTime() - daysAgo * DAY;
-  return { ...base, cards: { ...base.cards, [base.rung]: { ...card, reps: Math.max(card.reps, 1), due } } };
+  const reviewed = card.last_review === undefined ? {} : { last_review: due - DAY };
+  return { ...base, cards: { ...base.cards, [base.rung]: { ...card, reps: Math.max(card.reps, 1), due, ...reviewed } } };
 }
 
 function longestRun(rungs: number[]): number {

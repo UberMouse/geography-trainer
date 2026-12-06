@@ -358,6 +358,17 @@ describe('[GRD-14, GRD-C08] nextDue', () => {
     expect(p.cards[1]!.due).toBeGreaterThan(at(1).getTime() + 2 * HOUR);
     expect(nextDue(p)).toBe(p.cards[1]!.due);
   });
+
+  it('holds the item 2 hours after an answer at its rung that was not counted', () => {
+    const tenAm = new Date(at(1).getTime() + 10 * HOUR);
+    const elevenThirty = new Date(tenAm.getTime() + 1.5 * HOUR);
+    const counted = applyAnswer(createProgress('a', T0), 1, Rating.Good, tenAm, DK);
+    expect(counted.ladder?.at).toBe(tenAm.getTime());
+    const missed = applyAnswer(counted, 1, Rating.Again, elevenThirty, DK);
+    expect(missed.ladder?.at).toBe(tenAm.getTime());
+    expect(missed.cards[1]!.due).toBeLessThan(elevenThirty.getTime() + 2 * HOUR);
+    expect(nextDue(missed)).toBe(elevenThirty.getTime() + 2 * HOUR);
+  });
 });
 
 describe('[GRD-15] mastery', () => {

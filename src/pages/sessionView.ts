@@ -104,17 +104,16 @@ export function countriesNeedingRegions(
 }
 
 /**
- * The saved session, or null when its queue is empty and a review has come due since (a fresh
- * session is built). `due` is only called when the queue is empty. A due question for an item the
- * session asked, in any of its rounds (a key of `run.asks`), does not count, because its learning
- * steps come due within minutes.
+ * The saved session, or null when its queue is empty and a question has come due since (a fresh
+ * session is built), including one for an item the session asked. `due` is only called when the
+ * queue is empty.
  */
 export function resumable(
   saved: SavedSession | null,
   due: () => readonly SessionQuestion[],
 ): SavedSession | null {
   if (!saved || saved.run.queue.length > 0) return saved;
-  return due().some((q) => !(q.itemId in saved.run.asks)) ? null : saved;
+  return due().length > 0 ? null : saved;
 }
 
 /**

@@ -62,9 +62,8 @@ describe('[SES-14, SES-C07] questionHeader', () => {
   });
 
   it('counts each answered item done, a miss included', () => {
-    const NOW = new Date('2026-03-01T00:00:00Z');
-    const missed = { rating: Rating.Again, correct: false, after: createProgress('country:c0', NOW) };
-    const passed = { rating: Rating.Good, correct: true, after: createProgress('country:c1', NOW) };
+    const missed = { correct: false };
+    const passed = { correct: true };
     let run = answerCurrent(startRun(questions(5)), missed);
     expect(questionHeader(run)).toBe('Question 2 · 1 of 5 done');
     run = answerCurrent(run, passed);
@@ -422,7 +421,6 @@ describe('[SES-26, SES-C05] resumable', () => {
     mastered: [],
     testable: [],
   });
-  const other = { itemId: 'country:spain', rung: 1 } as const;
   const asked = (queue: SessionQuestion[], ids: string[]): SavedSession => {
     const s = saved(queue);
     return { ...s, run: { ...s.run, asks: Object.fromEntries(ids.map((id) => [id, 1])) } };
@@ -446,12 +444,8 @@ describe('[SES-26, SES-C05] resumable', () => {
     expect(resumable(midRound, due)).toBe(midRound);
     expect(due).not.toHaveBeenCalled();
   });
-  it('is the session when the only due item is one the round asked', () => {
-    const empty = asked([], [question.itemId]);
-    expect(resumable(empty, () => [question])).toBe(empty);
-  });
-  it('is null when a due item is not one the round asked, whatever else is due', () => {
-    expect(resumable(asked([], [question.itemId]), () => [question, other])).toBeNull();
+  it('is null when the queue is empty and an item it asked has come due again', () => {
+    expect(resumable(asked([], [question.itemId]), () => [question])).toBeNull();
   });
   it('is null when nothing was saved', () => {
     expect(resumable(null, () => [question])).toBeNull();
@@ -512,7 +506,7 @@ describe('[SES-10, SES-11] a fresh learner answering correctly and unhurried', (
       const rating = question.rung === 1 ? gradeMultipleChoice(true, MC_FAST_MS + 1) : Rating.Good;
       const { after } = answerEntry(progress[question.itemId], question, { rating, correct: true, timeMs: MC_FAST_MS + 1 }, now, 0);
       progress[question.itemId] = after;
-      run = answerCurrent(run, { rating, correct: true, after });
+      run = answerCurrent(run, { correct: true });
     }
     expect(run.queue).toEqual([]);
     expect(run.answeredInRound).toBe(DAILY_NEW_CAP);

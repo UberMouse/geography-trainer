@@ -2,10 +2,8 @@
 // answer holds an item back for ANSWER_GAP_MS, so only a later session asks it again), and splits the
 // session into rounds. Pure and immutable: every function returns a new run.
 
-import type { Grade } from 'ts-fsrs';
 import { SESSION_ROUND_SIZE } from './config';
 import type { SessionQuestion } from './session';
-import type { ItemProgress } from './srs';
 
 export interface SessionRun {
   /** Questions still to ask; the head is the current question. */
@@ -30,10 +28,7 @@ export function itemsDone(run: SessionRun): number {
 }
 
 export interface RunAnswer {
-  rating: Grade;
   correct: boolean;
-  /** The item's progress after `applyAnswer` for this answer. */
-  after: ItemProgress;
 }
 
 const roundTotalOf = (answeredInRound: number, queueLength: number): number =>

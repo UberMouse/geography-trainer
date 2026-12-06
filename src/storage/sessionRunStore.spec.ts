@@ -19,7 +19,7 @@ function midRun(): { run: SessionRun; progress: Record<string, ReturnType<typeof
       { itemId: 'country:italy', rung: 1 },
       { itemId: 'country:chile', rung: 1 },
     ]),
-    { rating: Rating.Good, correct: true, after: france },
+    { correct: true },
   );
   return { run, progress: { 'country:france': france } };
 }
