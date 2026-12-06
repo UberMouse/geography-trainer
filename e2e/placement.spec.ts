@@ -84,7 +84,11 @@ test('[CUR-24, GRD-15, SCR-12] countries a placement test sent to L3 review coun
   await appBar(page).getByRole('link', { name: 'Progress' }).click();
   await expect(page.getByRole('heading', { name: 'Progress', level: 1 })).toBeVisible(WAIT);
   // The passed countries, and any very likely known ones, are learned at once, never answered in a session.
-  await expect(page.getByTestId('tier-country')).toHaveText(new RegExp(`\\b(${passed.length}|[1-9]\\d+) learned`), WAIT);
+  const tier = page.getByTestId('tier-country');
+  await expect(tier).toHaveText(/\d+ learned/, WAIT);
+  await expect
+    .poll(async () => Number(/(\d+) learned/.exec((await tier.textContent()) ?? '')?.[1]), WAIT)
+    .toBeGreaterThanOrEqual(passed.length);
   const started = page.getByTestId('started-countries');
   for (const name of passed) await expect(started).toContainText(`${name}: Mastered`, WAIT);
 });

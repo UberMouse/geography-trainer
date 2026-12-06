@@ -124,7 +124,7 @@ describe('buildSession', () => {
     expect(q.map((x) => x.itemId)).toEqual([...ids].sort());
   });
 
-  it('[SES-05] leaves out a locked item that has due progress', () => {
+  it('[SES-05] with room for new items, asks only the country, not a locked place with a due seed', () => {
     const locked = buildCurriculum(
       [{ id: 'big', name: 'big', places: 20, hasRegions: false, regions: [] }],
       [],
@@ -138,10 +138,10 @@ describe('buildSession', () => {
       curriculum: locked,
       progress,
       now: NOW,
-      introducedToday: DAILY_NEW_CAP,
+      introducedToday: 0,
       rng,
     });
-    expect(q).toEqual([]);
+    expect(q.map((x) => x.itemId)).toEqual([countryItemId('big')]);
   });
 
   it('[SES-02, SES-05, CUR-22] behind a shut gate, asks an answered child that is due, not a due seed', () => {
