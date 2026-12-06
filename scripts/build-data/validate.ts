@@ -44,7 +44,7 @@ export function validateData(
     const { sovereign, name } = g.properties;
     if (sovereign !== undefined && (sovereign === name || !names.has(sovereign)))
       problems.push(
-        `country ${g.id}: sovereign "${String(sovereign)}" is not a country in the countries file`,
+        `country ${g.id}: sovereign "${String(sovereign)}" is not another country in the countries file`,
       );
   }
 

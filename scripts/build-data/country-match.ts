@@ -89,7 +89,11 @@ export function matchCountries(
   mapUnits: NeUnit[],
   mapSubunits: NeUnit[],
   overrides: Record<string, Override>,
-  sovereigns: { overrides: Record<string, string | null>; names: Record<string, string> } = {
+  sovereigns: {
+    overrides: Record<string, string | null>;
+    names: Record<string, string>;
+    notes?: Record<string, string>;
+  } = {
     overrides: {},
     names: {},
   },
@@ -182,6 +186,11 @@ export function matchCountries(
   for (const name of Object.keys(sovereigns.overrides)) {
     if (!countries.some((c) => c.name === name) && !unmatched.includes(name)) {
       problems.push(`sovereign override for "${name}": no kept country of that name`);
+    }
+  }
+  for (const name of Object.keys(sovereigns.notes ?? {})) {
+    if (!countries.some((c) => c.name === name) && !unmatched.includes(name)) {
+      problems.push(`country note for "${name}": no kept country of that name`);
     }
   }
   if (unmatched.length > 0) {

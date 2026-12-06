@@ -70,17 +70,11 @@ async function main(): Promise<number> {
     ne.mapUnits,
     ne.mapSubunits,
     OVERRIDES,
-    { overrides: SOVEREIGN_OVERRIDES, names: SOVEREIGN_NAMES },
+    { overrides: SOVEREIGN_OVERRIDES, names: SOVEREIGN_NAMES, notes: COUNTRY_NOTES },
   );
   const moved = applyTerritoryMoves(match.countries, ne.admin1, ne.disputedAreas, TERRITORY_MOVES);
   const matched = moved.countries;
   const countryByName = new Map(matched.map((c) => [c.name, c]));
-  const unknownNotes = Object.keys(COUNTRY_NOTES).filter((n) => !countryByName.has(n));
-  if (unknownNotes.length > 0) {
-    throw new Error(
-      unknownNotes.map((n) => `country note for "${n}": no kept country of that name`).join('\n'),
-    );
-  }
   const exclusionReason = new Map(match.excluded.map((e) => [e.name, e.reason]));
 
   // Each active place: excluded, a border place resolved to a polygon country, or its country.

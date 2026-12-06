@@ -96,7 +96,7 @@ describe('[DAT-25] validateData', () => {
     expect(problemsAfter(set('Aland'))).toEqual([]);
     for (const bad of ['Atlantis', 'Bland']) {
       expect(problemsAfter(set(bad))).toEqual([
-        `country bland: sovereign "${bad}" is not a country in the countries file`,
+        `country bland: sovereign "${bad}" is not another country in the countries file`,
       ]);
     }
   });

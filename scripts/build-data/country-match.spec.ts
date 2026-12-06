@@ -285,6 +285,17 @@ describe('[DAT-34, DAT-C22] matchCountries sovereigns', () => {
     );
   });
 
+  it('fails on a country note naming no kept country', () => {
+    const withNotes = (notes: Record<string, string>) => () =>
+      matchCountries(['Guam', 'Nowhere'], units, [], {}, { overrides: {}, names: {}, notes });
+    expect(withNotes({ Atlantis: 'x' })).toThrow(
+      'country note for "Atlantis": no kept country of that name',
+    );
+    expect(withNotes({ Guam: 'x' })).toThrow('1 maptap countries match no Natural Earth unit');
+    expect(withNotes({ Guam: 'x' })).not.toThrow('country note for "Guam"');
+    expect(withNotes({ Nowhere: 'x' })).not.toThrow('country note for "Nowhere"');
+  });
+
   it('reports a mixed-sovereign country with the other problems, and an unmatched name once', () => {
     const mixed = [
       unit('AAA', 'A', [10, 0], { sovereign: 'Zedland' }),
