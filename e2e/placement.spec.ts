@@ -61,6 +61,34 @@ test('[PLC-01, PLC-03, PLC-18, PLC-20] from a fresh profile, Home offers the pla
   await expect(question(page)).toBeVisible(WAIT);
 });
 
+test('[CUR-24, GRD-15, SCR-12] countries a placement test sent to L3 review count as learned on the Progress page', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Take the placement test' }).click(WAIT);
+  await expect(question(page, TEST_ID)).toBeVisible(WAIT);
+
+  // Every question is answered right, so each country asked is passed: an L3 review seed.
+  const passed: string[] = [];
+  for (let i = 0; i < 20 && !(await done(page).isVisible()); i++) {
+    const q = await current(page, TEST_ID);
+    await answer(page, isMobile, q);
+    if (q.itemId.startsWith('country:')) passed.push(q.name);
+    await next(page);
+    await expect(question(page, TEST_ID).or(done(page))).toBeVisible(WAIT);
+  }
+  await expect(done(page)).toBeVisible(WAIT);
+  expect(passed.length).toBeGreaterThan(0);
+
+  await appBar(page).getByRole('link', { name: 'Progress' }).click();
+  await expect(page.getByRole('heading', { name: 'Progress', level: 1 })).toBeVisible(WAIT);
+  // The passed countries, and any very likely known ones, are learned at once, never answered in a session.
+  await expect(page.getByTestId('tier-country')).toHaveText(new RegExp(`\\b(${passed.length}|[1-9]\\d+) learned`), WAIT);
+  const started = page.getByTestId('started-countries');
+  for (const name of passed) await expect(started).toContainText(`${name}: Mastered`, WAIT);
+});
+
 test('[PLC-18, PLC-20] Finish now ends the test after one answer, at 390 px without horizontal scroll', async ({
   page,
   isMobile,
