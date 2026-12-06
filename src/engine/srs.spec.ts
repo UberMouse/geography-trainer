@@ -678,7 +678,7 @@ describe('placement review seeds', () => {
       [Rating.Easy, true, 3, false],
       [Rating.Good, true, 3, false],
       [Rating.Hard, false, 3, false],
-      [Rating.Again, false, 2, true],
+      [Rating.Again, false, 3, false],
     ] as const)(
       '[GRD-15] its first answer on a later day, rated %s, leaves mastered=%s at rung %s (lapse %s)',
       (rating, mastered, rung, lapse) => {
@@ -686,10 +686,12 @@ describe('placement review seeds', () => {
         expect(isMastered(p)).toBe(mastered);
         expect(p).toMatchObject({ rung, inL3Lapse: lapse });
         expect(p.l3PassDays).toHaveLength(mastered ? 2 : 1);
+        // one miss never drops it (GRD-09): an Again stays at L3 with that miss counted
+        if (rating === Rating.Again) expect(p.ladder?.misses).toBe(1);
         if (mastered) {
           expect(p.l3PassDays).toEqual([DK, localDayKey(at(5), 0)]);
-          // a later lapse never takes mastery back
-          const lapsed = answer(p, 3, Rating.Again, 40);
+          // a later lapse (two counted misses) never takes mastery back
+          const lapsed = twice(p, Rating.Again, 40);
           expect(lapsed).toMatchObject({ rung: 2, inL3Lapse: true });
           expect(isMastered(lapsed)).toBe(true);
         }
