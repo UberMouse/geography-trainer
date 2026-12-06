@@ -299,7 +299,7 @@ Verified: typecheck — the signatures below are the modules' exported types, wh
 |---|---|
 | read maptap | `fetchMaptap(url?): Promise<MaptapList>`, `parseMaptap(source)`, `sliceArrayLiteral(source, marker)` |
 | load NE | `loadNaturalEarth(cacheDir): Promise<NaturalEarth>` (`mapUnits`, `mapSubunits`, `admin1`, `disputedAreas` by `BRK_A3`, `reefs` as lines) |
-| match | `matchCountries(names, mapUnits, mapSubunits, overrides, sovereigns?): { countries, excluded }` (`sovereigns`: `{ overrides, names }`, both empty by default); `sovereignOf(name, units, overrides, names)`; `resolveBorderCountry(countries, borderName, lng, lat, aliases?)` |
+| match | `matchCountries(names, mapUnits, mapSubunits, overrides, sovereigns?): { countries, excluded }` (`sovereigns`: `{ overrides, names, notes? }`, each empty by default; a `notes` key or an `overrides` key that names no kept country is a match problem); `sovereignOf(name, units, overrides, names)`; `resolveBorderCountry(countries, borderName, lng, lat, aliases?)` |
 | territories | `applyTerritoryMoves(countries, admin1, disputedAreas, moves): { countries, admin1, slivers }` |
 | regions | `applyRegionNameOverrides`, `admin1Rows(country, admin1, countries): { rows, dropped }`, `buildRegions(countryId, rows, dissolve)`, `assertNoDissolvedOverrides`, `assertOverridesReachRegions`, `assertDistinctRegionNames` |
 | assign | `assignRegion(regions, lng, lat, admin): { region, how: 'admin' \| 'inside' \| 'snapped', inside, adminMatches, snappedKm? }`; `adminDisagrees(assignment, admin)`; `hasRegionsTier` |
