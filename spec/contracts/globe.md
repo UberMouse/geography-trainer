@@ -127,7 +127,7 @@ type GlobeMarker = { kind: 'name'; at: LngLat; text: string };
 | `gt-reveal-path` (with `tap`) | line `#ffffff`, width 2, dash `[2, 1]`, along `greatCircle(tap.at, tap.answer)` |
 | tap pin (`REVEAL_TAP_PIN`) | `#fa5252`, `opacityWhenCovered` `'0'` |
 | answer pin (`REVEAL_ANSWER_PIN`) | `#40c057`, `opacityWhenCovered` `'0'` |
-| name marker | an HTML label anchored at its top, offset `NAME_MARKER_OFFSET` `[0, 6]` px |
+| name marker | an HTML label anchored at its top, offset `NAME_MARKER_OFFSET` `[0, 6]` px; at most `NAME_MARKER_MAX_WIDTH` = 2 × `REVEAL_PADDING` (144 CSS px) wide, its text centred and wrapping, so a long name (United Kingdom (Gibraltar and the Cyprus bases)) at a point the reveal framed stays inside the globe on a phone |
 
 `greatCircle(a, b)` returns `max(1, ceil(degrees apart))` + 1 points with the ends exactly `a` and
 `b`, its longitudes unwrapped so consecutive points never differ by more than 180°. The pin
