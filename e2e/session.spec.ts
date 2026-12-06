@@ -96,26 +96,28 @@ test('[SES-13, SES-22, SES-25] a round ends in a summary, and progress survives 
   await writeTenDueAtL1(file);
   await startWithProgress(page, file);
   await page.getByRole('link', { name: /^Start/ }).click();
-  const first = await current(page);
+  const asked = new Set<string>();
   for (let i = 0; i < 25 && !(await summary(page).isVisible()); i++) {
     const q = await current(page);
-    // Some taps miss, so the round has wrong answers too.
+    asked.add(q.itemId);
+    // Every third answer is wrong (6 of the 20), so the round has wrong answers too.
     await answer(page, isMobile, q, { miss: i % 3 === 2 });
     await next(page);
     await expect(question(page).or(summary(page))).toBeVisible(WAIT);
   }
-  await expect(summary(page)).toHaveText(/ of 20 right$/);
+  await expect(summary(page)).toHaveText('Round done: 14 of 20 right');
   // Every answer is written to IndexedDB before the reload.
   await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
   await expect(page.getByRole('button', { name: 'Keep going' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Back to Home' })).toBeVisible();
 
-  // The tab resumes its run: the same summary, then the rest of the queue.
+  // The tab resumes its run: the same summary, then the rest of the queue, with nothing from
+  // round one asked again (SES-11).
   await page.reload();
-  await expect(summary(page)).toHaveText(/ of 20 right$/, WAIT);
+  await expect(summary(page)).toHaveText('Round done: 14 of 20 right', WAIT);
   await page.getByRole('button', { name: 'Keep going' }).click();
-  const again = await current(page);
-  expect(again.rung === 1 && again.itemId === first.itemId).toBe(false);
+  expect(asked.size).toBe(20);
+  expect(asked.has((await current(page)).itemId)).toBe(false);
 });
 
 test('[SES-25] a reload mid-round carries on at the next question, with the round counted as before', async ({

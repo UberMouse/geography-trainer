@@ -77,19 +77,20 @@ export async function holdGlobe(page: Page, isMobile: boolean, at: LngLat) {
 export const antipode = ([lng, lat]: LngLat): LngLat => [lng > 0 ? lng - 180 : lng + 180, -lat];
 
 /**
- * Answers the current question correctly: the named option for the choice question (L1), a hold
- * on the answer point (L2, L3), or with `miss` a hold at its antipode. Then waits for
- * the reveal. With `slow`, an L1 answer waits out MC_FAST_MS first, so it is Good (a faster one is
- * Easy).
+ * Answers the current question correctly: the named option for the choice question (L1) or a hold
+ * on the answer point (L2, L3). With `miss` it answers wrongly: another option (L1) or a hold at
+ * the answer point's antipode. Then waits for the reveal. With `slow`, an L1 answer waits out
+ * MC_FAST_MS first, so a right one is Good (a faster one is Easy).
  */
 export async function answer(page: Page, isMobile: boolean, q: Question, { miss = false, slow = false } = {}) {
   if (q.rung === 1) {
     // A learner thinking it over: the page's clock moves on, no real waiting.
     if (slow) await advanceClock(page, MC_FAST_MS + 250);
-    await page
-      .getByRole('group', { name: 'Options' })
-      .getByRole('button', { name: q.name, exact: true })
-      .click();
+    const group = page.getByRole('group', { name: 'Options' });
+    const name = miss
+      ? (await group.getByRole('button').allInnerTexts()).map((n) => n.trim()).find((n) => n !== q.name)!
+      : q.name;
+    await group.getByRole('button', { name, exact: true }).click();
   } else {
     await holdGlobe(page, isMobile, miss ? antipode(q.answer) : q.answer);
   }
