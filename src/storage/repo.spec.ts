@@ -225,7 +225,7 @@ describe('[STO-10, STO-C04] import rejection leaves the database unchanged', () 
   });
 });
 
-describe('[STO-21, STO-C04, STO-C01] progress from before ladder counts', () => {
+describe('[STO-22, STO-C04, STO-C01] progress from before ladder counts', () => {
   const withoutLadder = (p: ItemProgress): ItemProgress => {
     const rest = { ...p };
     delete rest.ladder;

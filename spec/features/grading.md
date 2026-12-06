@@ -428,11 +428,11 @@ Scenario Outline: its confirmation review keeps or takes back that mastery
   When its first answer is rated <rating> at L3
   Then it is <after>
   Examples:
-    | rating | after                                                        |
-    | Easy   | mastered, with two L3 pass days, and never loses it after    |
-    | Good   | mastered, with two L3 pass days, and never loses it after    |
-    | Hard   | not mastered, still at L3, with one L3 pass day              |
-    | Again  | not mastered, at L2 in an L3 lapse, with one L3 pass day     |
+    | rating | after                                                                          |
+    | Easy   | mastered, with two L3 pass days, and never loses it after                      |
+    | Good   | mastered, with two L3 pass days, and never loses it after                      |
+    | Hard   | not mastered, still at L3, with one L3 pass day                                |
+    | Again  | not mastered, still at L3 with one miss counted (GRD-09), with one L3 pass day |
 ```
 
 ### GRD-16 Pass days are the learner's local calendar days
