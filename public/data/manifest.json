@@ -11,9 +11,9 @@
     ]
   },
   "counts": {
-    "total": 9582,
-    "active": 6666,
-    "kept": 6661,
+    "total": 9573,
+    "active": 6630,
+    "kept": 6625,
     "excluded": 5
   },
   "excluded": [
@@ -49,7 +49,7 @@
     }
   ],
   "countries": {
-    "byName": 217,
+    "byName": 216,
     "byOverride": 23,
     "pointOnly": 3,
     "excludedNames": [
@@ -104,6 +104,7 @@
     "jordan",
     "kazakhstan",
     "kenya",
+    "laos",
     "libya",
     "malaysia",
     "mali",
@@ -260,6 +261,13 @@
       "region": "canada.new-brunswick",
       "km": 19.5,
       "reason": "no NE 10m land of this country at this point"
+    },
+    {
+      "id": "market_sweden_finland",
+      "country": "sweden",
+      "region": "sweden.stockholm",
+      "km": 23.7,
+      "reason": "border place resolved to the nearest country; NE 10m has no land of its own here"
     },
     {
       "id": "maya_bay",
