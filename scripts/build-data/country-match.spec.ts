@@ -284,4 +284,26 @@ describe('[DAT-34, DAT-C22] matchCountries sovereigns', () => {
       'sovereign override for "Saba": no kept country of that name',
     );
   });
+
+  it('reports a mixed-sovereign country with the other problems, and an unmatched name once', () => {
+    const mixed = [
+      unit('AAA', 'A', [10, 0], { sovereign: 'Zedland' }),
+      unit('BBB', 'B', [12, 0], { sovereign: 'Aland' }),
+    ];
+    let message = '';
+    try {
+      matchCountries(
+        ['Mixed', 'Nowhere', 'Guam'],
+        [...units, ...mixed],
+        [],
+        { Mixed: { kind: 'units', codes: ['AAA', 'BBB'] } },
+        { overrides: { Nowhere: 'Guam' }, names: {} },
+      );
+    } catch (e) {
+      message = (e as Error).message;
+    }
+    expect(message).toContain('"Mixed": map units of more than one sovereign: Aland, Zedland');
+    expect(message).toContain('1 maptap countries match no Natural Earth unit');
+    expect(message).not.toContain('sovereign override for "Nowhere"');
+  });
 });

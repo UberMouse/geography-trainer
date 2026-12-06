@@ -156,6 +156,13 @@ export function matchCountries(
     }
 
     units.sort((a, b) => compareStrings(a.code, b.code));
+    let sovereign: string | null = null;
+    try {
+      sovereign = sovereignOf(name, units, sovereigns.overrides, sovereigns.names);
+    } catch (e) {
+      problems.push((e as Error).message);
+      continue;
+    }
     const area = units.length > 0 ? union(units) : null;
     countries.push({
       id: slugify(name),
@@ -167,13 +174,13 @@ export function matchCountries(
       area,
       box: area ? bboxOf(area) : null,
       point,
-      sovereign: sovereignOf(name, units, sovereigns.overrides, sovereigns.names),
+      sovereign,
     });
     footprints.set(name, footprint(units, subunits));
   }
 
   for (const name of Object.keys(sovereigns.overrides)) {
-    if (!countries.some((c) => c.name === name)) {
+    if (!countries.some((c) => c.name === name) && !unmatched.includes(name)) {
       problems.push(`sovereign override for "${name}": no kept country of that name`);
     }
   }
