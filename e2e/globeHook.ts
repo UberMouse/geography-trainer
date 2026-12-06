@@ -46,6 +46,28 @@ export const hook = {
       ([a, z]) => (globalThis as unknown as HookWindow).__globe.jumpTo(a, z),
       [at, zoom] as const,
     ),
+  /**
+   * Centres the camera `offset` degrees of longitude west of `at` (at `zoom`), choosing the offset in
+   * [0, `max`] that puts `at` at screen x = `wantedX`, and returns the offset. The whole search runs in
+   * one page call (jumpTo and project are synchronous), so a busy machine's frames don't slow each step.
+   */
+  placeAtX: (page: Page, at: LngLat, zoom: number, wantedX: number, max: number) =>
+    page.evaluate(
+      ([a, z, x, m]) => {
+        const globe = (globalThis as unknown as HookWindow).__globe;
+        const centred = (offset: number): LngLat => [a[0] - offset, a[1]];
+        let [low, high] = [0, m];
+        for (let step = 0; step < 12; step++) {
+          const mid = (low + high) / 2;
+          globe.jumpTo(centred(mid), z);
+          if (globe.project(a).x < x) low = mid;
+          else high = mid;
+        }
+        globe.jumpTo(centred(high), z);
+        return high;
+      },
+      [at, zoom, wantedX, max] as const,
+    ),
   layerIds: (page: Page) =>
     page.evaluate(() => (globalThis as unknown as HookWindow).__globe.layerIds()),
   instanceId: (page: Page) =>

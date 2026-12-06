@@ -381,15 +381,7 @@ test.describe('L2 and L3 name → tap', () => {
     const slot = page.getByTestId('globe-slot');
     const area = (await slot.boundingBox())!;
     const wanted = area.x + area.width - REVEAL_PADDING;
-    const centred = (offset: number): LngLat => [answer[0] - offset, answer[1]];
-    let [low, high] = [0, 40];
-    for (let step = 0; step < 24; step++) {
-      const mid = (low + high) / 2;
-      await hook.jumpTo(page, centred(mid), 4);
-      if ((await hook.project(page, answer)).x < wanted) low = mid;
-      else high = mid;
-    }
-    await hook.jumpTo(page, centred(high), 4);
+    await hook.placeAtX(page, answer, 4, wanted, 40);
     const placed = (await hook.project(page, answer)).x;
     expect(Math.abs(placed - wanted), 'the answer is placed REVEAL_PADDING inside the right edge').toBeLessThan(2);
     // The marker follows the camera: once it stops moving, the name is measured.
