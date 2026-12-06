@@ -1,5 +1,5 @@
-// Runs a session over the queue `buildSession` produced, asking each question once (an item is
-// asked again only ANSWER_GAP_MS after its last answer, in a later session), and splits the
+// Runs a session over the queue `buildSession` produced, asking each question once (a counted
+// answer holds an item back for ANSWER_GAP_MS, so only a later session asks it again), and splits the
 // session into rounds. Pure and immutable: every function returns a new run.
 
 import type { Grade } from 'ts-fsrs';
