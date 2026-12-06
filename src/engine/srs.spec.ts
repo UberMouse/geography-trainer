@@ -242,6 +242,7 @@ describe('ladder', () => {
     p = answer(p, 3, Rating.Again, 1.1);
     expect(p.rung).toBe(2);
     expect(p.cards[2]).toEqual({ ...oldL2, due: at(1.1).getTime() });
+    expect(nextDue(p)).toBe(at(1.1).getTime() + ANSWER_GAP_MS);
   });
 
   it('[GRD-12] every step down brings the lower rung due now (L2 to L1 during a lapse)', () => {
@@ -255,6 +256,7 @@ describe('ladder', () => {
     p = twice(p, Rating.Again, 2);
     expect(p).toMatchObject({ rung: 1, inL3Lapse: true });
     expect(p.cards[1]).toEqual({ ...oldL1, due: at(2.1).getTime() });
+    expect(nextDue(p)).toBe(at(2.1).getTime() + ANSWER_GAP_MS);
   });
 
   it('[GRD-13] throws for a rung above the highest reached', () => {

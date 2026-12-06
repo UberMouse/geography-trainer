@@ -1,6 +1,6 @@
-// Runs a session over the queue `buildSession` produced, asking each question once (a counted
-// answer holds an item back for ANSWER_GAP_MS, so only a later session asks it again), and splits the
-// session into rounds. Pure and immutable: every function returns a new run.
+// Runs a session over the queue `buildSession` produced, asking each question once (any answer at
+// the item's rung holds it back for ANSWER_GAP_MS, so only a later session asks it again), and
+// splits the session into rounds. Pure and immutable: every function returns a new run.
 
 import { SESSION_ROUND_SIZE } from './config';
 import type { SessionQuestion } from './session';

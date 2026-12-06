@@ -160,7 +160,8 @@ export function applyAnswer(
   // The item moved: a new, empty run at the new rung, from now.
   if (current > highestRung) highestRung = current;
   const target = cards[current];
-  // Stepping down to a rung with an old card: ask it again now, keeping its FSRS state.
+  // Stepping down to a rung with an old card: make it due now, keeping its FSRS state; `nextDue`
+  // still holds the item ANSWER_GAP_MS after the drop.
   cards[current] = target ? (current < rung ? { ...target, due: now.getTime() } : target) : newCard(now);
   return {
     ...answered,

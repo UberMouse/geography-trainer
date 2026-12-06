@@ -36,8 +36,9 @@ export const MASTERY_DISTINCT_DAYS = 2;
 export const LADDER_CLIMB_PASSES = 2;
 /** Counted misses (Again) in a row at the current rung that drop it (L2 and L3). */
 export const LADDER_DROP_MISSES = 2;
-/** 2 hours: the least time after an item's last counted answer before another answer counts, and
- * before the item is due again. */
+/** 2 hours: the least time after an item's last counted answer before another answer counts. The
+ * item is due again no sooner than this after its last counted answer or its last answer at its
+ * rung, whichever is later (`nextDue`). */
 export const ANSWER_GAP_MS = 7_200_000;
 /** Stability, in days, of the L3 card a placement test seeds for an item the learner passed. */
 export const PLACEMENT_SEED_STABILITY_DAYS = 2;
