@@ -4,10 +4,12 @@ import { MASTERY_DISTINCT_DAYS, PLACEMENT_SEED_STABILITY_DAYS } from './config';
 import {
   applyAnswer,
   createProgress,
+  creditSeedTestDay,
   dueRung,
   isIntroduced,
   isMastered,
   isStudied,
+  isUnconfirmedSeed,
   localDayKey,
   nextDue,
   seedFromPlacement,
@@ -457,5 +459,112 @@ describe('[GRD-20, GRD-C09] the FSRS scheduler', () => {
   it('gives identical results for identical inputs', () => {
     const p = answer(answer(atRung3(), 3, Rating.Good, 1), 3, Rating.Good, 9);
     expect(answer(p, 3, Rating.Good, 40)).toEqual(answer(p, 3, Rating.Good, 40));
+  });
+});
+
+describe('placement review seeds', () => {
+  const seedOf = (outcome: 'passed' | 'likelyKnown') =>
+    seedFromPlacement('a', outcome, T0, DK, outcome === 'likelyKnown' ? at(4) : undefined);
+
+  describe.each(['passed', 'likelyKnown'] as const)('a %s seed', (outcome) => {
+    it('[GRD-15, GRD-C08] is mastered until it is answered, and unconfirmed until then', () => {
+      const p = seedOf(outcome);
+      expect(isUnconfirmedSeed(p)).toBe(true);
+      expect(isMastered(p)).toBe(true);
+      const answered = answer(p, 3, Rating.Good, 0);
+      expect(isUnconfirmedSeed(answered)).toBe(false);
+      expect(isMastered(answered)).toBe(false);
+    });
+
+    it.each([
+      [Rating.Easy, true, 3, false],
+      [Rating.Good, true, 3, false],
+      [Rating.Hard, false, 3, false],
+      [Rating.Again, false, 2, true],
+    ] as const)(
+      '[GRD-15] its first answer on a later day, rated %s, leaves mastered=%s at rung %s (lapse %s)',
+      (rating, mastered, rung, lapse) => {
+        const p = answer(seedOf(outcome), 3, rating, 5);
+        expect(isMastered(p)).toBe(mastered);
+        expect(p).toMatchObject({ rung, inL3Lapse: lapse });
+        expect(p.l3PassDays).toHaveLength(mastered ? 2 : 1);
+        if (mastered) {
+          expect(p.l3PassDays).toEqual([DK, localDayKey(at(5), 0)]);
+          // a later lapse never takes mastery back
+          const lapsed = answer(p, 3, Rating.Again, 40);
+          expect(lapsed).toMatchObject({ rung: 2, inL3Lapse: true });
+          expect(isMastered(lapsed)).toBe(true);
+        }
+      },
+    );
+
+    it('[GRD-19] its confirmation falls on a later day than the test: an L3 pass then gives two pass days', () => {
+      const p = seedOf(outcome);
+      expect(nextDue(p)).toBeGreaterThanOrEqual(T0.getTime() + 2 * DAY);
+      const confirmed = answer(p, 3, Rating.Good, Math.ceil((nextDue(p) - T0.getTime()) / DAY));
+      expect(confirmed.l3PassDays).toHaveLength(2);
+      expect(isMastered(confirmed)).toBe(true);
+    });
+
+    it('[GRD-19] a pass on the test day itself does not confirm it', () => {
+      const p = answer(seedOf(outcome), 3, Rating.Good, 0);
+      expect(p.l3PassDays).toEqual([DK]);
+      expect(isMastered(p)).toBe(false);
+    });
+  });
+
+  it('[GRD-19] a likelyKnown seed with no due date given is first due at least 2 days on', () => {
+    expect(nextDue(seedFromPlacement('a', 'likelyKnown', T0, DK))).toBeGreaterThanOrEqual(T0.getTime() + 2 * DAY);
+  });
+});
+
+describe('[GRD-C08] isUnconfirmedSeed', () => {
+  it('is true for an unanswered passed or likelyKnown seed', () => {
+    expect(isUnconfirmedSeed(seedFromPlacement('a', 'passed', T0, DK))).toBe(true);
+    expect(isUnconfirmedSeed(seedFromPlacement('a', 'likelyKnown', T0, DK))).toBe(true);
+  });
+
+  it('is false for a fresh item, a close or untestedAtOrBelow seed, and a seed after one answer', () => {
+    expect(isUnconfirmedSeed(createProgress('a', T0))).toBe(false);
+    expect(isUnconfirmedSeed(seedFromPlacement('a', 'close', T0, DK))).toBe(false);
+    expect(isUnconfirmedSeed(seedFromPlacement('a', 'untestedAtOrBelow', T0, DK))).toBe(false);
+    for (const o of ['passed', 'likelyKnown'] as const) {
+      expect(isUnconfirmedSeed(answer(seedFromPlacement('a', o, T0, DK), 3, Rating.Hard, 5))).toBe(false);
+    }
+  });
+});
+
+describe('[GRD-C08] creditSeedTestDay', () => {
+  const dayKeyOf = (ms: number) => localDayKey(new Date(ms), 0);
+  const unpaid = (): ItemProgress => ({ ...seedFromPlacement('a', 'likelyKnown', T0, DK), l3PassDays: [] });
+
+  it('credits an unanswered seed with no pass day the day of its last review, on a copy', () => {
+    const p = unpaid();
+    const credited = creditSeedTestDay(p, dayKeyOf);
+    expect(credited).not.toBe(p);
+    expect(credited.l3PassDays).toEqual([DK]);
+    expect(credited).toEqual({ ...p, l3PassDays: [DK] });
+    expect(p.l3PassDays).toEqual([]);
+  });
+
+  it('returns the same object when there is nothing to credit', () => {
+    const noLastReview = unpaid();
+    const card = { ...noLastReview.cards[3]! };
+    delete card.last_review;
+    noLastReview.cards = { 3: card };
+    const answeredSeed = answer(unpaid(), 3, Rating.Hard, 5);
+    const cases: Record<string, ItemProgress> = {
+      'an answered seed': answeredSeed,
+      'a seed already holding a pass day': seedFromPlacement('a', 'passed', T0, DK),
+      'a close seed': seedFromPlacement('a', 'close', T0, DK),
+      'an untestedAtOrBelow seed': seedFromPlacement('a', 'untestedAtOrBelow', T0, DK),
+      'a fresh item': createProgress('a', T0),
+      'a seed whose L3 card has no last_review': noLastReview,
+      'a seed not at rung 3': { ...unpaid(), rung: 2 },
+      'a seed whose highestRung is not 3': { ...unpaid(), highestRung: 2 },
+    };
+    for (const [name, p] of Object.entries(cases)) {
+      expect(creditSeedTestDay(p, dayKeyOf), name).toBe(p);
+    }
   });
 });
