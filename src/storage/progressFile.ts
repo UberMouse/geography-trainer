@@ -1,6 +1,7 @@
 // The export/import file format and the validation of a parsed file. Pure, no storage.
 
 import { S_MIN } from 'ts-fsrs';
+import { LADDER_CLIMB_PASSES, LADDER_DROP_MISSES } from '../engine/config';
 import { itemTier } from '../engine/curriculum';
 import { isStudied, type ItemProgress } from '../engine/srs';
 import type { AnswerRow } from './db';
@@ -98,6 +99,21 @@ function checkProgress(row: unknown, index: number) {
   if (row.introducedAt !== null && !isEpochMs(row.introducedAt)) {
     throw new Error(`${where}.introducedAt is not an epoch-ms number or null`);
   }
+  if (row.ladder !== undefined) checkLadder(row.ladder, `${where}.ladder`);
+}
+
+/** A run as `applyAnswer` leaves it: below the counts that would have moved the item, and never passes and misses at once. */
+function checkLadder(ladder: unknown, where: string) {
+  if (!isObj(ladder)) throw new Error(`${where} is not an object`);
+  if (!isEpochMs(ladder.at)) throw new Error(`${where}.at is not an epoch-ms number`);
+  for (const key of ['passes', 'easy', 'misses'] as const) {
+    if (!isCount(ladder[key])) throw new Error(`${where}.${key} is not a non-negative integer`);
+  }
+  const { passes, easy, misses } = ladder as Record<'passes' | 'easy' | 'misses', number>;
+  if (passes >= LADDER_CLIMB_PASSES) throw new Error(`${where}.passes is not below ${LADDER_CLIMB_PASSES}`);
+  if (misses >= LADDER_DROP_MISSES) throw new Error(`${where}.misses is not below ${LADDER_DROP_MISSES}`);
+  if (easy > passes) throw new Error(`${where}.easy is above its passes`);
+  if (passes > 0 && misses > 0) throw new Error(`${where} has both passes and misses`);
 }
 
 function checkAnswer(row: unknown, index: number) {

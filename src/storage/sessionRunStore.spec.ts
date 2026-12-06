@@ -1,14 +1,14 @@
 import { Rating } from 'ts-fsrs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { answerCurrent, startRun, type SessionRun } from '../engine/sessionRun';
-import { applyAnswer, createProgress, type ItemProgress } from '../engine/srs';
+import { applyAnswer, createProgress, seedFromPlacement, type ItemProgress } from '../engine/srs';
 import { clearSessionRun, loadSessionRun, parseSavedRun, saveSessionRun } from './sessionRunStore';
 
 const NOW = new Date('2026-03-01T09:00:00Z');
 const DAY = '2026-03-01';
 const known = (id: string) => id.startsWith('country:');
 
-/** A run one answer in: France climbed to L2 and is queued again, 3 questions later; Peru is next at L1. */
+/** A run one answer in: France was answered and is done; Peru is next at L1. */
 function midRun(): { run: SessionRun; progress: Record<string, ReturnType<typeof createProgress>> } {
   const france = applyAnswer(createProgress('country:france', NOW), 1, Rating.Good, NOW, DAY);
   const run = answerCurrent(
@@ -36,7 +36,6 @@ describe('parseSavedRun', () => {
       { itemId: 'country:peru', rung: 1 },
       { itemId: 'country:spain', rung: 1 },
       { itemId: 'country:italy', rung: 1 },
-      { itemId: 'country:france', rung: 2 },
       { itemId: 'country:chile', rung: 1 },
     ]);
     expect(parseSavedRun(saved(DAY, run), DAY, progress, known)).toEqual({ run, mastered: [], testable: [] });
@@ -118,11 +117,17 @@ describe('parseSavedRun', () => {
   });
 
   it('[SES-26] starts afresh when the progress can no longer answer a queued question', () => {
-    const { run } = midRun();
-    // Reset since: France has no row, so its L2 question cannot be answered.
-    expect(parseSavedRun(saved(DAY, run), DAY, {}, known)).toBeNull();
+    const spain = seedFromPlacement('country:spain', 'untestedAtOrBelow', NOW, DAY);
+    const atL2 = startRun([{ itemId: 'country:spain', rung: 2 }]);
+    expect(parseSavedRun(saved(DAY, atL2), DAY, { 'country:spain': spain }, known)).toEqual({
+      run: atL2,
+      mastered: [],
+      testable: [],
+    });
+    // Reset since: Spain has no row, so its L2 question cannot be answered.
+    expect(parseSavedRun(saved(DAY, atL2), DAY, {}, known)).toBeNull();
     // An item the curriculum no longer has.
-    const { progress } = midRun();
+    const { run, progress } = midRun();
     expect(parseSavedRun(saved(DAY, run), DAY, progress, (id) => id !== 'country:peru')).toBeNull();
   });
 });

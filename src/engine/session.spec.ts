@@ -9,7 +9,8 @@ import {
   type Curriculum,
 } from './curriculum';
 import { buildSession, dueQuestions } from './session';
-import { createProgress, localDayKey, nextDue, seedFromPlacement, type ItemProgress } from './srs';
+import { Rating } from 'ts-fsrs';
+import { applyAnswer, createProgress, localDayKey, nextDue, seedFromPlacement, type ItemProgress } from './srs';
 import type { Place } from './types';
 import { earlyCountries, gateFillers, withFillersMastered } from './gateFixtures';
 
@@ -107,6 +108,23 @@ describe('buildSession', () => {
     const progress = { [cid(1)]: at(cid(1), 0), [cid(2)]: at(cid(2), 1) };
     const q = buildSession({ curriculum: cur, progress, now: NOW, introducedToday: DAILY_NEW_CAP, rng });
     expect(q).toEqual([{ itemId: cid(1), rung: 1 }]);
+  });
+
+  it('[SES-02, SES-11, SES-C02, GRD-14] an item missed at 10:00, its card due at 10:01, is asked again from 12:00, at its rung', () => {
+    const tenAm = new Date('2026-03-10T10:00:00Z');
+    const missed = applyAnswer(
+      seedFromPlacement(cid(1), 'untestedAtOrBelow', new Date(tenAm.getTime() - DAY), localDayKey(tenAm, 0)),
+      2,
+      Rating.Again,
+      tenAm,
+      localDayKey(tenAm, 0),
+    );
+    expect(missed.cards[2]!.due).toBe(tenAm.getTime() + 60_000);
+    const progress = { [cid(1)]: missed };
+    const sessionAt = (time: string) =>
+      buildSession({ curriculum: cur, progress, now: new Date(`2026-03-10T${time}:00Z`), introducedToday: DAILY_NEW_CAP });
+    expect(sessionAt('11:59')).toEqual([]);
+    expect(sessionAt('12:00')).toEqual([{ itemId: cid(1), rung: 2 }]);
   });
 
   it('[SES-01] orders items with equal due times by item id, not curriculum order', () => {
@@ -350,14 +368,12 @@ describe('[SES-C01] session constants', () => {
       DAILY_NEW_CAP: config.DAILY_NEW_CAP,
       SESSION_MAX_RUN: config.SESSION_MAX_RUN,
       SESSION_ROUND_SIZE: config.SESSION_ROUND_SIZE,
-      SESSION_REQUEUE_GAP: config.SESSION_REQUEUE_GAP,
-      SESSION_MAX_ASKS_PER_ITEM: config.SESSION_MAX_ASKS_PER_ITEM,
     }).toEqual({
       DAILY_NEW_CAP: 15,
       SESSION_MAX_RUN: 2,
       SESSION_ROUND_SIZE: 20,
-      SESSION_REQUEUE_GAP: 3,
-      SESSION_MAX_ASKS_PER_ITEM: 6,
     });
+    expect(config).not.toHaveProperty('SESSION_REQUEUE_GAP');
+    expect(config).not.toHaveProperty('SESSION_MAX_ASKS_PER_ITEM');
   });
 });

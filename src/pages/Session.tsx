@@ -74,7 +74,7 @@ const loadSessionData = async (): Promise<SessionData> => {
     dailyCap: dailyNewCap,
     introducedToday: introducedToday(curriculum, progress, now, -now.getTimezoneOffset()),
   });
-  // Re-asks and later rounds only repeat these items, so these are all the regions a session needs,
+  // Later rounds only ask these items, so these are all the regions a session needs,
   // plus those of a resumed round's mastered items, so a mastered region's line can name its country.
   const needed = countriesNeedingRegions(curriculum, [
     ...questions.map((question) => question.itemId),
@@ -138,7 +138,7 @@ function Runner({ data }: { data: SessionData }) {
   const question = run.queue[0];
   const ended = roundEnded(run);
   // Prebuilt at load: a new item on every render would redraw the globe and move its camera again.
-  // Re-asks and later rounds only repeat items of the first queue.
+  // Later rounds only ask items of the first queue.
   const item = question ? items.get(question.itemId)! : null;
   const { questionRef, endRef } = useFocusOnChange(run.answered, ended);
 

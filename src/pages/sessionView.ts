@@ -77,8 +77,7 @@ export function answerEntry(
 
 /**
  * "Question 3 · 4 of 15 done": the current question's number within its round, and the session's
- * items finished out of those it started with. A count of questions would grow as items come back
- * at a higher rung; the items never do.
+ * items finished out of those it started with.
  */
 export function questionHeader(run: SessionRun): string {
   return `Question ${run.answeredInRound + 1} · ${itemsDone(run)} of ${run.itemTotal} done`;

@@ -29,6 +29,12 @@ function mastered(itemId: string): ItemProgress {
   return p;
 }
 
+/** Two counted misses at the item's rung, on days 50 and 51: at the top rung, a lapse. */
+function lapse(p: ItemProgress): ItemProgress {
+  for (const day of [50, 51]) p = applyAnswer(p, p.rung, Rating.Again, new Date(T0.getTime() + day * DAY), 'later');
+  return p;
+}
+
 const ids = (items: { id: string }[]) => items.map((i) => i.id);
 
 describe('[DAT-32, CUR-03, CUR-19] curriculum on the committed data', () => {
@@ -137,7 +143,7 @@ describe('[DAT-32, CUR-03, CUR-19] curriculum on the committed data', () => {
     it('keeps them open when a region with places lapses at the top rung', () => {
       const first = withPlaces[0]!;
       let lapsed = mastered(first);
-      lapsed = applyAnswer(lapsed, lapsed.rung, Rating.Again, new Date(T0.getTime() + 50 * DAY), 'later');
+      lapsed = lapse(lapsed);
       expect(lapsed.inL3Lapse).toBe(true);
       expect(isMastered(lapsed)).toBe(true);
       expect(ids(unlockedItems(c, progressWith(35, { [first]: lapsed })))).toContain(wanChai);

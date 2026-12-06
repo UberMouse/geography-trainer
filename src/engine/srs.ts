@@ -1,10 +1,17 @@
 // Spaced repetition: one FSRS card per (item, rung), and the L1 -> L3 exercise ladder: L1
 // highlighted -> name (multiple choice), L2 name -> tap with borders, L3 name -> tap with no borders.
-// A pass climbs one rung, an Easy two (so L1 Easy goes straight to L3).
+// Two counted passes in a row climb a rung (two Easy picks at L1 go straight to L3), and two
+// counted misses in a row drop one; an answer counts only at least ANSWER_GAP_MS after the last.
 // Progress is plain JSON-serialisable data; every function returns new data and never mutates.
 
 import { createEmptyCard, fsrs, generatorParameters, Rating, State, type Card, type Grade } from 'ts-fsrs';
-import { MASTERY_DISTINCT_DAYS, PLACEMENT_SEED_STABILITY_DAYS } from './config';
+import {
+  ANSWER_GAP_MS,
+  LADDER_CLIMB_PASSES,
+  LADDER_DROP_MISSES,
+  MASTERY_DISTINCT_DAYS,
+  PLACEMENT_SEED_STABILITY_DAYS,
+} from './config';
 import { isPass } from './grading';
 
 export type Rung = 1 | 2 | 3;
@@ -22,6 +29,18 @@ export interface StoredCard {
   last_review?: number;
 }
 
+/** The run of counted answers at the item's current rung since it last moved. */
+export interface LadderCount {
+  /** Epoch ms of the last counted answer. */
+  at: number;
+  /** Counted passes in a row at the current rung; 0 at L3. */
+  passes: number;
+  /** Counted Easy answers in a row at the current rung (at most `passes`). */
+  easy: number;
+  /** Counted misses in a row at the current rung; 0 at L1. */
+  misses: number;
+}
+
 export interface ItemProgress {
   itemId: string;
   /** The rung the item is asked at next. */
@@ -32,7 +51,7 @@ export interface ItemProgress {
   cards: Partial<Record<Rung, StoredCard>>;
   /** Sorted, distinct local days (`YYYY-MM-DD`) on which the item passed L3. */
   l3PassDays: string[];
-  /** True from an Again at L3 until the item passes L2 and returns to L3. */
+  /** True from a drop from L3 until the item climbs back to L3. */
   inL3Lapse: boolean;
   /**
    * Epoch ms of the item's first answer as a new item (an answer while `!isIntroduced`), else null.
@@ -41,6 +60,8 @@ export interface ItemProgress {
    * on today's local day.
    */
   introducedAt: number | null;
+  /** The run at the current rung; absent until the first counted answer, which reads as an empty run. */
+  ladder?: LadderCount;
 }
 
 /** Every item's progress by item id. */
@@ -113,35 +134,65 @@ export function applyAnswer(
   if (!card) throw new Error(`No card for rung ${rung}`);
 
   const cards = { ...progress.cards, [rung]: toStored(scheduler.next(fromStored(card), now, rating).card) };
-  const passed = isPass(rating);
-  // On L1, the only multiple-choice rung, a slow but correct answer is Hard, so it climbs too. On
-  // L2 and L3 Hard is a near-miss tap and keeps the item on its rung.
-  const climbs = passed || (rating === Rating.Hard && progress.rung === 1);
 
   let l3PassDays = progress.l3PassDays;
-  if (rung === 3 && progress.rung === 3 && passed && !l3PassDays.includes(dayKey)) {
+  if (rung === 3 && progress.rung === 3 && isPass(rating) && !l3PassDays.includes(dayKey)) {
     l3PassDays = [...l3PassDays, dayKey].sort();
   }
 
+  const introducedAt = isIntroduced(progress) ? progress.introducedAt : now.getTime();
+  const answered = { ...progress, cards, l3PassDays, introducedAt };
+  if (!isCounted(progress, rung, now)) return answered;
+
   let { rung: current, highestRung, inL3Lapse } = progress;
-  if (rung === current) {
-    if (climbs && current < 3) {
-      // Easy skips a rung: a country answered fast at L1 goes straight to L3.
-      current = Math.min(3, current + (rating === Rating.Easy ? 2 : 1)) as Rung;
-      if (current === 3) inL3Lapse = false;
-    } else if (rating === Rating.Again && current > 1) {
-      if (current === 3) inL3Lapse = true;
-      current = (current - 1) as Rung;
-    }
-    if (current > highestRung) highestRung = current;
-    const target = cards[current];
-    // Stepping down to a rung with an old card: ask it again now, keeping its FSRS state.
-    cards[current] = target ? (current < rung ? { ...target, due: now.getTime() } : target) : newCard(now);
+  const ladder = nextRun(progress.ladder, current, rating, now.getTime());
+  if (ladder.passes >= LADDER_CLIMB_PASSES) {
+    // Two Easy picks skip a rung: a country plainly known by name goes straight from L1 to L3.
+    current = Math.min(3, current + (ladder.easy >= LADDER_CLIMB_PASSES ? 2 : 1)) as Rung;
+    if (current === 3) inL3Lapse = false;
+  } else if (ladder.misses >= LADDER_DROP_MISSES) {
+    if (current === 3) inL3Lapse = true;
+    current = (current - 1) as Rung;
+  } else {
+    return { ...answered, ladder };
   }
 
-  const introducedAt = isIntroduced(progress) ? progress.introducedAt : now.getTime();
+  // The item moved: a new, empty run at the new rung, from now.
+  if (current > highestRung) highestRung = current;
+  const target = cards[current];
+  // Stepping down to a rung with an old card: ask it again now, keeping its FSRS state.
+  cards[current] = target ? (current < rung ? { ...target, due: now.getTime() } : target) : newCard(now);
+  return {
+    ...answered,
+    rung: current,
+    highestRung,
+    inL3Lapse,
+    ladder: { at: now.getTime(), passes: 0, easy: 0, misses: 0 },
+  };
+}
 
-  return { ...progress, rung: current, highestRung, cards, l3PassDays, inL3Lapse, introducedAt };
+/** An answer counts on the ladder when it is at the item's rung, ANSWER_GAP_MS or more after its last counted answer. */
+function isCounted(progress: ItemProgress, rung: Rung, now: Date): boolean {
+  return rung === progress.rung && (!progress.ladder || now.getTime() - progress.ladder.at >= ANSWER_GAP_MS);
+}
+
+/**
+ * The run after a counted answer at `rung`. A pass is Good or Easy, and Hard too at L1 (a slow but
+ * correct pick); Hard at L2 and L3 is a near-miss tap, which ends both runs. Nothing climbs from
+ * L3, so a pass there only ends the misses; nothing drops from L1, so an Again there only ends the
+ * passes.
+ */
+function nextRun(run: LadderCount | undefined, rung: Rung, rating: Grade, at: number): LadderCount {
+  const { passes, easy, misses } = run ?? { passes: 0, easy: 0, misses: 0 };
+  if (isPass(rating) || (rating === Rating.Hard && rung === 1)) {
+    if (rung === 3) return { at, passes, easy, misses: 0 };
+    return { at, passes: passes + 1, easy: rating === Rating.Easy ? easy + 1 : 0, misses: 0 };
+  }
+  if (rating === Rating.Again) {
+    if (rung === 1) return { at, passes: 0, easy: 0, misses };
+    return { at, passes: 0, easy: 0, misses: misses + 1 };
+  }
+  return { at, passes: 0, easy: 0, misses: 0 };
 }
 
 /**
@@ -208,11 +259,11 @@ export function dueRung(progress: ItemProgress): Rung {
   return progress.rung;
 }
 
-/** When the item is next due, in epoch ms: the current rung's card. */
+/** When the item is next due, in epoch ms: the current rung's card, held back until ANSWER_GAP_MS after the last counted answer. */
 export function nextDue(progress: ItemProgress): number {
   const card = progress.cards[progress.rung];
   if (!card) throw new Error(`No card for rung ${progress.rung}`);
-  return card.due;
+  return progress.ladder ? Math.max(card.due, progress.ladder.at + ANSWER_GAP_MS) : card.due;
 }
 
 /**

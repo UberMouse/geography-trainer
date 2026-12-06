@@ -10,6 +10,7 @@ import { creditSavedSeed, GeographyDb } from './db';
 import { placementKey } from './placementKeys';
 
 const NOW = new Date('2026-03-04T10:00:00Z');
+const HOUR = 3_600_000;
 
 function answered(itemId: string, rating: 1 | 2 | 3 | 4 = Rating.Good): ItemProgress {
   return applyAnswer(createProgress(itemId, NOW), 1, rating, NOW, '2026-03-04');
@@ -29,15 +30,17 @@ beforeEach(() => {
 afterEach(() => repo.close());
 
 /**
- * A repo holding two progress rows and three answers. One row climbed to L3, passed it, then
- * lapsed: it has an L3 pass day and `inL3Lapse` set.
+ * A repo holding two progress rows and three answers. France is partway through a run: one counted
+ * pass. Peru climbed to L3 on counted answers 3 hours apart, passed it, then lapsed: it has an L3
+ * pass day and `inL3Lapse` set.
  */
 async function seed() {
   const a = answered('country:france');
-  const later = (s: number) => new Date(NOW.getTime() + s * 1000);
-  let b = applyAnswer(answered('country:peru'), 2, Rating.Good, later(1), '2026-03-04');
-  b = applyAnswer(b, 3, Rating.Good, later(2), '2026-03-04');
-  b = applyAnswer(b, 3, Rating.Again, later(3), '2026-03-04');
+  let b = answered('country:peru');
+  const ratings = [Rating.Good, Rating.Good, Rating.Good, Rating.Good, Rating.Again, Rating.Again] as const;
+  ratings.forEach((rating, i) => {
+    b = applyAnswer(b, b.rung, rating, new Date(NOW.getTime() + (i + 1) * 3 * HOUR), '2026-03-04');
+  });
   await repo.recordAnswer({ progress: a, answer: answerRow(a.itemId, { km: 12.5, maptapScore: 99 }) });
   await repo.recordAnswer({ progress: b, answer: answerRow(b.itemId, { rung: 2, correct: false, rating: 1 }) });
   await repo.recordAnswer({ progress: b, answer: answerRow(b.itemId) });
@@ -74,6 +77,7 @@ describe('[STO-C08] export and import', () => {
     expect(before.version).toBe(3);
     expect(before.placementsDone).toEqual([]);
     expect(before.progress[1]).toMatchObject({ rung: 2, highestRung: 3, l3PassDays: ['2026-03-04'], inL3Lapse: true });
+    expect(before.progress[0]?.ladder).toEqual({ at: NOW.getTime(), passes: 1, easy: 0, misses: 0 });
     expect(before.exportedAt).toBe(NOW.toISOString());
     expect(before.progress).toHaveLength(2);
     expect(before.answers).toHaveLength(3);
@@ -186,6 +190,22 @@ describe('[STO-10, STO-C04] import rejection leaves the database unchanged', () 
     ['a zero stability on a non-New card', (f) => (f.progress[0].cards[1].stability = 0), /memory state/],
     ['a negative stability', (f) => (f.progress[0].cards[1].stability = -3), /memory state/],
     ['a difficulty of -50', (f) => (f.progress[0].cards[1].difficulty = -50), /memory state/],
+    ['a null ladder', (f) => (f.progress[0].ladder = null), /progress\[0\]\.ladder is not an object/],
+    ['a ladder that is a list', (f) => (f.progress[0].ladder = []), /progress\[0\]\.ladder is not an object/],
+    ['a ladder with a string at', (f) => (f.progress[0].ladder.at = 'now'), /progress\[0\]\.ladder\.at/],
+    ['a ladder at of 1e20', (f) => (f.progress[0].ladder.at = 1e20), /progress\[0\]\.ladder\.at/],
+    ['a ladder without passes', (f) => delete f.progress[0].ladder.passes, /progress\[0\]\.ladder\.passes/],
+    ['a fractional ladder passes', (f) => (f.progress[0].ladder.passes = 0.5), /progress\[0\]\.ladder\.passes/],
+    ['a negative ladder easy', (f) => (f.progress[0].ladder.easy = -1), /progress\[0\]\.ladder\.easy/],
+    ['a string ladder misses', (f) => (f.progress[0].ladder.misses = '0'), /progress\[0\]\.ladder\.misses/],
+    ['ladder passes that would have climbed', (f) => (f.progress[0].ladder.passes = 2), /progress\[0\]\.ladder\.passes/],
+    [
+      'ladder misses that would have dropped',
+      (f) => ((f.progress[0].ladder.passes = 0), (f.progress[0].ladder.misses = 2)),
+      /progress\[0\]\.ladder\.misses/,
+    ],
+    ['ladder easy above its passes', (f) => (f.progress[0].ladder.easy = 2), /progress\[0\]\.ladder\.easy/],
+    ['a ladder with passes and misses', (f) => (f.progress[0].ladder.misses = 1), /progress\[0\]\.ladder/],
     ['a duplicate progress itemId', (f) => f.progress.push({ ...f.progress[0] }), /progress rows/],
     ['a duplicate answer id', (f) => f.answers.push({ ...f.answers[0] }), /answer rows/],
   ];
@@ -202,6 +222,37 @@ describe('[STO-10, STO-C04] import rejection leaves the database unchanged', () 
 
   it('rejects a non-object file', async () => {
     await expect(repo.importProgress(null)).rejects.toThrow(/not a progress export/);
+  });
+});
+
+describe('[STO-21, STO-C04, STO-C01] progress from before ladder counts', () => {
+  const withoutLadder = (p: ItemProgress): ItemProgress => {
+    const rest = { ...p };
+    delete rest.ladder;
+    return rest;
+  };
+
+  it('imports a file whose items have no ladder count, each with an empty run', async () => {
+    await seed();
+    const file = JSON.parse(JSON.stringify(await repo.exportProgress(NOW)));
+    file.progress = file.progress.map(withoutLadder);
+    await repo.importProgress(file);
+    const loaded = await repo.loadProgress();
+    expect(loaded).toEqual(Object.fromEntries(file.progress.map((p: ItemProgress) => [p.itemId, p])));
+    const france = loaded['country:france']!;
+    expect(france.ladder).toBeUndefined();
+    // An empty run: a pass a minute later is counted, the first of a new run.
+    const next = applyAnswer(france, 1, Rating.Good, new Date(NOW.getTime() + 60_000), '2026-03-04');
+    expect(next.ladder).toEqual({ at: NOW.getTime() + 60_000, passes: 1, easy: 0, misses: 0 });
+  });
+
+  it('loads stored rows with no ladder count as they are, and counts the next answer', async () => {
+    const old = withoutLadder(answered('country:france'));
+    await repo.recordAnswer({ progress: old, answer: answerRow(old.itemId) });
+    const loaded = await repo.loadProgress();
+    expect(loaded).toEqual({ 'country:france': old });
+    const next = applyAnswer(loaded['country:france']!, 1, Rating.Good, new Date(NOW.getTime() + 60_000), '2026-03-04');
+    expect(next).toMatchObject({ rung: 1, ladder: { at: NOW.getTime() + 60_000, passes: 1 } });
   });
 });
 

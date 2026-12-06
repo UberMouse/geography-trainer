@@ -56,6 +56,12 @@ function mastered(itemId: string): ItemProgress {
   return p;
 }
 
+/** Two counted misses at the item's rung, on days 50 and 51: at the top rung, a lapse. */
+function lapse(p: ItemProgress): ItemProgress {
+  for (const day of [50, 51]) p = applyAnswer(p, p.rung, Rating.Again, new Date(T0.getTime() + day * DAY), 'later');
+  return p;
+}
+
 const country = (id: string, places: number, hasRegions: boolean): Country => ({
   id,
   name: id,
@@ -258,7 +264,7 @@ describe('unlockedItems', () => {
 
   it('[CUR-11] keeps children unlocked after a lapse on the mastered parent', () => {
     let p = mastered('country:tuvalu');
-    p = applyAnswer(p, p.rung, Rating.Again, new Date(T0.getTime() + 50 * DAY), 'later');
+    p = lapse(p);
     expect(p.inL3Lapse).toBe(true);
     expect(ids(unlockedItems(gated(), opened({ 'country:tuvalu': p })))).toContain('place:funafuti');
   });
@@ -624,9 +630,10 @@ describe('[GRD-15, CUR-14] mastery', () => {
     const now = new Date(T0.getTime() + day * DAY);
     return applyAnswer(p, p.rung, rating, now, localDayKey(now, 0));
   };
-  /** Climbed to the top rung on day 0, with no pass there yet. */
+  /** Climbed to the top rung on day 0 by four Goods 2.4 hours apart, with no pass there yet. */
   const atTopRung = () => {
-    const p = answerOn(answerOn(createProgress(ID, T0), 0), 0);
+    let p = createProgress(ID, T0);
+    for (const day of [0, 0.1, 0.2, 0.3]) p = answerOn(p, day);
     expect(p.rung).toBe(3);
     expect(p.l3PassDays).toEqual([]);
     return p;
@@ -651,7 +658,7 @@ describe('[GRD-15, CUR-14] mastery', () => {
   });
 
   it('keeps mastery through a later miss', () => {
-    const p = answerOn(answerOn(answerOn(atTopRung(), 0), 3), 30, Rating.Again);
+    const p = answerOn(answerOn(answerOn(answerOn(atTopRung(), 0), 3), 30, Rating.Again), 30.1, Rating.Again);
     expect(p.rung).toBe(2);
     expect(isMastered(p)).toBe(true);
     expect(stateOf(p)).toBe('mastered');
@@ -739,7 +746,7 @@ describe('[CUR-21, CUR-C06, CUR-C08] the deeper-tier gate', () => {
 
   it('stays open: a mastered country lapsing at the top rung is still mastered', () => {
     let tr = mastered('country:turkiye');
-    tr = applyAnswer(tr, tr.rung, Rating.Again, new Date(T0.getTime() + 50 * DAY), 'later');
+    tr = lapse(tr);
     expect(tr.inL3Lapse).toBe(true);
     const progress = { ...masteredWith('country:turkiye', 60), 'country:turkiye': tr };
     expect(masteredCountryCount(c, progress)).toBe(60);
@@ -837,7 +844,7 @@ describe('[CUR-14, CUR-17, CUR-23, CUR-C06, CUR-C07] a region with no places', (
 
   it('stays unlocked when a region that holds places lapses at the top rung', () => {
     let corse = mastered('region:france.corse');
-    corse = applyAnswer(corse, corse.rung, Rating.Again, new Date(T0.getTime() + 50 * DAY), 'later');
+    corse = lapse(corse);
     expect(corse.inL3Lapse).toBe(true);
     expect(itemState(c, { ...withPlacesDone, 'region:france.corse': corse }, crozet)).toBe('new');
   });

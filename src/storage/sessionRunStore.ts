@@ -1,5 +1,5 @@
 // The session in progress, kept in this tab's sessionStorage so a reload resumes the round where it
-// was (its counter, its re-asks) instead of building a new one. Per tab and short-lived: progress
+// was (its queue and counter) instead of building a new one. Per tab and short-lived: progress
 // itself lives in IndexedDB; this only remembers the run's place. Storage can be missing or throw
 // (private windows, blocked site data): every access is guarded, and a failure means a fresh run.
 

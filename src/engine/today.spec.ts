@@ -81,11 +81,24 @@ describe('today', () => {
       progress[cid(i)] = answered(cid(i), new Date(NOW.getTime() - 60_000));
     const t = todayNumbers(cur, progress, NOW, 0);
     expect(t.newToday).toBe(4);
-    expect(t.due).toBe(4); // a climb gives the next rung a card due at once
+    expect(t.due).toBe(0); // answered a minute ago: not due for 2 hours
     expect(t.sessionLength).toBe(
       buildSession({ curriculum: cur, progress, now: NOW, introducedToday: 4 }).length,
     );
-    expect(t.sessionLength).toBe(DAILY_NEW_CAP);
+    expect(t.sessionLength).toBe(DAILY_NEW_CAP - 4);
+  });
+
+  it('[SES-09] does not count an item answered under 2 hours ago as due, though its card is', () => {
+    const anHourAgo = new Date(NOW.getTime() - 3_600_000);
+    const missed = applyAnswer(createProgress(cid(0), anHourAgo), 1, Rating.Again, anHourAgo, localDayKey(anHourAgo, 0));
+    expect(missed.cards[1]!.due).toBeLessThan(NOW.getTime());
+    const progress = { [cid(0)]: missed };
+    const t = todayNumbers(cur, progress, NOW, 0);
+    expect(t.due).toBe(0);
+    expect(t.sessionLength).toBe(DAILY_NEW_CAP - 1);
+    const later = todayNumbers(cur, progress, new Date(anHourAgo.getTime() + 7_200_000), 0);
+    expect(later.due).toBe(1);
+    expect(later.sessionLength).toBe(DAILY_NEW_CAP);
   });
 
   it('[SES-09] counts due reviews, and learning versus learned', () => {

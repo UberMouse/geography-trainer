@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Rating, State, type Grade } from 'ts-fsrs';
-import { MASTERY_DISTINCT_DAYS, PLACEMENT_SEED_STABILITY_DAYS } from './config';
+import {
+  ANSWER_GAP_MS,
+  LADDER_CLIMB_PASSES,
+  LADDER_DROP_MISSES,
+  MASTERY_DISTINCT_DAYS,
+  PLACEMENT_SEED_STABILITY_DAYS,
+} from './config';
 import {
   applyAnswer,
   createProgress,
@@ -19,18 +25,29 @@ import {
 
 const T0 = new Date('2026-03-01T00:00:00Z');
 const DAY = 86_400_000;
+const HOUR = 3_600_000;
 const DK = '2026-03-01';
 const at = (days: number) => new Date(T0.getTime() + days * DAY);
+/** 0.1 day is 2.4 hours: answers that far apart are all counted. */
+const STEP = 0.1;
 
 function answer(p: ItemProgress, rung: Rung, rating: Grade, d = 0) {
   return applyAnswer(p, rung, rating, at(d), localDayKey(at(d), 0));
 }
 
-/** Climb a fresh item to rung 3 with Good answers on day 0. */
+/** Two counted answers at the item's rung, at day `d` and STEP later. */
+function twice(p: ItemProgress, rating: Grade, d: number) {
+  return answer(answer(p, p.rung, rating, d), p.rung, rating, d + STEP);
+}
+
+/** A fresh item climbed to rung 2 with two Goods, the last at day 0.1. */
+function atRung2(): ItemProgress {
+  return twice(createProgress('x', T0), Rating.Good, 0);
+}
+
+/** A fresh item climbed to rung 3 with Goods, the last at day 0.3 (still 2026-03-01). */
 function atRung3(): ItemProgress {
-  let p = createProgress('x', T0);
-  for (const r of [1, 2] as const) p = answer(p, r, Rating.Good);
-  return p;
+  return twice(atRung2(), Rating.Good, 0.2);
 }
 
 describe('[GRD-16] localDayKey', () => {
@@ -55,6 +72,7 @@ describe('[GRD-08] createProgress', () => {
     });
     expect(p.cards[1]).toMatchObject({ state: State.New, due: T0.getTime() });
     expect(isMastered(p)).toBe(false);
+    expect(p.ladder).toBeUndefined();
   });
 });
 
@@ -82,120 +100,161 @@ describe('FSRS scheduling', () => {
 });
 
 describe('ladder', () => {
-  it('[GRD-09] moves up on Good and Easy, up to rung 3', () => {
-    let p = createProgress('a', T0);
-    p = answer(p, 1, Rating.Good);
+  it('[GRD-09] two counted passes in a row climb a rung, up to rung 3', () => {
+    let p = answer(createProgress('a', T0), 1, Rating.Good, 0);
+    expect(p).toMatchObject({ rung: 1, highestRung: 1 });
+    p = answer(p, 1, Rating.Good, 0.1);
     expect(p).toMatchObject({ rung: 2, highestRung: 2 });
-    p = answer(p, 2, Rating.Easy);
+    p = answer(p, 2, Rating.Good, 0.2);
+    expect(p.rung).toBe(2);
+    p = answer(p, 2, Rating.Easy, 0.3);
     expect(p).toMatchObject({ rung: 3, highestRung: 3 });
-    p = answer(p, 3, Rating.Good);
+    p = twice(p, Rating.Good, 0.4);
     expect(p).toMatchObject({ rung: 3, highestRung: 3 });
   });
 
-  it('[GRD-09, GRD-11] skips a rung on Easy: L1 Easy goes straight to L3 with a new L3 card and no L2 card', () => {
-    const p = answer(createProgress('a', T0), 1, Rating.Easy, 2);
+  it('[GRD-09] a move starts a new, empty run from the time of the answer', () => {
+    const climbed = atRung2();
+    expect(climbed.ladder).toEqual({ at: at(0.1).getTime(), passes: 0, easy: 0, misses: 0 });
+    const dropped = twice(atRung3(), Rating.Again, 1);
+    expect(dropped.rung).toBe(2);
+    expect(dropped.ladder).toEqual({ at: at(1.1).getTime(), passes: 0, easy: 0, misses: 0 });
+  });
+
+  it('[GRD-09, GRD-11] two Easy picks at L1 go straight to L3 with a new L3 card and no L2 card', () => {
+    const p = twice(createProgress('a', T0), Rating.Easy, 2);
     expect(p).toMatchObject({ rung: 3, highestRung: 3, inL3Lapse: false });
     expect(p.cards[2]).toBeUndefined();
-    expect(p.cards[3]).toMatchObject({ state: State.New, due: at(2).getTime() });
+    expect(p.cards[3]).toMatchObject({ state: State.New, due: at(2.1).getTime() });
     expect(dueRung(p)).toBe(3);
   });
 
-  it('[GRD-11] a skipped L2 is created fresh when an L3 lapse first needs it', () => {
-    let p = answer(createProgress('a', T0), 1, Rating.Easy);
+  it('[GRD-11] a skipped L2 is created fresh when two counted misses first need it', () => {
+    let p = twice(createProgress('a', T0), Rating.Easy, 0);
     p = answer(p, 3, Rating.Again, 1);
+    expect(p.cards[2]).toBeUndefined();
+    p = answer(p, 3, Rating.Again, 1.1);
     expect(p).toMatchObject({ rung: 2, inL3Lapse: true });
-    expect(p.cards[2]).toMatchObject({ state: State.New, due: at(1).getTime() });
+    expect(p.cards[2]).toMatchObject({ state: State.New, due: at(1.1).getTime() });
   });
 
-  it('[GRD-09] climbs on Hard at L1, a slow but correct multiple-choice answer', () => {
-    const p = answer(createProgress('a', T0), 1, Rating.Hard);
-    expect(p).toMatchObject({ rung: 2, highestRung: 2 });
-    expect(p.cards[1]?.reps).toBe(1);
+  it('[GRD-09] Hard at L1, a slow but correct multiple-choice answer, is a pass', () => {
+    const p = answer(createProgress('a', T0), 1, Rating.Hard, 0);
+    expect(p.ladder).toMatchObject({ passes: 1, misses: 0 });
+    expect(answer(p, 1, Rating.Good, 0.1)).toMatchObject({ rung: 2, highestRung: 2 });
+    expect(answer(answer(createProgress('a', T0), 1, Rating.Good, 0), 1, Rating.Hard, 0.1).rung).toBe(2);
   });
 
-  it('[GRD-09] Hard at L2 and L3, a near-miss tap, stays put', () => {
-    const l2 = answer(createProgress('a', T0), 1, Rating.Good);
-    expect(answer(l2, 2, Rating.Hard)).toMatchObject({ rung: 2, highestRung: 2 });
-    expect(answer(atRung3(), 3, Rating.Hard)).toMatchObject({ rung: 3, inL3Lapse: false, l3PassDays: [] });
+  it('[GRD-09] Hard at L2 and L3, a near-miss tap, stays put and ends both runs', () => {
+    const passed = answer(atRung2(), 2, Rating.Good, 1);
+    const hard = answer(passed, 2, Rating.Hard, 1.1);
+    expect(hard).toMatchObject({ rung: 2, ladder: { passes: 0, easy: 0, misses: 0 } });
+    expect(answer(hard, 2, Rating.Good, 1.2).rung).toBe(2);
+    const missed = answer(atRung3(), 3, Rating.Again, 1);
+    expect(answer(answer(missed, 3, Rating.Hard, 1.1), 3, Rating.Again, 1.2)).toMatchObject({
+      rung: 3,
+      inL3Lapse: false,
+      l3PassDays: [],
+    });
   });
 
-  it('[GRD-09] Again at L1 stays at L1', () => {
-    expect(answer(createProgress('a', T0), 1, Rating.Again)).toMatchObject({ rung: 1, highestRung: 1 });
+  it('[GRD-09] Again at L1 stays at L1 and ends the run of passes', () => {
+    const p = answer(answer(createProgress('a', T0), 1, Rating.Good, 0), 1, Rating.Again, 0.1);
+    expect(p).toMatchObject({ rung: 1, highestRung: 1, ladder: { passes: 0, easy: 0, misses: 0 } });
+    expect(answer(p, 1, Rating.Good, 0.2).rung).toBe(1);
   });
 
-  it('[GRD-09, GRD-10] Again at L2 drops to L1 with no lapse flag', () => {
-    const p = answer(answer(createProgress('a', T0), 1, Rating.Good), 2, Rating.Again);
+  it('[GRD-09, GRD-10] two counted misses at L2 drop to L1 with no lapse flag; the highest rung stays', () => {
+    const once = answer(atRung2(), 2, Rating.Again, 1);
+    expect(once.rung).toBe(2);
+    const p = answer(once, 2, Rating.Again, 1.1);
     expect(p).toMatchObject({ rung: 1, highestRung: 2, inL3Lapse: false });
   });
 
-  it('[GRD-11] creates a rung card when first reached, due immediately', () => {
-    const p = answer(createProgress('a', T0), 1, Rating.Good, 5);
-    expect(p.cards[2]).toMatchObject({ state: State.New, due: at(5).getTime() });
+  it('[GRD-11] creates a rung card when first reached, due at the time of the answer', () => {
+    const p = twice(createProgress('a', T0), Rating.Good, 5);
+    expect(p.cards[2]).toMatchObject({ state: State.New, due: at(5.1).getTime() });
   });
 
-  it('[GRD-10, GRD-14] lapses at L3 to L2 and returns to L3 on the next L2 pass', () => {
-    let p = answer(atRung3(), 3, Rating.Again, 10);
+  it('[GRD-10, GRD-14] two misses at L3 drop to L2 in a lapse; two passes at L2 return to L3', () => {
+    let p = twice(atRung3(), Rating.Again, 10);
     expect(p).toMatchObject({ rung: 2, highestRung: 3, inL3Lapse: true });
     expect(dueRung(p)).toBe(2);
-    expect(nextDue(p)).toBe(p.cards[2]?.due);
+    expect(nextDue(p)).toBe(at(10.1).getTime() + ANSWER_GAP_MS);
     p = answer(p, 2, Rating.Good, 11);
+    expect(p).toMatchObject({ rung: 2, inL3Lapse: true });
+    p = answer(p, 2, Rating.Good, 11.1);
     expect(p).toMatchObject({ rung: 3, inL3Lapse: false });
   });
 
-  it('[GRD-10] keeps the lapse through Hard and Again at L2', () => {
-    let p = answer(atRung3(), 3, Rating.Again, 10);
+  it('[GRD-10] keeps the lapse through Hard and two Agains at L2, and clears it back at L3', () => {
+    let p = twice(atRung3(), Rating.Again, 10);
     p = answer(p, 2, Rating.Hard, 11);
     expect(p).toMatchObject({ rung: 2, inL3Lapse: true });
-    p = answer(p, 2, Rating.Again, 12);
+    p = twice(p, Rating.Again, 12);
     expect(p).toMatchObject({ rung: 1, highestRung: 3, inL3Lapse: true });
-    p = answer(answer(p, 1, Rating.Good, 13), 2, Rating.Good, 14);
+    p = twice(p, Rating.Good, 13);
+    expect(p).toMatchObject({ rung: 2, inL3Lapse: true });
+    p = twice(p, Rating.Good, 14);
     expect(p).toMatchObject({ rung: 3, inL3Lapse: false });
   });
 
-  it('[GRD-10] Hard at L1 during a lapse climbs back to L2, keeping the flag', () => {
-    let p = answer(answer(atRung3(), 3, Rating.Again, 10), 2, Rating.Again, 11);
-    p = answer(p, 1, Rating.Hard, 12);
+  it('[GRD-10] two Hards at L1 during a lapse climb back to L2, keeping the flag', () => {
+    let p = twice(twice(atRung3(), Rating.Again, 10), Rating.Again, 11);
+    p = twice(p, Rating.Hard, 12);
     expect(p).toMatchObject({ rung: 2, inL3Lapse: true });
   });
 
-  it('[GRD-13] schedules a lower rung without moving the ladder', () => {
-    const before = atRung3();
+  it('[GRD-13] schedules a lower rung without moving the ladder or its run', () => {
+    const before = answer(atRung3(), 3, Rating.Again, 1);
     const p = answer(before, 1, Rating.Good, 3);
     expect(p.rung).toBe(3);
+    expect(p.ladder).toEqual(before.ladder);
     expect(p.cards[1]?.due).not.toBe(before.cards[1]?.due);
   });
 
-  it('[GRD-09, GRD-15] Easy at L3 records a pass day and stays at 3', () => {
-    expect(answer(atRung3(), 3, Rating.Easy)).toMatchObject({ rung: 3, l3PassDays: ['2026-03-01'] });
+  it('[GRD-13, GRD-27] an answer off the rung is never counted and does not restart the 2 hours', () => {
+    const l2 = atRung2();
+    const offRung = applyAnswer(l2, 1, Rating.Good, new Date(l2.ladder!.at + 3 * HOUR), DK);
+    expect(offRung.ladder).toEqual(l2.ladder);
+    const p = applyAnswer(offRung, 2, Rating.Good, new Date(l2.ladder!.at + 3 * HOUR + 60_000), DK);
+    expect(p.ladder).toEqual({ at: l2.ladder!.at + 3 * HOUR + 60_000, passes: 1, easy: 0, misses: 0 });
   });
 
-  it('[GRD-10] Easy at L2 during a lapse returns to L3 and clears the flag', () => {
-    const p = answer(answer(atRung3(), 3, Rating.Again, 10), 2, Rating.Easy, 11);
+  it('[GRD-09, GRD-15] Easy at L3 records a pass day and stays at 3', () => {
+    expect(answer(atRung3(), 3, Rating.Easy, 0.5)).toMatchObject({ rung: 3, l3PassDays: ['2026-03-01'] });
+  });
+
+  it('[GRD-10] two Easys at L2 during a lapse return to L3 and clear the flag', () => {
+    const p = twice(twice(atRung3(), Rating.Again, 10), Rating.Easy, 11);
     expect(p).toMatchObject({ rung: 3, inL3Lapse: false });
   });
 
-  it('[GRD-12] a lapse at L3 is due again at once at L2, keeping the old L2 card otherwise', () => {
-    let p = answer(createProgress('a', T0), 1, Rating.Good);
-    p = answer(p, 2, Rating.Easy);
+  it('[GRD-12] a drop from L3 brings L2 due at once, keeping the old L2 card otherwise', () => {
+    let p = atRung2();
+    p = answer(p, 2, Rating.Good, 0.2);
+    p = answer(p, 2, Rating.Easy, 0.3);
+    expect(p.rung).toBe(3);
     const oldL2 = p.cards[2];
-    expect(oldL2?.due).toBeGreaterThan(at(1).getTime());
-    p = applyAnswer(p, 3, Rating.Again, at(0.0007), '2026-03-01');
+    expect(oldL2?.due).toBeGreaterThan(at(1.1).getTime());
+    p = answer(p, 3, Rating.Again, 1);
+    expect(p.cards[2]).toEqual(oldL2);
+    p = answer(p, 3, Rating.Again, 1.1);
     expect(p.rung).toBe(2);
-    expect(nextDue(p)).toBe(at(0.0007).getTime());
-    expect(p.cards[2]).toEqual({ ...oldL2, due: at(0.0007).getTime() });
+    expect(p.cards[2]).toEqual({ ...oldL2, due: at(1.1).getTime() });
   });
 
   it('[GRD-12] every step down brings the lower rung due now (L2 to L1 during a lapse)', () => {
-    let p = answer(createProgress('a', T0), 1, Rating.Easy);
-    p = answer(p, 3, Rating.Again, 1);
-    p = answer(p, 2, Rating.Good, 1);
-    p = answer(p, 3, Rating.Again, 1);
+    let p = twice(createProgress('a', T0), Rating.Easy, 0);
+    p = twice(p, Rating.Again, 1);
+    p = twice(p, Rating.Good, 1.2);
+    p = twice(p, Rating.Again, 1.4);
+    expect(p).toMatchObject({ rung: 2, inL3Lapse: true });
     const oldL1 = p.cards[1];
-    expect(oldL1?.due).toBeGreaterThan(at(2).getTime());
-    p = answer(p, 2, Rating.Again, 2);
+    expect(oldL1?.due).toBeGreaterThan(at(2.1).getTime());
+    p = twice(p, Rating.Again, 2);
     expect(p).toMatchObject({ rung: 1, inL3Lapse: true });
-    expect(nextDue(p)).toBe(at(2).getTime());
-    expect(p.cards[1]).toEqual({ ...oldL1, due: at(2).getTime() });
+    expect(p.cards[1]).toEqual({ ...oldL1, due: at(2.1).getTime() });
   });
 
   it('[GRD-13] throws for a rung above the highest reached', () => {
@@ -203,11 +262,109 @@ describe('ladder', () => {
   });
 });
 
+describe('[GRD-27, GRD-C08] counted answers', () => {
+  /** 2026-03-02 at `hh:mm` UTC. */
+  const clock = (time: string) => new Date(`2026-03-02T${time}:00Z`);
+  const answerAt = (p: ItemProgress, rung: Rung, rating: Grade, when: Date) =>
+    applyAnswer(p, rung, rating, when, localDayKey(when, 0));
+
+  it('counts a second answer only 2 hours after the last counted one', () => {
+    // A run of one pass, made yesterday.
+    const passed = answer(seedFromPlacement('a', 'untestedAtOrBelow', T0, DK), 2, Rating.Good, 0);
+    expect(passed.ladder).toEqual({ at: T0.getTime(), passes: 1, easy: 0, misses: 0 });
+    const missed = answerAt(passed, 2, Rating.Again, clock('10:00'));
+    const run = { at: clock('10:00').getTime(), passes: 0, easy: 0, misses: 1 };
+    expect(missed).toMatchObject({ rung: 2, ladder: run });
+    expect(answerAt(missed, 2, Rating.Good, clock('11:00'))).toMatchObject({ rung: 2, ladder: run });
+  });
+
+  it.each([
+    ['10:59', 1],
+    ['11:00', 2],
+  ] as const)('two passes at L1, the second at %s, leave the item at L%i', (time, rung) => {
+    const first = answerAt(createProgress('a', T0), 1, Rating.Good, clock('09:00'));
+    expect(answerAt(first, 1, Rating.Good, clock(time)).rung).toBe(rung);
+  });
+
+  it.each([Rating.Again, Rating.Hard, Rating.Good, Rating.Easy])(
+    'after a move at 09:00, an answer rated %i at the new rung before 11:00 does not move it',
+    (rating) => {
+      const climbed = answerAt(answerAt(createProgress('a', T0), 1, Rating.Good, clock('06:00')), 1, Rating.Good, clock('09:00'));
+      expect(climbed.rung).toBe(2);
+      const p = answerAt(climbed, 2, rating, clock('10:59'));
+      expect(p).toMatchObject({ rung: 2, ladder: climbed.ladder });
+    },
+  );
+
+  it('schedules an answer that is not counted, as for any answer', () => {
+    const first = answerAt(createProgress('a', T0), 1, Rating.Good, clock('09:00'));
+    const second = answerAt(first, 1, Rating.Good, clock('09:30'));
+    expect(second.ladder).toEqual(first.ladder);
+    expect(second.cards[1]?.reps).toBe(2);
+    expect(second.cards[1]?.last_review).toBe(clock('09:30').getTime());
+  });
+
+  it('does not count an answer timed before the last counted one', () => {
+    const first = answerAt(createProgress('a', T0), 1, Rating.Good, clock('10:00'));
+    expect(answerAt(first, 1, Rating.Good, clock('09:00'))).toMatchObject({ rung: 1, ladder: first.ladder });
+  });
+
+  it('reads progress with no ladder count as an empty run, so its next answer at its rung counts', () => {
+    const saved = { ...answerAt(createProgress('a', T0), 1, Rating.Good, clock('09:00')) };
+    delete saved.ladder;
+    const p = answerAt(saved, 1, Rating.Good, clock('09:01'));
+    expect(p).toMatchObject({ rung: 1, ladder: { at: clock('09:01').getTime(), passes: 1, easy: 0, misses: 0 } });
+    const seeded = answerAt(seedFromPlacement('b', 'untestedAtOrBelow', clock('09:00'), DK), 2, Rating.Again, clock('09:01'));
+    expect(seeded.ladder).toEqual({ at: clock('09:01').getTime(), passes: 0, easy: 0, misses: 1 });
+  });
+
+  it.each([
+    // [rung, run so far, rating, the run after]
+    [1, [], Rating.Easy, { passes: 1, easy: 1, misses: 0 }],
+    [1, [Rating.Easy], Rating.Good, null],
+    [1, [], Rating.Hard, { passes: 1, easy: 0, misses: 0 }],
+    [1, [Rating.Easy], Rating.Again, { passes: 0, easy: 0, misses: 0 }],
+    [2, [Rating.Easy], Rating.Again, { passes: 0, easy: 0, misses: 1 }],
+    [2, [Rating.Again], Rating.Easy, { passes: 1, easy: 1, misses: 0 }],
+    [2, [Rating.Again], Rating.Hard, { passes: 0, easy: 0, misses: 0 }],
+    [2, [Rating.Good], Rating.Hard, { passes: 0, easy: 0, misses: 0 }],
+    [3, [], Rating.Good, { passes: 0, easy: 0, misses: 0 }],
+    [3, [Rating.Again], Rating.Easy, { passes: 0, easy: 0, misses: 0 }],
+    [3, [], Rating.Again, { passes: 0, easy: 0, misses: 1 }],
+  ] as const)('at L%i after %j, a counted %i leaves the run %j (null: it moved)', (rung, run, rating, after) => {
+    let p = rung === 1 ? createProgress('a', T0) : rung === 2 ? atRung2() : atRung3();
+    let d = 1;
+    for (const r of run) p = answer(p, rung, r, (d += STEP));
+    p = answer(p, rung, rating, (d += STEP));
+    if (after === null) expect(p.rung).not.toBe(rung);
+    else expect(p).toMatchObject({ rung, ladder: { ...after, at: at(d).getTime() } });
+  });
+});
+
+describe('[GRD-14, GRD-C08] nextDue', () => {
+  it('is the current card due time with no ladder count', () => {
+    const p = seedFromPlacement('a', 'untestedAtOrBelow', T0, DK);
+    expect(nextDue(p)).toBe(p.cards[2]!.due);
+  });
+
+  it('waits out the 2 hours when the card is due sooner', () => {
+    const missed = applyAnswer(createProgress('a', T0), 1, Rating.Again, at(1), DK);
+    expect(missed.cards[1]!.due).toBe(at(1).getTime() + 60_000);
+    expect(nextDue(missed)).toBe(at(1).getTime() + 2 * HOUR);
+  });
+
+  it('is the card due time when that is later than the 2 hours', () => {
+    const p = applyAnswer(createProgress('a', T0), 1, Rating.Easy, at(1), DK);
+    expect(p.cards[1]!.due).toBeGreaterThan(at(1).getTime() + 2 * HOUR);
+    expect(nextDue(p)).toBe(p.cards[1]!.due);
+  });
+});
+
 describe('[GRD-15] mastery', () => {
-  it('needs L3 passes on two different days', () => {
+  it('needs L3 passes on two different days, counted or not', () => {
     let p = atRung3();
-    p = answer(p, 3, Rating.Good, 0);
-    p = answer(p, 3, Rating.Easy, 0);
+    p = answer(p, 3, Rating.Good, 0.4);
+    p = answer(p, 3, Rating.Easy, 0.45);
     expect(p.l3PassDays).toEqual(['2026-03-01']);
     expect(isMastered(p)).toBe(false);
     p = answer(p, 3, Rating.Good, 3);
@@ -223,16 +380,16 @@ describe('[GRD-15] mastery', () => {
   });
 
   it('does not count a pass at L2 or L1, even after L3 was reached', () => {
-    let p = answer(atRung3(), 3, Rating.Again, 1);
+    let p = twice(atRung3(), Rating.Again, 1);
     p = answer(p, 1, Rating.Good, 2);
-    p = answer(p, 2, Rating.Good, 3);
+    p = twice(p, Rating.Good, 3);
     expect(p).toMatchObject({ rung: 3, l3PassDays: [] });
   });
 
   it('stays mastered through a later lapse', () => {
     let p = answer(answer(atRung3(), 3, Rating.Good, 1), 3, Rating.Good, 5);
     expect(isMastered(p)).toBe(true);
-    p = answer(p, 3, Rating.Again, 20);
+    p = twice(p, Rating.Again, 20);
     expect(p.inL3Lapse).toBe(true);
     expect(isMastered(p)).toBe(true);
   });
@@ -258,7 +415,7 @@ describe('[GRD-17] introducedAt', () => {
   it('is set by the first answer and unchanged by the second', () => {
     const first = answer(createProgress('a', T0), 1, Rating.Good, 1);
     expect(first.introducedAt).toBe(at(1).getTime());
-    expect(answer(first, 2, Rating.Good, 2).introducedAt).toBe(at(1).getTime());
+    expect(answer(first, 1, Rating.Good, 2).introducedAt).toBe(at(1).getTime());
   });
 
   it('is set by the first answer to an untested seed', () => {
@@ -278,10 +435,10 @@ describe('[GRD-17] introducedAt', () => {
 
 describe('[GRD-13] L3 pass during a lapse', () => {
   it('adds no further pass day and leaves the ladder alone', () => {
-    const lapsed = answer(seedFromPlacement('a', 'passed', T0, DK), 3, Rating.Again, 1);
+    const lapsed = twice(seedFromPlacement('a', 'passed', T0, DK), Rating.Again, 1);
     expect(lapsed).toMatchObject({ rung: 2, inL3Lapse: true });
     const p = answer(lapsed, 3, Rating.Good, 2);
-    expect(p).toMatchObject({ rung: 2, inL3Lapse: true, l3PassDays: [DK] });
+    expect(p).toMatchObject({ rung: 2, inL3Lapse: true, l3PassDays: [DK], ladder: lapsed.ladder });
   });
 });
 
@@ -382,33 +539,60 @@ describe('seedFromPlacement', () => {
   });
 });
 
-describe('[GRD-09, GRD-C06] the ladder, every rung and rating', () => {
-  const from = (rung: Rung): ItemProgress =>
-    rung === 1 ? createProgress('x', T0) : rung === 2 ? answer(createProgress('x', T0), 1, Rating.Good) : atRung3();
+describe('[GRD-09, GRD-C06, GRD-C08] moving on the ladder, every rung, run and rating', () => {
+  const { Again, Hard, Good, Easy } = Rating;
   it.each([
-    [1, Rating.Again, 1],
-    [1, Rating.Hard, 2],
-    [1, Rating.Good, 2],
-    [1, Rating.Easy, 3],
-    [2, Rating.Again, 1],
-    [2, Rating.Hard, 2],
-    [2, Rating.Good, 3],
-    [2, Rating.Easy, 3],
-    [3, Rating.Again, 2],
-    [3, Rating.Hard, 3],
-    [3, Rating.Good, 3],
-    [3, Rating.Easy, 3],
-  ] as const)('from L%i rated %i goes to L%i', (rung, rating, to) => {
-    const before = from(rung);
-    const after = answer(before, rung, rating, 1);
-    expect(after.rung).toBe(to);
-    expect(after.highestRung).toBe(Math.max(before.highestRung, to));
+    [1, [], Good, 1],
+    [1, [], Easy, 1],
+    [1, [Good], Good, 2],
+    [1, [Hard], Good, 2],
+    [1, [Good], Hard, 2],
+    [1, [Good], Easy, 2],
+    [1, [Easy], Good, 2],
+    [1, [Easy], Easy, 3],
+    [1, [Good], Again, 1],
+    [1, [Again], Good, 1],
+    [1, [Again], Again, 1],
+    [2, [], Good, 2],
+    [2, [Good], Good, 3],
+    [2, [Good], Easy, 3],
+    [2, [Good], Hard, 2],
+    [2, [Good, Hard], Good, 2],
+    [2, [], Again, 2],
+    [2, [Again], Again, 1],
+    [2, [Again], Good, 2],
+    [2, [Again, Hard], Again, 2],
+    [2, [Again, Good], Good, 3],
+    [3, [], Again, 3],
+    [3, [Again], Again, 2],
+    [3, [Again], Hard, 3],
+    [3, [Good], Good, 3],
+    [3, [Easy], Easy, 3],
+  ] as const)('from L%i with the run %j, a counted %i goes to L%i', (rung, run, rating, to) => {
+    // An empty run at the rung: fresh at L1, just climbed at L2 and L3.
+    let p = rung === 1 ? createProgress('x', T0) : rung === 2 ? atRung2() : atRung3();
+    let d = 1;
+    for (const r of run) p = answer(p, rung, r, (d += STEP));
+    expect(p.rung).toBe(rung);
+    const before = p;
+    p = answer(p, rung, rating, (d += STEP));
+    expect(p.rung).toBe(to);
+    expect(p.highestRung).toBe(Math.max(before.highestRung, to));
   });
 });
 
 describe('[GRD-C06] ladder constants', () => {
-  it('masters on 2 distinct days; seeds review in at least 2 days', () => {
-    expect({ MASTERY_DISTINCT_DAYS, PLACEMENT_SEED_STABILITY_DAYS }).toEqual({
+  it('climbs and drops on 2 counted answers, 2 hours apart; masters on 2 distinct days; seeds review in at least 2 days', () => {
+    expect({
+      LADDER_CLIMB_PASSES,
+      LADDER_DROP_MISSES,
+      ANSWER_GAP_MS,
+      MASTERY_DISTINCT_DAYS,
+      PLACEMENT_SEED_STABILITY_DAYS,
+    }).toEqual({
+      LADDER_CLIMB_PASSES: 2,
+      LADDER_DROP_MISSES: 2,
+      ANSWER_GAP_MS: 7_200_000,
       MASTERY_DISTINCT_DAYS: 2,
       PLACEMENT_SEED_STABILITY_DAYS: 2,
     });
@@ -430,11 +614,12 @@ describe('[GRD-18] isStudied', () => {
 
 describe('[GRD-C07] the progress format', () => {
   it('is plain JSON data with exactly the documented fields', () => {
-    let p = answer(createProgress('country:FR', T0), 1, Rating.Good);
-    p = answer(answer(p, 2, Rating.Good), 3, Rating.Again, 1);
+    const p = answer(twice(twice(createProgress('country:FR', T0), Rating.Good, 0), Rating.Good, 0.2), 3, Rating.Again, 1);
+    expect(p.cards[2]).toBeDefined();
     expect(Object.keys(p).sort()).toEqual(
-      ['cards', 'highestRung', 'inL3Lapse', 'introducedAt', 'itemId', 'l3PassDays', 'rung'].sort(),
+      ['cards', 'highestRung', 'inL3Lapse', 'introducedAt', 'itemId', 'l3PassDays', 'ladder', 'rung'].sort(),
     );
+    expect(p.ladder).toEqual({ at: at(1).getTime(), passes: 0, easy: 0, misses: 1 });
     const cardKeys = ['difficulty', 'due', 'lapses', 'learning_steps', 'reps', 'scheduled_days', 'stability', 'state'];
     expect(Object.keys(createProgress('a', T0).cards[1]!).sort()).toEqual(cardKeys);
     for (const card of Object.values(p.cards)) {

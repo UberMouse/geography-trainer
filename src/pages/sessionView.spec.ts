@@ -61,14 +61,14 @@ describe('[SES-14, SES-C07] questionHeader', () => {
     expect(questionHeader(startRun(questions(7)))).toBe('Question 1 · 0 of 7 done');
   });
 
-  it('keeps its total when an item comes back at a higher rung, and counts it done when it leaves', () => {
+  it('counts each answered item done, a miss included', () => {
     const NOW = new Date('2026-03-01T00:00:00Z');
-    const climbed = { rating: Rating.Good, correct: true, after: { ...createProgress('country:c0', NOW), rung: 2 as const } };
-    const stays = { rating: Rating.Good, correct: true, after: createProgress('country:c1', NOW) };
-    let run = answerCurrent(startRun(questions(5)), climbed);
-    expect(questionHeader(run)).toBe('Question 2 · 0 of 5 done');
-    run = answerCurrent(run, stays);
-    expect(questionHeader(run)).toBe('Question 3 · 1 of 5 done');
+    const missed = { rating: Rating.Again, correct: false, after: createProgress('country:c0', NOW) };
+    const passed = { rating: Rating.Good, correct: true, after: createProgress('country:c1', NOW) };
+    let run = answerCurrent(startRun(questions(5)), missed);
+    expect(questionHeader(run)).toBe('Question 2 · 1 of 5 done');
+    run = answerCurrent(run, passed);
+    expect(questionHeader(run)).toBe('Question 3 · 2 of 5 done');
   });
 });
 
@@ -490,7 +490,7 @@ describe('[SES-27, SES-C05] keepTestable', () => {
 });
 
 describe('[SES-10, SES-11] a fresh learner answering correctly and unhurried', () => {
-  it('climbs one rung within a round: asks L1 and L2 questions, and no L3 question', () => {
+  it('climbs nothing within a session: asks every item once, at L1', () => {
     const now = new Date('2026-03-10T12:00:00Z');
     const countries: Country[] = Array.from({ length: DAILY_NEW_CAP }, (_, i) => ({
       id: `c${String(i).padStart(2, '0')}`,
@@ -502,6 +502,7 @@ describe('[SES-10, SES-11] a fresh learner answering correctly and unhurried', (
     const curriculum = buildCurriculum(countries, [], []);
     const progress: Record<string, ItemProgress> = {};
     let run = startRun(buildSession({ curriculum, progress, now, introducedToday: 0 }));
+    expect(run.queue).toHaveLength(DAILY_NEW_CAP);
     const asked = new Set<number>();
     // The page's own steps: ask the head of the queue, record the answer, apply it to the run.
     while (run.answeredInRound < SESSION_ROUND_SIZE && run.queue.length > 0) {
@@ -513,8 +514,11 @@ describe('[SES-10, SES-11] a fresh learner answering correctly and unhurried', (
       progress[question.itemId] = after;
       run = answerCurrent(run, { rating, correct: true, after });
     }
-    expect(run.answeredInRound).toBe(SESSION_ROUND_SIZE);
-    expect([...asked].sort()).toEqual([1, 2]);
+    expect(run.queue).toEqual([]);
+    expect(run.answeredInRound).toBe(DAILY_NEW_CAP);
+    expect([...asked]).toEqual([1]);
+    expect(Object.values(run.asks).every((n) => n === 1)).toBe(true);
+    expect(Object.values(progress).every((p) => p.rung === 1)).toBe(true);
   });
 });
 

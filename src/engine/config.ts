@@ -32,6 +32,13 @@ export const PLACE_HARD_KM = 200;
 // Spaced repetition and the exercise ladder.
 /** An item is mastered once it has passed L3 on this many different local days. */
 export const MASTERY_DISTINCT_DAYS = 2;
+/** Counted passes in a row at the current rung that climb it (L1 and L2). */
+export const LADDER_CLIMB_PASSES = 2;
+/** Counted misses (Again) in a row at the current rung that drop it (L2 and L3). */
+export const LADDER_DROP_MISSES = 2;
+/** 2 hours: the least time after an item's last counted answer before another answer counts, and
+ * before the item is due again. */
+export const ANSWER_GAP_MS = 7_200_000;
 /** Stability, in days, of the L3 card a placement test seeds for an item the learner passed. */
 export const PLACEMENT_SEED_STABILITY_DAYS = 2;
 
@@ -42,10 +49,6 @@ export const DAILY_NEW_CAP = 15;
 export const SESSION_MAX_RUN = 2;
 /** Questions answered per round of a session before its summary. */
 export const SESSION_ROUND_SIZE = 20;
-/** A missed item, or one that climbed on its first ask this session, comes back after this many other questions; with fewer queued, it does not come back. */
-export const SESSION_REQUEUE_GAP = 3;
-/** An item is answered at most this many times in one session. */
-export const SESSION_MAX_ASKS_PER_ITEM = 6;
 
 // Difficulty. A country's difficulty is its band (1-DIFFICULTY_LEVELS) when every country is ranked
 // by `-ln(place count) + DIFFICULTY_MEAN_LEVEL_WEIGHT * mean place level`: maptap asks more about

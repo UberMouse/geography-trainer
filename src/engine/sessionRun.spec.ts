@@ -1,6 +1,6 @@
 import { Rating } from 'ts-fsrs';
 import { describe, expect, it } from 'vitest';
-import { SESSION_MAX_ASKS_PER_ITEM, SESSION_REQUEUE_GAP, SESSION_ROUND_SIZE } from './config';
+import { SESSION_ROUND_SIZE } from './config';
 import type { SessionQuestion } from './session';
 import {
   answerCurrent,
@@ -14,7 +14,7 @@ import {
 import { applyAnswer, createProgress, localDayKey, type ItemProgress, type Rung } from './srs';
 
 const T0 = new Date('2026-03-01T00:00:00Z');
-const MIN = 60_000;
+const HOUR = 3_600_000;
 
 type Grade = 1 | 2 | 3 | 4;
 
@@ -23,21 +23,23 @@ const queueOf = (count: number, rung: Rung = 1): SessionQuestion[] =>
   Array.from({ length: count }, (_, i) => q(i, rung));
 const ids = (run: SessionRun) => run.queue.map((x) => x.itemId.replace('country:c', ''));
 
-/** Progress of an item that has been answered Good until it sits at `rung`. */
+/** Progress of an item answered Good, 3 hours apart, until it sits at `rung` with one pass in its
+ * run there (none at L3), so a counted pass at L1 or L2 climbs it. */
 function atRung(rung: Rung): ItemProgress {
   let p = createProgress('country:x', T0);
   let t = 0;
-  while (p.rung < rung) {
-    t += MIN;
+  while (p.rung < rung || (rung < 3 && !p.ladder?.passes)) {
+    t += 3 * HOUR;
     const now = new Date(T0.getTime() + t);
     p = applyAnswer(p, p.rung, Rating.Good, now, localDayKey(now, 0));
   }
   return p;
 }
 
-/** Answers the head of the queue, applying `rating` to `before` (progress at the asked rung). */
+/** Answers the head of the queue, applying `rating` to `before` (progress at the asked rung), a
+ * day after `atRung`'s answers, so the answer is counted. */
 function answer(run: SessionRun, before: ItemProgress, rating: Grade): SessionRun {
-  const now = new Date(T0.getTime() + 10 * MIN);
+  const now = new Date(T0.getTime() + 24 * HOUR);
   const next = applyAnswer(before, before.rung, rating, now, localDayKey(now, 0));
   return answerCurrent(run, { rating, correct: rating !== Rating.Again, after: next });
 }
@@ -50,54 +52,40 @@ describe('sessionRun', () => {
     expect(roundEnded(startRun([]))).toBe(true);
   });
 
-  it('[SES-11, SES-C04] re-queues a first-answer climb at the next rung, SESSION_REQUEUE_GAP questions later', () => {
-    const run = answer(startRun(queueOf(6)), atRung(1), Rating.Good);
-    expect(ids(run)).toEqual(['1', '2', '3', '0', '4', '5']);
-    expect(run.queue[SESSION_REQUEUE_GAP]).toEqual({ itemId: 'country:c0', rung: 2 });
-    expect(run).toMatchObject({ answered: 1, answeredInRound: 1, correctInRound: 1, roundTotal: 7 });
-    const easy = answer(startRun(queueOf(6)), atRung(1), Rating.Easy);
-    expect(easy.queue[SESSION_REQUEUE_GAP]).toEqual({ itemId: 'country:c0', rung: 3 });
-  });
-
-  it('[SES-11] re-queues an Again, including at L1, at its dropped rung', () => {
-    const atL1 = answer(startRun(queueOf(5)), atRung(1), Rating.Again);
-    expect(atL1.queue[SESSION_REQUEUE_GAP]).toEqual({ itemId: 'country:c0', rung: 1 });
-    expect(atL1.correctInRound).toBe(0);
-    const atL2 = answer(startRun([q(0, 2), q(1), q(2), q(3), q(4)]), atRung(2), Rating.Again);
-    expect(atL2.queue[SESSION_REQUEUE_GAP]).toEqual({ itemId: 'country:c0', rung: 1 });
-  });
-
-  it('[SES-11] does not re-queue an L3 pass or an L2 Hard near-miss', () => {
-    const l3 = answer(startRun([q(0, 3), q(1), q(2), q(3), q(4)]), atRung(3), Rating.Good);
-    expect(ids(l3)).toEqual(['1', '2', '3', '4']);
-    const hard = answer(startRun([q(0, 2), q(1), q(2), q(3), q(4)]), atRung(2), Rating.Hard);
-    expect(ids(hard)).toEqual(['1', '2', '3', '4']);
-    expect(hard.correctInRound).toBe(1);
-  });
-
-  it('[SES-11] does not re-queue a climb on an item already answered this session', () => {
-    const asked = (queue: SessionQuestion[]): SessionRun => ({ ...startRun(queue), asks: { 'country:c0': 1 } });
-    // answered Good once at L1, now Good at L2 climbing to L3
-    const toL3 = answer(asked([q(0, 2), q(1), q(2), q(3), q(4)]), atRung(2), Rating.Good);
-    expect(ids(toL3)).toEqual(['1', '2', '3', '4']);
-    // answered Again once at L2, now Good at L1 climbing to L2
-    const backUp = answer(asked([q(0, 1), q(1), q(2), q(3), q(4)]), atRung(1), Rating.Good);
-    expect(ids(backUp)).toEqual(['1', '2', '3', '4']);
-  });
-
-  it('[SES-11] re-queues an Again on an item already answered this session', () => {
-    const run = { ...startRun(queueOf(5)), asks: { 'country:c0': 1 } };
-    const next = answer(run, atRung(1), Rating.Again);
-    expect(next.queue[SESSION_REQUEUE_GAP]).toEqual({ itemId: 'country:c0', rung: 1 });
-  });
-
-  it('[SES-11, SES-C04] re-queues nothing when fewer than SESSION_REQUEUE_GAP other questions remain', () => {
-    for (const rating of [Rating.Good, Rating.Again] as const) {
-      expect(ids(answer(startRun(queueOf(SESSION_REQUEUE_GAP)), atRung(1), rating))).toEqual(['1', '2']);
-      expect(ids(answer(startRun(queueOf(SESSION_REQUEUE_GAP + 1)), atRung(1), rating))).toHaveLength(
-        SESSION_REQUEUE_GAP + 1,
-      );
+  it.each([
+    [1, Rating.Again],
+    [1, Rating.Good],
+    [1, Rating.Easy],
+    [2, Rating.Again],
+    [2, Rating.Hard],
+    [2, Rating.Good],
+    [3, Rating.Again],
+    [3, Rating.Good],
+  ] as const)('[SES-11, SES-C04] an item asked at L%i and answered %i is not asked again in the session', (rung, rating) => {
+    const queue = [q(0, rung), ...Array.from({ length: 6 }, (_, i) => q(i + 1, 3))];
+    let run = answer(startRun(queue), atRung(rung), rating);
+    expect(run).toMatchObject({ answered: 1, answeredInRound: 1, asks: { 'country:c0': 1 } });
+    expect(run.correctInRound).toBe(rating === Rating.Again ? 0 : 1);
+    expect(ids(run)).toEqual(['1', '2', '3', '4', '5', '6']);
+    // Nor in a later round.
+    run = nextRound(run);
+    while (questionsRemain(run)) {
+      expect(ids(run)).not.toContain('0');
+      run = answer(run, atRung(3), Rating.Good);
     }
+  });
+
+  it('[SES-11, SES-C04] an item that climbed on its answer is not asked again', () => {
+    const climbed = atRung(1);
+    const after = applyAnswer(climbed, 1, Rating.Good, new Date(T0.getTime() + 24 * HOUR), '2026-03-02');
+    expect(after.rung).toBe(2);
+    expect(ids(answerCurrent(startRun(queueOf(6)), { rating: Rating.Good, correct: true, after }))).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+    ]);
   });
 
   it('[SES-11] ends the last round when the only question left is missed', () => {
@@ -105,32 +93,6 @@ describe('sessionRun', () => {
     expect(run.queue).toEqual([]);
     expect(roundEnded(run)).toBe(true);
     expect(questionsRemain(run)).toBe(false);
-  });
-
-  it('[SES-12] stops re-queuing once an item has been answered SESSION_MAX_ASKS_PER_ITEM times', () => {
-    // Enough L3 fillers that the gap always holds: each Again on c0 uses SESSION_REQUEUE_GAP of them.
-    const fillers = Array.from({ length: SESSION_REQUEUE_GAP * SESSION_MAX_ASKS_PER_ITEM }, (_, i) => q(i + 1, 3));
-    let run = startRun([q(0), ...fillers]);
-    for (let n = 1; n <= SESSION_MAX_ASKS_PER_ITEM; n++) {
-      // An L3 pass re-queues nothing, so the fillers drain until c0 is the head again.
-      while (run.queue[0]?.itemId !== 'country:c0') run = answer(run, atRung(3), Rating.Good);
-      run = answer(run, atRung(1), Rating.Again);
-      // Back after each of its first SESSION_MAX_ASKS_PER_ITEM - 1 misses, not after the last.
-      expect(ids(run).includes('0')).toBe(n < SESSION_MAX_ASKS_PER_ITEM);
-    }
-    expect(run.asks['country:c0']).toBe(SESSION_MAX_ASKS_PER_ITEM);
-  });
-
-  it('[SES-12] never holds two pending questions for one item, over a long run', () => {
-    let run = startRun(queueOf(8));
-    let steps = 0;
-    while (run.queue.length > 0 && steps < 500) {
-      expect(new Set(ids(run)).size).toBe(run.queue.length);
-      steps++;
-      run = answer(run, atRung(1), Rating.Again);
-    }
-    expect(run.queue).toEqual([]);
-    expect(Math.max(...Object.values(run.asks))).toBe(SESSION_MAX_ASKS_PER_ITEM);
   });
 
   it('[SES-13] ends a round after SESSION_ROUND_SIZE answers while questions remain, and keep going resets', () => {
@@ -153,24 +115,18 @@ describe('sessionRun', () => {
     run = answer(run, atRung(3), Rating.Good);
     expect(roundEnded(run)).toBe(false);
     run = answer(run, atRung(3), Rating.Again);
-    for (let i = 0; i < 3; i++) run = answer(run, atRung(3), Rating.Good);
+    for (let i = 0; i < 2; i++) run = answer(run, atRung(3), Rating.Good);
     expect(roundEnded(run)).toBe(false);
     expect(run.queue).toHaveLength(1);
-    // The lapsed item is back at L2; a Hard there is a near-miss that stays put.
-    run = answer(run, atRung(2), Rating.Hard);
+    run = answer(run, atRung(3), Rating.Hard);
     expect(roundEnded(run)).toBe(true);
     expect(questionsRemain(run)).toBe(false);
   });
 
-  it('[SES-C04] lets a re-queue grow the displayed total up to the round size, never past it', () => {
-    // An L3 Again re-queues: 1 answered + 3 remaining + the item itself = 5.
+  it('[SES-C04] keeps the displayed total at the answers plus the questions left, capped at the round size', () => {
     const small = answer(startRun([q(0, 3), q(1, 3), q(2, 3), q(3, 3)]), atRung(3), Rating.Again);
-    expect(small.roundTotal).toBe(5);
-    // An L3 pass re-queues nothing: the total stays answered + remaining = 3.
-    const shrunk = answer(startRun([q(0, 3), q(1, 3), q(2, 3)]), atRung(3), Rating.Good);
-    expect(shrunk.roundTotal).toBe(3);
-    // 19 queued, a climb re-queues: 1 answered + 19 remaining = 20, capped at the round size.
-    expect(answer(startRun(queueOf(19)), atRung(1), Rating.Good).roundTotal).toBe(20);
+    expect(small.roundTotal).toBe(4);
+    expect(answer(startRun(queueOf(19)), atRung(1), Rating.Good).roundTotal).toBe(19);
     expect(answer(startRun(queueOf(40)), atRung(1), Rating.Good).roundTotal).toBe(20);
   });
 
@@ -188,7 +144,7 @@ describe('sessionRun', () => {
   });
 
   describe('[SES-15, SES-C04] skipCurrent', () => {
-    it('removes the head without a re-queue and leaves the round counts alone', () => {
+    it('removes the head and leaves the round counts alone', () => {
       const run = startRun(queueOf(4));
       const next = skipCurrent(run);
       expect(ids(next)).toEqual(['1', '2', '3']);

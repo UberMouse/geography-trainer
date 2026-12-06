@@ -1,26 +1,26 @@
-// Runs a session over the queue `buildSession` produced: re-queues items that lapsed or climbed on
-// their first answer, and splits the session into rounds. Pure and immutable: every function returns a new run.
+// Runs a session over the queue `buildSession` produced, asking each question once (an item is
+// asked again only ANSWER_GAP_MS after its last answer, in a later session), and splits the
+// session into rounds. Pure and immutable: every function returns a new run.
 
-import { Rating, type Grade } from 'ts-fsrs';
-import { SESSION_MAX_ASKS_PER_ITEM, SESSION_REQUEUE_GAP, SESSION_ROUND_SIZE } from './config';
+import type { Grade } from 'ts-fsrs';
+import { SESSION_ROUND_SIZE } from './config';
 import type { SessionQuestion } from './session';
-import { dueRung, type ItemProgress } from './srs';
+import type { ItemProgress } from './srs';
 
 export interface SessionRun {
   /** Questions still to ask; the head is the current question. */
   readonly queue: readonly SessionQuestion[];
-  /** Questions answered in the whole session. */
+  /** Answers and skips in the whole session. */
   readonly answered: number;
   /** Questions answered in the current round. */
   readonly answeredInRound: number;
   /** Correct answers in the current round. */
   readonly correctInRound: number;
-  /** Answers given so far this session, per item id. */
+  /** Answers and skips so far this session, per item id. */
   readonly asks: Readonly<Record<string, number>>;
-  /** The round's most questions: min(SESSION_ROUND_SIZE, answeredInRound + queue.length). It can
-   * grow as items are re-queued, so the header counts items instead (`itemsDone`). */
+  /** The round's most questions: min(SESSION_ROUND_SIZE, answeredInRound + queue.length). */
   readonly roundTotal: number;
-  /** How many distinct items the session started with; re-asks never add to it. */
+  /** How many distinct items the session started with. */
   readonly itemTotal: number;
 }
 
@@ -62,43 +62,26 @@ export function questionsRemain(run: SessionRun): boolean {
 }
 
 /**
- * Records the answer to the current question (the head of the queue) and removes it. The item is
- * re-queued at its new rung, SESSION_REQUEUE_GAP questions later, when the rating was Again, or when
- * it climbed and this was its first ask this session. Nothing is re-queued when fewer than
- * SESSION_REQUEUE_GAP other questions remain, or when this was the item's
- * SESSION_MAX_ASKS_PER_ITEM-th answer. Throws when the queue is empty.
+ * Records the answer to the current question (the head of the queue) and removes it. It is never
+ * queued again, at any rating. Throws when the queue is empty.
  */
 export function answerCurrent(run: SessionRun, answer: RunAnswer): SessionRun {
-  const [current, ...rest] = run.queue;
+  const [current, ...queue] = run.queue;
   if (!current) throw new Error('No current question');
-  const before = run.asks[current.itemId] ?? 0;
-  const asked = before + 1;
-  const climbedFirst = answer.after.rung > current.rung && before === 0;
-  const requeue =
-    (climbedFirst || answer.rating === Rating.Again) &&
-    asked < SESSION_MAX_ASKS_PER_ITEM &&
-    rest.length >= SESSION_REQUEUE_GAP;
-  const queue = requeue
-    ? [
-        ...rest.slice(0, SESSION_REQUEUE_GAP),
-        { itemId: current.itemId, rung: dueRung(answer.after) },
-        ...rest.slice(SESSION_REQUEUE_GAP),
-      ]
-    : rest;
   const answeredInRound = run.answeredInRound + 1;
   return {
     queue,
     answered: run.answered + 1,
     answeredInRound,
     correctInRound: run.correctInRound + (answer.correct ? 1 : 0),
-    asks: { ...run.asks, [current.itemId]: asked },
+    asks: { ...run.asks, [current.itemId]: (run.asks[current.itemId] ?? 0) + 1 },
     roundTotal: roundTotalOf(answeredInRound, queue.length),
     itemTotal: run.itemTotal,
   };
 }
 
 /**
- * Drops the current question (the head of the queue) without re-queuing it. It counts towards
+ * Drops the current question (the head of the queue). It counts towards
  * `answered` (so the next question remounts) and the item's asks, but not the round's answered or
  * correct counts: it was never graded. For an answer that could not be recorded. Throws when the
  * queue is empty.
