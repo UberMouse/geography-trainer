@@ -130,7 +130,10 @@ describe('buildSession', () => {
       [],
       Array.from({ length: 20 }, (_, i) => place(`x${i}`, 'big', 'city', 1)),
     );
-    const progress = { [placeItemId('x0')]: dueProgress(placeItemId('x0'), 1, 3) };
+    // A close-miss seed is due now but never answered, so its parent's state keeps it locked (CUR-22).
+    const progress = {
+      [placeItemId('x0')]: seedFromPlacement(placeItemId('x0'), 'close', NOW, localDayKey(NOW, 0)),
+    };
     const q = buildSession({
       curriculum: locked,
       progress,

@@ -1054,3 +1054,106 @@ describe('[CUR-C04] item id readers', () => {
     expect(itemTier('place:a:b')).toBe('place');
   });
 });
+
+describe('[CUR-14, GRD-15, CUR-C07] a placement seed in the item states', () => {
+  const c = gated();
+  const seed = (id: string, outcome: 'passed' | 'likelyKnown' | 'close' | 'untestedAtOrBelow') =>
+    seedFromPlacement(id, outcome, T0, localDayKey(T0, 0));
+
+  it.each(['passed', 'likelyKnown'] as const)('an unanswered %s seed is mastered, and counted learned', (outcome) => {
+    const progress = opened({ 'country:germany': seed('country:germany', outcome) });
+    expect(itemState(c, progress, 'country:germany')).toBe('mastered');
+    expect(itemState(c, progress, 'region:germany.bayern')).toBe('new');
+    const countries = tierCounts(c, progress).country;
+    expect(countries.learned).toBeGreaterThanOrEqual(1);
+    expect(countries.learning).toBe(0);
+  });
+
+  it.each(['close', 'untestedAtOrBelow'] as const)('an unanswered %s seed is new, and opens nothing', (outcome) => {
+    const progress = opened({ 'country:germany': seed('country:germany', outcome) });
+    expect(itemState(c, progress, 'country:germany')).toBe('new');
+    expect(itemState(c, progress, 'region:germany.bayern')).toBe('locked');
+  });
+});
+
+describe('[CUR-22, CUR-C06] an answered item stays unlocked whatever its parent', () => {
+  const c = gated();
+
+  it('keeps a region unlocked, in its state, while its country is not mastered', () => {
+    const bayern = 'region:germany.bayern';
+    const progress = opened({ [bayern]: answeredOnce(bayern) });
+    expect(ids(unlockedItems(c, progress))).toContain(bayern);
+    expect(itemState(c, progress, bayern)).toBe('learning');
+  });
+
+  it('keeps a place unlocked while its region is not mastered', () => {
+    const place = unlockedBy(c, 'region:france.bretagne')!.childIds[0]!;
+    const progress = opened({ 'country:france': mastered('country:france'), [place]: answeredOnce(place) });
+    expect(itemState(c, progress, place)).toBe('learning');
+  });
+});
+
+describe('[CUR-24, GRD-15, CUR-21] a skipped country on the committed data', () => {
+  const countries = committedCountries();
+  const places = realPlaces as unknown as Place[];
+  const world = buildCurriculum(countries, curriculumRegions(countries, places), places);
+  const seed = (id: string) => seedFromPlacement(id, 'passed', T0, localDayKey(T0, 0));
+  const missed = (p: ItemProgress) => applyAnswer(p, 3, Rating.Again, new Date(T0.getTime() + 3 * DAY), 'later');
+  const US = 'country:united-states';
+  const TR = 'country:turkiye';
+  const childrenOf = (id: string) => unlockedBy(world, id)!.childIds;
+  const behindGate = [...world.items.values()].filter((i) => i.tier === 'country' && countryGate(world, i.id) > 0);
+  /** A country behind a gate, to be the one awaiting its confirmation review. */
+  const awaiting = behindGate.find((i) => i.id !== TR)!.id;
+
+  /** Türkiye and `gate - 2` other gated countries mastered by passes: with `awaiting` they make the gate. */
+  function masteredToGate(): Record<string, ItemProgress> {
+    const gate = countryGate(world, TR);
+    const others = behindGate.filter((i) => i.id !== TR && i.id !== awaiting).slice(0, gate - 2);
+    expect(others).toHaveLength(gate - 2);
+    return Object.fromEntries([TR, ...others.map((i) => i.id)].map((id) => [id, mastered(id)]));
+  }
+
+  it('opens its regions at once', () => {
+    const progress = { [US]: seed(US) };
+    expect(itemState(world, progress, US)).toBe('mastered');
+    const unlocked = new Set(ids(unlockedItems(world, progress)));
+    expect(childrenOf(US).length).toBeGreaterThan(0);
+    for (const r of childrenOf(US)) expect(unlocked.has(r), r).toBe(true);
+  });
+
+  it('counts towards the gates', () => {
+    const base = masteredToGate();
+    expect(countryGate(world, TR)).toBeGreaterThan(1);
+    expect(gateOpen(world, base, TR)).toBe(false);
+    const progress = { ...base, [awaiting]: seed(awaiting) };
+    expect(masteredCountryCount(world, progress)).toBe(countryGate(world, TR));
+    expect(gateOpen(world, progress, TR)).toBe(true);
+    const unlocked = new Set(ids(unlockedItems(world, progress)));
+    // Its regions with places (the others wait for those, CUR-23) and its places.
+    const held = childrenOf(TR).filter((id) => world.items.get(id)!.tier !== 'region' || world.items.get(id)!.children.length > 0);
+    expect(held.length).toBeGreaterThan(0);
+    for (const child of held) expect(unlocked.has(child), child).toBe(true);
+  });
+
+  it('a missed confirmation makes it learning, keeps an answered child, locks a never-answered one', () => {
+    const texas = 'region:united-states.texas';
+    const california = 'region:united-states.california';
+    const before = { [US]: seed(US), [texas]: answeredOnce(texas) };
+    expect(itemState(world, before, california)).toBe('new');
+    const progress = { ...before, [US]: missed(seed(US)) };
+    expect(itemState(world, progress, US)).toBe('learning');
+    expect(itemState(world, progress, texas)).toBe('learning');
+    expect(ids(unlockedItems(world, progress))).toContain(texas);
+    expect(itemState(world, progress, california)).toBe('locked');
+  });
+
+  it('a missed confirmation can shut a gate and lock the children it held open', () => {
+    const open = { ...masteredToGate(), [awaiting]: seed(awaiting) };
+    expect(gateOpen(world, open, TR)).toBe(true);
+    const shut = { ...open, [awaiting]: missed(seed(awaiting)) };
+    expect(gateOpen(world, shut, TR)).toBe(false);
+    const unlocked = new Set(ids(unlockedItems(world, shut)));
+    for (const child of childrenOf(TR)) expect(unlocked.has(child), child).toBe(false);
+  });
+});

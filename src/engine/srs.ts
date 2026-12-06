@@ -164,9 +164,43 @@ export function isStudied(progress: ItemProgress): boolean {
   return progress.introducedAt !== null || Object.values(progress.cards).some((c) => c.reps > 1);
 }
 
-/** True once L3 has been passed on enough different days; a later lapse never undoes it. */
+/**
+ * A placement review seed (`passed` or `likelyKnown`) never answered: introduced by its seed card
+ * but not studied. It counts as mastered until its first answer (its confirmation review).
+ */
+export function isUnconfirmedSeed(progress: ItemProgress): boolean {
+  return isIntroduced(progress) && !isStudied(progress);
+}
+
+/**
+ * True once L3 has been passed on enough different days (a later lapse never undoes that), or
+ * while the item is an unconfirmed placement seed: its first answer ends that, and leaves it
+ * mastered only when the answer adds its second pass day.
+ */
 export function isMastered(progress: ItemProgress): boolean {
-  return progress.l3PassDays.length >= MASTERY_DISTINCT_DAYS;
+  return progress.l3PassDays.length >= MASTERY_DISTINCT_DAYS || isUnconfirmedSeed(progress);
+}
+
+/**
+ * Progress saved before a `likelyKnown` seed credited its test day: an unconfirmed L3 seed (rung
+ * and highest rung 3, an L3 card with a `last_review`) with no pass day gets the day of that
+ * review, from `dayKeyOf`. Any other progress comes back as the same object.
+ */
+export function creditSeedTestDay(
+  progress: ItemProgress,
+  dayKeyOf: (epochMs: number) => string,
+): ItemProgress {
+  const lastReview = progress.cards[3]?.last_review;
+  if (
+    !isUnconfirmedSeed(progress) ||
+    progress.rung !== 3 ||
+    progress.highestRung !== 3 ||
+    lastReview === undefined ||
+    progress.l3PassDays.length > 0
+  ) {
+    return progress;
+  }
+  return { ...progress, l3PassDays: [dayKeyOf(lastReview)] };
 }
 
 /** The rung the item should be asked at next: always the current rung (L2 during an L3 lapse). */
@@ -183,15 +217,15 @@ export function nextDue(progress: ItemProgress): number {
 
 /**
  * Progress for an item as a placement test leaves it. `dayKey` is the learner's local day (see
- * `localDayKey`): a `passed` seed counts as the first L3 pass day, so one later L3 pass on a
- * different day masters the item. Other outcomes ignore it. A passed seed is not yet mastered.
+ * `localDayKey`): a `passed` or `likelyKnown` seed counts it as the first L3 pass day, so one
+ * later L3 pass on a different day masters the item for good. Other outcomes ignore it. Such a
+ * seed counts as mastered until it is first answered (`isMastered`).
  * It builds fresh progress, so use it only for items that have no progress yet: storing a seed
  * replaces the record. A caller re-running placement (testing out of a newly unlocked tier) must
  * skip items that already have progress.
  *
  * A `likelyKnown` seed is an L3 review card like a `passed` one, due at `due` (default: in
- * PLACEMENT_SEED_STABILITY_DAYS days), with its stability the days until then; it was never
- * answered, so it credits no L3 pass day.
+ * PLACEMENT_SEED_STABILITY_DAYS days), with its stability the days until then.
  */
 export function seedFromPlacement(
   itemId: string,
@@ -228,6 +262,7 @@ export function seedFromPlacement(
     case 'passed':
       return { ...base, rung: 3, highestRung: 3, cards: { 3: review(defaultDue) }, l3PassDays: [dayKey] };
     case 'likelyKnown':
-      return { ...base, rung: 3, highestRung: 3, cards: { 3: review(due?.getTime() ?? defaultDue) } };
+      return { ...base, rung: 3, highestRung: 3, cards: { 3: review(due?.getTime() ?? defaultDue) },
+        l3PassDays: [dayKey] };
   }
 }

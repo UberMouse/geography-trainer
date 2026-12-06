@@ -1,12 +1,12 @@
 import 'fake-indexeddb/auto';
 import { Rating, S_MIN } from 'ts-fsrs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyAnswer, createProgress, type ItemProgress } from '../engine/srs';
+import { applyAnswer, createProgress, localDayKey, seedFromPlacement, type ItemProgress } from '../engine/srs';
 import type { NewAnswer } from './db';
 import { startedByTier, validateProgressFile } from './progressFile';
 import { createRepo, type ProgressRepo } from './repo';
 import Dexie from 'dexie';
-import { GeographyDb } from './db';
+import { creditSavedSeed, GeographyDb } from './db';
 import { placementKey } from './placementKeys';
 
 const NOW = new Date('2026-03-04T10:00:00Z');
@@ -297,6 +297,82 @@ describe('[STO-16, STO-C01] the version-2 upgrade', () => {
     } finally {
       upgraded.close();
     }
+  });
+});
+
+/** The browser's local day of `NOW`, which `creditSavedSeed` credits. */
+const NOW_LOCAL_DAY = localDayKey(NOW, -NOW.getTimezoneOffset());
+const DAY_MS = 86_400_000;
+
+/** A likely-known seed as saved before it credited its test day: no pass day. */
+function oldLikelyKnown(itemId: string): ItemProgress {
+  const seed = seedFromPlacement(itemId, 'likelyKnown', NOW, '1999-01-01', new Date(NOW.getTime() + 5 * DAY_MS));
+  return { ...seed, l3PassDays: [] };
+}
+
+/** That seed after its first answer, three days on. */
+function answeredOldSeed(itemId: string): ItemProgress {
+  return applyAnswer(oldLikelyKnown(itemId), 3, Rating.Again, new Date(NOW.getTime() + 3 * DAY_MS), '2026-03-07');
+}
+
+describe('[STO-21, STO-C13] creditSavedSeed', () => {
+  it("credits the browser's local day of the seed card's last review", () => {
+    expect(creditSavedSeed(oldLikelyKnown('country:fr')).l3PassDays).toEqual([NOW_LOCAL_DAY]);
+  });
+
+  it('returns any other row as the same object', () => {
+    const rows = [
+      answered('country:fr'),
+      createProgress('country:pe', NOW),
+      seedFromPlacement('country:ch', 'passed', NOW, '2026-03-04'),
+      answeredOldSeed('country:jp'),
+    ];
+    for (const row of rows) expect(creditSavedSeed(row)).toBe(row);
+  });
+});
+
+describe('[STO-21, STO-C01] the version-3 upgrade', () => {
+  it('credits a likely-known seed its test day and keeps every other row and answer as it was', async () => {
+    const name = `upgrade3-${counter}`;
+    const seedRow = oldLikelyKnown('country:japan');
+    const answeredSeed = answeredOldSeed('country:chad');
+    const others = [
+      answered('country:france'),
+      seedFromPlacement('country:peru', 'passed', NOW, '2026-03-04'),
+      createProgress('country:mali', NOW),
+    ];
+    const answers = [{ id: 1, ...answerRow('country:france', { km: 4 }) }, { id: 2, ...answerRow('country:peru') }];
+    const old = new Dexie(name);
+    old.version(2).stores({ progress: 'itemId', answers: '++id', meta: 'key' });
+    await old.table('progress').bulkAdd([seedRow, answeredSeed, ...others]);
+    await old.table('answers').bulkAdd(answers);
+    old.close();
+
+    const upgraded = createRepo(name);
+    try {
+      const file = await upgraded.exportProgress(NOW);
+      const byId = Object.fromEntries(file.progress.map((row) => [row.itemId, row]));
+      expect(byId['country:japan']).toEqual({ ...seedRow, l3PassDays: [NOW_LOCAL_DAY] });
+      expect(byId['country:chad']).toEqual(answeredSeed);
+      for (const row of others) expect(byId[row.itemId]).toEqual(row);
+      expect(file.answers).toEqual(answers);
+    } finally {
+      upgraded.close();
+    }
+  });
+});
+
+describe('[STO-21, STO-C08] importing a likely-known seed', () => {
+  it('credits an unanswered one its test day, and leaves an answered one and the others as in the file', async () => {
+    const answeredSeed = answeredOldSeed('country:chad');
+    const other = answered('country:france');
+    const file = JSON.parse(JSON.stringify(await repo.exportProgress(NOW)));
+    file.progress = [oldLikelyKnown('country:japan'), answeredSeed, other];
+    await repo.importProgress(file);
+    const stored = await repo.loadProgress();
+    expect(stored['country:japan']!.l3PassDays).toEqual([NOW_LOCAL_DAY]);
+    expect(stored['country:chad']).toEqual(answeredSeed);
+    expect(stored['country:france']).toEqual(other);
   });
 });
 

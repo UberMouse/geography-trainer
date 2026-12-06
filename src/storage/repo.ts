@@ -1,7 +1,7 @@
 // The progress store: the only module that reads and writes IndexedDB.
 
 import type { ItemProgress } from '../engine/srs';
-import { DB_NAME, GeographyDb, type NewAnswer } from './db';
+import { creditSavedSeed, DB_NAME, GeographyDb, type NewAnswer } from './db';
 import { isPlacementKey, MARKER_PREFIX } from './placementKeys';
 import { FILE_FORMAT, FILE_VERSION, validateProgressFile, type ProgressFile } from './progressFile';
 import {
@@ -136,7 +136,7 @@ export function createRepo(name: string = DB_NAME): ProgressRepo {
       const file = validateProgressFile(parsed);
       await db.transaction('rw', db.progress, db.answers, db.meta, async () => {
         await clearAll();
-        await db.progress.bulkAdd(file.progress);
+        await db.progress.bulkAdd(file.progress.map(creditSavedSeed));
         await db.answers.bulkAdd(file.answers);
         await db.meta.bulkAdd(file.placementsDone.map((key) => ({ key, value: true })));
       });

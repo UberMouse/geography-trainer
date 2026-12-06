@@ -284,7 +284,7 @@ describe('[GRD-13] L3 pass during a lapse', () => {
 });
 
 describe('seedFromPlacement', () => {
-  it('[GRD-19, GRD-C08] passed: rung 3, a single review card with seed stability, not mastered', () => {
+  it('[GRD-19, GRD-C08] passed: rung 3, a single review card with seed stability, mastered until answered', () => {
     const p = seedFromPlacement('a', 'passed', T0, DK);
     expect(p).toMatchObject({ rung: 3, highestRung: 3, l3PassDays: [DK], inL3Lapse: false, introducedAt: null });
     expect(Object.keys(p.cards)).toEqual(['3']);
@@ -297,7 +297,7 @@ describe('seedFromPlacement', () => {
       due: T0.getTime() + PLACEMENT_SEED_STABILITY_DAYS * DAY,
     });
     expect(p.cards[3]?.difficulty).toBeGreaterThan(1);
-    expect(isMastered(p)).toBe(false);
+    expect(isMastered(p)).toBe(true);
     expect(dueRung(p)).toBe(3);
     expect(nextDue(p)).toBe(T0.getTime() + PLACEMENT_SEED_STABILITY_DAYS * DAY);
   });
@@ -305,7 +305,6 @@ describe('seedFromPlacement', () => {
   it('[GRD-19] passed: the seed is the first L3 pass day; one Good on another day masters, the same day does not', () => {
     const p = seedFromPlacement('a', 'passed', T0, DK);
     expect(p.l3PassDays).toEqual([DK]);
-    expect(isMastered(p)).toBe(false);
     expect(isMastered(answer(p, 3, Rating.Good, 0))).toBe(false);
     expect(isMastered(answer(p, 3, Rating.Good, 3))).toBe(true);
   });
@@ -339,9 +338,9 @@ describe('seedFromPlacement', () => {
     expect(seedFromPlacement('a', 'close', T0, DK)).toEqual(seedFromPlacement('a', 'untestedAtOrBelow', T0, DK));
   });
 
-  it('[GRD-19, GRD-C08] likelyKnown: an L3 review card due at the date given, with no pass day', () => {
+  it('[GRD-19, GRD-C08] likelyKnown: an L3 review card due at the date given, with the test day as its pass day', () => {
     const p = seedFromPlacement('a', 'likelyKnown', T0, DK, at(5));
-    expect(p).toMatchObject({ rung: 3, highestRung: 3, l3PassDays: [], inL3Lapse: false, introducedAt: null });
+    expect(p).toMatchObject({ rung: 3, highestRung: 3, l3PassDays: [DK], inL3Lapse: false, introducedAt: null });
     expect(Object.keys(p.cards)).toEqual(['3']);
     expect(p.cards[3]).toMatchObject({
       state: State.Review,
@@ -354,7 +353,7 @@ describe('seedFromPlacement', () => {
       due: at(5).getTime(),
     });
     expect(p.cards[3]?.difficulty).toBe(seedFromPlacement('a', 'passed', T0, DK).cards[3]?.difficulty);
-    expect(isMastered(p)).toBe(false);
+    expect(isMastered(p)).toBe(true);
   });
 
   it.each([

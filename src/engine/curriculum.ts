@@ -328,9 +328,10 @@ function unlockContext(curriculum: Curriculum, progress: ProgressMap, masteredCo
   };
 }
 
-/** A country is unlocked; a region's child once the region is mastered; a country's child once the
- * country is mastered and either the child itself `isIntroduced`, or the country's gate is open
- * and, for a region with no children, every sibling region with children is mastered. */
+/** A country is unlocked; so is an item that is itself `isIntroduced`, whatever its parent; else a
+ * region's child once the region is mastered; a country's child once the country is mastered, the
+ * country's gate is open and, for a region with no children, every sibling region with children is
+ * mastered. */
 function isUnlocked(
   curriculum: Curriculum,
   progress: ProgressMap,
@@ -338,11 +339,11 @@ function isUnlocked(
   ctx: UnlockContext,
 ): boolean {
   if (item.parent === null) return true;
+  const own = progress[item.id];
+  if (own !== undefined && isIntroduced(own)) return true;
   const parentProgress = progress[item.parent];
   if (!parentProgress || !isMastered(parentProgress)) return false;
   if (curriculum.items.get(item.parent)!.tier !== 'country') return true;
-  const own = progress[item.id];
-  if (own !== undefined && isIntroduced(own)) return true;
   if (ctx.masteredCountries() < countryGate(curriculum, item.parent)) return false;
   return item.tier !== 'region' || item.children.length > 0 || ctx.regionsMastered(item.parent);
 }
@@ -411,7 +412,7 @@ export interface SubtreeProgress {
   /** Descendants of the item (children, grandchildren), not the item itself. */
   total: number;
   mastered: number;
-  /** Studied (answered in a session, see `isStudied`) and not mastered: a placement seed alone is not. */
+  /** Studied (answered in a session, see `isStudied`) and not mastered. */
   learning: number;
   /** Descendants that are not locked. */
   unlocked: number;
@@ -419,7 +420,7 @@ export interface SubtreeProgress {
 
 export interface TierCount {
   total: number;
-  /** Studied (answered in a session, see `isStudied`) and not mastered: a placement seed alone is not. */
+  /** Studied (answered in a session, see `isStudied`) and not mastered. */
   learning: number;
   /** Mastered. */
   learned: number;

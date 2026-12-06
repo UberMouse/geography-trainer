@@ -18,14 +18,14 @@ import {
 const NOW = new Date('2026-03-04T10:00:00Z');
 
 describe('[STO-C01] the IndexedDB schema', () => {
-  it('is the geography-trainer database at version 2 with its three tables and keys', () => {
+  it('is the geography-trainer database at version 3 with its three tables and keys', () => {
     expect(DB_NAME).toBe('geography-trainer');
     const app = new GeographyDb();
     expect(app.name).toBe('geography-trainer');
     app.close();
     const db = new GeographyDb('contracts-schema');
     try {
-      expect(db.verno).toBe(2);
+      expect(db.verno).toBe(3);
       const keys = Object.fromEntries(
         db.tables.map((t) => [t.name, { key: t.schema.primKey.keyPath, auto: t.schema.primKey.auto }]),
       );

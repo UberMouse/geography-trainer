@@ -498,7 +498,7 @@ describe('placementSeeds', () => {
     ]);
     for (const s of seeds) {
       expect(s.rung).toBe(3);
-      expect(s.l3PassDays).toEqual([]);
+      expect(s.l3PassDays).toEqual([day]);
       expect(s.introducedAt).toBeNull();
     }
   });
