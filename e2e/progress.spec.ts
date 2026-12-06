@@ -78,6 +78,16 @@ test('[SCR-06, SCR-15, SCR-17] a tap on Home opens a country, a tap there its re
   await expect(page).toHaveURL(/\/progress\/germany\/germany\.bayern$/);
 });
 
+test('[SCR-32] the country picker offers a territory with its state, and its page names it so', { tag: '@nogl' }, async ({
+  page,
+}) => {
+  await page.goto('/progress');
+  await page.getByLabel('Go to a country').selectOption({ label: 'Bermuda (UK)' });
+  await page.getByRole('button', { name: 'Go' }).click();
+  await expect(page).toHaveURL(/\/progress\/bermuda$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Bermuda (UK)', WAIT);
+});
+
 test('[SCR-15] a country page fills its regions with no places too, and a tap on one opens its page', async ({
   page,
   isMobile,

@@ -591,6 +591,35 @@ test.describe('L2 and L3 name → tap', () => {
     });
   }
 
+  test('[EXR-25] L1: a territory’s option and its name on the globe carry its state, the United Kingdom its note', async ({
+    page,
+  }) => {
+    await openExercise(page, 'item=country:bermuda&rung=1');
+    await option(page, 'Bermuda (UK)').click();
+    await expect(verdict(page)).toHaveText(/^Correct/);
+    await expect
+      .poll(async () => (await hook.markers(page)).filter((m) => m.kind === 'name').map((m) => m.text))
+      .toEqual(['Bermuda (UK)']);
+
+    await openExercise(page, 'item=country:united-kingdom&rung=1');
+    await expect(option(page, 'United Kingdom (Gibraltar and the Cyprus bases)')).toBeVisible();
+  });
+
+  for (const rung of [2, 3]) {
+    test(`[EXR-25] L${rung}: a tap prompt and a verdict name a territory with its state, a place as maptap does`, async ({
+      page,
+      isMobile,
+    }) => {
+      await openExercise(page, `item=country:bermuda&rung=${rung}`);
+      await expect(page.getByText('Tap Bermuda (UK)', { exact: true })).toBeVisible();
+      await holdGlobe(page, isMobile, [-150, -40]);
+      await expect(verdict(page)).toHaveText(/^Incorrect · it is Bermuda \(UK\)/);
+
+      await openExercise(page, `item=place:hamilton_bermuda&rung=${rung}`);
+      await expect(page.getByText('Tap Hamilton, Bermuda', { exact: true })).toBeVisible();
+    });
+  }
+
   test('[EXR-02, EXR-09] L3 region: its country’s outline alone, the camera fitting its main part', async ({
     page,
   }) => {
