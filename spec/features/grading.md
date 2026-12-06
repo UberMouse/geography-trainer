@@ -307,7 +307,7 @@ Up: PRD-02, PRD-04, PRD-05
 
 *Why:* an item the placement test passed or found very likely known counts as mastered from the
 start, so the learner sees what they already know as learned; its confirmation review (its first
-answer, on its due day) either earns that mastery for good or takes it back.
+answer, whenever it comes) either earns that mastery for good or takes it back.
 
 ```gherkin
 Scenario: two passes on one day are one pass day
@@ -333,7 +333,7 @@ Scenario: a placement review seed is mastered until it is answered
 
 Scenario Outline: its confirmation review keeps or takes back that mastery
   Given an item placement seeded as passed or as likely known on one day
-  When its first answer, on its due day, is rated <rating> at L3
+  When its first answer is rated <rating> at L3
   Then it is <after>
   Examples:
     | rating | after                                                        |
