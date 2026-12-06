@@ -200,13 +200,13 @@ Scenario Outline: a country's gate
   Then <country>'s children are <state>
   Examples:
     | country                        | mastered | state    |
-    | the United States (627 places) | 1        | unlocked |
+    | the United States (625 places) | 1        | unlocked |
     | Japan (129 places, 8th)        | 1        | unlocked |
     | Türkiye (115 places, 9th)      | 59       | locked   |
     | Türkiye (115 places, 9th)      | 60       | unlocked |
-    | Poland (41 places)             | 60       | locked   |
-    | Poland (41 places)             | 149      | locked   |
-    | Poland (41 places)             | 150      | unlocked |
+    | Poland (42 places)             | 60       | locked   |
+    | Poland (42 places)             | 149      | locked   |
+    | Poland (42 places)             | 150      | unlocked |
     | Tuvalu (no regions tier)       | 149      | locked   |
     | Tuvalu (no regions tier)       | 150      | unlocked |
 

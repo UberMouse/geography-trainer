@@ -124,9 +124,9 @@ The build's record of what it kept and why; validation reads it, the app does no
 {
   "source": "https://maptap.gg/data/master_locations_v2.js",
   "naturalEarth": { "version": "v5.1.2", "files": ["ne_10m_admin_0_map_units.geojson", "…"] },
-  "counts": { "total": 9582, "active": 6666, "kept": 6661, "excluded": 5 },
+  "counts": { "total": 9573, "active": 6630, "kept": 6625, "excluded": 5 },
   "excluded": [{ "id": "…", "name": "…", "country": "Pacific Ocean", "reason": "…" }],
-  "countries": { "byName": 217, "byOverride": 23, "pointOnly": 3, "excludedNames": ["Arctic Ocean", "…"] },
+  "countries": { "byName": 216, "byOverride": 23, "pointOnly": 3, "excludedNames": ["Arctic Ocean", "…"] },
   "regionsTierCountries": ["afghanistan", "…"],
   "outsideTolerance": [{ "id": "…", "country": "…", "region": "… or null", "km": 13.7, "reason": "…" }],
   "droppedAdmin1": [{ "code": "NLD-5147", "name": "Saba", "country": "netherlands", "labelIn": "saba" }]
@@ -160,18 +160,18 @@ Markdown, in this order:
 ### DAT-C20 The committed data's counts
 Up: DAT-29
 
-As fetched on 2026-12-02 (SOURCE.md's fetch time). A regeneration that changes them changes this
+As fetched on 2026-12-07 (SOURCE.md's fetch time). A regeneration that changes them changes this
 table in the same commit.
 
 | Count | Value |
 |---|---|
-| maptap entries | 9582 |
-| active | 6666 |
-| kept (places in `places.json`) | 6661 |
+| maptap entries | 9573 |
+| active | 6630 |
+| kept (places in `places.json`) | 6625 |
 | excluded | 5, all `open ocean: no country polygon` |
-| countries | 243: 217 by name, 23 by override, 3 point-only |
+| countries | 242: 216 by name, 23 by override, 3 point-only |
 | countries with a sovereign | 39 |
 | countries with a note | 1 (the United Kingdom) |
 | excluded country names | Arctic Ocean, North Atlantic, North Sea, Pacific Ocean |
-| regions-tier countries (region files) | 94 |
-| places with no region | 827 |
+| regions-tier countries (region files) | 95 |
+| places with no region | 813 |
