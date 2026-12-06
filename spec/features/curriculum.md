@@ -145,10 +145,44 @@ Up: PRD-04
 
 ```gherkin
 Scenario: a mastered country is missed at the top rung
-  Given a learner who has mastered Tuvalu
+  Given a learner who has mastered Tuvalu by L3 passes on two different days
   When they miss Tuvalu at the top rung and it drops back a rung
   Then Tuvalu is still mastered
     And Tuvalu's places stay unlocked
+```
+
+### CUR-24 A missed placement confirmation takes back what it opened, but nothing already answered
+Up: PRD-02, PRD-05
+
+*Why:* a country the placement test skipped counts as mastered at once (GRD-15), so it opens its
+regions and counts towards every gate (CUR-21) straight away; when its confirmation review is
+missed it is no longer mastered, and only what the learner has not touched closes again.
+
+```gherkin
+Scenario: a skipped country opens its regions at once
+  Given a placement test sent the United States to L3 review, and it is not yet answered
+  When the unlocked items are listed
+  Then the United States counts as mastered, and its regions are unlocked
+
+Scenario: a skipped country counts towards the gates
+  Given 59 countries mastered by L3 passes, and one more sent to L3 review by a placement test
+    And Türkiye among the mastered
+  When the unlocked items are listed
+  Then the first-wave gate is open, and Türkiye's children are unlocked
+
+Scenario: a missed confirmation
+  Given a placement test sent the United States to L3 review and its regions unlocked
+    And the learner has answered Texas in a session, and never answered California
+  When the United States' confirmation review is missed
+  Then the United States is learning, not mastered
+    And Texas stays unlocked and keeps its state
+    And California is locked again
+
+Scenario: a missed confirmation can close a gate
+  Given a gate that is open only because of a country still awaiting its confirmation review
+  When that review is missed
+  Then the gate is shut again, and the children never answered of every country it held open
+    are locked again
 ```
 
 ### CUR-21 Nothing below a country opens until enough countries are mastered, but for maptap's top eight
@@ -190,7 +224,7 @@ Scenario: the waves on the committed data
 
 Scenario: a gate that has opened stays open
   Given a learner whose mastered countries have opened a gate
-  When a mastered country lapses at the top rung
+  When a country mastered by L3 passes on two different days lapses at the top rung
   Then it is still mastered (GRD-15), so the count does not fall and the gate stays open
 ```
 
@@ -214,6 +248,11 @@ Scenario: a test-out pass counts as answered
 Scenario: a seed that was never answered is held
   Given a region with only a close-miss or failed placement seed, and its country's gate shut
   Then it is locked
+
+Scenario: an answered item stays unlocked whatever its parent
+  Given an item with an answered card (answered in a session, or passed in a test-out)
+  When its parent is not mastered, or its country's gate is shut
+  Then it is unlocked and keeps its state
 ```
 
 ### CUR-23 A country's regions maptap has no places in open after the ones it has
@@ -247,7 +286,8 @@ Scenario: a region with no places already answered stays unlocked
 
 Scenario: a lapse does not re-lock them
   Given a learner whose China regions with no places have opened
-  When a China region that holds places lapses at the top rung
+  When a China region that holds places, mastered by L3 passes on two different days, lapses at
+    the top rung
   Then it is still mastered (GRD-15), and they stay open
 
 Scenario: a place-type filter
@@ -283,12 +323,13 @@ Scenario Outline: an item's state
   Then its state is <state>
   Examples:
     | situation                                                    | state    |
-    | whose parent is not mastered                                 | locked   |
+    | never answered, whose parent is not mastered                 | locked   |
     | a country's child, never answered, while its gate is shut   | locked   |
     | a country's child already answered, while its gate is shut  | as if the gate were open |
     | a region with no places, never answered, while a region of its country that holds places is not mastered | locked |
     | that is unlocked and has never been answered                 | new      |
-    | that is unlocked with only a placement result, unanswered    | new      |
+    | that is unlocked with only a close-miss or probably-known placement seed, unanswered | new |
+    | with a passed or likely-known placement seed, unanswered (GRD-15) | mastered |
     | that has been answered in a session and is not mastered      | learning |
     | that is mastered                                             | mastered |
 ```

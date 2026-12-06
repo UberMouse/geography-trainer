@@ -86,7 +86,7 @@ A `Country` gains `regions: readonly string[]` (`[]` without a regions tier), re
 countries file.
 
 ### CUR-C06 Unlocked and new items
-Up: CUR-01, CUR-08, CUR-09, CUR-10, CUR-11, CUR-12, CUR-18, CUR-19
+Up: CUR-01, CUR-08, CUR-09, CUR-10, CUR-11, CUR-12, CUR-18, CUR-19, CUR-22, CUR-24
 
 ```ts
 interface UnlockOptions { placeTypes?: ReadonlySet<string> } // undefined: every type
@@ -94,10 +94,11 @@ unlockedItems(curriculum, progress: Record<itemId, ItemProgress>, opts?): Curric
 newItems(curriculum, progress, opts?): CurriculumItem[]
 ```
 
-- `unlockedItems`: in `items` order, the items whose parent is null; or whose parent is a region
-  that `isMastered` (GRD-C08); or whose parent is a country that `isMastered` and either the
-  item itself `isIntroduced`, or `gateOpen` holds for it (CUR-C08) and, for a region with no
-  children, every sibling region that has children `isMastered`. Only the direct parent and the
+- `unlockedItems`: in `items` order, the items whose parent is null; or that are themselves
+  `isIntroduced` (GRD-C08), whatever their parent; or whose parent is a region that `isMastered`
+  (GRD-C08); or whose parent is a country that `isMastered` and `gateOpen` holds for it
+  (CUR-C08) and, for a region with no children, every sibling region that has children
+  `isMastered`. `isMastered` counts a placement review seed never answered (`isUnconfirmedSeed`). Only the direct parent and the
   siblings are checked. With `placeTypes`, places of other types and regions with no child of
   those types (so every region with no children) are dropped; countries are always kept.
 - `newItems`: `unlockedItems` without the ones that are `isIntroduced` (some card has

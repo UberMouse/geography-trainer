@@ -302,8 +302,12 @@ Scenario: the rung and due time asked
 
 ## Mastery
 
-### GRD-15 Mastery is L3 passed on two different local days, and is never lost
-Up: PRD-02, PRD-04
+### GRD-15 Mastery is L3 passed on two different local days, and once earned is never lost
+Up: PRD-02, PRD-04, PRD-05
+
+*Why:* an item the placement test passed or found very likely known counts as mastered from the
+start, so the learner sees what they already know as learned; its confirmation review (its first
+answer, on its due day) either earns that mastery for good or takes it back.
 
 ```gherkin
 Scenario: two passes on one day are one pass day
@@ -319,9 +323,24 @@ Scenario: only L3 passes count
   Then no L3 pass day is added
 
 Scenario: a lapse does not undo mastery
-  Given a mastered item
+  Given an item mastered by L3 passes on two different days
   When it lapses at L3
   Then it is in an L3 lapse and still mastered
+
+Scenario: a placement review seed is mastered until it is answered
+  Given an item placement seeded as passed or as likely known (GRD-19), never answered
+  Then it is mastered
+
+Scenario Outline: its confirmation review keeps or takes back that mastery
+  Given an item placement seeded as passed or as likely known on one day
+  When its first answer, on its due day, is rated <rating> at L3
+  Then it is <after>
+  Examples:
+    | rating | after                                                        |
+    | Easy   | mastered, with two L3 pass days, and never loses it after    |
+    | Good   | mastered, with two L3 pass days, and never loses it after    |
+    | Hard   | not mastered, still at L3, with one L3 pass day              |
+    | Again  | not mastered, at L2 in an L3 lapse, with one L3 pass day     |
 ```
 
 ### GRD-16 Pass days are the learner's local calendar days
@@ -385,35 +404,39 @@ Which outcome a placement test gives an item, and which outcomes it stores at al
 `placement.md`'s (PLC-13, PLC-14); this is the progress each outcome makes.
 
 *Why:* the test credits a likely-known item as known just as it credits a pass, so both start
-with the test day as their first L3 pass day, and one confirmation pass on a later day masters
-either.
+with the test day as their first L3 pass day, count as mastered until answered (GRD-15), and one
+confirmation pass on a later day masters either for good.
 
 ```gherkin
 Scenario Outline: progress from a placement outcome
   Given a placement test left an item <outcome>
   When its progress is made from that outcome
   Then it is at L<rung> with <card>
-    And it has <passDays> L3 pass days and is not mastered
+    And it has <passDays> L3 pass days and <mastery>
   Examples:
-    | outcome                  | rung | card                                         | passDays |
-    | passed                   | 3    | one L3 review card, due in 2 days            | 1        |
-    | likely known, untested   | 3    | one L3 review card, due at the date given    | 1        |
-    | a close miss             | 2    | one new L2 card, due now                     | 0        |
-    | probably known, untested | 2    | one new L2 card, due now                     | 0        |
-    | failed                   | 1    | a new L1 card, as for a fresh item           | 0        |
-    | not placed               | 1    | a new L1 card, as for a fresh item           | 0        |
+    | outcome                  | rung | card                                         | passDays | mastery                                   |
+    | passed                   | 3    | one L3 review card, due in 2 days            | 1        | is mastered until it is answered (GRD-15) |
+    | likely known, untested   | 3    | one L3 review card, due at the date given    | 1        | is mastered until it is answered (GRD-15) |
+    | a close miss             | 2    | one new L2 card, due now                     | 0        | is not mastered                           |
+    | probably known, untested | 2    | one new L2 card, due now                     | 0        | is not mastered                           |
+    | failed                   | 1    | a new L1 card, as for a fresh item           | 0        | is not mastered                           |
+    | not placed               | 1    | a new L1 card, as for a fresh item           | 0        | is not mastered                           |
 
 Scenario: a review seed comes back within days, never sooner than 2
   Given an item seeded as an L3 review
   Then its card's stability is its whole days until due, at least 2
     And without a due date given it is due in 2 days
 
-Scenario: a review seed needs one more L3 pass on another day
+Scenario: a review seed's confirmation falls on a later day than the test
   Given an item seeded today as passed, or as likely known
-  When it is passed at L3 later the same day
-  Then it is not mastered
-  When it is instead passed at L3 on a later day
-  Then it is mastered
+  Then it is first due at least 2 days on, so its first answer is on a later day than the test
+  When that first answer is an L3 pass
+  Then it has two L3 pass days and is mastered for good
+
+Scenario: a pass on the test day itself does not confirm it
+  Given an item seeded today as passed, or as likely known
+  When its first answer is an L3 pass later the same day
+  Then it has one L3 pass day and is not mastered
 ```
 
 ## Scheduling
