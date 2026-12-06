@@ -16,6 +16,10 @@ export type CountryProps = {
    * by `loadCountries`, absent on the rest.
    */
   pointOnly?: boolean;
+  /** The state a territory belongs to (its name, as written in the data); absent on the rest. */
+  sovereign?: string;
+  /** What the country covers beyond itself (only the United Kingdom has one); absent on the rest. */
+  note?: string;
 };
 export type RegionProps = { name: string; places: number };
 
@@ -39,15 +43,34 @@ function featuresOf<F>(topo: Topology, objectName: string, markPoints = false): 
     const withArea = ensureArea(f);
     // `ensureArea` returns the same feature unless it had no area and drew a disc instead.
     const pointOnly = markPoints && withArea !== f;
-    return pointOnly ? { ...withArea, properties: { ...withArea.properties, pointOnly } } : withArea;
+    return pointOnly
+      ? { ...withArea, properties: { ...withArea.properties, pointOnly } }
+      : withArea;
   }) as F[];
+}
+
+/** The short form of a sovereign's name in a territory's display name; any other is written as is. */
+export const SOVEREIGN_SHORT: Readonly<Record<string, string>> = {
+  'United Kingdom': 'UK',
+  'United States': 'US',
+};
+
+/** A country's name as the app shows it: with its note, else its sovereign, in brackets. */
+export function countryDisplayName({ name, note, sovereign }: CountryProps): string {
+  if (note) return `${name} (${note})`;
+  if (sovereign) return `${name} (${SOVEREIGN_SHORT[sovereign] ?? sovereign})`;
+  return name;
 }
 
 /** Every country's feature (id = maptap country id) and engine `Country`, from the countries topology. */
 export function loadCountries(): Promise<CountriesData> {
   return once('countries', async () => {
     const topo = await fetchJsonOnce<Topology>(dataUrl('data/countries.topo.json'));
-    const features = featuresOf<CountryFeature>(topo, 'countries', true);
+    // The one place a country's display name is set, so every screen names it the same way.
+    const features = featuresOf<CountryFeature>(topo, 'countries', true).map((f) => ({
+      ...f,
+      properties: { ...f.properties, name: countryDisplayName(f.properties) },
+    }));
     const countries = features.map((f) => ({
       id: f.id,
       name: f.properties.name,

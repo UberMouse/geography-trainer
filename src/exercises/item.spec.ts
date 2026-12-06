@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALPHA_REGIONS, COUNTRIES, DATA, DATA_WITH_ALPHA, PLACES } from './fixtures';
+import { mulberry32 } from '../engine/rng';
+import { buildChoices } from './options';
 import { buildExerciseItem, COUNTRIES_WITH_THE, countryInText, distinctCandidates } from './item';
 
 const ids = (xs: { id: string }[]) => xs.map((x) => x.id).sort();
@@ -159,7 +161,11 @@ describe('[EXR-C01, EXR-24, EXR-02] buildExerciseItem: label, countryName and ba
 
   it('a country: its name alone, on the shared bare mode', () => {
     const item = buildExerciseItem('country:alpha', DATA);
-    expect(item).toMatchObject({ label: 'Alpha', countryName: 'Alpha', bareMode: { kind: 'bare' } });
+    expect(item).toMatchObject({
+      label: 'Alpha',
+      countryName: 'Alpha',
+      bareMode: { kind: 'bare' },
+    });
   });
 
   it('a region: its name then its country’s, over its country’s outline alone', () => {
@@ -279,5 +285,39 @@ describe('[EXR-C08, EXR-03] countryInText', () => {
   it('puts "the" before a country in the set and leaves another as it is', () => {
     expect(countryInText('country:united-states', 'United States')).toBe('the United States');
     expect(countryInText('country:france', 'France')).toBe('France');
+  });
+});
+
+describe('[EXR-25] a territory item', () => {
+  // As `loadCountries` yields them: the display name is already the feature's `properties.name`.
+  const beta = COUNTRIES.features.find((f) => f.id === 'beta')!;
+  const bermuda = {
+    ...beta,
+    properties: { ...beta.properties, name: 'Beta (UK)', sovereign: 'United Kingdom' },
+  };
+  const features = COUNTRIES.features.map((f) => (f === beta ? bermuda : f));
+  const data = {
+    ...DATA,
+    countries: {
+      features,
+      countries: features.map((f) => ({ id: f.id, ...f.properties, regions: [] })),
+    },
+  };
+
+  it('names the country item, its label and its L1 option with the state in brackets', () => {
+    const item = buildExerciseItem('country:beta', data);
+    expect(item).toMatchObject({ name: 'Beta (UK)', label: 'Beta (UK)', countryName: 'Beta (UK)' });
+    expect(buildChoices(item, mulberry32(1))).toContainEqual({
+      id: 'country:beta',
+      name: 'Beta (UK)',
+    });
+    const other = buildExerciseItem('country:alpha', data);
+    expect(other.candidates.find((c) => c.id === 'country:beta')?.name).toBe('Beta (UK)');
+  });
+
+  it("leaves a place's name in the country as it is", () => {
+    const item = buildExerciseItem('place:b1', data);
+    expect(item.name).toBe('B1');
+    expect(buildChoices(item, mulberry32(1))).toContainEqual({ id: 'place:b1', name: 'B1' });
   });
 });

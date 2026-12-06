@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { clearDataCache } from './fetchJson';
-import { loadCountries, loadPlaces, loadRegions } from './loaders';
+import { loadCountries, loadPlaces, loadRegions, SOVEREIGN_SHORT } from './loaders';
 
 /** A one-polygon topology whose single geometry is a clockwise 2 x 2 degree square. */
 function topology(objectName: string, id: string, properties: object) {
@@ -98,6 +98,37 @@ describe('[STO-C10] loaders', () => {
     expect(countries).toEqual([
       { id: 'saba', name: 'Saba', places: 1, hasRegions: false, regions: [] },
     ]);
+  });
+
+  it.each([
+    ['Bermuda', { sovereign: 'United Kingdom' }, 'Bermuda (UK)'],
+    ['Guam', { sovereign: 'United States' }, 'Guam (US)'],
+    ['Greenland', { sovereign: 'Denmark' }, 'Greenland (Denmark)'],
+    [
+      'United Kingdom',
+      { note: 'Gibraltar and the Cyprus bases' },
+      'United Kingdom (Gibraltar and the Cyprus bases)',
+    ],
+    ['France', {}, 'France'],
+  ])('[STO-C10, EXR-25] loadCountries names %s as %s', async (name, extra, named) => {
+    const original = files['/data/countries.topo.json'];
+    onTestFinished(() => {
+      files['/data/countries.topo.json'] = original;
+    });
+    files['/data/countries.topo.json'] = topology('countries', 'x', {
+      name,
+      places: 1,
+      hasRegions: false,
+      ...extra,
+    });
+    const { features, countries } = await loadCountries();
+    expect(countries[0]!.name).toBe(named);
+    expect(features[0]!.properties.name).toBe(named);
+    expect(features[0]!.properties).toMatchObject(extra);
+  });
+
+  it('[STO-C10] SOVEREIGN_SHORT shortens the United Kingdom and the United States only', () => {
+    expect(SOVEREIGN_SHORT).toEqual({ 'United Kingdom': 'UK', 'United States': 'US' });
   });
 
   it('[STO-20] loadCountries marks a country stored as a point, and only that one', async () => {

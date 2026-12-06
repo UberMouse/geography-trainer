@@ -56,7 +56,13 @@ describe('[SCR-C01] mixOklab', () => {
 });
 
 describe('[SCR-12, SCR-C07] startedCountries', () => {
-  const country = (id: string, name: string) => ({ id, name, places: 1, hasRegions: false, regions: [] });
+  const country = (id: string, name: string) => ({
+    id,
+    name,
+    places: 1,
+    hasRegions: false,
+    regions: [],
+  });
   const countries = [
     country('c', 'Chad'),
     country('a', 'Albania'),
@@ -96,7 +102,13 @@ describe('[SCR-09, SCR-C07] tierCountText', () => {
 
 describe('[SCR-11, SCR-C07] countryOptions', () => {
   it('lists every country, alphabetical by name, as id and name only', () => {
-    const country = (id: string, name: string) => ({ id, name, places: 1, hasRegions: false, regions: [] });
+    const country = (id: string, name: string) => ({
+      id,
+      name,
+      places: 1,
+      hasRegions: false,
+      regions: [],
+    });
     expect(
       countryOptions([country('c', 'Chad'), country('a', 'Albania'), country('b', 'Brazil')]),
     ).toEqual([
@@ -144,11 +156,11 @@ describe('[SCR-06, SCR-10, SCR-C07] the looks of items and countries', () => {
   });
   // The fillers (placeless countries) are in the curriculum only, so `opened` can open every gate.
   const fillers = gateFillers();
-  const curriculum = buildCurriculum([...countries, ...fillers], [], [
-    place('paris', 'fr'),
-    place('lyon', 'fr'),
-    place('lima', 'pe'),
-  ]);
+  const curriculum = buildCurriculum(
+    [...countries, ...fillers],
+    [],
+    [place('paris', 'fr'), place('lyon', 'fr'), place('lima', 'pe')],
+  );
   // Mastered: L3 passed on two different days.
   const mastered = (itemId: string): ItemProgress =>
     ({
@@ -168,8 +180,13 @@ describe('[SCR-06, SCR-10, SCR-C07] the looks of items and countries', () => {
 
   it('gives each state its colour, and deepens a mastered country by its mastered places', () => {
     expect(itemLook(curriculum, {}, fr)).toEqual({ state: 'new', fill: PROGRESS_COLOURS.new });
-    expect(itemLook(curriculum, {}, paris)).toEqual({ state: 'locked', fill: PROGRESS_COLOURS.locked });
-    expect(itemLook(curriculum, opened({ [fr]: mastered(fr), [paris]: mastered(paris) }), fr)).toEqual({
+    expect(itemLook(curriculum, {}, paris)).toEqual({
+      state: 'locked',
+      fill: PROGRESS_COLOURS.locked,
+    });
+    expect(
+      itemLook(curriculum, opened({ [fr]: mastered(fr), [paris]: mastered(paris) }), fr),
+    ).toEqual({
       state: 'mastered',
       fill: mixOklab(PROGRESS_COLOURS.mastered, PROGRESS_COLOURS.complete, 0.5),
     });
@@ -182,5 +199,40 @@ describe('[SCR-06, SCR-10, SCR-C07] the looks of items and countries', () => {
     expect(looks.get('fr')).toEqual({ state: 'mastered', fill: PROGRESS_COLOURS.mastered });
     expect(lookOrLocked(looks)('pe')).toEqual({ state: 'new', fill: PROGRESS_COLOURS.new });
     expect(lookOrLocked(looks)('xx')).toEqual({ state: 'locked', fill: PROGRESS_COLOURS.locked });
+  });
+});
+
+describe('[SCR-32] a territory on the Progress pages', () => {
+  // A `Country` as `loadCountries` yields it: its `name` is already the display name.
+  const country = (id: string, name: string): Country => ({
+    id,
+    name,
+    places: 1,
+    hasRegions: false,
+    regions: [],
+  });
+  const countries = [
+    country('chad', 'Chad'),
+    country('bermuda', 'Bermuda (UK)'),
+    country('brazil', 'Brazil'),
+  ];
+
+  it('sorts the picker by the bracketed name', () => {
+    expect(countryOptions(countries).map((o) => o.name)).toEqual([
+      'Bermuda (UK)',
+      'Brazil',
+      'Chad',
+    ]);
+  });
+
+  it('lists a started territory by the bracketed name, sorted by it', () => {
+    const looks = new Map<string, CountryLook>(
+      countries.map((c) => [c.id, { state: 'learning', fill: PROGRESS_COLOURS.learning }]),
+    );
+    expect(startedCountries(countries, looks).map((s) => s.country.name)).toEqual([
+      'Bermuda (UK)',
+      'Brazil',
+      'Chad',
+    ]);
   });
 });
