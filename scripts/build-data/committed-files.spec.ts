@@ -110,6 +110,8 @@ describe('[DAT-C16] countries.topo.json', () => {
         hasRegions: unknown;
         regions?: unknown;
         radiusKm?: unknown;
+        sovereign?: unknown;
+        note?: unknown;
       };
       const point = g.type === 'Point';
       const keys = [
@@ -119,6 +121,8 @@ describe('[DAT-C16] countries.topo.json', () => {
         'hasRegions',
         ...(p.hasRegions === true ? ['regions'] : []),
         ...(point ? ['radiusKm'] : []),
+        ...(p.sovereign !== undefined ? ['sovereign'] : []),
+        ...(p.note !== undefined ? ['note'] : []),
       ];
       return !(
         ['Polygon', 'MultiPolygon', 'Point'].includes(g.type!) &&
@@ -129,7 +133,9 @@ describe('[DAT-C16] countries.topo.json', () => {
         (point ? p.ne.length === 0 && typeof p.radiusKm === 'number' : p.ne.length > 0) &&
         p.places >= 1 &&
         p.places === placesPerCountry.get(g.id) &&
-        typeof p.hasRegions === 'boolean'
+        typeof p.hasRegions === 'boolean' &&
+        (p.sovereign === undefined || typeof p.sovereign === 'string') &&
+        (p.note === undefined || typeof p.note === 'string')
       );
     });
     expect(bad).toEqual([]);
@@ -285,19 +291,22 @@ describe('[DAT-26, DAT-C19] SOURCE.md', () => {
 
 describe('[DAT-29, DAT-C20] the committed counts', () => {
   it('are the ones the contract gives', () => {
-    expect(manifest.counts).toEqual({ total: 9582, active: 6666, kept: 6661, excluded: 5 });
+    expect(manifest.counts).toEqual({ total: 9573, active: 6630, kept: 6625, excluded: 5 });
     expect(new Set(manifest.excluded.map((e) => e.reason))).toEqual(
       new Set(['open ocean: no country polygon']),
     );
     expect(manifest.countries).toEqual({
-      byName: 217,
+      byName: 216,
       byOverride: 23,
       pointOnly: 3,
       excludedNames: ['Arctic Ocean', 'North Atlantic', 'North Sea', 'Pacific Ocean'],
     });
-    expect(countries.length).toBe(243);
-    expect(regionTopos.size).toBe(94);
-    expect(places.filter((p) => p.region === null).length).toBe(827);
+    expect(countries.length).toBe(242);
+    expect(regionTopos.size).toBe(95);
+    expect(places.filter((p) => p.region === null).length).toBe(813);
+    const props = countries.map((g) => g.properties as { sovereign?: string; note?: string });
+    expect(props.filter((p) => p.sovereign !== undefined).length).toBe(39);
+    expect(props.filter((p) => p.note !== undefined).length).toBe(1);
   });
 });
 
@@ -326,5 +335,55 @@ describe('[DAT-14] boundary decisions in the committed data', () => {
     const ids = places.filter((p) => p.country === 'western-sahara').map((p) => p.id);
     expect(ids).toEqual(expect.arrayContaining(['laayoune_western_sahara', 'smara_morocco']));
     expect(places.find((p) => p.id === 'dakhla_western_sahara')!.country).toBe('western-sahara');
+  });
+});
+
+describe('[DAT-34] the committed territories', () => {
+  const props = new Map(
+    countries.map((g) => [g.properties.name, g.properties as { sovereign?: string; note?: string }]),
+  );
+  const sovereignOf = (name: string) => props.get(name)?.sovereign;
+
+  it('belong to the state that holds them', () => {
+    const expected: Record<string, string[]> = {
+      'United Kingdom': ['Bermuda', 'Falkland Islands', 'Saint Helena', 'Isle of Man'],
+      'United States': ['Guam', 'Puerto Rico', 'Midway Atoll'],
+      Denmark: ['Greenland', 'Faroe Islands'],
+      Netherlands: ['Aruba', 'Bonaire'],
+      France: ['New Caledonia'],
+      'New Zealand': ['Niue', 'Tokelau'],
+    };
+    for (const [state, territories] of Object.entries(expected)) {
+      for (const t of territories) expect([t, sovereignOf(t)]).toEqual([t, state]);
+    }
+  });
+
+  it('leaves the states, and the disputed places, with no other state', () => {
+    for (const name of [
+      'England',
+      'Scotland',
+      'Wales',
+      'Northern Ireland',
+      'United Kingdom',
+      'France',
+      'Taiwan',
+      'Western Sahara',
+      'Kosovo',
+      'Palestine',
+    ]) {
+      expect([name, props.has(name), sovereignOf(name)]).toEqual([name, true, undefined]);
+    }
+  });
+
+  it('names a country in the file as every sovereign', () => {
+    const sovereigns = [...props.values()].flatMap((p) => (p.sovereign ? [p.sovereign] : []));
+    expect(sovereigns.filter((s) => !props.has(s))).toEqual([]);
+  });
+
+  it('gives the United Kingdom its note, and no other country one', () => {
+    expect(props.get('United Kingdom')?.note).toBe('Gibraltar and the Cyprus bases');
+    expect([...props].filter(([, p]) => p.note !== undefined).map(([n]) => n)).toEqual([
+      'United Kingdom',
+    ]);
   });
 });
