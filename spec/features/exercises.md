@@ -146,6 +146,34 @@ Scenario: a wrong answer names a region with its country
     And the name shown on the globe at its answer point is the region's alone
 ```
 
+### EXR-25 A territory is named with the state it belongs to
+Up: PRD-01, PRD-03
+
+*Why:* maptap lists territories as countries (Bermuda, Guam), and its "United Kingdom" is only
+Gibraltar and the British bases on Cyprus. The bare name sent the learner to the wrong place, or
+asked them to remember what it meant.
+
+```gherkin
+Scenario Outline: a country's name carries its state, or its note, in brackets
+  Given the country <country>
+  When the app names it
+  Then the name is <named>
+  Examples:
+    | country                                          | named                                           |
+    | Bermuda, which belongs to the United Kingdom     | Bermuda (UK)                                    |
+    | Guam, which belongs to the United States         | Guam (US)                                       |
+    | Greenland, which belongs to Denmark              | Greenland (Denmark)                             |
+    | the United Kingdom, whose note says what it covers | United Kingdom (Gibraltar and the Cyprus bases) |
+    | France, which belongs to no other state          | France                                          |
+
+Scenario: a question names the country the same way throughout
+  Given a country item that belongs to another state
+  When it is asked at any rung and answered
+  Then the L1 options offer its bracketed name, and an L2 or L3 question asks the learner to tap it
+    And the verdict and the name on the globe at its answer point use it too
+    And a place's name in it stays maptap's, unchanged (Hamilton, Bermuda)
+```
+
 ### EXR-08 Nothing names the item on the globe before the answer
 Up: PRD-08
 

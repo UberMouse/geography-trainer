@@ -222,6 +222,18 @@ Scenario: nothing is started
   Then the page says no country is started yet, with a link to start a session
 ```
 
+### SCR-32 Progress names a territory as questions do
+Up: PRD-07
+
+```gherkin
+Scenario: a territory on the Progress pages
+  Given a country that belongs to another state, or carries a note (EXR-25)
+  When the learner opens the Progress page or the country's progress page
+  Then the started-countries list, the country picker and the country's page name it with the
+      state or the note in brackets (Bermuda (UK))
+    And the list and the picker sort it by that name
+```
+
 ## Progress: a country and a region
 
 ### SCR-13 A drill-down address shows its page or says it is not found
