@@ -11,8 +11,10 @@ import {
   summary,
   WAIT,
   writeMasteredUnitedStatesWithFewDue,
+  writeOneCountryDueAtL1,
   writeOneCountryDueAtL3,
   writeOneDueAtEachRung,
+  writeTenDueAtL1,
   writeBayernOnePassFromMastery,
   writeGermanyThenGateOpener,
   writeUnitedStatesOnePassFromMastery,
@@ -42,7 +44,6 @@ test('[SES-10] from Home, each question shows its rung on the globe, with the re
     else await expect(mode(page)).toHaveAttribute('data-mode', /^(countryBorders|regionBorders)$/);
     // The target is not named on the globe before the answer.
     expect((await hook.markers(page)).filter((m) => m.kind === 'name')).toEqual([]);
-    // Unhurried, so an L1 pass climbs to L2 rather than skipping it.
     await answer(page, isMobile, q, { slow: true });
     await expect(page.getByRole('status')).toHaveText(/^Correct/);
     if (q.rung > 1) {
@@ -67,29 +68,34 @@ test('[SES-10] from Home, each question shows its rung on the globe, with the re
   expect(seen).toEqual([1, 2, 3]);
 });
 
-test('[SES-11] a correct, unhurried L1 answer brings the same item back at L2 within the next 4 questions', async ({
+test('[SES-11] a missed L1 review is not asked again: Next ends the round, with everything done for today', async ({
   page,
-  isMobile,
-}) => {
-  await page.goto('/session');
-  const first = await current(page);
-  expect(first.rung).toBe(1);
-  await answer(page, isMobile, first, { slow: true });
+}, testInfo) => {
+  const file = testInfo.outputPath('one-country-due-at-l1.json');
+  await writeOneCountryDueAtL1(file);
+  await startWithProgress(page, file);
+  await page.getByRole('link', { name: /^Start/ }).click();
+  const q = await current(page);
+  expect(q).toMatchObject({ itemId: 'country:argentina', rung: 1 });
+  const names = await options(page).allInnerTexts();
+  const wrong = names.find((name) => name.trim() !== q.name)!;
+  await page.getByRole('group', { name: 'Options' }).getByRole('button', { name: wrong, exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText(/^Incorrect/);
   await next(page);
-  let seenAtL2 = false;
-  for (let i = 0; i < 4 && !seenAtL2; i++) {
-    const q = await current(page);
-    seenAtL2 = q.itemId === first.itemId && q.rung === 2;
-    if (!seenAtL2) {
-      await answer(page, isMobile, q);
-      await next(page);
-    }
-  }
-  expect(seenAtL2).toBe(true);
+  await expect(summary(page)).toHaveText('Round done: 0 of 1 right', WAIT);
+  await expect(page.getByText('That is everything for today.')).toBeVisible();
+  await expect(question(page)).toHaveCount(0);
 });
 
-test('[SES-13, SES-22, SES-25] a round ends in a summary, and progress survives a reload', async ({ page, isMobile }) => {
-  await page.goto('/session');
+test('[SES-13, SES-22, SES-25] a round ends in a summary, and progress survives a reload', async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  // 25 questions: the round ends at 20 with questions left.
+  const file = testInfo.outputPath('ten-due-at-l1.json');
+  await writeTenDueAtL1(file);
+  await startWithProgress(page, file);
+  await page.getByRole('link', { name: /^Start/ }).click();
   const first = await current(page);
   for (let i = 0; i < 25 && !(await summary(page).isVisible()); i++) {
     const q = await current(page);

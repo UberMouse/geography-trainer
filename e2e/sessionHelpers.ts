@@ -79,8 +79,8 @@ export const antipode = ([lng, lat]: LngLat): LngLat => [lng > 0 ? lng - 180 : l
 /**
  * Answers the current question correctly: the named option for the choice question (L1), a hold
  * on the answer point (L2, L3), or with `miss` a hold at its antipode. Then waits for
- * the reveal. With `slow`, an L1 answer waits out MC_FAST_MS first, so it is Good and climbs one
- * rung (a faster one is Easy and skips to L3).
+ * the reveal. With `slow`, an L1 answer waits out MC_FAST_MS first, so it is Good (a faster one is
+ * Easy).
  */
 export async function answer(page: Page, isMobile: boolean, q: Question, { miss = false, slow = false } = {}) {
   if (q.rung === 1) {
@@ -329,6 +329,26 @@ export async function writeOneDueAtEachRung(path: string) {
     progressRow('country:portugal', 3, { dueInDays: -1, introducedAt: old }),
     ...introducedTodayRows(),
   ]);
+}
+
+/** A progress file whose session is one question: `country:argentina`, due at L1 (a choice).
+ * Today's 15 new items are used up by countries that are not yet due. */
+export async function writeOneCountryDueAtL1(path: string) {
+  await writeProgressFile(path, [
+    progressRow('country:argentina', 1, { dueInDays: -1, introducedAt: Date.now() - 60 * DAY }),
+    ...introducedTodayRows(),
+  ]);
+}
+
+/** A progress file with the 10 countries with the fewest places due at L1 (choices) and nothing
+ * introduced today: a session of 25 questions, the 10 reviews and then the day's 15 new items. */
+export async function writeTenDueAtL1(path: string) {
+  await writeProgressFile(
+    path,
+    COUNTRIES_BY_PLACES.slice(0, 10).map((id) =>
+      progressRow(`country:${id}`, 1, { dueInDays: -1, introducedAt: Date.now() - 60 * DAY }),
+    ),
+  );
 }
 
 /** A progress file whose session's first question is `country:argentina`, due at L3 (a tap). */
