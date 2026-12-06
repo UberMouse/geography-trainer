@@ -148,7 +148,7 @@ loadSessionRun(dayKey, progress, isKnown): SavedSession | null
   returned.
 - When the queue is empty, the result is also null when an id in `run.asks` has no progress, and
   the page builds a fresh session instead of the resumed one when `dueQuestions` (curriculum,
-  progress, now) holds an item not in `run.asks`. With no queued question left to check against,
+  progress, now) holds any question. With no queued question left to check against,
   these notice that a new item's answer could not be recorded (SES-15), that a review has come due
   since, including one for an item the session asked (it waits `ANSWER_GAP_MS` after its answer,
   GRD-C08) or one whose answer was lost in a reload before it was saved, and most resets and

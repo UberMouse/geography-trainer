@@ -107,7 +107,7 @@ Up: GRD-09, GRD-15, GRD-19, GRD-27
 | `LADDER_DROP_MISSES` | 2 counted answers | `src/engine/config.ts` | counted misses (Again) in a row at the current rung that drop it, 1 rung, at L2 and L3 |
 | Easy skip | 2 rungs | `applyAnswer` | a climb from L1 whose run is `LADDER_CLIMB_PASSES` Easy answers goes to L3 |
 | a pass, for the run | Good or Easy; Hard too at L1 only | `applyAnswer` | Hard at L2 and L3 is neither: it ends both runs |
-| `ANSWER_GAP_MS` | 7,200,000 ms (2 hours) | `src/engine/config.ts` | the least time after an item's last counted answer before another answer counts, and before the item is due again |
+| `ANSWER_GAP_MS` | 7,200,000 ms (2 hours) | `src/engine/config.ts` | the least time after an item's last counted answer before another answer counts; the item is due again no sooner than this after its last counted answer or its last answer at its rung, whichever is later (`nextDue`) |
 | a counted answer | at `progress.rung`, with no `ladder` or `now − ladder.at >= ANSWER_GAP_MS` | `applyAnswer` | an answer off the rung is never counted |
 | `MASTERY_DISTINCT_DAYS` | 2 days | `src/engine/config.ts` | distinct local days with an L3 pass to master |
 | `PLACEMENT_SEED_STABILITY_DAYS` | 2 days | `src/engine/config.ts` | a review seed's minimum (and default) days until due |

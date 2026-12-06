@@ -287,7 +287,7 @@ Scenario: a rung skipped by two Easy picks has no card until it is needed
   Then a new L2 card is made, due at the time of the answer
 ```
 
-### GRD-12 Stepping down asks the lower rung again now
+### GRD-12 Stepping down asks the lower rung again once the 2 hours have passed
 Up: PRD-03, PRD-04
 
 ```gherkin
@@ -296,6 +296,7 @@ Scenario: the lower rung's card keeps its history but comes due now
   When a second counted miss in a row steps the item down to that rung
   Then that card is due at the time of the answer
     And its stability, difficulty, reps and lapses are unchanged
+    And the item is next due 2 hours after the answer (GRD-14)
 ```
 
 ### GRD-13 An answer off the current rung schedules only that rung
