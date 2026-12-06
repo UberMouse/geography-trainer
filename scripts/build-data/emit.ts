@@ -84,8 +84,7 @@ export async function toTopology(
     geometry,
   });
   const isSmall = (s: ShapeOut) =>
-    spareSmall &&
-    s.areas.reduce((sum, area) => sum + approxAreaKm2(area), 0) < SMALL_SHAPE_KM2;
+    spareSmall && s.areas.reduce((sum, area) => sum + approxAreaKm2(area), 0) < SMALL_SHAPE_KM2;
   const polygons: FeatureCollection = {
     type: 'FeatureCollection',
     features: shapes.flatMap((s) => {
@@ -204,7 +203,14 @@ export async function publishData(
  * of every region in its region file, those with no places too, sorted; others have no `regions`.
  */
 export function countryProperties(
-  base: { name: string; ne: string[]; places: number; radiusKm?: number },
+  base: {
+    name: string;
+    ne: string[];
+    places: number;
+    radiusKm?: number;
+    sovereign?: string | undefined;
+    note?: string | undefined;
+  },
   regionIds: readonly string[] | undefined,
 ): Record<string, unknown> {
   return {
@@ -214,5 +220,7 @@ export function countryProperties(
     hasRegions: regionIds !== undefined,
     ...(regionIds ? { regions: [...regionIds].sort() } : {}),
     ...(base.radiusKm !== undefined ? { radiusKm: base.radiusKm } : {}),
+    ...(base.sovereign !== undefined ? { sovereign: base.sovereign } : {}),
+    ...(base.note !== undefined ? { note: base.note } : {}),
   };
 }

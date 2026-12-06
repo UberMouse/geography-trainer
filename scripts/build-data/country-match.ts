@@ -26,6 +26,8 @@ export interface MatchedCountry {
   area: Area | null;
   box: BBox | null;
   point: { lng: number; lat: number; radiusKm: number } | null;
+  /** The state the country belongs to (`sovereignOf`); null when it belongs to no other. */
+  sovereign: string | null;
 }
 
 export interface CountryMatch {
@@ -60,11 +62,37 @@ function footprint(units: NeUnit[], subunits: boolean): Footprint {
   };
 }
 
+/**
+ * The state a matched country belongs to. An override wins (`null` for none). Else a country with
+ * no units, or with a unit that is not a territory (its ADMIN is its SOVEREIGNT), belongs to no
+ * other state; one made only of territories of one sovereign belongs to it, by maptap's name
+ * (`names`), unless that is the country's own name. Territories of several sovereigns fail.
+ */
+export function sovereignOf(
+  name: string,
+  units: NeUnit[],
+  overrides: Record<string, string | null>,
+  names: Record<string, string>,
+): string | null {
+  if (name in overrides) return overrides[name]!;
+  if (units.length === 0 || units.some((u) => u.names.ADMIN === u.sovereign)) return null;
+  const sovereigns = [...new Set(units.map((u) => u.sovereign))].sort(compareStrings);
+  if (sovereigns.length > 1) {
+    throw new Error(`"${name}": map units of more than one sovereign: ${sovereigns.join(', ')}`);
+  }
+  const sovereign = names[sovereigns[0]!] ?? sovereigns[0]!;
+  return sovereign === name ? null : sovereign;
+}
+
 export function matchCountries(
   names: string[],
   mapUnits: NeUnit[],
   mapSubunits: NeUnit[],
   overrides: Record<string, Override>,
+  sovereigns: { overrides: Record<string, string | null>; names: Record<string, string> } = {
+    overrides: {},
+    names: {},
+  },
 ): CountryMatch {
   const unitsByCode = new Map(mapUnits.map((u) => [u.code, u]));
   const subunitsByCode = new Map(mapSubunits.map((u) => [u.code, u]));
@@ -139,10 +167,16 @@ export function matchCountries(
       area,
       box: area ? bboxOf(area) : null,
       point,
+      sovereign: sovereignOf(name, units, sovereigns.overrides, sovereigns.names),
     });
     footprints.set(name, footprint(units, subunits));
   }
 
+  for (const name of Object.keys(sovereigns.overrides)) {
+    if (!countries.some((c) => c.name === name)) {
+      problems.push(`sovereign override for "${name}": no kept country of that name`);
+    }
+  }
   if (unmatched.length > 0) {
     problems.push(
       `${unmatched.length} maptap countries match no Natural Earth unit and have no override: ${unmatched.map((n) => `"${n}"`).join(', ')}`,

@@ -270,4 +270,23 @@ describe('[DAT-21, DAT-C16] countryProperties', () => {
     expect(props).toEqual({ ...base, hasRegions: false, radiusKm: 4 });
     expect('regions' in props).toBe(false);
   });
+
+  it('[DAT-34, DAT-C22] writes sovereign and note after radiusKm, in key order, only when given', () => {
+    const props = countryProperties(
+      { note: 'Gibraltar', sovereign: 'France', radiusKm: 4, ...base },
+      ['a'],
+    );
+    expect(Object.keys(props)).toEqual([
+      'name',
+      'ne',
+      'places',
+      'hasRegions',
+      'regions',
+      'radiusKm',
+      'sovereign',
+      'note',
+    ]);
+    const plain = countryProperties(base, undefined);
+    expect('sovereign' in plain || 'note' in plain).toBe(false);
+  });
 });

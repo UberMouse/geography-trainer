@@ -27,6 +27,8 @@ export interface NeUnit {
   names: { NAME: string; NAME_LONG: string; ADMIN: string; GEOUNIT: string };
   adm0: string;
   guA3: string;
+  /** SOVEREIGNT: the state the unit belongs to, in NE's spelling. */
+  sovereign: string;
   geometry: Area;
 }
 
@@ -102,6 +104,7 @@ function toUnit(feature: Feature, file: string): NeUnit {
     names: { NAME: p.NAME, NAME_LONG: p.NAME_LONG, ADMIN: p.ADMIN, GEOUNIT: p.GEOUNIT },
     adm0: p.ADM0_A3,
     guA3: p.GU_A3,
+    sovereign: p.SOVEREIGNT,
     geometry: areaOf(feature, file),
   };
 }

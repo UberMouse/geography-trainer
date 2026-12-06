@@ -5,8 +5,11 @@ import {
   BORDER_NAME_ALIASES,
   BOUNDARY_NOTE,
   CONTAINMENT_ALLOW_LIST,
+  COUNTRY_NOTES,
   OVERRIDES,
   REGION_NAME_OVERRIDES,
+  SOVEREIGN_NAMES,
+  SOVEREIGN_OVERRIDES,
   TERRITORY_MOVES,
 } from './overrides';
 
@@ -163,5 +166,19 @@ describe('[DAT-C09] containment allow-list', () => {
       'on NE 10m land; the simplified outline cuts this headland or peninsula': ['hel_poland'],
       'on NE 10m land; the simplified outline shrinks this small island': ['capri'],
     });
+  });
+});
+
+describe('[DAT-C22] sovereign tables and country notes', () => {
+  it('holds exactly the names, overrides and notes the contract lists', () => {
+    expect(SOVEREIGN_NAMES).toEqual({ 'United States of America': 'United States' });
+    expect(SOVEREIGN_OVERRIDES).toEqual({
+      Tokelau: 'New Zealand',
+      Bonaire: 'Netherlands',
+      Saba: 'Netherlands',
+      'Sint Eustatius': 'Netherlands',
+      Palestine: null,
+    });
+    expect(COUNTRY_NOTES).toEqual({ 'United Kingdom': 'Gibraltar and the Cyprus bases' });
   });
 });

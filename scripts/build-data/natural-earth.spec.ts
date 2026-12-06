@@ -27,6 +27,7 @@ const unitFeature = (code: string): Feature => ({
     GEOUNIT: 'Aland',
     ADM0_A3: 'AAA',
     GU_A3: 'AAA',
+    SOVEREIGNT: 'Aland',
   },
   geometry: square(0, 0),
 });
@@ -58,7 +59,13 @@ const RELEASE: Record<string, FeatureCollection> = {
     {
       type: 'Feature',
       properties: { featurecla: 'Reefs' },
-      geometry: { type: 'LineString', coordinates: [[2, 0], [2, 1]] },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [2, 0],
+          [2, 1],
+        ],
+      },
     },
   ]),
 };
@@ -110,6 +117,7 @@ describe('[DAT-05] loadNaturalEarth', () => {
         names: { NAME: 'Aland', NAME_LONG: 'Aland Republic', ADMIN: 'Aland', GEOUNIT: 'Aland' },
         adm0: 'AAA',
         guA3: 'AAA',
+        sovereign: 'Aland',
       },
     ]);
     expect(ne.mapSubunits.map((u) => u.code)).toEqual(['AAS']);
@@ -117,7 +125,15 @@ describe('[DAT-05] loadNaturalEarth', () => {
       { code: 'AAA-1', name: 'North', nameEn: 'North', region: null, label: [0.5, 0.25] },
     ]);
     expect([...ne.disputedAreas.keys()]).toEqual(['B19']);
-    expect(ne.reefs).toEqual([{ type: 'LineString', coordinates: [[2, 0], [2, 1]] }]);
+    expect(ne.reefs).toEqual([
+      {
+        type: 'LineString',
+        coordinates: [
+          [2, 0],
+          [2, 1],
+        ],
+      },
+    ]);
   });
 
   it('downloads a missing file from the pinned release into the cache, once', async () => {

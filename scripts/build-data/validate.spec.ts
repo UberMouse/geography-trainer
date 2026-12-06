@@ -85,6 +85,22 @@ describe('[DAT-25] validateData', () => {
     ]);
   });
 
+  it('fails on a sovereign that is not another country in the countries file', () => {
+    const set = (sovereign: string) => (f: DataFiles) => {
+      f.countries.objects.countries!.geometries[1]!.properties = { name: 'Bland', sovereign };
+      f.countries.objects.countries!.geometries[0]!.properties = {
+        hasRegions: true,
+        name: 'Aland',
+      };
+    };
+    expect(problemsAfter(set('Aland'))).toEqual([]);
+    for (const bad of ['Atlantis', 'Bland']) {
+      expect(problemsAfter(set(bad))).toEqual([
+        `country bland: sovereign "${bad}" is not a country in the countries file`,
+      ]);
+    }
+  });
+
   it('fails on a place in a regions-tier country with no region', () => {
     expect(problemsAfter((f) => (f.places[0]!.region = null))).toEqual([
       'place p1: regions-tier country aland but no region',

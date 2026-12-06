@@ -24,7 +24,7 @@ export function unit(
   code: string,
   name: string,
   at: [number, number],
-  extra: Partial<NeUnit['names']> & { adm0?: string } = {},
+  extra: Partial<NeUnit['names']> & { adm0?: string; sovereign?: string } = {},
 ): NeUnit {
   return {
     code,
@@ -36,6 +36,7 @@ export function unit(
     },
     adm0: extra.adm0 ?? code,
     guA3: code,
+    sovereign: extra.sovereign ?? extra.ADMIN ?? name,
     geometry: square(...at),
   };
 }
@@ -72,5 +73,6 @@ export function polygonCountry(id: string, at: [number, number], size = 1): Matc
     area,
     box: bboxOf(area),
     point: null,
+    sovereign: null,
   };
 }

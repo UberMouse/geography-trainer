@@ -38,9 +38,12 @@ import { compareStrings } from './normalize';
 import {
   BORDER_NAME_ALIASES,
   BOUNDARY_NOTE,
+  COUNTRY_NOTES,
   CONTAINMENT_ALLOW_LIST,
   OVERRIDES,
   REGION_NAME_OVERRIDES,
+  SOVEREIGN_NAMES,
+  SOVEREIGN_OVERRIDES,
   TERRITORY_MOVES,
 } from './overrides';
 import { hitAreas, unclaimedLand } from './hit-areas';
@@ -67,10 +70,17 @@ async function main(): Promise<number> {
     ne.mapUnits,
     ne.mapSubunits,
     OVERRIDES,
+    { overrides: SOVEREIGN_OVERRIDES, names: SOVEREIGN_NAMES },
   );
   const moved = applyTerritoryMoves(match.countries, ne.admin1, ne.disputedAreas, TERRITORY_MOVES);
   const matched = moved.countries;
   const countryByName = new Map(matched.map((c) => [c.name, c]));
+  const unknownNotes = Object.keys(COUNTRY_NOTES).filter((n) => !countryByName.has(n));
+  if (unknownNotes.length > 0) {
+    throw new Error(
+      unknownNotes.map((n) => `country note for "${n}": no kept country of that name`).join('\n'),
+    );
+  }
   const exclusionReason = new Map(match.excluded.map((e) => [e.name, e.reason]));
 
   // Each active place: excluded, a border place resolved to a polygon country, or its country.
@@ -181,6 +191,8 @@ async function main(): Promise<number> {
         ne: c.ne,
         places: placesPerCountry.get(c.id) ?? 0,
         ...(c.point ? { radiusKm: c.point.radiusKm } : {}),
+        sovereign: c.sovereign ?? undefined,
+        note: COUNTRY_NOTES[c.name],
       },
       tier.has(c.id) ? regionsByCountry.get(c.id)!.map((r) => r.id) : undefined,
     ),
@@ -249,6 +261,12 @@ async function main(): Promise<number> {
   );
   console.log(`border places (${border.length}):\n  ${border.join('\n  ')}`);
   console.log(`regions tier (${tier.size}): ${manifest.regionsTierCountries.join(', ')}`);
+  const belonging = matched.filter((c) => c.sovereign !== null).sort(byId);
+  console.log(
+    `sovereigns (${belonging.length}): ${belonging.map((c) => `${c.id} → ${c.sovereign}`).join(', ')}`,
+  );
+  const noted = matched.filter((c) => COUNTRY_NOTES[c.name] !== undefined).sort(byId);
+  console.log(`notes: ${noted.map((c) => `${c.id}: ${COUNTRY_NOTES[c.name]}`).join(', ')}`);
   console.log(`admin mismatches (${mismatches.length}):\n  ${mismatches.join('\n  ')}`);
   console.log(`snapped points (${snapped.length}):\n  ${snapped.join('\n  ')}`);
   console.log(

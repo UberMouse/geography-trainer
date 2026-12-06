@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Override, matchCountries, resolveBorderCountry } from './country-match';
+import { type Override, matchCountries, resolveBorderCountry, sovereignOf } from './country-match';
 import { polygonCountry, unit } from './fixtures/geometry';
 import { compareStrings, normalizeName, slugify } from './normalize';
 
@@ -182,6 +182,106 @@ describe('[DAT-10] resolveBorderCountry', () => {
     );
     expect(() => resolveBorderCountry(all, 'a/p', 0.5, 0.5)).toThrow(
       '"p" names no polygon country',
+    );
+  });
+});
+
+describe('[DAT-34, DAT-C22] sovereignOf', () => {
+  const NAMES = { 'United States of America': 'United States' };
+  const territory = (code: string, admin: string, sovereign: string) =>
+    unit(code, admin, [0, 0], { ADMIN: admin, sovereign });
+  const home = (code: string, sovereign: string) =>
+    unit(code, sovereign, [0, 0], { ADMIN: sovereign, sovereign });
+
+  it('names the sovereign of territories, by maptap name', () => {
+    const guam = [territory('GUM', 'Guam', 'United States of America')];
+    expect(sovereignOf('Guam', guam, {}, NAMES)).toBe('United States');
+    expect(sovereignOf('Bermuda', [territory('BMU', 'Bermuda', 'United Kingdom')], {}, NAMES)).toBe(
+      'United Kingdom',
+    );
+  });
+
+  it('is null when a unit is not a territory: France and its overseas lands, England', () => {
+    const france = [
+      home('FXX', 'France'),
+      territory('ATF', 'French Southern and Antarctic Lands', 'France'),
+    ];
+    expect(sovereignOf('France', france, {}, NAMES)).toBeNull();
+    expect(sovereignOf('England', [home('ENG', 'United Kingdom')], {}, NAMES)).toBeNull();
+  });
+
+  it('is null when the sovereign is the country own name: the United Kingdom', () => {
+    const uk = ['GIB', 'WSB', 'ESB'].map((c) => territory(c, `${c} area`, 'United Kingdom'));
+    expect(sovereignOf('United Kingdom', uk, {}, NAMES)).toBeNull();
+  });
+
+  it('is null with no units', () => {
+    expect(sovereignOf('Saba', [], {}, NAMES)).toBeNull();
+  });
+
+  it('fails naming the country and both sovereigns, sorted', () => {
+    const mixed = [territory('AAA', 'A', 'Zedland'), territory('BBB', 'B', 'Aland')];
+    expect(() => sovereignOf('Mixed', mixed, {}, NAMES)).toThrow(
+      '"Mixed": map units of more than one sovereign: Aland, Zedland',
+    );
+  });
+
+  it('lets an override replace what the units say, verbatim, null included', () => {
+    const tokelau = [territory('TKL', 'New Zealand', 'New Zealand')];
+    expect(sovereignOf('Tokelau', tokelau, {}, NAMES)).toBeNull();
+    expect(sovereignOf('Tokelau', tokelau, { Tokelau: 'New Zealand' }, NAMES)).toBe('New Zealand');
+    expect(sovereignOf('Saba', [], { Saba: 'Netherlands' }, NAMES)).toBe('Netherlands');
+    const gaza = [territory('GAZ', 'Palestine', 'Israel')];
+    expect(sovereignOf('Palestine', gaza, { Palestine: null }, NAMES)).toBeNull();
+    expect(sovereignOf('Palestine', gaza, {}, NAMES)).toBe('Israel');
+  });
+});
+
+describe('[DAT-34, DAT-C22] matchCountries sovereigns', () => {
+  const units = [
+    unit('GUM', 'Guam', [0, 0], { sovereign: 'United States of America' }),
+    unit('FXX', 'France', [2, 0]),
+    unit('NZL', 'New Zealand', [4, 0]),
+    unit('TKL', 'Tokelau', [6, 0], { ADMIN: 'New Zealand', sovereign: 'New Zealand' }),
+    unit('NLX', 'Netherlands', [8, 0]),
+  ];
+  const dot = { kind: 'point', lng: 0, lat: 0, radiusKm: 1 } as const;
+  const sovereigns = {
+    overrides: { Tokelau: 'New Zealand', Saba: 'Netherlands', Palestine: null },
+    names: { 'United States of America': 'United States' },
+  };
+  const run = (names: string[], over: Record<string, string | null> = sovereigns.overrides) =>
+    matchCountries(
+      names,
+      units,
+      [],
+      { Saba: dot, Palestine: dot },
+      { ...sovereigns, overrides: over },
+    );
+
+  it('stores each country sovereign, point-only countries included', () => {
+    const { countries } = run(['Guam', 'France', 'Tokelau', 'Saba', 'Palestine', 'New Zealand']);
+    expect(Object.fromEntries(countries.map((c) => [c.name, c.sovereign]))).toEqual({
+      Guam: 'United States',
+      France: null,
+      Tokelau: 'New Zealand',
+      Saba: 'Netherlands',
+      Palestine: null,
+      'New Zealand': null,
+    });
+  });
+
+  it('renames and overrides nothing by default', () => {
+    const { countries } = matchCountries(['Guam'], units, [], {});
+    expect(countries[0]!.sovereign).toBe('United States of America');
+  });
+
+  it('fails on a sovereign override naming no kept country', () => {
+    expect(() => run(['Guam'], { Atlantis: 'Guam' })).toThrow(
+      'sovereign override for "Atlantis": no kept country of that name',
+    );
+    expect(() => run(['Guam'], { Saba: 'Netherlands' })).toThrow(
+      'sovereign override for "Saba": no kept country of that name',
     );
   });
 });

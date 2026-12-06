@@ -39,6 +39,15 @@ export function validateData(
   const countryIds = new Set(countries.map((g) => g.id));
   const tier = new Set(countries.filter((g) => g.properties.hasRegions === true).map((g) => g.id));
 
+  const names = new Set(countries.map((g) => g.properties.name));
+  for (const g of countries) {
+    const { sovereign, name } = g.properties;
+    if (sovereign !== undefined && (sovereign === name || !names.has(sovereign)))
+      problems.push(
+        `country ${g.id}: sovereign "${String(sovereign)}" is not a country in the countries file`,
+      );
+  }
+
   for (const id of duplicates(files.places.map((p) => p.id)))
     problems.push(`duplicate place id ${id}`);
   for (const id of duplicates(countries.map((g) => g.id)))

@@ -52,6 +52,28 @@ export const OVERRIDES: Record<string, Override> = {
   'Arctic Ocean': { kind: 'exclude', reason: OCEAN },
 };
 
+// NE's SOVEREIGNT spellings that differ from maptap's name for the state.
+export const SOVEREIGN_NAMES: Record<string, string> = {
+  'United States of America': 'United States',
+};
+
+// The state a country belongs to, where its map units can't say (`null`: to no other state).
+export const SOVEREIGN_OVERRIDES: Record<string, string | null> = {
+  // NE files Tokelau under New Zealand's own admin name, so it looks like part of the country.
+  Tokelau: 'New Zealand',
+  // No NE map unit of their own (point-only countries).
+  Bonaire: 'Netherlands',
+  Saba: 'Netherlands',
+  'Sint Eustatius': 'Netherlands',
+  // Disputed: no sovereign.
+  Palestine: null,
+};
+
+// Hand-written notes for countries whose name misleads, keyed by maptap name.
+export const COUNTRY_NOTES: Record<string, string> = {
+  'United Kingdom': 'Gibraltar and the Cyprus bases',
+};
+
 // Border-place name parts ("USA/Haiti") that maptap spells unlike its own country names.
 export const BORDER_NAME_ALIASES: Record<string, string> = { USA: 'United States' };
 
