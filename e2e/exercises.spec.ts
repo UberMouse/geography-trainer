@@ -1,7 +1,7 @@
 import { HOLD_HINT } from '../src/exercises/holdHint';
 import { CONTINENT_VIEW_KM } from '../src/exercises/questionGlobe';
 import { spanZoom } from '../src/maps/camera';
-import { latAllowance } from '../src/maps/globeOptions';
+import { latAllowance, REVEAL_PADDING } from '../src/maps/globeOptions';
 import { globeHooked, hook, viewport, type LngLat } from './globeHook';
 import { PAST_HOLD_MS, pointer } from './press';
 import { AIM_ZOOM, antipode, holdGlobe, tap, tapGlobe } from './sessionHelpers';
@@ -371,26 +371,34 @@ test.describe('L2 and L3 name → tap', () => {
   }) => {
     test.skip(!isMobile, 'phone width only');
     await openExercise(page, 'item=country:united-kingdom&rung=2');
-    // West Africa: a few thousand km from Cyprus, so the reveal frames the tap and the answer.
+    // West Africa: a miss, so the reveal has the tap and the answer to frame.
     await holdGlobe(page, isMobile, [-15, 15]);
     await expect(verdict(page)).toHaveText(/^Incorrect/);
-    // Under load the reveal's flight starts late: wait until it has framed the answer, then settle.
-    const answer = await itemAnswer(page);
-    await expect
-      .poll(
-        async () => {
-          const [{ x, y }, area] = [await hook.project(page, answer), await page.getByTestId('globe-slot').boundingBox()];
-          return x > area!.x && x < area!.x + area!.width && y > area!.y && y < area!.y + area!.height;
-        },
-        { timeout: 30_000 },
-      )
-      .toBe(true);
+    // The verdict is in and the name marker with it, whether or not the reveal flies. Let any flight
+    // end, then put the answer where the worst framed point sits: REVEAL_PADDING inside the right edge.
     await settled(page);
+    const answer = await itemAnswer(page);
     const slot = page.getByTestId('globe-slot');
+    const area = (await slot.boundingBox())!;
+    const wanted = area.x + area.width - REVEAL_PADDING;
+    const centred = (offset: number): LngLat => [answer[0] - offset, answer[1]];
+    let [low, high] = [0, 40];
+    for (let step = 0; step < 24; step++) {
+      const mid = (low + high) / 2;
+      await hook.jumpTo(page, centred(mid), 4);
+      if ((await hook.project(page, answer)).x < wanted) low = mid;
+      else high = mid;
+    }
+    await hook.jumpTo(page, centred(high), 4);
+    const placed = (await hook.project(page, answer)).x;
+    expect(Math.abs(placed - wanted), 'the answer is placed REVEAL_PADDING inside the right edge').toBeLessThan(2);
+    // The marker follows the camera: once it stops moving, the name is measured.
+    await settled(page);
+    expect(Math.abs((await hook.project(page, answer)).x - wanted), 'the camera stayed where it was put').toBeLessThan(2);
     const name = slot.getByText('United Kingdom (Gibraltar and the Cyprus bases)');
-    const [box, within] = [await name.boundingBox(), await slot.boundingBox()];
-    expect(box!.x).toBeGreaterThanOrEqual(within!.x);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(within!.x + within!.width);
+    const box = await name.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(area.x);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(area.x + area.width);
   });
 
   test('[EXR-C03, EXR-16] L2: a drag made after the hold answered, released, still lets the reveal fly, which then frames the tap and the country', { tag: '@mobile' }, async ({
