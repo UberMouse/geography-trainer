@@ -384,6 +384,10 @@ Up: PRD-05
 Which outcome a placement test gives an item, and which outcomes it stores at all, is
 `placement.md`'s (PLC-13, PLC-14); this is the progress each outcome makes.
 
+*Why:* the test credits a likely-known item as known just as it credits a pass, so both start
+with the test day as their first L3 pass day, and one confirmation pass on a later day masters
+either.
+
 ```gherkin
 Scenario Outline: progress from a placement outcome
   Given a placement test left an item <outcome>
@@ -393,7 +397,7 @@ Scenario Outline: progress from a placement outcome
   Examples:
     | outcome                  | rung | card                                         | passDays |
     | passed                   | 3    | one L3 review card, due in 2 days            | 1        |
-    | likely known, untested   | 3    | one L3 review card, due at the date given    | 0        |
+    | likely known, untested   | 3    | one L3 review card, due at the date given    | 1        |
     | a close miss             | 2    | one new L2 card, due now                     | 0        |
     | probably known, untested | 2    | one new L2 card, due now                     | 0        |
     | failed                   | 1    | a new L1 card, as for a fresh item           | 0        |
@@ -404,8 +408,8 @@ Scenario: a review seed comes back within days, never sooner than 2
   Then its card's stability is its whole days until due, at least 2
     And without a due date given it is due in 2 days
 
-Scenario: a passed seed needs one more L3 pass on another day
-  Given an item seeded as passed today
+Scenario: a review seed needs one more L3 pass on another day
+  Given an item seeded today as passed, or as likely known
   When it is passed at L3 later the same day
   Then it is not mastered
   When it is instead passed at L3 on a later day

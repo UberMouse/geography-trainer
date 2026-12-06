@@ -139,7 +139,7 @@ interface StoredCard {                      // a ts-fsrs Card with its dates as 
 ```
 
 ### GRD-C08 The srs functions
-Up: GRD-08, GRD-09, GRD-10, GRD-12, GRD-13, GRD-14, GRD-15, GRD-16, GRD-17, GRD-18, GRD-19
+Up: GRD-08, GRD-09, GRD-10, GRD-12, GRD-13, GRD-14, GRD-15, GRD-16, GRD-17, GRD-18, GRD-19, STO-21
 
 | Function | Contract |
 |---|---|
@@ -152,12 +152,14 @@ Up: GRD-08, GRD-09, GRD-10, GRD-12, GRD-13, GRD-14, GRD-15, GRD-16, GRD-17, GRD-
 | `dueRung(p)` | `p.rung` |
 | `nextDue(p)` | `p.cards[p.rung].due`; throws if that card is missing |
 | `seedFromPlacement(itemId, outcome, now, dayKey, due?)` | fresh progress for a placement `outcome` (`'passed' \| 'close' \| 'failed' \| 'likelyKnown' \| 'aboveEstimate' \| 'untestedAtOrBelow'`); builds new data, so callers seed only items with no progress |
+| `creditSeedTestDay(progress, dayKeyOf)` | for progress saved before a `likelyKnown` seed credited its test day (STO-21): when `progress` is a review seed never answered (`isIntroduced` and not `isStudied`, its L3 card's `reps` 1 with a `last_review`) whose `l3PassDays` is empty, a copy with `l3PassDays: [dayKeyOf(cards[3].last_review)]`; any other progress is returned as it is, the same object. `dayKeyOf: (epochMs: number) => string` |
 
 A review seed (`passed`, `likelyKnown`) is one L3 card: `state: Review`, `reps: 1`, `lapses: 0`,
 `last_review: now`, `learning_steps: 0`, the difficulty ts-fsrs gives a first Good, and
 `stability = scheduled_days = max(PLACEMENT_SEED_STABILITY_DAYS, round(days until due))`,
 `due = now + that many days`. `due` defaults to `now + PLACEMENT_SEED_STABILITY_DAYS` days; only
-`likelyKnown` reads it. A `passed` seed's `l3PassDays` is `[dayKey]`; others ignore `dayKey`.
+`likelyKnown` reads it. A review seed's (`passed` or `likelyKnown`) `l3PassDays` is `[dayKey]`;
+other outcomes ignore `dayKey`.
 
 ### GRD-C09 The FSRS scheduler
 Up: GRD-20

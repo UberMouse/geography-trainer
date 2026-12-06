@@ -322,6 +322,31 @@ Scenario: a browser with the first database layout
     And there are no finished tests and the limit reads as 15
 ```
 
+### STO-21 A likely-known seed saved before it credited the test day gets it
+Up: PRD-10, PRD-05
+
+*Why:* placement used to seed a likely-known item with no L3 pass day, so its confirmation pass
+alone could not master it; it now starts with the test day, like a passed one (GRD-19).
+
+```gherkin
+Scenario: opening a browser that holds one
+  Given a browser holds a likely-known seed, never answered, with no L3 pass day
+  When the app opens it
+  Then the seed has one L3 pass day: the learner's local day of the test
+    And every other progress record and every answer is kept as it was
+
+Scenario: importing a file that holds one
+  Given an export file holds a likely-known seed, never answered, with no L3 pass day
+  When it is imported
+  Then the stored seed has one L3 pass day: the learner's local day of the test
+    And every other record is stored as it is in the file
+
+Scenario: a likely-known seed already answered is left alone
+  Given a likely-known seed answered in a session before this change
+  When the app opens it, or a file holding it is imported
+  Then its L3 pass days are unchanged
+```
+
 ## Data files
 
 ### STO-17 The world data loads once per visit

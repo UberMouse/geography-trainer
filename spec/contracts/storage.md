@@ -4,7 +4,7 @@ The IndexedDB schema, the export file, the device settings, and the modules othe
 to save and read progress. Only `src/storage/` imports Dexie.
 
 ### STO-C01 The IndexedDB schema
-Up: STO-01, STO-16
+Up: STO-01, STO-16, STO-21
 
 Database `geography-trainer` (`DB_NAME`, `src/storage/db.ts`), opened by `GeographyDb`.
 
@@ -12,8 +12,9 @@ Database `geography-trainer` (`DB_NAME`, `src/storage/db.ts`), opened by `Geogra
 |---|---|---|
 | 1 | `progress` (`itemId`), `answers` (`++id`, auto-increment) | first layout |
 | 2 | `progress` (`itemId`), `answers` (`++id`), `meta` (`key`) | adds the key-value table; rows of the other two are kept as they are, no upgrade function |
+| 3 | as version 2 | no schema change; its upgrade function runs every `progress` row through `creditSeedTestDay` (STO-C13) and writes back the rows it changes |
 
-The current version is **2**. A schema change adds a version with a migration (CLAUDE.md).
+The current version is **3**. A schema change adds a version with a migration (CLAUDE.md).
 
 - `progress` rows are the engine's `ItemProgress` (GRD-C07), stored as is.
 - `answers` rows are `AnswerRow` (STO-C02).
@@ -147,7 +148,7 @@ uses the singleton `progressStore` on the app repo. It is the pages' only door t
 A failed tracked write never makes a later read reject.
 
 ### STO-C08 The progress repo
-Up: STO-01, STO-06, STO-08, STO-09, STO-14, STO-16
+Up: STO-01, STO-06, STO-08, STO-09, STO-14, STO-16, STO-21
 
 `createRepo(name = DB_NAME): ProgressRepo` (`src/storage/repo.ts`), the only module that reads
 and writes IndexedDB; `repo` is the app's.
@@ -163,7 +164,7 @@ and writes IndexedDB; `repo` is the app's.
 | `finishPlacement(key, rows)` | rw progress, meta | throws without writing on a bad key; adds absent rows and puts `{key, value: true}`, both or neither |
 | `resetProgress()` | rw progress, answers, meta | clears progress and answers, deletes `placement:` keys; settings kept |
 | `exportProgress(now)` | r progress, answers, meta | the STO-C03 file |
-| `importProgress(parsed)` | rw progress, answers, meta | validates (STO-C04) first; then clears as reset does and bulk-adds the file's rows and markers |
+| `importProgress(parsed)` | rw progress, answers, meta | validates (STO-C04) first; then clears as reset does and bulk-adds the file's rows, each progress row through `creditSeedTestDay` (STO-C13), and markers |
 | `close()` | – | closes the database |
 
 `AnswerEntry` is `{ progress: ItemProgress; answer: NewAnswer }`.
@@ -189,3 +190,12 @@ settles. An import that rejects (a file that fails validation, or a failed write
 it always does. Production builds never read it. `e2e/sessionHelpers.ts` sets it with an init
 script that sets it only on the test's first page load (a `sessionStorage` flag marks it done), so
 a reload in the test keeps the progress made since.
+
+### STO-C13 Crediting a likely-known seed's test day
+Up: STO-21
+
+`creditSavedSeed(row: ItemProgress): ItemProgress` (`src/storage/db.ts`) is the engine's
+`creditSeedTestDay` (GRD-C08) with `dayKeyOf(ms) = localDayKey(new Date(ms), -new Date(ms).getTimezoneOffset())`:
+the browser's local day at the seed card's last review, in the offset that held at that instant.
+The version-3 upgrade (STO-C01) and `importProgress` (STO-C08) both use it. A row it leaves alone
+is written exactly as it was.
