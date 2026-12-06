@@ -61,7 +61,7 @@ An array of every kept place, sorted by `id` (code-unit order):
 The keys appear in that order, and no others.
 
 ### DAT-C16 countries.topo.json
-Up: DAT-06, DAT-08, DAT-21, DAT-22
+Up: DAT-06, DAT-08, DAT-21, DAT-22, DAT-34
 
 A TopoJSON `Topology` (`type`, `arcs`, `transform`, `objects`) quantized at `1e5`, with one object
 `countries`: a `GeometryCollection` with one geometry per kept country, sorted by `id`.
@@ -91,6 +91,10 @@ A TopoJSON `Topology` (`type`, `arcs`, `transform`, `objects`) quantized at `1e5
 | `properties.hasRegions` | boolean | whether it has a regions tier, and so a region file |
 | `properties.regions` | string[], regions-tier countries only | the id of every region in its region file, those with no places too, sorted |
 | `properties.radiusKm` | number, point-only countries only | the circle's radius |
+| `properties.sovereign` | string, territories only | the state it belongs to (DAT-C22): the `properties.name` of another country in this file |
+| `properties.note` | string, only where DAT-C22 gives one | a hand-written note on what the country covers |
+
+The keys of `properties` appear in that order, and no others.
 
 A country's geometry may have so little area after quantization that the loader treats it as
 point-only too (Vatican City). A small island country's geometry is its hit area (DAT-C21), not
@@ -166,6 +170,8 @@ table in the same commit.
 | kept (places in `places.json`) | 6661 |
 | excluded | 5, all `open ocean: no country polygon` |
 | countries | 243: 217 by name, 23 by override, 3 point-only |
+| countries with a sovereign | 39 |
+| countries with a note | 1 (the United Kingdom) |
 | excluded country names | Arctic Ocean, North Atlantic, North Sea, Pacific Ocean |
 | regions-tier countries (region files) | 94 |
 | places with no region | 827 |

@@ -102,6 +102,38 @@ Up: DAT-10
 `overrides.ts` `BORDER_NAME_ALIASES`: `USA` → `United States`. A border name is any maptap
 country name containing `/` (`isBorderName`).
 
+### DAT-C22 Sovereigns and country notes
+Up: DAT-34
+
+`NeUnit.sovereign` is the map unit's (or subunit's) `SOVEREIGNT`. A unit is a **territory** when
+its `ADMIN` differs from its `SOVEREIGNT`.
+
+`sovereignOf(name, units, overrides, names): string | null` (`country-match.ts`), for a matched
+country with maptap name `name` made of `units`:
+
+1. `name` in `overrides`: that value (`null` for none).
+2. No units, or any unit not a territory: `null`.
+3. Every unit a territory, all of one `SOVEREIGNT`: that sovereign, renamed through `names`;
+   `null` when the result equals `name`.
+4. Every unit a territory, of more than one `SOVEREIGNT`: throws
+   `"<name>": map units of more than one sovereign: <a>, <b>` (sovereigns sorted).
+
+`matchCountries` stores it as `MatchedCountry.sovereign`, and the build writes it as the
+country's `properties.sovereign` when it is not `null`.
+
+Tables in `overrides.ts`:
+
+| Table | Key | Value |
+|---|---|---|
+| `SOVEREIGN_NAMES` | `United States of America` | `United States` |
+| `SOVEREIGN_OVERRIDES` | `Tokelau` | `New Zealand` |
+| | `Bonaire`, `Saba`, `Sint Eustatius` | `Netherlands` |
+| | `Palestine` | `null` (disputed: no sovereign) |
+| `COUNTRY_NOTES` | `United Kingdom` | `Gibraltar and the Cyprus bases` |
+
+`COUNTRY_NOTES` is keyed by maptap name; the build writes its value as `properties.note`. A key
+that names no kept country fails the build, as does a `SOVEREIGN_OVERRIDES` key.
+
 ### DAT-C06 Territory moves
 Up: DAT-11, DAT-12, DAT-14
 
@@ -260,14 +292,14 @@ Up: DAT-10, DAT-19, DAT-23
 | `approxAreaKm2(area)` | planar area scaled at the box's middle latitude, for reports |
 
 ### DAT-C13 Pipeline stages
-Up: DAT-06, DAT-10, DAT-11, DAT-15, DAT-19, DAT-24, DAT-25
+Up: DAT-06, DAT-10, DAT-11, DAT-15, DAT-19, DAT-24, DAT-25, DAT-34
 Verified: typecheck — the signatures below are the modules' exported types, which tsc holds every caller to; their behaviour is the scenarios above
 
 | Stage | Signature |
 |---|---|
 | read maptap | `fetchMaptap(url?): Promise<MaptapList>`, `parseMaptap(source)`, `sliceArrayLiteral(source, marker)` |
 | load NE | `loadNaturalEarth(cacheDir): Promise<NaturalEarth>` (`mapUnits`, `mapSubunits`, `admin1`, `disputedAreas` by `BRK_A3`, `reefs` as lines) |
-| match | `matchCountries(names, mapUnits, mapSubunits, overrides): { countries, excluded }`; `resolveBorderCountry(countries, borderName, lng, lat, aliases?)` |
+| match | `matchCountries(names, mapUnits, mapSubunits, overrides, sovereigns?): { countries, excluded }` (`sovereigns`: `{ overrides, names }`, both empty by default); `sovereignOf(name, units, overrides, names)`; `resolveBorderCountry(countries, borderName, lng, lat, aliases?)` |
 | territories | `applyTerritoryMoves(countries, admin1, disputedAreas, moves): { countries, admin1, slivers }` |
 | regions | `applyRegionNameOverrides`, `admin1Rows(country, admin1, countries): { rows, dropped }`, `buildRegions(countryId, rows, dissolve)`, `assertNoDissolvedOverrides`, `assertOverridesReachRegions`, `assertDistinctRegionNames` |
 | assign | `assignRegion(regions, lng, lat, admin): { region, how: 'admin' \| 'inside' \| 'snapped', inside, adminMatches, snappedKm? }`; `adminDisagrees(assignment, admin)`; `hasRegionsTier` |

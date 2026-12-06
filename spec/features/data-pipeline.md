@@ -186,6 +186,50 @@ Scenario: a part that is no polygon country fails the build
   Then the build fails naming the place's country and that part
 ```
 
+### DAT-34 A territory names the state it belongs to
+Up: PRD-12
+
+*Why:* maptap lists many territories as countries (Bermuda, Guam, Greenland), and its "United
+Kingdom" is only Gibraltar and the British bases on Cyprus. The name alone doesn't say whose a
+territory is, or what that "United Kingdom" covers.
+
+```gherkin
+Scenario Outline: a country's sovereign comes from its Natural Earth map units
+  Given a kept country whose Natural Earth map units <units>
+  When countries are matched
+  Then <sovereign>
+  Examples:
+    | units                                                                                  | sovereign                                                                         |
+    | are all territories (admin name other than their sovereign's) of one sovereign: Guam  | it belongs to that sovereign, by maptap's name for it: the United States, not Natural Earth's "United States of America" |
+    | include one that is not a territory: France and its overseas lands, England           | it belongs to no other state                                                      |
+    | are all territories of a sovereign with the country's own name: the United Kingdom    | it belongs to no other state                                                      |
+    | are all territories, of two different sovereigns                                      | the build fails naming the country and both sovereigns                            |
+
+Scenario: the sovereign overrides settle what Natural Earth can't
+  Given a country on the sovereign overrides list
+  When countries are matched
+  Then the override replaces what its map units say
+    And so Tokelau, which Natural Earth files under New Zealand's own admin name, belongs to New Zealand
+    And Bonaire, Saba and Sint Eustatius, which have no map unit, belong to the Netherlands
+    And Palestine, whose status is disputed, belongs to no other state
+
+Scenario: a country whose name misleads carries a note
+  Given the United Kingdom, which in maptap's list is only Gibraltar and the British bases on Cyprus
+  When the countries file is made
+  Then the United Kingdom carries a note saying what it covers
+    And no other country carries a note
+
+Scenario: the committed territories
+  Given the committed countries file
+  Then Bermuda, the Falkland Islands, Saint Helena and the Isle of Man belong to the United Kingdom
+    And Guam, Puerto Rico and Midway Atoll to the United States, Greenland and the Faroe Islands
+      to Denmark, Aruba and Bonaire to the Netherlands, New Caledonia to France, and Niue and
+      Tokelau to New Zealand
+    And England, Scotland, Wales, Northern Ireland, the United Kingdom, France, Taiwan,
+      Western Sahara, Kosovo and Palestine belong to no other state
+    And every sovereign is the name of a country in the file
+```
+
 ## Territories
 
 ### DAT-11 A territory moves with its geometry and its regions
@@ -539,6 +583,7 @@ Scenario Outline: a data directory with a problem fails validation
     | kept plus excluded is not the active count                               |
     | the places file holds a different number of places than the kept count  |
     | the countries file or a region file is over its size limit               |
+    | a country's sovereign is not the name of a country in the countries file |
     | a place is beyond the containment tolerance and not allow-listed         |
     | the manifest's list of places beyond the tolerance differs from a fresh check |
 
@@ -587,6 +632,7 @@ Scenario: a successful build prints what a reviewer should look at
     And the countries kept, by how they matched, and the excluded names
     And each border place and the country it went to
     And the regions-tier countries
+    And each country that belongs to another state, with that state, and each country's note
     And the admin mismatches (a place with an admin in a country with no admin-1 regions among
       them), the snapped points with their distances, and the dropped admin-1 rows
     And the boundary decisions and the territory-move slivers
