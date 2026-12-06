@@ -27,6 +27,10 @@ regions do not crowd them out.
 An item is learned in rungs, all on the globe. First the learner picks its name from four
 choices while it is highlighted. Then they tap it with borders drawn. Finally they tap it on the
 bare globe, as in maptap. An item reviewed later is asked at the highest rung it has reached.
+One answer never moves an item: it climbs a rung only once it is passed twice in a row, and
+drops one only once it is missed twice in a row, each answer hours after the last. An item is
+never asked again within a couple of hours of its last answer, so the learner is not asked
+straight after being shown where it is, and every answer counts.
 
 A region is always asked within its country: its name comes with its country's, and at the top
 rung the camera goes to the country with only the country's outline drawn. The region tier

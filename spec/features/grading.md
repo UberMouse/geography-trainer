@@ -8,6 +8,10 @@ The rungs: **L1** the item is highlighted and the learner picks its name from fo
 the learner taps it with borders drawn; **L3** the learner taps it on the bare globe (a region within its country's outline). The ratings
 are FSRS's four: Again, Hard, Good, Easy. A *pass* is Good or Easy.
 
+A *counted answer* is an answer at the item's current rung given at least 2 hours after its
+last counted answer (GRD-27). Only counted answers move an item on the ladder; every answer,
+counted or not, is scheduled by FSRS.
+
 ## Ratings
 
 ### GRD-01 Good and Easy pass; Hard and Again do not
@@ -181,38 +185,64 @@ Scenario: a fresh item
   Then it is at L1, the highest rung it has reached is L1
     And it has one new L1 card, due now
     And it has no L3 pass days, no L3 lapse, and is not mastered
+    And it has nothing counted on the ladder
     And it has not been introduced
 ```
 
-### GRD-09 An answer on the current rung moves the item up, down or nowhere
+### GRD-09 Two counted passes in a row climb a rung; two counted misses in a row drop one
 Up: PRD-03
 
-*Why:* a slow but correct pick at L1 is still correct, so it climbs; Hard at L2 and L3 is a near
-miss, which is not a pass. An Easy skips a rung, so a country picked fast at L1 goes straight to L3.
+*Why:* one answer can be a lucky guess or a slip; two in a row, hours apart, show the learner
+does (or does not) know where the item is. A slow but correct pick at L1 is still correct,
+so it is a pass there; Hard at L2 and L3 is a near miss, which is neither a pass nor a miss and
+ends a run of either. Two fast picks at L1 skip a rung, so a country the learner plainly knows by
+name goes straight to L3.
+
+The *run* is the item's counted answers at its current rung since it last moved, oldest first,
+each at least 2 hours after the one before (GRD-27). "In a row" means the latest answers of the
+run.
 
 ```gherkin
 Scenario Outline: moving on the ladder
-  Given an item at L<from>
-  When it is answered at L<from> and rated <rating>
+  Given an item at L<from> whose run so far is <run>
+  When its next counted answer, at L<from>, is rated <rating>
   Then it is at L<to>
   Examples:
-    | from | rating | to |
-    | 1    | Again  | 1  |
-    | 1    | Hard   | 2  |
-    | 1    | Good   | 2  |
-    | 1    | Easy   | 3  |
-    | 2    | Again  | 1  |
-    | 2    | Hard   | 2  |
-    | 2    | Good   | 3  |
-    | 2    | Easy   | 3  |
-    | 3    | Again  | 2  |
-    | 3    | Hard   | 3  |
-    | 3    | Good   | 3  |
-    | 3    | Easy   | 3  |
+    | from | run         | rating | to |
+    | 1    | empty       | Good   | 1  |
+    | 1    | empty       | Easy   | 1  |
+    | 1    | Good        | Good   | 2  |
+    | 1    | Hard        | Good   | 2  |
+    | 1    | Good        | Hard   | 2  |
+    | 1    | Good        | Easy   | 2  |
+    | 1    | Easy        | Good   | 2  |
+    | 1    | Easy        | Easy   | 3  |
+    | 1    | Good        | Again  | 1  |
+    | 1    | Again       | Good   | 1  |
+    | 1    | Again       | Again  | 1  |
+    | 2    | empty       | Good   | 2  |
+    | 2    | Good        | Good   | 3  |
+    | 2    | Good        | Easy   | 3  |
+    | 2    | Good        | Hard   | 2  |
+    | 2    | Good, Hard  | Good   | 2  |
+    | 2    | empty       | Again  | 2  |
+    | 2    | Again       | Again  | 1  |
+    | 2    | Again       | Good   | 2  |
+    | 2    | Again, Hard | Again  | 2  |
+    | 2    | Again, Good | Good   | 3  |
+    | 3    | empty       | Again  | 3  |
+    | 3    | Again       | Again  | 2  |
+    | 3    | Again       | Hard   | 3  |
+    | 3    | Good        | Good   | 3  |
+    | 3    | Easy        | Easy   | 3  |
+
+Scenario: a move starts a new run
+  Given an item that has just climbed or dropped a rung
+  Then its run at the new rung is empty
 
 Scenario: the highest rung reached never falls
   Given an item that has reached L2 or L3
-  When an Again drops it a rung
+  When two counted misses drop it a rung
   Then the highest rung it has reached is unchanged
 ```
 
@@ -222,23 +252,23 @@ Up: PRD-03, PRD-04
 ```gherkin
 Scenario: a lapse at L3 and the way back
   Given an item at L3
-  When it is rated Again at L3
+  When two counted misses in a row at L3 drop it
   Then it is at L2 and marked as in an L3 lapse
-  When it is then passed at L2
+  When two counted passes in a row at L2 then climb it
   Then it is back at L3 and no longer in a lapse
 
 Scenario: the lapse mark stays through further slips
   Given an item in an L3 lapse, at L2
-  When it is rated Hard at L2
+  When its next counted answer at L2 is Hard
   Then it stays at L2, still in the lapse
-  When it is rated Again at L2
+  When its next two counted answers at L2 are Again
   Then it is at L1, still in the lapse
-  When it is rated Hard or better at L1 and then passed at L2
+  When it then climbs from L1 to L2 and from L2 to L3
   Then it is back at L3 and no longer in the lapse
 
-Scenario: an Again at L2 outside a lapse sets no lapse mark
+Scenario: a drop from L2 outside a lapse sets no lapse mark
   Given an item at L2 that has never lapsed at L3
-  When it is rated Again at L2
+  When two counted misses drop it to L1
   Then it is at L1 and not marked as in an L3 lapse
 ```
 
@@ -250,11 +280,11 @@ Scenario: reaching a rung for the first time
   Given an item reaches a rung it has never been on
   Then that rung gets a new card, due at the time of the answer
 
-Scenario: a rung skipped by an Easy has no card until it is needed
-  Given an item that went from L1 straight to L3 with an Easy
+Scenario: a rung skipped by two Easy picks has no card until it is needed
+  Given an item that went from L1 straight to L3 with two Easy picks
   Then it has cards for L1 and L3 only
-  When it lapses at L3
-  Then a new L2 card is made, due now
+  When two counted misses drop it from L3
+  Then a new L2 card is made, due at the time of the answer
 ```
 
 ### GRD-12 Stepping down asks the lower rung again now
@@ -263,7 +293,7 @@ Up: PRD-03, PRD-04
 ```gherkin
 Scenario: the lower rung's card keeps its history but comes due now
   Given an item whose L2 (or L1) card was last scheduled for days ahead
-  When an Again steps the item down to that rung
+  When a second counted miss in a row steps the item down to that rung
   Then that card is due at the time of the answer
     And its stability, difficulty, reps and lapses are unchanged
 ```
@@ -276,7 +306,12 @@ Scenario: answering a lower rung
   Given an item at L3
   When it is answered at L1
   Then the L1 card is rescheduled
-    And the item stays at L3
+    And the item stays at L3, its run unchanged
+
+Scenario: an answer off the rung is never counted and does not restart the 2 hours
+  Given an item at L2 with an empty run
+  When it is answered at L1 and then, a minute later, passed at L2
+  Then the L2 pass is counted: the run is that one pass
 
 Scenario: answering L3 during a lapse
   Given an item in an L3 lapse, at L2
@@ -290,14 +325,65 @@ Scenario: a rung above the highest reached cannot be answered
   Then it fails with an error
 ```
 
-### GRD-14 An item is asked at its current rung, when that rung's card is due
+### GRD-14 An item is asked at its current rung, once that rung's card is due and 2 hours have passed
 Up: PRD-03, PRD-06
 
 ```gherkin
 Scenario: the rung and due time asked
   Given an item at some rung, including L2 during an L3 lapse
   Then it is asked at that rung
-    And it is next due when that rung's card is due
+    And it is next due when that rung's card is due, or 2 hours after its last counted answer,
+      whichever is later
+
+Scenario: a card due sooner waits out the 2 hours
+  Given an item missed at 10:00, whose card FSRS makes due at 10:01
+  Then it is next due at 12:00
+```
+
+### GRD-27 Only an answer at least 2 hours after the item's last counted answer is counted
+Up: PRD-03, PRD-04
+
+*Why:* the app asks an item again only once 2 hours have passed (GRD-14, SES-11), so in the app
+every answer at the item's rung is counted. The engine still holds to the 2 hours, so an answer
+from another tab, or from a round kept from earlier, can never move an item twice within them: an
+answer given straight after a reveal showed where the item is shows short-term memory, not
+knowledge.
+
+```gherkin
+Scenario: a second answer within 2 hours is not counted
+  Given an item at L2 whose run is one pass, made yesterday
+  When it is answered Again at 10:00, and then Good at 11:00
+  Then the Again is counted and the Good is not
+    And it is at L2, its run that pass and that miss
+
+Scenario Outline: two passes climb only 2 hours apart
+  Given a fresh item passed at L1 at 09:00
+  When it is passed at L1 again at <time>
+  Then it is at L<rung>
+  Examples:
+    | time  | rung |
+    | 10:59 | 1    |
+    | 11:00 | 2    |
+
+Scenario: a move restarts the 2 hours
+  Given an item that climbed or dropped a rung at 09:00
+  When it is answered at its new rung before 11:00, at any rating
+  Then it does not move, and its run at the new rung stays empty
+
+Scenario: an answer that is not counted is still scheduled
+  Given an item whose last counted answer was under 2 hours ago
+  When it is answered again
+  Then its rung's card is rescheduled by FSRS, as for any answer
+
+Scenario: an answer timed before the last counted one is not counted
+  Given an item whose last counted answer was at 10:00
+  When it is answered at 09:00 the same day (the clock moved back)
+  Then the answer is not counted
+
+Scenario: progress saved before answers were counted
+  Given an item's progress with no ladder count (saved before this rule, or seeded by placement)
+  Then its run is empty
+    And its next answer at its rung is counted
 ```
 
 ## Mastery

@@ -38,6 +38,11 @@ Scenario Outline: only items due by now are reviewed
     | 1    | exactly now                  | asked at L1        |
     | 1    | a millisecond from now       | not asked          |
     | 3    | two days from now            | not asked          |
+
+Scenario: an item answered under 2 hours ago waits, even when its card is due
+  Given an item answered at 10:00, whose card FSRS made due at 10:01
+  When a session is built at 11:59
+  Then it is not asked (SES-11)
 ```
 
 ### SES-03 New items fill the daily limit that is left
@@ -190,6 +195,11 @@ Scenario: learning versus learned
   Given one item answered once, one mastered and one with no answer yet
   Then one is learning and one is learned
 
+Scenario: an item answered under 2 hours ago is not due
+  Given an item answered an hour ago, whose card is due again
+  Then it does not count as due
+    And it is not in the session length
+
 Scenario: the limit is shared by every tier
   Given a mastered country and one of its regions introduced today
   Then the region counts as introduced today
@@ -205,15 +215,16 @@ Scenario: progress for items the data no longer has is ignored
 ### SES-10 Each answer is shown, then Next moves on
 Up: PRD-01, PRD-06
 
-*Why:* the climb is the engine's (SES-11, GRD-09), so a unit spec drives it through a round; the
-browser shows each rung once, starting from progress already at that rung.
+*Why:* climbing takes counted passes on different days (GRD-09, GRD-27), so a unit spec drives
+a round to show no item climbs in it; the browser shows each rung once, starting from progress
+already at that rung.
 
 ```gherkin
-Scenario: answering correctly and unhurried climbs one rung within a round
+Scenario: no item climbs within a session
   Given a fresh learner's session
   When every question is answered correctly and unhurried
-  Then the session asks L1 and L2 questions within its first round
-    And no L3 question: each item's climb to L3 waits for a later session (SES-11)
+  Then every question in its first round is at L1
+    And no item is asked twice: one pass climbs nothing, and nothing comes back (SES-11)
 
 Scenario: each rung's question is asked on the globe, with its result and reveal
   Given a learner with an item due at each of L1, L2 and L3
@@ -228,61 +239,40 @@ Scenario: a miss is shown as incorrect
     And the reveal gives the distance and a low maptap score
 ```
 
-### SES-11 A missed item, or one that climbed on its first answer, comes back in the same session
+### SES-11 An item is asked again no sooner than 2 hours after its last answer
 Up: PRD-03, PRD-06
 
-*Why:* only an item's first answer of the session (its first ask: a skip counts, SES-15) earns a
-climb's comeback. A correct comeback climbs the ladder, but the rung it reaches waits for spaced
-repetition, so no climb in a session rests on another comeback's short-term memory, and an item
-that climbs back up to a rung it just missed is not asked there again that session. A comeback
-with fewer than 3 questions between tests where the camera was left, not the learner.
+*Why:* every answer an item is asked must count on the ladder (GRD-27), and the learner should
+never be asked a question that cannot count. A missed item's reveal shows where it is, so asking
+it again soon after would test short-term memory, not knowledge.
 
 ```gherkin
-Scenario Outline: what an answer does to the item's place in the session
-  Given an item asked at L<rung>, <before> this session
-  When it is answered <answer>
-  Then it <next>
+Scenario Outline: nothing comes back in the session
+  Given an item asked at L<rung>
+  When it is answered <rating>
+  Then it is not asked again in this session, in any of its rounds
   Examples:
-    | rung | before                     | answer                | next                                     |
-    | 1    | not yet answered           | Good, climbing to L2  | comes back at L2 after 3 other questions |
-    | 1    | not yet answered           | Easy, climbing to L3  | comes back at L3 after 3 other questions |
-    | 1    | not yet answered           | Again                 | comes back at L1 after 3 other questions |
-    | 2    | not yet answered           | Again, dropping to L1 | comes back at L1 after 3 other questions |
-    | 3    | not yet answered           | Good, staying at L3   | does not come back this session          |
-    | 2    | not yet answered           | Hard, a near miss     | does not come back this session          |
-    | 2    | answered Good once at L1   | Good, climbing to L3  | does not come back this session          |
-    | 1    | answered Again once at L2  | Good, climbing to L2  | does not come back this session          |
-    | 1    | answered Again once at L1  | Again                 | comes back at L1 after 3 other questions |
+    | rung | rating |
+    | 1    | Again  |
+    | 1    | Good   |
+    | 1    | Easy   |
+    | 2    | Again  |
+    | 2    | Hard   |
+    | 2    | Good   |
+    | 3    | Again  |
+    | 3    | Good   |
 
-Scenario: fewer than 3 questions left
-  Given fewer than 3 other questions remain
-  When an item is missed, or climbs on its first answer
-  Then it does not come back this session
-
-Scenario: never straight after itself
-  Given an item that is the only question left
-  When it is missed
-  Then the session's last round ends, with nothing left to ask
+Scenario: a later session asks it once 2 hours have passed
+  Given an item answered at 10:00, whose card FSRS made due at 10:01
+  When a session is built at 11:59
+  Then it is not in it
+  When a session is built at 12:00
+  Then it is asked, at its current rung
 
 Scenario: in the browser
-  Given a fresh learner's first question at L1
-  When they answer it correctly and unhurried
-  Then the same item is asked again at L2 within the next 4 questions
-```
-
-### SES-12 An item is asked at most 6 times in a session
-Up: PRD-06
-
-```gherkin
-Scenario: a repeated miss stops coming back
-  Given an item answered Again 5 times this session
-  When it is answered Again a 6th time
-  Then it does not come back this session
-
-Scenario: one item never waits in the queue twice
-  Given a long session of misses and climbs
-  Then no item is ever queued twice at once
-    And the session ends, with no item answered more than 6 times
+  Given a session whose only question is a due L1 review
+  When the learner picks a wrong name and presses Next
+  Then the round ends, saying that is everything for today
 ```
 
 ### SES-13 A round is 20 answers
@@ -295,7 +285,7 @@ Scenario: a round ends after 20 answers
   Then the round ends with its summary, and questions remain
 
 Scenario: a round ends when the queue empties
-  Given the last question is answered and not re-queued
+  Given the last question is answered
   Then the round ends with nothing left to ask
 
 Scenario: Keep going starts the next round
@@ -315,12 +305,12 @@ Scenario: a fresh session
   Given a session of 7 items
   Then the header says question 1, with 0 of 7 done
 
-Scenario: a re-asked item does not grow the total
+Scenario: each answer finishes an item
   Given a session of 5 items
-  When the first item climbs and is queued again
-  Then the header says question 2, with 0 of 5 done
-  When the second item is answered and not queued again
-  Then the header says question 3, with 1 of 5 done
+  When the first item is missed
+  Then the header says question 2, with 1 of 5 done
+  When the second item is answered
+  Then the header says question 3, with 2 of 5 done
 ```
 
 ### SES-15 An answer that cannot be recorded skips the question
@@ -332,7 +322,6 @@ Scenario: the answer cannot be recorded
   Then the learner is told the answer could not be recorded and the question is skipped
     And the question is not queued again
     And it does not count toward the round's 20 answers or its score
-    And it does count toward the item's 6 asks
 ```
 
 ### SES-16 Each answer is recorded with what happened
@@ -570,7 +559,7 @@ Scenario Outline: a fresh session is built instead
 Up: PRD-06, PRD-17
 
 *Why:* with the app bar on every page, leaving a session to look at Progress is one tap; it
-should not cost the round's place, its counter or the re-asks it has queued. The round is kept
+should not cost the round's place or its counter. The round is kept
 where a reload keeps it, per browser tab (SES-25), so closing the tab still ends it.
 
 ```gherkin

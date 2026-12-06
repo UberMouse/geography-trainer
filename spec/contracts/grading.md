@@ -98,19 +98,22 @@ negative or NaN `km` throws a `RangeError`.
 ## The ladder and scheduling
 
 ### GRD-C06 Ladder and mastery constants
-Up: GRD-09, GRD-15, GRD-19
+Up: GRD-09, GRD-15, GRD-19, GRD-27
 
 | Constant | Value | Where | Meaning |
 |---|---|---|---|
 | `Rung` | `1 \| 2 \| 3` | `src/engine/srs.ts` | the three rungs |
-| climb on a pass | 1 rung; 2 on Easy; capped at 3 | `applyAnswer` | |
-| climb on Hard | 1 rung, at L1 only | `applyAnswer` | |
-| drop on Again | 1 rung, not below 1 | `applyAnswer` | |
+| `LADDER_CLIMB_PASSES` | 2 counted answers | `src/engine/config.ts` | counted passes in a row at the current rung that climb it, 1 rung, at L1 and L2 |
+| `LADDER_DROP_MISSES` | 2 counted answers | `src/engine/config.ts` | counted misses (Again) in a row at the current rung that drop it, 1 rung, at L2 and L3 |
+| Easy skip | 2 rungs | `applyAnswer` | a climb from L1 whose run is `LADDER_CLIMB_PASSES` Easy answers goes to L3 |
+| a pass, for the run | Good or Easy; Hard too at L1 only | `applyAnswer` | Hard at L2 and L3 is neither: it ends both runs |
+| `ANSWER_GAP_MS` | 7,200,000 ms (2 hours) | `src/engine/config.ts` | the least time after an item's last counted answer before another answer counts, and before the item is due again |
+| a counted answer | at `progress.rung`, with no `ladder` or `now − ladder.at >= ANSWER_GAP_MS` | `applyAnswer` | an answer off the rung is never counted |
 | `MASTERY_DISTINCT_DAYS` | 2 days | `src/engine/config.ts` | distinct local days with an L3 pass to master |
 | `PLACEMENT_SEED_STABILITY_DAYS` | 2 days | `src/engine/config.ts` | a review seed's minimum (and default) days until due |
 
 ### GRD-C07 Item progress format
-Up: GRD-08, GRD-11, GRD-17, GRD-21
+Up: GRD-08, GRD-11, GRD-17, GRD-21, GRD-27
 
 Progress is plain JSON: no `Date`s, no class instances. Every srs function returns new data and
 never mutates its argument. Storage stores it as is and the export file carries it.
@@ -122,8 +125,15 @@ interface ItemProgress {
   highestRung: 1 | 2 | 3;                   // the highest rung ever reached; never falls
   cards: Partial<Record<1 | 2 | 3, StoredCard>>; // one card per rung reached (a rung skipped by Easy has none)
   l3PassDays: string[];                     // sorted, distinct local days "YYYY-MM-DD" with an L3 pass
-  inL3Lapse: boolean;                       // from an Again at L3 until the item is back at L3
+  inL3Lapse: boolean;                       // from a drop from L3 until the item is back at L3
   introducedAt: number | null;              // epoch ms of the first answer as a new item
+  ladder?: LadderCount;                     // absent until the first counted answer: an empty run
+}
+interface LadderCount {                     // the run at the current rung (GRD-09, GRD-27)
+  at: number;                               // epoch ms of the last counted answer
+  passes: number;                           // counted passes in a row at the current rung; 0 at L3
+  easy: number;                             // counted Easy answers in a row at the current rung (≤ passes)
+  misses: number;                           // counted misses in a row at the current rung; 0 at L1
 }
 interface StoredCard {                      // a ts-fsrs Card with its dates as epoch ms
   due: number;
@@ -139,19 +149,19 @@ interface StoredCard {                      // a ts-fsrs Card with its dates as 
 ```
 
 ### GRD-C08 The srs functions
-Up: GRD-08, GRD-09, GRD-10, GRD-12, GRD-13, GRD-14, GRD-15, GRD-16, GRD-17, GRD-18, GRD-19, STO-21, CUR-24
+Up: GRD-08, GRD-09, GRD-10, GRD-12, GRD-13, GRD-14, GRD-15, GRD-16, GRD-17, GRD-18, GRD-19, GRD-27, STO-21, CUR-24
 
 | Function | Contract |
 |---|---|
 | `localDayKey(now: Date, tzOffsetMinutes: number): string` | the local `YYYY-MM-DD`; the offset is minutes **east** of UTC (the negation of `Date.getTimezoneOffset()`) |
-| `createProgress(itemId, now)` | rung 1, one new L1 card due `now`, `introducedAt: null` |
-| `applyAnswer(progress, rung, rating, now, dayKey)` | schedules `cards[rung]` with FSRS at `now`; moves the ladder only when `rung === progress.rung`; adds `dayKey` to `l3PassDays` only on a pass at rung 3 while the current rung is 3; a card first reached is new and due `now`; a card stepped down to keeps its state with `due = now`; throws when `rung > highestRung` or the rung has no card |
+| `createProgress(itemId, now)` | rung 1, one new L1 card due `now`, `introducedAt: null`, no `ladder` |
+| `applyAnswer(progress, rung, rating, now, dayKey)` | schedules `cards[rung]` with FSRS at `now`, counted or not, and sets `introducedAt` as before (GRD-17), counted or not. Adds `dayKey` to `l3PassDays` on a pass at rung 3 while the current rung is 3, counted or not. The answer is counted when `rung === progress.rung` and `ladder` is absent or `now − ladder.at >= ANSWER_GAP_MS`. Only a counted answer updates `ladder` or moves the ladder (GRD-C06). A counted answer sets `ladder.at = now` and updates the run: a pass (Good, Easy; Hard at L1) at L1 or L2 adds 1 to `passes`, adds 1 to `easy` when Easy and sets it to 0 otherwise, and sets `misses` to 0; a pass at L3 sets `misses` to 0 only; an Again at L2 or L3 adds 1 to `misses` and sets `passes` and `easy` to 0; an Again at L1 sets `passes` and `easy` to 0 only; a Hard at L2 or L3 sets all three to 0. When `passes` reaches `LADDER_CLIMB_PASSES` the item climbs (2 rungs from L1 when `easy` did too), and when `misses` reaches `LADDER_DROP_MISSES` it drops; a move leaves `ladder` as `{ at: now, passes: 0, easy: 0, misses: 0 }`. A drop from 3 sets `inL3Lapse`; a climb to 3 clears it. A card first reached is new and due `now`; a card stepped down to keeps its state with `due = now`; a card climbed back to is left as it is. Throws when `rung > highestRung` or the rung has no card |
 | `isIntroduced(p)` | some card has `reps > 0` |
 | `isStudied(p)` | `introducedAt !== null`, or some card has `reps > 1` |
 | `isUnconfirmedSeed(p)` | a placement review seed never answered: `isIntroduced(p)` and not `isStudied(p)` |
 | `isMastered(p)` | `l3PassDays.length >= MASTERY_DISTINCT_DAYS`, or `isUnconfirmedSeed(p)`. `l3PassDays` only grows, so mastery by pass days is never undone; an unconfirmed seed's ends at its first answer, which leaves it mastered only when that answer adds its second pass day |
 | `dueRung(p)` | `p.rung` |
-| `nextDue(p)` | `p.cards[p.rung].due`; throws if that card is missing |
+| `nextDue(p)` | `max(p.cards[p.rung].due, p.ladder.at + ANSWER_GAP_MS)`, or the card's `due` alone with no `ladder`; throws if that card is missing |
 | `seedFromPlacement(itemId, outcome, now, dayKey, due?)` | fresh progress for a placement `outcome` (`'passed' \| 'close' \| 'failed' \| 'likelyKnown' \| 'aboveEstimate' \| 'untestedAtOrBelow'`); builds new data, so callers seed only items with no progress |
 | `creditSeedTestDay(progress, dayKeyOf)` | for progress saved before a `likelyKnown` seed credited its test day (STO-21): when `isUnconfirmedSeed(progress)`, `rung` and `highestRung` are 3, `cards[3]` exists with a `last_review`, and `l3PassDays` is empty, a copy with `l3PassDays: [dayKeyOf(cards[3].last_review)]`; any other progress is returned as it is, the same object. `dayKeyOf: (epochMs: number) => string` |
 

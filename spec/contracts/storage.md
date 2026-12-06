@@ -4,7 +4,7 @@ The IndexedDB schema, the export file, the device settings, and the modules othe
 to save and read progress. Only `src/storage/` imports Dexie.
 
 ### STO-C01 The IndexedDB schema
-Up: STO-01, STO-16, STO-21
+Up: STO-01, STO-16, STO-21, STO-22
 
 Database `geography-trainer` (`DB_NAME`, `src/storage/db.ts`), opened by `GeographyDb`.
 
@@ -16,7 +16,8 @@ Database `geography-trainer` (`DB_NAME`, `src/storage/db.ts`), opened by `Geogra
 
 The current version is **3**. A schema change adds a version with a migration (CLAUDE.md).
 
-- `progress` rows are the engine's `ItemProgress` (GRD-C07), stored as is.
+- `progress` rows are the engine's `ItemProgress` (GRD-C07), stored as is. A row saved before
+  ladder counts has no `ladder` and is read as an empty run; no upgrade function adds one.
 - `answers` rows are `AnswerRow` (STO-C02).
 - `meta` rows are `{ key: string, value: unknown }`: a finished-placement marker (key
   `placement:…`, value `true`; key shapes are the placement area's `isPlacementKey`) or a setting
@@ -70,7 +71,7 @@ The file is JSON (`ProgressFile`, `src/storage/progressFile.ts`):
 No `setting:` row is ever written to the file. Versions 1 and 2 are the four-rung ladder's files.
 
 ### STO-C04 Import validation
-Up: STO-10, STO-11, STO-13
+Up: STO-10, STO-11, STO-13, STO-22
 
 `validateProgressFile(parsed: unknown): ProgressFile` (`src/storage/progressFile.ts`) returns the
 same object typed, or throws an `Error` naming the first problem (`progress[0].rung is not 1-3`).
@@ -80,7 +81,7 @@ older-version message, anything else not 3 throws `Unsupported version: <v>`); `
 
 | Value | Rule |
 |---|---|
-| epoch-ms field (`due`, `last_review`, `introducedAt`, `at`, `Date.parse(exportedAt)`) | a safe integer from 0 to `MAX_EPOCH_MS` = `Date.UTC(9999, 11, 31)` |
+| epoch-ms field (`due`, `last_review`, `introducedAt`, `ladder.at`, `at`, `Date.parse(exportedAt)`) | a safe integer from 0 to `MAX_EPOCH_MS` = `Date.UTC(9999, 11, 31)` |
 | `rung`, `highestRung`, answer `rung`, card key | an integer 1–3; card keys written exactly (`"1"`, not `"01"`) |
 | `rung` | ≤ `highestRung`, and `cards` has a card for it |
 | answer `rating` | an integer 1–4 |
@@ -89,6 +90,7 @@ older-version message, anything else not 3 throws `Unsupported version: <v>`); `
 | card `state` | an integer 0–3 |
 | card `stability`, `difficulty` | finite numbers; unless all-zero on a New card (`state` 0), stability ≥ ts-fsrs `S_MIN` (0.001) and difficulty ≥ 1 |
 | `l3PassDays` | distinct real calendar days `YYYY-MM-DD`; non-empty only when `highestRung` is 3 |
+| `ladder` | absent, or an object (not `null`, not an array) whose `at` is epoch ms and whose `passes`, `easy` and `misses` are integers ≥ 0, with `passes` < `LADDER_CLIMB_PASSES`, `misses` < `LADDER_DROP_MISSES`, `easy` ≤ `passes`, and not both `passes` and `misses` above 0; the message names `progress[<i>].ladder`. No check against the row's other fields |
 | `inL3Lapse`, `correct` | booleans |
 | `introducedAt` | epoch ms or `null` |
 | `timeMs`, `km`, `maptapScore` | finite numbers (`km`, `maptapScore` may be absent) |

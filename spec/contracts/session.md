@@ -4,20 +4,18 @@ The session engine (`src/engine/session.ts`, `sessionRun.ts`, `today.ts`), the S
 helpers (`src/pages/sessionView.ts`) and the saved run (`src/storage/sessionRunStore.ts`).
 
 ### SES-C01 Session constants
-Up: SES-03, SES-07, SES-11, SES-12, SES-13
+Up: SES-03, SES-07, SES-13
 
 | Constant | Value | Unit | Meaning |
 |---|---|---|---|
 | `DAILY_NEW_CAP` | 15 | items per local day | the default daily limit of new items (a device setting overrides it) |
 | `SESSION_MAX_RUN` | 2 | questions | the longest run of one rung a session aims for |
 | `SESSION_ROUND_SIZE` | 20 | answers | answers in a round before its summary |
-| `SESSION_REQUEUE_GAP` | 3 | questions | other questions before a missed item, or one that climbed on its first ask, comes back; with fewer queued, it does not |
-| `SESSION_MAX_ASKS_PER_ITEM` | 6 | answers | the most answers one item gets in a session |
 
 All live in `src/engine/config.ts`.
 
 ### SES-C02 Building the queue
-Up: SES-01, SES-02, SES-03, SES-04, SES-05, SES-06, SES-07
+Up: SES-01, SES-02, SES-03, SES-04, SES-05, SES-06, SES-07, SES-11
 
 ```ts
 interface SessionQuestion { itemId: string; rung: 1 | 2 | 3 }
@@ -34,8 +32,9 @@ buildSession(input: SessionInput): SessionQuestion[]
 dueQuestions(input: Pick<SessionInput, 'curriculum' | 'progress' | 'now' | 'placeTypes'>): SessionQuestion[]
 ```
 
-- `dueQuestions`: unlocked items with an answered card (`isIntroduced`) whose current card is due
-  at or before `now`, at `dueRung` (the current rung), ordered by due time then item id.
+- `dueQuestions`: unlocked items with an answered card (`isIntroduced`) whose `nextDue` (GRD-C08:
+  the current card's due time, held back until `ANSWER_GAP_MS` after the last counted answer) is
+  at or before `now`, at `dueRung` (the current rung), ordered by `nextDue` then item id.
 - `buildSession`: `dueQuestions`, then `newItems` (no progress, or never answered) in curriculum
   order, the first `max(0, dailyCap - introducedToday)`, each at its progress's rung or L1 without
   progress. Then interleaved:
@@ -67,7 +66,7 @@ todayNumbers(curriculum, progress, now: Date, tzOffsetMinutes: number, dailyCap 
 - Pure; `src/engine/today.ts`.
 
 ### SES-C04 The session run
-Up: SES-11, SES-12, SES-13, SES-14, SES-15
+Up: SES-11, SES-13, SES-14, SES-15
 
 ```ts
 interface SessionRun {
@@ -90,12 +89,9 @@ questionsRemain(run): boolean         // queue not empty
 itemsDone(run): number                // itemTotal - distinct item ids in queue; never decreases
 ```
 
-- `answerCurrent` re-queues the head at `dueRung(after)`, after `SESSION_REQUEUE_GAP` questions,
-  when the rating is Again, or when `after.rung > rung asked` and this was the item's first ask
-  this session (`asks[itemId]` was 0 before it; a skip counts as an ask). It does not re-queue when fewer than
-  `SESSION_REQUEUE_GAP` other questions remain in the queue, or when this was the item's
-  `SESSION_MAX_ASKS_PER_ITEM`-th ask.
-- `skipCurrent` drops the head without a re-queue; it adds to `answered` and `asks` only.
+- `answerCurrent` drops the head and never queues it again, at any rating; it adds to
+  `answered`, `answeredInRound`, `correctInRound` (when correct) and `asks`.
+- `skipCurrent` drops the head too; it adds to `answered` and `asks` only.
 - Both throw `No current question` on an empty queue. Every function is pure and returns a new run.
 - `answered` keys the exercise on screen, so a skip still remounts it.
 
@@ -175,7 +171,7 @@ questionSeed(itemId: string, position: number, salt: number): number
 - `answerEntry` applies the rating to `before` (or `createProgress(itemId, now)`) at the asked rung,
   scheduled at the later of `now` and that card's `last_review`; `entry.progress` is `after`, and
   `entry.answer` carries `itemId, rung, rating, correct, timeMs, km?, maptapScore?`, `at` = `now`
-  in epoch ms and `dayKey` = `localDayKey(now, tzOffsetMinutes)`.
+  in epoch ms and `dayKey` = `localDayKey(now, tzOffsetMinutes)`, which `applyAnswer` gets too.
 - `questionSeed` is 32-bit FNV-1a (offset basis `0x811c9dc5`, prime `0x01000193`) of
   `` `${salt}:${itemId}:${position}` ``, as an unsigned integer: `questionSeed('country:france', 3, 7)`
   is `49630588`. The page picks `salt` once per visit, uniformly in `[0, 2^32)`, and passes

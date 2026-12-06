@@ -147,8 +147,9 @@ Up: PRD-10
 
 ```gherkin
 Scenario: a round trip to another device
-  Given the learner has progress (including an item that passed L3 and then lapsed),
-    answers with distances and scores, and finished placement tests
+  Given the learner has progress (including an item that passed L3 and then lapsed, and an
+    item partway through a run of counted answers), answers with distances and scores, and
+    finished placement tests
   When they export, and import the file into an empty browser
   Then exporting there gives the same file: every row, every field, every answer id
     And a new answer there gets the next id after the highest imported one
@@ -201,6 +202,7 @@ Scenario Outline: malformed files are rejected
       | L3 pass days that are not real distinct days, or below L3     | l3PassDays            |
       | a lapse flag that is not true or false                        | inL3Lapse             |
       | an introduction time that is neither a date nor empty         | introducedAt          |
+      | a ladder count that is not a time with whole counts in range  | ladder                |
       | an answer id that is not a whole number in range              | the answer id         |
       | an answer rung outside 1–3 or rating outside 1–4              | rung / rating         |
       | an answer with a wrong-typed time, distance, score or day     | the answer's field    |
@@ -222,6 +224,21 @@ Scenario Outline: an older file
       | version |
       | 1       |
       | 2       |
+```
+
+### STO-22 Progress from before ladder counts is still accepted
+Up: PRD-10, PRD-03
+
+```gherkin
+Scenario: a file without ladder counts
+  Given a progress file whose items have no ladder count (exported before answers were counted)
+  When the learner imports it
+  Then it is accepted, and each item's run is empty
+
+Scenario: a browser with progress saved before ladder counts
+  Given a browser holds progress rows with no ladder count
+  When the app opens it and the learner answers one of those items
+  Then the rows load as they are, and the answer is counted
 ```
 
 ### STO-12 Import and unsaved answers
