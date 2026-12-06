@@ -332,12 +332,17 @@ Up: PRD-03, PRD-06
 Scenario: the rung and due time asked
   Given an item at some rung, including L2 during an L3 lapse
   Then it is asked at that rung
-    And it is next due when that rung's card is due, or 2 hours after its last counted answer,
-      whichever is later
+    And it is next due when that rung's card is due, or 2 hours after its last answer at that
+      rung or its last counted answer, whichever is latest
 
 Scenario: a card due sooner waits out the 2 hours
   Given an item missed at 10:00, whose card FSRS makes due at 10:01
   Then it is next due at 12:00
+
+Scenario: an answer that is not counted still holds the item back
+  Given an item answered at its rung at 10:00, and counted
+  When it is missed at 11:30, from another tab, and not counted
+  Then it is next due at 13:30, 2 hours after the miss
 ```
 
 ### GRD-27 Only an answer at least 2 hours after the item's last counted answer is counted

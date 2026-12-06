@@ -161,7 +161,7 @@ Up: GRD-08, GRD-09, GRD-10, GRD-12, GRD-13, GRD-14, GRD-15, GRD-16, GRD-17, GRD-
 | `isUnconfirmedSeed(p)` | a placement review seed never answered: `isIntroduced(p)` and not `isStudied(p)` |
 | `isMastered(p)` | `l3PassDays.length >= MASTERY_DISTINCT_DAYS`, or `isUnconfirmedSeed(p)`. `l3PassDays` only grows, so mastery by pass days is never undone; an unconfirmed seed's ends at its first answer, which leaves it mastered only when that answer adds its second pass day |
 | `dueRung(p)` | `p.rung` |
-| `nextDue(p)` | `max(p.cards[p.rung].due, p.ladder.at + ANSWER_GAP_MS)`, or the card's `due` alone with no `ladder`; throws if that card is missing |
+| `nextDue(p)` | the latest of the current card's `due`, its `last_review + ANSWER_GAP_MS` (when it has a `last_review`) and `p.ladder.at + ANSWER_GAP_MS` (when there is a `ladder`); throws if that card is missing |
 | `seedFromPlacement(itemId, outcome, now, dayKey, due?)` | fresh progress for a placement `outcome` (`'passed' \| 'close' \| 'failed' \| 'likelyKnown' \| 'aboveEstimate' \| 'untestedAtOrBelow'`); builds new data, so callers seed only items with no progress |
 | `creditSeedTestDay(progress, dayKeyOf)` | for progress saved before a `likelyKnown` seed credited its test day (STO-21): when `isUnconfirmedSeed(progress)`, `rung` and `highestRung` are 3, `cards[3]` exists with a `last_review`, and `l3PassDays` is empty, a copy with `l3PassDays: [dayKeyOf(cards[3].last_review)]`; any other progress is returned as it is, the same object. `dayKeyOf: (epochMs: number) => string` |
 

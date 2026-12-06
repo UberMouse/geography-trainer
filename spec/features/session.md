@@ -551,6 +551,7 @@ Scenario Outline: a fresh session is built instead
     | progress was reset or imported, so a queued rung has no card        |
     | it has nothing left to ask, and an item asked in it has no progress |
     | it has nothing left to ask, and a review has come due since         |
+    | it has nothing left to ask, and an item it asked has come due again |
     | a queued or mastered item is no longer in the data                  |
     | the browser's session storage is missing or refuses access          |
 ```

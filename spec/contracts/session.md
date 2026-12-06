@@ -78,7 +78,7 @@ interface SessionRun {
   roundTotal: number;                  // min(SESSION_ROUND_SIZE, answeredInRound + queue.length)
   itemTotal: number;                   // distinct items the session started with
 }
-interface RunAnswer { rating: Grade; correct: boolean; after: ItemProgress }
+interface RunAnswer { correct: boolean }
 
 startRun(questions): SessionRun
 answerCurrent(run, answer: RunAnswer): SessionRun
@@ -150,10 +150,9 @@ loadSessionRun(dayKey, progress, isKnown): SavedSession | null
   the page builds a fresh session instead of the resumed one when `dueQuestions` (curriculum,
   progress, now) holds an item not in `run.asks`. With no queued question left to check against,
   these notice that a new item's answer could not be recorded (SES-15), that a review has come due
-  since, and most resets and imports in another tab: the session is then rebuilt from the progress
-  as it is. Items the session asked, in any of its rounds (the keys of `run.asks`), do not count,
-  since their learning steps come due within minutes; so a review whose answer was lost in a reload
-  before it was saved is not noticed here, and a later session asks it again. Nor do new items
+  since, including one for an item the session asked (it waits `ANSWER_GAP_MS` after its answer,
+  GRD-C08) or one whose answer was lost in a reload before it was saved, and most resets and
+  imports in another tab: the session is then rebuilt from the progress as it is. New items do not
   count, including those the round unlocked, so the summary keeps its unlock lines. `dueQuestions`
   is only consulted when the queue is empty.
 - `loadSessionRun`, `saveSessionRun` and `clearSessionRun` swallow storage errors: a load that
