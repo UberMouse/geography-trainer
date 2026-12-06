@@ -283,6 +283,20 @@ test.describe('L1 highlighted → name', () => {
       expect(view.zoom).toBeGreaterThan(4);
     });
   }
+
+  test('[EXR-25] L1: a territory’s option and its name on the globe carry its state, the United Kingdom its note', async ({
+    page,
+  }) => {
+    await openExercise(page, 'item=country:bermuda&rung=1');
+    await option(page, 'Bermuda (UK)').click();
+    await expect(verdict(page)).toHaveText(/^Correct/);
+    await expect
+      .poll(async () => (await hook.markers(page)).filter((m) => m.kind === 'name').map((m) => m.text))
+      .toEqual(['Bermuda (UK)']);
+
+    await openExercise(page, 'item=country:united-kingdom&rung=1');
+    await expect(option(page, 'United Kingdom (Gibraltar and the Cyprus bases)')).toBeVisible();
+  });
 });
 
 test.describe('L2 and L3 name → tap', () => {
@@ -590,20 +604,6 @@ test.describe('L2 and L3 name → tap', () => {
         .toEqual(['Bretagne']);
     });
   }
-
-  test('[EXR-25] L1: a territory’s option and its name on the globe carry its state, the United Kingdom its note', async ({
-    page,
-  }) => {
-    await openExercise(page, 'item=country:bermuda&rung=1');
-    await option(page, 'Bermuda (UK)').click();
-    await expect(verdict(page)).toHaveText(/^Correct/);
-    await expect
-      .poll(async () => (await hook.markers(page)).filter((m) => m.kind === 'name').map((m) => m.text))
-      .toEqual(['Bermuda (UK)']);
-
-    await openExercise(page, 'item=country:united-kingdom&rung=1');
-    await expect(option(page, 'United Kingdom (Gibraltar and the Cyprus bases)')).toBeVisible();
-  });
 
   for (const rung of [2, 3]) {
     test(`[EXR-25] L${rung}: a tap prompt and a verdict name a territory with its state, a place as maptap does`, async ({

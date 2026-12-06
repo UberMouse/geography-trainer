@@ -1,5 +1,12 @@
 import { hook, type LngLat } from './globeHook';
-import { startWithProgress, tapGlobe, WAIT, writeMasteredChina } from './sessionHelpers';
+import {
+  progressRow,
+  startWithProgress,
+  tapGlobe,
+  WAIT,
+  writeMasteredChina,
+  writeProgressFile,
+} from './sessionHelpers';
 import { expect, test, type Page } from './test';
 
 // The Progress pages load the world's map data and draw on the globe: slow on a loaded machine.
@@ -78,10 +85,16 @@ test('[SCR-06, SCR-15, SCR-17] a tap on Home opens a country, a tap there its re
   await expect(page).toHaveURL(/\/progress\/germany\/germany\.bayern$/);
 });
 
-test('[SCR-32] the country picker offers a territory with its state, and its page names it so', { tag: '@nogl' }, async ({
+test('[SCR-32] the started list and the country picker name a territory with its state, and its page names it so', { tag: '@nogl' }, async ({
   page,
-}) => {
-  await page.goto('/progress');
+}, testInfo) => {
+  const file = testInfo.outputPath('started-bermuda.json');
+  await writeProgressFile(file, [progressRow('country:bermuda', 1, { dueInDays: 1, introducedAt: Date.now() })]);
+  await startWithProgress(page, file, '/progress');
+  await expect(page.getByTestId('started-countries').getByRole('link', { name: 'Bermuda (UK)', exact: true })).toHaveAttribute(
+    'href',
+    /\/progress\/bermuda$/,
+  );
   await page.getByLabel('Go to a country').selectOption({ label: 'Bermuda (UK)' });
   await page.getByRole('button', { name: 'Go' }).click();
   await expect(page).toHaveURL(/\/progress\/bermuda$/);
