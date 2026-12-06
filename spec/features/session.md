@@ -93,10 +93,10 @@ Scenario: a passed placement seed is a review
 Up: PRD-02, PRD-06
 
 ```gherkin
-Scenario: locked items are left out, even with due progress
-  Given a country that is not mastered, so its places are locked
-    And one of its places has progress that is due
-  When a session is built
+Scenario: locked items are left out, even with a due placement seed
+  Given a country that is not mastered, so its places never answered are locked
+    And one of its places has a close-miss placement seed, due now
+  When a session is built with room for new items
   Then only the country is asked
 
 Scenario: every item appears once
