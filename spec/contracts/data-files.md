@@ -160,7 +160,7 @@ Markdown, in this order:
 ### DAT-C20 The committed data's counts
 Up: DAT-29
 
-As fetched on 2026-12-07 (SOURCE.md's fetch time). A regeneration that changes them changes this
+As fetched on 2026-12-06 (SOURCE.md's fetch time, in UTC). A regeneration that changes them changes this
 table in the same commit.
 
 | Count | Value |
