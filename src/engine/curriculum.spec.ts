@@ -670,17 +670,17 @@ describe('[GRD-15, CUR-14] mastery', () => {
  * regions (`<id>.r0` to `<id>.r3`, Germany's first being `germany.bayern`), each holding places. */
 function gateWorld(): Curriculum {
   const counts: [string, number, boolean][] = [
-    ['united-states', 627, true],
+    ['united-states', 625, true],
     ['china', 441, false],
-    ['india', 409, false],
+    ['india', 408, false],
     ['brazil', 271, false],
     ['russia', 230, false],
-    ['indonesia', 187, false],
-    ['canada', 150, false],
+    ['indonesia', 170, false],
+    ['canada', 148, false],
     ['japan', 129, true],
     ['turkiye', 115, true],
-    ['germany', 111, true],
-    ['poland', 41, true],
+    ['germany', 109, true],
+    ['poland', 42, true],
     ['tuvalu', 1, false],
   ];
   const regionId = (c: string, r: number) => (c === 'germany' && r === 0 ? 'germany.bayern' : `${c}.r${r}`);

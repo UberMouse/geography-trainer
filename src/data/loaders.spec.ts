@@ -110,7 +110,7 @@ describe('[STO-C10] loaders', () => {
       'United Kingdom (Gibraltar and the Cyprus bases)',
     ],
     ['France', {}, 'France'],
-  ])('[STO-C10, EXR-25] loadCountries names %s as %s', async (name, extra, named) => {
+  ])('[STO-C10, EXR-25] loadCountries names %s (with %o) as %s', async (name, extra, named) => {
     const original = files['/data/countries.topo.json'];
     onTestFinished(() => {
       files['/data/countries.topo.json'] = original;
