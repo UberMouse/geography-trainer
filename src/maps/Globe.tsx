@@ -40,6 +40,7 @@ import {
   latAllowance,
   mapOptions,
   MAX_PIXEL_RATIO,
+  NAME_MARKER_MAX_WIDTH,
   NAME_MARKER_OFFSET,
   OFF_GLOBE_PX,
   REVEAL_ANSWER_PIN,
@@ -686,6 +687,7 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHold, 
       const element = document.createElement('div');
       element.className = classes.name!;
       element.textContent = m.text;
+      element.style.maxWidth = `${NAME_MARKER_MAX_WIDTH}px`;
       const marker = new maplibregl.Marker({ element, anchor: 'top', offset: NAME_MARKER_OFFSET });
       shown.set(marker, { kind: 'name', text: m.text });
       return marker.setLngLat(m.at).addTo(map);

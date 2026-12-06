@@ -365,6 +365,23 @@ test.describe('L2 and L3 name → tap', () => {
     }
   });
 
+  test('[GLB-C10] a long name at the answer stays inside the globe on a phone', { tag: '@mobile' }, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone width only');
+    await openExercise(page, 'item=country:united-kingdom&rung=2');
+    // West Africa: a few thousand km from Cyprus, so the reveal frames the tap and the answer.
+    await holdGlobe(page, isMobile, [-15, 15]);
+    await expect(verdict(page)).toHaveText(/^Incorrect/);
+    await settled(page);
+    const slot = page.getByTestId('globe-slot');
+    const name = slot.getByText('United Kingdom (Gibraltar and the Cyprus bases)');
+    const [box, within] = [await name.boundingBox(), await slot.boundingBox()];
+    expect(box!.x).toBeGreaterThanOrEqual(within!.x);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(within!.x + within!.width);
+  });
+
   test('[EXR-C03, EXR-16] L2: a drag made after the hold answered, released, still lets the reveal fly, which then frames the tap and the country', { tag: '@mobile' }, async ({
     page,
     isMobile,

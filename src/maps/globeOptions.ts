@@ -40,6 +40,8 @@ export const REVEAL_TAP_PIN = '#fa5252';
 export const REVEAL_ANSWER_PIN = '#40c057';
 /** A name marker hangs below its point by this offset, in CSS px. */
 export const NAME_MARKER_OFFSET: [number, number] = [0, 6];
+/** A name marker is at most this wide, in CSS px: centred on a point the reveal framed (`REVEAL_PADDING` from the edge), it stays on the globe. */
+export const NAME_MARKER_MAX_WIDTH = 2 * REVEAL_PADDING;
 
 /**
  * Wide screens, as `GlobeLayout.module.css` has them (Mantine's `sm`, 768px): the attribution is

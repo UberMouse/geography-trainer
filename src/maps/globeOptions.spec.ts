@@ -18,6 +18,7 @@ import {
   latAllowance,
   mapOptions,
   MAX_PIXEL_RATIO,
+  NAME_MARKER_MAX_WIDTH,
   NAME_MARKER_OFFSET,
   OFF_GLOBE_PX,
   REVEAL_ANSWER_PIN,
@@ -90,6 +91,10 @@ describe('[GLB-C10] reveal markers', () => {
     expect(REVEAL_TAP_PIN).toBe('#fa5252');
     expect(REVEAL_ANSWER_PIN).toBe('#40c057');
     expect(NAME_MARKER_OFFSET).toEqual([0, 6]);
+  });
+
+  it('keeps a name at most twice the reveal padding wide, 144 px', () => {
+    expect(NAME_MARKER_MAX_WIDTH).toBe(144);
   });
 });
 

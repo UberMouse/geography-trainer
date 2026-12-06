@@ -6,7 +6,10 @@
   color: #fff;
   font-size: 0.875rem;
   font-weight: 600;
-  white-space: nowrap;
+  box-sizing: border-box;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .frame {
