@@ -128,7 +128,8 @@ loadSessionRun(dayKey, progress, isKnown): SavedSession | null
   summary twice shows it twice. A saved run that cannot carry on is not removed either: it is
   ignored, and the fresh session's first write replaces it. Only a successful reset or import in
   this tab removes it (`clearSessionRun`, called by the progress store, STO-C07; STO-09, STO-14),
-  and following Home's Start (SCR-C06). A new session is written as soon as the page builds it,
+  following Home's Start (SCR-C06), and following the test result screen's Start studying when the
+  kept run's queue is empty (`clearFinishedSessionRun`, PLC-C10). A new session is written as soon as the page builds it,
   before its first answer, so leaving at its first question keeps it too (SES-28).
 - `parseSavedRun(text, dayKey, progress, isKnown)` returns the saved session, or null when the
   text is null or not JSON, `dayKey` differs, a field is missing or not a non-negative integer (so a
