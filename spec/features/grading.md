@@ -351,7 +351,7 @@ Up: PRD-03, PRD-04
 
 *Why:* the app asks an item again only once 2 hours have passed (GRD-14, SES-11), so in the app
 every answer at the item's rung is counted. The engine still holds to the 2 hours, so an answer
-from another tab, or from a round kept from earlier, can never move an item twice within them: an
+from another tab, or from a session kept from earlier, can never move an item twice within them: an
 answer given straight after a reveal showed where the item is shows short-term memory, not
 knowledge.
 

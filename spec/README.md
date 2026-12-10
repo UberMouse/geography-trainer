@@ -25,7 +25,7 @@ Areas and their ID prefixes:
 | `curriculum.md` | `CUR` | the country → regions → places tree, unlocking, new-item order, difficulty bands |
 | `grading.md` | `GRD` | the exercise ladder, mastery, tap and choice grading, FSRS ratings and scheduling, distractors, maptap score |
 | `placement.md` | `PLC` | the placement test and test-out: ability estimate, stopping, seeding |
-| `session.md` | `SES` | building a session, running a round, resume after reload, the counter, the summary |
+| `session.md` | `SES` | building a session, running it, resume after reload, the counter, the summary |
 | `exercises.md` | `EXR` | the three exercise types on screen, the reveal, camera moves per question |
 | `globe.md` | `GLB` | the one globe: imagery, layer modes, gestures, spherical maths, the app shell and layout |
 | `screens.md` | `SCR` | Home, Progress and its drill-down, Settings, Credits, the dev playground |

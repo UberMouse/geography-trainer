@@ -16,7 +16,7 @@ Scenario: a fresh browser
     the items learning and the items learned
     And every count is zero
 
-Scenario: a round shows up after it is saved
+Scenario: a session shows up after it is saved
   Given the learner has answered questions in a session
   When they open Home again, even after a reload
   Then the new-today count is the number of distinct items first answered today
@@ -56,7 +56,7 @@ Scenario: there is nothing to study
     And Home says there is nothing to study right now
 
 Scenario: a session was left part-way
-  Given this tab kept a session round that can carry on (SES-27), with questions left in it
+  Given this tab kept a session that can carry on (SES-27), with questions left in it
   When the learner opens Home
   Then in place of Start, Home shows a Continue link to the session page that says how many
     of the session's items are left to do
@@ -64,12 +64,12 @@ Scenario: a session was left part-way
   Then the session carries on where it was left
 
 Scenario: a kept session that cannot carry on
-  Given the kept round would be dropped (SES-26), or has no questions left
+  Given the kept session would be dropped (SES-26), or has no questions left
   When the learner opens Home
-  Then Home shows Start or nothing to study, as if no round were kept
+  Then Home shows Start or nothing to study, as if no session were kept
   When they follow Start
-  Then a fresh session is built, even when the kept round was a summary the session page would
-    show again
+  Then a fresh session is built, even when the kept session was at a summary the session page
+    would show again
 ```
 
 ### SCR-04 Home's numbers follow the clock

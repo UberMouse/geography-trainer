@@ -4,13 +4,12 @@ The session engine (`src/engine/session.ts`, `sessionRun.ts`, `today.ts`), the S
 helpers (`src/pages/sessionView.ts`) and the saved run (`src/storage/sessionRunStore.ts`).
 
 ### SES-C01 Session constants
-Up: SES-03, SES-07, SES-13
+Up: SES-03, SES-07
 
 | Constant | Value | Unit | Meaning |
 |---|---|---|---|
 | `DAILY_NEW_CAP` | 15 | items per local day | the default daily limit of new items (a device setting overrides it) |
 | `SESSION_MAX_RUN` | 2 | questions | the longest run of one rung a session aims for |
-| `SESSION_ROUND_SIZE` | 20 | answers | answers in a round before its summary |
 
 All live in `src/engine/config.ts`.
 
@@ -72,10 +71,9 @@ Up: SES-11, SES-13, SES-14, SES-15
 interface SessionRun {
   queue: readonly SessionQuestion[];   // still to ask; the head is the current question
   answered: number;                    // answers and skips in the whole session
-  answeredInRound: number;             // graded answers in the current round
-  correctInRound: number;
+  graded: number;                      // graded answers (not skips) in the whole session
+  correct: number;                     // graded answers that were correct
   asks: Readonly<Record<string, number>>;  // answers and skips per item id this session
-  roundTotal: number;                  // min(SESSION_ROUND_SIZE, answeredInRound + queue.length)
   itemTotal: number;                   // distinct items the session started with
 }
 interface RunAnswer { correct: boolean }
@@ -83,14 +81,13 @@ interface RunAnswer { correct: boolean }
 startRun(questions): SessionRun
 answerCurrent(run, answer: RunAnswer): SessionRun
 skipCurrent(run): SessionRun
-nextRound(run): SessionRun            // round counts to 0, queue unchanged
-roundEnded(run): boolean              // answeredInRound >= SESSION_ROUND_SIZE || queue empty
-questionsRemain(run): boolean         // queue not empty
+questionsRemain(run): boolean         // queue not empty; false is the session's end and summary
 itemsDone(run): number                // itemTotal - distinct item ids in queue; never decreases
 ```
 
 - `answerCurrent` drops the head and never queues it again, at any rating; it adds to
-  `answered`, `answeredInRound`, `correctInRound` (when correct) and `asks`.
+  `answered`, `graded`, `correct` (when correct) and `asks`.
+- There is no break before the queue is empty (SES-13): no round size, no Keep going.
 - `skipCurrent` drops the head too; it adds to `answered` and `asks` only.
 - Both throw `No current question` on an empty queue. Every function is pure and returns a new run.
 - `answered` keys the exercise on screen, so a skip still remounts it.
@@ -103,8 +100,8 @@ The run in progress is kept in the tab's `sessionStorage` under the key
 
 ```json
 { "dayKey": "2026-03-01", "run": { "queue": [{ "itemId": "country:peru", "rung": 1 }],
-  "answered": 1, "answeredInRound": 1, "correctInRound": 1,
-  "asks": { "country:france": 1 }, "roundTotal": 2, "itemTotal": 2 },
+  "answered": 1, "graded": 1, "correct": 1,
+  "asks": { "country:france": 1 }, "itemTotal": 2 },
   "mastered": ["country:france"], "testable": ["country:france"] }
 ```
 
@@ -116,16 +113,16 @@ parseSavedRun(text, dayKey, progress, isKnown): SavedSession | null
 loadSessionRun(dayKey, progress, isKnown): SavedSession | null
 ```
 
-- `mastered` is the ids of the items that passed from not mastered to mastered in the current
-  round, in answer order; `testable` is those of them whose unlock line links to a test-out, as
+- `mastered` is the ids of the items that passed from not mastered to mastered in the session,
+  in answer order; `testable` is those of them whose unlock line links to a test-out, as
   judged when each was mastered. A country mastered while its gate (CUR-21) was shut is judged
-  again after each later answer in the round, and joins `testable` (after the ids already in it)
+  again after each later answer in the session, and joins `testable` (after the ids already in it)
   once its gate opens. They are what the summary's unlock lines and Test out links are drawn
   from. When the Session page resumes a saved run, it keeps in `testable` only the ids for
   which `showsTestOutLink(curriculum, progress, finishedTests, id)` still holds (PLC-C07), so a
   test-out finished since is not offered again (SES-27).
-- Written after every answer or skip (as already answered, with that answer's mastery included)
-  and on Keep going (with `mastered` and `testable` empty); written again, as resumed, when the
+- Written after every answer or skip (as already answered, with that answer's mastery included);
+  written again, as resumed, when the
   Session page mounts on a resumed run. Leaving the Session page does not remove it (SES-27), so
   the run survives both a reload and a visit to another page, and reloading or reopening the same
   summary twice shows it twice. A saved run that cannot carry on is not removed either: it is
@@ -134,7 +131,9 @@ loadSessionRun(dayKey, progress, isKnown): SavedSession | null
   and following Home's Start (SCR-C06). A new session is written as soon as the page builds it,
   before its first answer, so leaving at its first question keeps it too (SES-28).
 - `parseSavedRun(text, dayKey, progress, isKnown)` returns the saved session, or null when the
-  text is null or not JSON, `dayKey` differs, a field is missing or not a non-negative integer, a
+  text is null or not JSON, `dayKey` differs, a field is missing or not a non-negative integer (so a
+  run saved with the old round fields, `answeredInRound`, `correctInRound` and `roundTotal`, in
+  place of `graded` and `correct`, is not valid, and a fresh session is built, SES-26), a
   rung is not 1–3, the queue is empty and `run.answered` is 0, or a queued question is
   unanswerable: `isKnown(itemId)` is false, or the item has progress without a card at that rung
   or with the rung above `highestRung`, or has no progress and the rung is not 1.
@@ -153,7 +152,7 @@ loadSessionRun(dayKey, progress, isKnown): SavedSession | null
   since, including one for an item the session asked (it waits `ANSWER_GAP_MS` after its answer,
   GRD-C08) or one whose answer was lost in a reload before it was saved, and most resets and
   imports in another tab: the session is then rebuilt from the progress as it is. New items do not
-  count, including those the round unlocked, so the summary keeps its unlock lines. `dueQuestions`
+  count, including those the session unlocked, so the summary keeps its unlock lines. `dueQuestions`
   is only consulted when the queue is empty.
 - `loadSessionRun`, `saveSessionRun` and `clearSessionRun` swallow storage errors: a load that
   throws is null, a save or clear that throws does nothing.
@@ -179,11 +178,11 @@ questionSeed(itemId: string, position: number, salt: number): number
 ### SES-C07 The page's view helpers
 Up: SES-10, SES-14, SES-21, SES-23, SES-25
 
-- `questionHeader(run)`: the question number `answeredInRound + 1`, then `itemsDone(run)` of
+- `questionHeader(run)`: the question number `graded + 1`, then `itemsDone(run)` of
   `itemTotal` done.
 - `countriesNeedingRegions(curriculum, itemIds)`: the bare ids of the countries owning a region
   or a place under a region among `itemIds`, once each in first-seen order. At session load
-  the page passes the queued questions' item ids and, for a resumed round, its `mastered` ids, so
+  the page passes the queued questions' item ids and, for a resumed session, its `mastered` ids, so
   a mastered region's unlock line can name it; only these region files are loaded. Throws
   `Unknown item` for an id not in the curriculum, which fails the load (with Retry).
 - `unlockLines(curriculum, progress, masteredIds, nameOf)`: for each distinct mastered id that
@@ -195,15 +194,15 @@ Up: SES-10, SES-14, SES-21, SES-23, SES-25
   also says those regions of the country are open.
 - `gateOpenedLines(curriculum, progress, masteredIds)`: one `{ id: 'gate:<count>', text, opened }`
   per gate count (60, 150) that `masteredCountryCount(progress)` reaches while the count before
-  the round (it, less the country ids in `masteredIds`) is below it. `opened` is how many mastered
+  the session (it, less the country ids in `masteredIds`) is below it. `opened` is how many mastered
   countries of that wave it opened; the text names the count and, when `opened` is above 0, that
   number, and with `opened` 0 says instead that that wave's countries open as each is mastered.
   Shown after the unlock lines. The summary's "next session" sentence counts a gate line only
   when its `opened` is above 0.
-- `withMastered(round, itemId, testOut)`: `round` (`{ mastered, testable }`, a `RoundMastery`)
+- `withMastered(mastery, itemId, testOut)`: `mastery` (`{ mastered, testable }`, a `SessionMastery`)
   with `itemId` appended to `mastered`, and to `testable` when `testOut`; the page's bookkeeping
   for SES-C05's two lists.
-- `withGateRecheck(round, isTestable)`: `round` with each country id in `mastered` that is not in
+- `withGateRecheck(mastery, isTestable)`: `mastery` with each country id in `mastered` that is not in
   `testable` and for which `isTestable(id)` is true appended to `testable`, in `mastered` order;
   the same object when none is. The page calls it after every answer with `showsTestOutLink`
   (PLC-C07) on the progress after that answer. All in `src/pages/sessionView.ts`.

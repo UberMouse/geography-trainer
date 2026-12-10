@@ -1,7 +1,7 @@
 # Session (SES)
 
 The daily study session: which questions it asks and in what order, what "today" means for the
-daily limit, how a round runs and ends, and how a reload resumes it.
+daily limit, how a session runs and ends, and how a reload resumes it.
 
 ## Building a session
 
@@ -210,20 +210,20 @@ Scenario: progress for items the data no longer has is ignored
   Then they count toward none of today's numbers
 ```
 
-## Running a round
+## Running a session
 
 ### SES-10 Each answer is shown, then Next moves on
 Up: PRD-01, PRD-06
 
 *Why:* climbing takes counted passes on different days (GRD-09, GRD-27), so a unit spec drives
-a round to show no item climbs in it; the browser shows each rung once, starting from progress
+a session to show no item climbs in it; the browser shows each rung once, starting from progress
 already at that rung.
 
 ```gherkin
 Scenario: no item climbs within a session
   Given a fresh learner's session
   When every question is answered correctly and unhurried
-  Then every question in its first round is at L1
+  Then every question is at L1
     And no item is asked twice: one pass climbs nothing, and nothing comes back (SES-11)
 
 Scenario: each rung's question is asked on the globe, with its result and reveal
@@ -250,7 +250,7 @@ it again soon after would test short-term memory, not knowledge.
 Scenario Outline: nothing comes back in the session
   Given an item asked at L<rung>
   When it is answered <rating>
-  Then it is not asked again in this session, in any of its rounds
+  Then it is not asked again in this session
   Examples:
     | rung | rating |
     | 1    | Again  |
@@ -272,33 +272,32 @@ Scenario: a later session asks it once 2 hours have passed
 Scenario: in the browser
   Given a session whose only question is a due L1 review
   When the learner picks a wrong name and presses Next
-  Then the round ends, saying that is everything for today
+  Then the session ends, saying that is everything for today
 ```
 
-### SES-13 A round is 20 answers
+### SES-13 A session runs without a break until nothing is left to ask
 Up: PRD-06
 
+*Why:* Home's Start says how many there are to study, and a session asks all of them in one go.
+It used to stop for a summary and a Keep going button every 20 answers, which felt like a random
+interruption. The learner can still leave at any point and carry on later the same day (SES-27).
+
 ```gherkin
-Scenario: a round ends after 20 answers
+Scenario: a long session does not stop part-way
   Given a session of 25 questions
   When 20 have been answered
-  Then the round ends with its summary, and questions remain
+  Then the 21st question is asked, with no summary in between
 
-Scenario: a round ends when the queue empties
+Scenario: the session ends when the queue empties
   Given the last question is answered
-  Then the round ends with nothing left to ask
-
-Scenario: Keep going starts the next round
-  Given a round ended with questions remaining
-  When the learner keeps going
-  Then the next round starts with its counts at zero and the rest of the queue as it was
+  Then the session ends with its summary, with nothing left to ask
 ```
 
 ### SES-14 The counter counts items done, and never grows
 Up: PRD-06
 
-The header shows the question's number within its round, and the items the session has finished
-out of the items it started with.
+The header shows the question's number within the session, and the items the session has
+finished out of the items it started with.
 
 ```gherkin
 Scenario: a fresh session
@@ -321,7 +320,7 @@ Scenario: the answer cannot be recorded
   Given the current question's answer throws while it is being recorded
   Then the learner is told the answer could not be recorded and the question is skipped
     And the question is not queued again
-    And it does not count toward the round's 20 answers or its score
+    And it does not count toward the question number or the session's score
 ```
 
 ### SES-16 Each answer is recorded with what happened
@@ -358,7 +357,7 @@ Up: PRD-06, PRD-09
 Scenario: focus moves to what replaced the button
   When the learner presses Next
   Then focus moves to the new question
-  When a round ends
+  When the session ends
   Then focus moves to the summary's heading
 ```
 
@@ -403,27 +402,23 @@ Scenario: the data cannot be loaded
 
 ## The summary
 
-### SES-22 A round ends in a summary
+### SES-22 A session ends in a summary
 Up: PRD-06
 
 ```gherkin
 Scenario: the summary
-  When a round ends
-  Then a summary says how many of the round's answers were right
-    And it links back to Home
-    And it offers Keep going when questions remain
-
-Scenario: the last round
-  When a round ends with nothing left to ask
-  Then the summary says that is everything for today, with no Keep going
+  When the session ends
+  Then a summary says how many of the session's answers were right
+    And it says that is everything for today
+    And it links back to Home, and offers no way to carry on studying
 ```
 
-### SES-23 The summary names what the round unlocked
+### SES-23 The summary names what the session unlocked
 Up: PRD-02, PRD-06
 
 ```gherkin
-Scenario Outline: an item mastered this round
-  Given <item> was mastered during the round
+Scenario Outline: an item mastered this session
+  Given <item> was mastered during the session
   Then the summary says it unlocked <what>
   Examples:
     | item                                | what                                        |
@@ -433,20 +428,20 @@ Scenario Outline: an item mastered this round
     | the last of a country's regions that hold places to be mastered, in a country whose gate is open and with regions that hold none | the region's places, naming its country, and the country's regions with no places |
 
 Scenario: a country mastered while its gate is shut
-  Given a country was mastered during the round
-    And its gate (CUR-21) is still shut at the end of the round
+  Given a country was mastered during the session
+    And its gate (CUR-21) is still shut at the end of the session
   Then its line says its regions (or places) open once the gate's count of countries is mastered,
     and how many are mastered now
     And the line links to no test-out
 
-Scenario: a country mastered while its gate is shut, whose gate opens later in the round
-  Given a country was mastered during the round while its gate (CUR-21) was shut
-    And a later answer in the same round opened its gate
+Scenario: a country mastered while its gate is shut, whose gate opens later in the session
+  Given a country was mastered during the session while its gate (CUR-21) was shut
+    And a later answer in the same session opened its gate
   Then its line says it unlocked the country's regions (or places)
     And the line links to a test-out where PLC-24 shows one
 
-Scenario Outline: the round opens a gate
-  Given the round brought the mastered countries from below <gate> to <gate> or more
+Scenario Outline: the session opens a gate
+  Given the session brought the mastered countries from below <gate> to <gate> or more
   Then a line says <gate> countries are mastered, and how many mastered countries' regions or
     places it opened
   Examples:
@@ -455,19 +450,19 @@ Scenario Outline: the round opens a gate
     | 150  |
 
 Scenario: a gate that opens nothing yet
-  Given the round brought the mastered countries to 60 or more
+  Given the session brought the mastered countries to 60 or more
     And no mastered country of the first wave has regions or places to open
   Then the gate's line says the first wave's regions and places open as each of its countries is
     mastered
     And the line does not count toward the "next session" sentence
 
 Scenario: unlocks are listed once, and only when there are any
-  Given an item mastered twice in a round, and one whose tier is empty
+  Given an item mastered twice in a session, and one whose tier is empty
   Then the first is listed once and the second not at all
     And with nothing mastered there are no unlock lines
 
 Scenario: unlocked items wait for the next session
-  Given the round unlocked something
+  Given the session unlocked something
   Then the summary says the new items join from the next session
     And they are not added to the session in progress
 ```
@@ -477,7 +472,7 @@ Up: PRD-05
 
 ```gherkin
 Scenario: a newly unlocked tier can be tested out of
-  Given the round mastered an item whose unlocked tier can be tested out of
+  Given the session mastered an item whose unlocked tier can be tested out of
   Then its unlock line links to that test-out
   When the learner follows it
   Then the test-out for that tier starts
@@ -485,14 +480,14 @@ Scenario: a newly unlocked tier can be tested out of
 
 ## Resuming after a reload
 
-### SES-25 A reload carries on where the round was
+### SES-25 A reload carries on where the session was
 Up: PRD-06
 
 The session in progress is kept per browser tab.
 
 ```gherkin
-Scenario: a reload mid-round
-  Given the learner has answered 3 questions of a round
+Scenario: a reload mid-session
+  Given the learner has answered 3 questions of a session
   When they reload the page
   Then the same question is asked, with the same header counts
 
@@ -501,32 +496,21 @@ Scenario: a reload after answering, before Next
   When they reload the page
   Then the session carries on at the next question, not the one just answered
 
-Scenario: a reload on a summary
-  Given a round's summary is showing, with questions left in the session
+Scenario: a reload on the summary
+  Given the session's summary is showing
   When they reload the page
   Then the same summary shows, with the same unlock lines and Test out links
-    And Keep going carries on with the rest of the queue
+    And it says that is everything for today
 
-Scenario: a reload on the last summary of the day
-  Given the summary of a round that left nothing to ask is showing
-  When they reload the page
-  Then the same summary shows, with the same unlock lines and Test out links
-    And it says that is everything for today, with no Keep going
-
-Scenario: a reload mid-round keeps what the round has mastered
-  Given an item was mastered earlier in the round
-  When the learner reloads the page and finishes the round
+Scenario: a reload mid-session keeps what the session has mastered
+  Given an item was mastered earlier in the session
+  When the learner reloads the page and finishes the session
   Then the summary still says what that item unlocked, a region naming its country
 
-Scenario: Keep going starts the next round's list afresh
-  Given a summary listed what the round unlocked
-  When the learner presses Keep going and then reloads the page
-  Then the next round's summary lists only what that round mastered
-
 Scenario: an unlock the saved progress does not back is left out
-  Given the round mastered an item, but that answer was not saved before a reload
+  Given the session mastered an item, but that answer was not saved before a reload
   When the page reloads
-  Then the round carries on, and its summary does not list that item
+  Then the session carries on, and its summary does not list that item
 
 Scenario: reloading the same summary again
   Given a summary was shown again after a reload
@@ -534,12 +518,12 @@ Scenario: reloading the same summary again
   Then the same summary still shows
 ```
 
-### SES-26 A saved round that cannot carry on is dropped
+### SES-26 A saved session that cannot carry on is dropped
 Up: PRD-06, PRD-10
 
 ```gherkin
 Scenario Outline: a fresh session is built instead
-  Given a round was saved in this tab
+  Given a session was saved in this tab
     And <why>
   When the session opens
   Then a fresh session is built
@@ -556,16 +540,16 @@ Scenario Outline: a fresh session is built instead
     | the browser's session storage is missing or refuses access          |
 ```
 
-### SES-27 Leaving the session keeps its round for the day
+### SES-27 Leaving the session keeps it for the day
 Up: PRD-06, PRD-17
 
 *Why:* with the app bar on every page, leaving a session to look at Progress is one tap; it
-should not cost the round's place or its counter. The round is kept
+should not cost the session's place or its counter. The session is kept
 where a reload keeps it, per browser tab (SES-25), so closing the tab still ends it.
 
 ```gherkin
-Scenario: leaving mid-round and coming back
-  Given the learner answered 3 questions of a round and then left the session for another page
+Scenario: leaving mid-session and coming back
+  Given the learner answered 3 questions of a session and then left the session for another page
   When they open the session again, the same day, in the same tab
   Then the same question is asked, with the same header counts
 
@@ -574,14 +558,14 @@ Scenario: leaving after answering, before Next
   When they open the session again
   Then the session carries on at the next question, not the one just answered
 
-Scenario: leaving on a summary
-  Given a round's summary was showing when the learner left
+Scenario: leaving on the summary
+  Given the session's summary was showing when the learner left
   When they open the session again
   Then the same summary shows, with the same unlock lines and Test out links
     But a test-out finished since is no longer offered: its unlock line stays, without the link
 
-Scenario: a kept round that cannot carry on
-  Given a kept round that SES-26 would drop, such as one from another local day
+Scenario: a kept session that cannot carry on
+  Given a kept session that SES-26 would drop, such as one from another local day
   When the learner opens the session
   Then a fresh session is built
 ```
@@ -598,7 +582,7 @@ Scenario: the Quit link
   When the learner follows it
   Then Home opens, offering to continue the session (SCR-03)
     And no pin or reveal is left on the globe, and taps on Home's globe drop no pin
-    And the round is kept (SES-27)
+    And the session is kept (SES-27)
 ```
 
 ### SES-29 The session page is headed Study

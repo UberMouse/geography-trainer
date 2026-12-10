@@ -620,7 +620,7 @@ Scenario: phone width
 Scenario: leaving a session or a test by the bar
   Given a session or a test is in progress
   When the learner follows a link in the bar
-  Then it is the same as leaving by its own link: a session keeps its round for the day (SES-27), and a
+  Then it is the same as leaving by its own link: a session is kept for the day (SES-27), and a
     test keeps the answers already saved and stores no finished-test marker (PLC-19)
     And no hold ring or reveal is left on the globe
 ```

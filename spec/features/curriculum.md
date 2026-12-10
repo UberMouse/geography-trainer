@@ -110,13 +110,13 @@ Scenario: the next session asks the newly unlocked regions once easier countries
   Given a learner who has mastered Germany and opened its gate
     And no new country of band 4 or easier is left
   When they start a session
-  Then a Germany region is asked within the first round
+  Then a Germany region is among its first 20 questions
 
 Scenario: an early country's regions are asked soon after it is mastered
   Given a learner who has mastered the United States and 1 country in all
     And no new country of band 1 is left
   When they start a session
-  Then a United States region is asked within the first round
+  Then a United States region is among its first 20 questions
 ```
 
 ### CUR-09 Mastering a region unlocks its places
