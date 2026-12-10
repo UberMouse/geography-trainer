@@ -42,13 +42,13 @@ test.describe.configure({ timeout: 240_000 });
 
 /**
  * Starts a session and answers its questions until one asks a region of `countryId`, failing when
- * the first 20 questions pass; then answers that one, checking it is drawn from the country's
+ * the session ends without one; then answers that one, checking it is drawn from the country's
  * region topology (highlighted at L1, its country's region borders at L2), and that it is saved.
  */
-async function answerRegionInFirst20(page: Page, isMobile: boolean, countryId: string, countryName: string) {
+async function answerRegionInSession(page: Page, isMobile: boolean, countryId: string, countryName: string) {
   await page.getByRole('link', { name: /^Start/ }).click();
   let region: Awaited<ReturnType<typeof current>> | null = null;
-  for (let i = 0; i < 20 && !(await summary(page).isVisible()); i++) {
+  while (!(await summary(page).isVisible())) {
     const q = await current(page);
     if (q.itemId.startsWith(`region:${countryId}.`)) {
       region = q;
@@ -58,7 +58,7 @@ async function answerRegionInFirst20(page: Page, isMobile: boolean, countryId: s
     await next(page);
     await expect(question(page).or(summary(page))).toBeVisible(WAIT);
   }
-  expect(region, `a ${countryName} region question within the first 20 questions`).not.toBeNull();
+  expect(region, `a ${countryName} region question in the session`).not.toBeNull();
 
   expect(region!.rung).toBeLessThanOrEqual(2);
   await expect
@@ -74,14 +74,14 @@ test("[CUR-08] a mastered country's regions are asked in the next session once e
   const file = testInfo.outputPath('mastered-germany.json');
   await writeMasteredGermanyNoNewCountry(file);
   await startWithProgress(page, file);
-  await answerRegionInFirst20(page, isMobile, 'germany', 'Germany');
+  await answerRegionInSession(page, isMobile, 'germany', 'Germany');
 });
 
 test("[CUR-08, CUR-21] an early country's regions are asked soon after it is mastered", async ({ page, isMobile }, testInfo) => {
   const file = testInfo.outputPath('mastered-us.json');
   await writeMasteredUnitedStatesNoNewBand1(file);
   await startWithProgress(page, file);
-  await answerRegionInFirst20(page, isMobile, 'united-states', 'United States');
+  await answerRegionInSession(page, isMobile, 'united-states', 'United States');
 });
 
 test('[SCR-09, SCR-10, SCR-12] the Progress page shows the mastered country and its map shape', async ({ page }, testInfo) => {

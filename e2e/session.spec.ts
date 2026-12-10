@@ -158,14 +158,14 @@ test('[SES-25, SES-22, SES-C05] a reload on the summary keeps its unlock line an
   const unlock = page.getByText("Unlocked: United States's regions");
   const testOut = page.getByRole('link', { name: 'Test out' });
   const keepGoing = page.getByRole('button', { name: 'Keep going' });
-  await expect(summary(page)).toHaveText('Session done: 20 of 20 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 4 of 4 right', WAIT);
   await expect(unlock).toBeVisible();
   await expect(testOut).toBeVisible();
   await expect(keepGoing).toHaveCount(0);
   await expect(page.getByText('That is everything for today.')).toBeVisible();
 
   await page.reload();
-  await expect(summary(page)).toHaveText('Session done: 20 of 20 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 4 of 4 right', WAIT);
   await expect(unlock).toBeVisible();
   await expect(testOut).toBeVisible();
   await expect(keepGoing).toHaveCount(0);
@@ -242,6 +242,27 @@ test('[SES-24, SES-18] test-out opens from the link on the session summary', asy
   const first = await current(page, 'placement-question');
   expect(first.rung).toBe(3);
   await expect(mode(page)).toHaveAttribute('data-mode', 'regionBorders');
+});
+
+test('[PLC-20, SES-27] studying after a test-out opened from a summary builds a fresh session, not that summary', async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  const file = testInfo.outputPath('us-one-pass-from-mastery.json');
+  await writeUnitedStatesOnePassFromMastery(file);
+  await startWithProgress(page, file);
+
+  await page.getByRole('link', { name: /^Start/ }).click();
+  await answer(page, isMobile, await current(page));
+  await next(page);
+  await expect(summary(page)).toBeVisible(WAIT);
+  await page.getByRole('link', { name: 'Test out' }).click();
+  await answer(page, isMobile, await current(page, 'placement-question'));
+  await page.getByRole('button', { name: 'Finish now' }).click();
+  await page.getByRole('link', { name: 'Start studying' }).click(WAIT);
+  await expect(page).toHaveURL(/\/session$/);
+  await expect(question(page).or(page.getByText('There is nothing to study right now.'))).toBeVisible(WAIT);
+  await expect(summary(page)).toHaveCount(0);
 });
 
 test('[SES-23, SES-C05, SES-C07] a country mastered behind a shut gate gets its Test out link once a later answer opens the gate', async ({
@@ -444,14 +465,14 @@ test('[SES-27, SCR-03] leaving on a summary keeps it, with its unlock line and T
   await startWithProgress(page, file);
   await seedFinishedSessionRun(page);
   await page.goto('/session');
-  await expect(summary(page)).toHaveText('Session done: 20 of 20 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 4 of 4 right', WAIT);
   await page.getByRole('link', { name: 'Back to Home' }).click();
   // Nothing is left to ask, so Home offers no Continue (SCR-03); the kept summary is still there.
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText('nothing to study right now')).toBeVisible(WAIT);
   await expect(left(page)).toHaveCount(0);
   await page.goBack();
-  await expect(summary(page)).toHaveText('Session done: 20 of 20 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 4 of 4 right', WAIT);
   await expect(page.getByText("Unlocked: United States's regions")).toBeVisible();
   await expect(page.getByRole('link', { name: 'Test out' })).toBeVisible();
 });
@@ -555,7 +576,7 @@ test('[SES-27, SES-C05] a summary reopened after its test-out was finished shows
   await startWithProgress(page, file);
   await seedFinishedSessionRun(page);
   await page.goto('/session');
-  await expect(summary(page)).toHaveText('Session done: 20 of 20 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 4 of 4 right', WAIT);
   await page.getByRole('link', { name: 'Test out' }).click();
   await answer(page, isMobile, await current(page, 'placement-question'));
   await page.getByRole('button', { name: 'Finish now' }).click();
@@ -563,7 +584,7 @@ test('[SES-27, SES-C05] a summary reopened after its test-out was finished shows
 
   await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
   await page.goto('/session');
-  await expect(summary(page)).toHaveText('Session done: 20 of 20 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 4 of 4 right', WAIT);
   await expect(page.getByText("Unlocked: United States's regions")).toBeVisible();
   await expect(page.getByRole('link', { name: 'Test out' })).toHaveCount(0);
 });

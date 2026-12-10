@@ -119,3 +119,14 @@ export function clearSessionRun(): void {
     // Nothing saved, or nothing to clear.
   }
 }
+
+/** Clears the kept run when its saved queue is empty (a summary), so the Session page builds a fresh session (PLC-C10). A run with questions left is kept. */
+export function clearFinishedSessionRun(): void {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as { run?: { queue?: unknown } } | null;
+    const queue = saved?.run?.queue;
+    if (Array.isArray(queue) && queue.length === 0) clearSessionRun();
+  } catch {
+    // Nothing saved, or not readable: the Session page ignores it.
+  }
+}

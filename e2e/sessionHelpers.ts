@@ -452,7 +452,7 @@ export async function writeMasteredUnitedStatesFinishedSession(path: string) {
 }
 
 /**
- * Saves (SES-C05) the run of a session that just ended at its summary, 20 of 20 right, with
+ * Saves (SES-C05) the run of a session that just ended at its summary, 4 of 4 right, with
  * nothing left to ask and the United States unlocked by it. The page must already be on the app's
  * origin, and the session not yet open: the Session page reads this once, as it mounts. The local
  * day is worked out in the page, as the app does.
@@ -460,9 +460,9 @@ export async function writeMasteredUnitedStatesFinishedSession(path: string) {
 export async function seedFinishedSessionRun(page: Page) {
   const run = {
     queue: [],
-    answered: 20,
-    graded: 20,
-    correct: 20,
+    answered: 4,
+    graded: 4,
+    correct: 4,
     asks: Object.fromEntries(
       ['united-states', ...ASKED.map(({ id }) => id)].map((id) => [`country:${id}`, 1]),
     ),

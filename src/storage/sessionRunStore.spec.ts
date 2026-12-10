@@ -2,7 +2,7 @@ import { Rating } from 'ts-fsrs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { answerCurrent, startRun, type SessionRun } from '../engine/sessionRun';
 import { applyAnswer, createProgress, seedFromPlacement, type ItemProgress } from '../engine/srs';
-import { clearSessionRun, loadSessionRun, parseSavedRun, saveSessionRun } from './sessionRunStore';
+import { clearFinishedSessionRun, clearSessionRun, loadSessionRun, parseSavedRun, saveSessionRun } from './sessionRunStore';
 
 const NOW = new Date('2026-03-01T09:00:00Z');
 const DAY = '2026-03-01';
@@ -188,5 +188,42 @@ describe('[SES-C05] the saved run in sessionStorage', () => {
     expect(() => saveSessionRun(DAY, run, [], [])).not.toThrow();
     expect(loadSessionRun(DAY, progress, known)).toBeNull();
     expect(() => clearSessionRun()).not.toThrow();
+  });
+});
+
+describe('[PLC-C10] clearFinishedSessionRun', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const KEY = 'geography-trainer:session-run';
+  const stubStorage = () => {
+    const items = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', {
+      getItem: (k: string) => items.get(k) ?? null,
+      setItem: (k: string, v: string) => void items.set(k, v),
+      removeItem: (k: string) => void items.delete(k),
+    });
+    return items;
+  };
+
+  it('[PLC-C10] clears a kept run whose queue is empty, and keeps one with questions left', () => {
+    const items = stubStorage();
+    const { run } = midRun();
+    saveSessionRun(DAY, run, [], []);
+    clearFinishedSessionRun();
+    expect(items.has(KEY)).toBe(true);
+    saveSessionRun(DAY, { ...run, queue: [] }, [], []);
+    clearFinishedSessionRun();
+    expect(items.size).toBe(0);
+  });
+
+  it('[PLC-C10] does not throw with nothing saved, unreadable text or no storage', () => {
+    const items = stubStorage();
+    expect(() => clearFinishedSessionRun()).not.toThrow();
+    items.set(KEY, '{not json');
+    expect(() => clearFinishedSessionRun()).not.toThrow();
+    vi.stubGlobal('sessionStorage', undefined);
+    expect(() => clearFinishedSessionRun()).not.toThrow();
   });
 });

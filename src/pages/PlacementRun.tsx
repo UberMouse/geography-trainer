@@ -18,6 +18,7 @@ import { localDayKey, seedFromPlacement, type ProgressMap } from '../engine/srs'
 import type { ExerciseItem, ExerciseResult } from '../exercises/types';
 import { placementKey } from '../storage/placementKeys';
 import { progressStore } from '../storage/progressStore';
+import { clearFinishedSessionRun } from '../storage/sessionRunStore';
 import {
   emptyPoolText,
   initialPlacementRunState,
@@ -227,7 +228,7 @@ function PlacementDone({ heading, result, saving, tier, back, endRef, onRetry }:
       ))}
       {body}
       {saving.status === 'saved' && (
-        <Button component={Link} to="/session">
+        <Button component={Link} to="/session" onClick={clearFinishedSessionRun}>
           Start studying
         </Button>
       )}
