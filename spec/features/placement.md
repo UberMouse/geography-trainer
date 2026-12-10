@@ -476,6 +476,12 @@ Scenario: saving the results
     And once they are saved a button starts a study session
   When saving fails
   Then the error shows with a button to try again
+
+Scenario: studying after a test-out opened from a session's summary
+  Given the session kept for the day (SES-27) has nothing left to ask
+  When the learner presses the button that starts a study session
+  Then a fresh session is built from the progress as it now is, not that session's summary again
+  But a kept session with questions left carries on where it was
 ```
 
 ### PLC-21 A test with nothing left to test

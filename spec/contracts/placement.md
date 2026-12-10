@@ -189,3 +189,12 @@ Up: PLC-18, PLC-21, PLC-23
 `/progress/<country>/<country>.<region>`), or
 `{ kind: 'unavailable', back: '/progress' | '/progress/<country>' }`; an unknown country is
 rejected before any region data is loaded.
+
+### PLC-C10 Start studying from the result screen
+Up: PLC-20
+
+The result screen's button links to `/session`. Following it first calls `clearSessionRun()`
+(SES-C05) when this tab's kept run has an empty queue (the raw saved run, before any of
+`parseSavedRun`'s checks: a run that is not valid is ignored by the Session page anyway), so the
+Session page builds a fresh session instead of showing that run's summary again. A kept run with
+questions left is not touched, and the Session page resumes it (SES-27).
