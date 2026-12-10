@@ -1,13 +1,11 @@
-import { Alert, Anchor, Button, Group, Stack, Text, Title } from '@mantine/core';
+import { Alert, Anchor, Group, Stack, Text, Title } from '@mantine/core';
 import { useEffect, useReducer, useState, type Ref } from 'react';
 import { Link } from 'react-router';
 import { gateOpen, itemKey, type Curriculum } from '../engine/curriculum';
 import { buildSession, type SessionQuestion } from '../engine/session';
 import {
   answerCurrent,
-  nextRound,
   questionsRemain,
-  roundEnded,
   skipCurrent,
 } from '../engine/sessionRun';
 import { isMastered, localDayKey, type ItemProgress, type ProgressMap } from '../engine/srs';
@@ -31,7 +29,7 @@ import {
   unlockLines,
   withGateRecheck,
   withMastered,
-  type RoundMastery,
+  type SessionMastery,
   type SessionPageState,
 } from './sessionView';
 import QuestionFrame from './QuestionFrame';
@@ -48,13 +46,13 @@ interface SessionData {
   /** Marker keys of the finished placement tests (see `placementKey`). */
   finishedTests: ReadonlySet<string>;
   curriculum: Curriculum;
-  /** The session's first round queue, built when the data loaded (a resumed run's queue). */
+  /** The session's queue, built when the data loaded (a resumed run's queue). */
   questions: SessionQuestion[];
   /** The run this tab had in progress before a reload, to carry on with; null for a new one. */
   resumed: SavedSession | null;
   /** Today's local day, which a saved run belongs to. */
   dayKey: string;
-  /** The loaded regions of every country that owns a region or place question, or a resumed round's mastered item, by country id. */
+  /** The loaded regions of every country that owns a region or place question, or a resumed session's mastered item, by country id. */
   regions: ReadonlyMap<string, RegionsData>;
   /** The exercise item of every question in the first queue, by item id. */
   items: ReadonlyMap<string, ExerciseItem>;
@@ -65,7 +63,7 @@ const loadSessionData = async (): Promise<SessionData> => {
   const now = new Date();
   const dayKey = localDayKey(now, -now.getTimezoneOffset());
   const kept = keptRun(curriculum, progress, now);
-  // A test-out finished since the round was saved is no longer offered (SES-27).
+  // A test-out finished since the session was saved is no longer offered (SES-27).
   const resumed = kept && keepTestable(kept, (id) => showsTestOutLink(curriculum, progress, finishedTests, id));
   const questions = resumed ? [...resumed.run.queue] : buildSession({
     curriculum,
@@ -74,8 +72,8 @@ const loadSessionData = async (): Promise<SessionData> => {
     dailyCap: dailyNewCap,
     introducedToday: introducedToday(curriculum, progress, now, -now.getTimezoneOffset()),
   });
-  // Later rounds only ask these items, so these are all the regions a session needs,
-  // plus those of a resumed round's mastered items, so a mastered region's line can name its country.
+  // The session only asks these items, so these are all the regions it needs,
+  // plus those of a resumed session's mastered items, so a mastered region's line can name its country.
   const needed = countriesNeedingRegions(curriculum, [
     ...questions.map((question) => question.itemId),
     ...(resumed?.mastered ?? []),
@@ -93,7 +91,7 @@ const loadSessionData = async (): Promise<SessionData> => {
   return { countries, progress, finishedTests, curriculum, questions, resumed, dayKey, regions, items };
 };
 
-/** Today's study session: countries, regions and places, in rounds, each answer saved as it is given. */
+/** Today's study session: countries, regions and places, each answer saved as it is given. */
 export default function Session() {
   usePageTitle('Study');
   const [data, retry] = useLoaded('session', loadSessionData);
@@ -118,7 +116,7 @@ function Runner({ data }: { data: SessionData }) {
   const [state, dispatch] = useReducer(sessionPageReducer, null, () =>
     initialSessionPageState(data.resumed, data.questions, data.progress),
   );
-  const { run, recordFailed, round } = state;
+  const { run, recordFailed, mastery } = state;
   // Leaving the page keeps the saved run (SES-27): a resumed run is written again as resumed on
   // mount, and a new session as built, so leaving at its first question keeps it (SES-28). A built
   // session with nothing to study is not written.
@@ -136,14 +134,13 @@ function Runner({ data }: { data: SessionData }) {
   // Chosen once per visit, so the same item at the same position varies its options between visits.
   const [salt] = useState(() => Math.floor(Math.random() * 2 ** 32));
   const question = run.queue[0];
-  const ended = roundEnded(run);
+  const ended = !questionsRemain(run);
   // Prebuilt at load: a new item on every render would redraw the globe and move its camera again.
-  // Later rounds only ask items of the first queue.
   const item = question ? items.get(question.itemId)! : null;
   const { questionRef, endRef } = useFocusOnChange(run.answered, ended);
 
   // A country's name is in `countries`; a region is only mastered after being asked or in a resumed
-  // round, and either way its country's regions were loaded.
+  // session, and either way its country's regions were loaded.
   const nameOf = (itemId: string): string => {
     const item = curriculum.items.get(itemId)!;
     const id = itemKey(itemId);
@@ -165,16 +162,14 @@ function Runner({ data }: { data: SessionData }) {
 
   if (ended || !question || !item) {
     return (
-      <RoundSummary
+      <SessionSummary
         curriculum={curriculum}
         progress={state.progress}
-        round={round}
+        mastery={mastery}
         run={run}
-        dayKey={data.dayKey}
         unsaved={unsaved}
         endRef={endRef}
         nameOf={nameOf}
-        onKeepGoing={(next) => dispatch({ type: 'nextRound', run: next })}
       />
     );
   }
@@ -204,7 +199,7 @@ function Runner({ data }: { data: SessionData }) {
     } catch (error) {
       console.error('[session] could not record answer', question.itemId, error);
       const skipped = skipCurrent(run);
-      saveSessionRun(data.dayKey, skipped, round.mastered, round.testable);
+      saveSessionRun(data.dayKey, skipped, mastery.mastered, mastery.testable);
       dispatch({ type: 'recordFailed', answeredRun: skipped });
       return;
     }
@@ -223,13 +218,13 @@ function Runner({ data }: { data: SessionData }) {
       }
       return judged;
     };
-    const mastered = newlyMastered ? withMastered(round, question.itemId, isTestable(question.itemId)) : round;
+    const mastered = newlyMastered ? withMastered(mastery, question.itemId, isTestable(question.itemId)) : mastery;
     // A country mastered while its gate was shut gets its Test out link once this answer opens it.
-    const roundAfter = withGateRecheck(mastered, isTestable);
+    const masteryAfter = withGateRecheck(mastered, isTestable);
     const next = answerCurrent(run, { correct: result.correct });
     // Saved as answered, so a reload carries on after this question rather than asking it again.
-    saveSessionRun(data.dayKey, next, roundAfter.mastered, roundAfter.testable);
-    dispatch({ type: 'answered', progress: progressAfter, round: roundAfter, answeredRun: next });
+    saveSessionRun(data.dayKey, next, masteryAfter.mastered, masteryAfter.testable);
+    dispatch({ type: 'answered', progress: progressAfter, mastery: masteryAfter, answeredRun: next });
   };
 
   const onNext = () => {
@@ -264,32 +259,29 @@ function Runner({ data }: { data: SessionData }) {
   );
 }
 
-interface RoundSummaryProps {
+interface SessionSummaryProps {
   curriculum: Curriculum;
   progress: ProgressMap;
-  round: RoundMastery;
+  mastery: SessionMastery;
   run: SessionPageState['run'];
-  dayKey: string;
   unsaved: number;
   endRef: Ref<HTMLHeadingElement>;
   nameOf: (itemId: string) => string;
-  /** Called with the next round's run, once it is saved. */
-  onKeepGoing: (next: SessionPageState['run']) => void;
 }
 
-/** The round's end: its score, what it unlocked, and Keep going or the day's close. */
-function RoundSummary({ curriculum, progress, round, run, dayKey, unsaved, endRef, nameOf, onKeepGoing }: RoundSummaryProps) {
-  const unlocks = unlockLines(curriculum, progress, round.mastered, nameOf);
-  const gates = gateOpenedLines(curriculum, progress, round.mastered);
+/** The session's end: its score, what it unlocked, and the day's close. */
+function SessionSummary({ curriculum, progress, mastery, run, unsaved, endRef, nameOf }: SessionSummaryProps) {
+  const unlocks = unlockLines(curriculum, progress, mastery.mastered, nameOf);
+  const gates = gateOpenedLines(curriculum, progress, mastery.mastered);
   return (
     <Stack data-unsaved={unsaved} align="flex-start">
       <Title order={2} size="h4" ref={endRef} tabIndex={-1} className="session-summary">
-        Round done: {run.correctInRound} of {run.answeredInRound} right
+        Session done: {run.correct} of {run.graded} right
       </Title>
       {unlocks.map((line) => (
         <Text key={line.id}>
           {line.text}
-          {round.testable.includes(line.id) && (
+          {mastery.testable.includes(line.id) && (
             <>
               {' '}
               <Anchor component={Link} to={testOutPath(line.id)}>
@@ -306,19 +298,7 @@ function RoundSummary({ curriculum, progress, round, run, dayKey, unsaved, endRe
         unlocks.some(
           (line) => curriculum.items.get(line.id)?.tier !== 'country' || gateOpen(curriculum, progress, line.id),
         )) && <Text>These join your new questions from your next session.</Text>}
-      {questionsRemain(run) ? (
-        <Button
-          onClick={() => {
-            const next = nextRound(run);
-            saveSessionRun(dayKey, next, [], []);
-            onKeepGoing(next);
-          }}
-        >
-          Keep going
-        </Button>
-      ) : (
-        <Text>That is everything for today.</Text>
-      )}
+      <Text>That is everything for today.</Text>
       <Anchor component={Link} to="/">
         Back to Home
       </Anchor>

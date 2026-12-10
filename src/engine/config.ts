@@ -48,8 +48,6 @@ export const PLACEMENT_SEED_STABILITY_DAYS = 2;
 export const DAILY_NEW_CAP = 15;
 /** A session never asks more than this many questions at the same rung in a row when the mix allows. */
 export const SESSION_MAX_RUN = 2;
-/** Questions answered per round of a session before its summary. */
-export const SESSION_ROUND_SIZE = 20;
 
 // Difficulty. A country's difficulty is its band (1-DIFFICULTY_LEVELS) when every country is ranked
 // by `-ln(place count) + DIFFICULTY_MEAN_LEVEL_WEIGHT * mean place level`: maptap asks more about

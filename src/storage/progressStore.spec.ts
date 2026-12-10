@@ -296,7 +296,7 @@ describe('[STO-C07] settings, markers and reset through the store', () => {
   });
 });
 
-describe('[STO-C07] a tab’s kept session round', () => {
+describe('[STO-C07] a tab’s kept session', () => {
   const KEY = 'geography-trainer:session-run';
   let kept: Map<string, string>;
   beforeEach(() => {

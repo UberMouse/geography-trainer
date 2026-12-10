@@ -51,6 +51,15 @@ describe('parseSavedRun', () => {
     expect(parseSavedRun(saved(DAY, { ...run, itemTotal: undefined }), DAY, progress, known)).toBeNull();
   });
 
+  it('[SES-26, SES-C05] starts afresh for a run saved in the old round format, and keeps the new field names', () => {
+    const { run, progress } = midRun();
+    expect(run).toMatchObject({ graded: 1, correct: 1 });
+    const old = { ...run, graded: undefined, correct: undefined, answeredInRound: 1, correctInRound: 1, roundTotal: 2 };
+    expect(parseSavedRun(saved(DAY, old), DAY, progress, known)).toBeNull();
+    expect(parseSavedRun(saved(DAY, { ...run, graded: undefined }), DAY, progress, known)).toBeNull();
+    expect(parseSavedRun(saved(DAY, { ...run, correct: 1.5 }), DAY, progress, known)).toBeNull();
+  });
+
   it('[SES-26, SES-C05] starts afresh when nothing is left to ask and nothing was answered', () => {
     const { run, progress } = midRun();
     expect(parseSavedRun(saved(DAY, { ...run, queue: [], answered: 0 }), DAY, progress, known)).toBeNull();
@@ -160,7 +169,7 @@ describe('[SES-C05] the saved run in sessionStorage', () => {
     expect([...storage.items.keys()]).toEqual([KEY]);
     expect(JSON.parse(storage.items.get(KEY)!)).toEqual({ dayKey: DAY, run, ...lists });
     expect(loadSessionRun(DAY, progress, known)).toEqual({ run, ...lists });
-    // Keep going saves the lists empty, so the next round's summary lists only what that round masters.
+    // Empty lists save and load back as empty.
     saveSessionRun(DAY, run, [], []);
     expect(loadSessionRun(DAY, progress, known)).toEqual({ run, mastered: [], testable: [] });
     clearSessionRun();

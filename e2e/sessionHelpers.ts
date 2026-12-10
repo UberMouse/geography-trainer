@@ -13,7 +13,7 @@ import { advanceClock, expect, type ConsoleMessage, type Page } from './test';
 export const WAIT = { timeout: 30_000 };
 
 export const question = (page: Page, testId = 'session-question') => page.getByTestId(testId);
-export const summary = (page: Page) => page.getByRole('heading', { name: /^Round done:/ });
+export const summary = (page: Page) => page.getByRole('heading', { name: /^Session done:/ });
 
 export async function tap(page: Page, isMobile: boolean, x: number, y: number) {
   if (isMobile) await page.touchscreen.tap(x, y);
@@ -427,47 +427,46 @@ export async function writeGermanyThenGateOpener(path: string): Promise<{ second
   return { secondId };
 }
 
-/** The countries `writeMasteredUnitedStatesWithFewDue` leaves due, with the rung each is due at. */
-const FEW_DUE = [
+/** The countries the seeded finished session asked besides the United States, with the rung each was at. */
+const ASKED = [
   { id: 'afghanistan', rung: 2 },
   { id: 'algeria', rung: 3 },
   { id: 'angola', rung: 2 },
 ] as const;
 
 /**
- * A progress file with `country:united-states` mastered and three other countries due now, the
- * state `seedSummarySavedRun` saves a summary for. Today's 15 new items are used up by countries
- * that are not yet due. GATE_WAVE1_MASTERED_COUNTRIES other countries are mastered and not due,
- * so the United States' gate (CUR-21) was open before the saved round.
+ * A progress file for a finished session (`seedFinishedSessionRun`): `country:united-states`
+ * mastered and the `ASKED` countries answered, so none is due again. Today's 15 new items are used
+ * up by countries that are not yet due. GATE_WAVE1_MASTERED_COUNTRIES other countries are mastered
+ * and not due, so the United States' gate (CUR-21) was open before the session.
  */
-export async function writeMasteredUnitedStatesWithFewDue(path: string) {
+export async function writeMasteredUnitedStatesFinishedSession(path: string) {
   await writeProgressFile(path, [
     masteredRow('country:united-states'),
     ...gateOpeningRows(GATE_WAVE1_MASTERED_COUNTRIES),
-    ...FEW_DUE.map(({ id, rung }) =>
-      progressRow(`country:${id}`, rung, { dueInDays: -1, introducedAt: Date.now() - 60 * DAY }),
+    ...ASKED.map(({ id, rung }) =>
+      progressRow(`country:${id}`, rung, { dueInDays: 3, introducedAt: Date.now() - 60 * DAY }),
     ),
     ...introducedTodayRows(),
   ]);
 }
 
 /**
- * Saves (SES-C05) the run of a session whose first round just ended at its summary, 20 of 20
- * right, with the `FEW_DUE` countries still queued and the United States unlocked by it. The page
- * must already be on the app's origin, and the session not yet open: the Session page reads this
- * once, as it mounts. The local day is worked out in the page, as the app does.
+ * Saves (SES-C05) the run of a session that just ended at its summary, 20 of 20 right, with
+ * nothing left to ask and the United States unlocked by it. The page must already be on the app's
+ * origin, and the session not yet open: the Session page reads this once, as it mounts. The local
+ * day is worked out in the page, as the app does.
  */
-export async function seedSummarySavedRun(page: Page) {
+export async function seedFinishedSessionRun(page: Page) {
   const run = {
-    queue: FEW_DUE.map(({ id, rung }) => ({ itemId: `country:${id}`, rung })),
+    queue: [],
     answered: 20,
-    answeredInRound: 20,
-    correctInRound: 20,
+    graded: 20,
+    correct: 20,
     asks: Object.fromEntries(
-      ['united-states', ...FEW_DUE.map(({ id }) => id)].map((id) => [`country:${id}`, 1]),
+      ['united-states', ...ASKED.map(({ id }) => id)].map((id) => [`country:${id}`, 1]),
     ),
-    roundTotal: 20,
-    itemTotal: FEW_DUE.length + 1,
+    itemTotal: ASKED.length + 1,
   };
   await page.evaluate(
     (saved) => {

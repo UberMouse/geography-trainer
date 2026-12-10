@@ -29,7 +29,7 @@ async function numbers(page: Page) {
   };
 }
 
-/** Answers `count` questions of a session, or up to the round summary, then waits for the saves. */
+/** Answers `count` questions of a session, or up to the session summary, then waits for the saves. */
 async function answerQuestions(page: Page, isMobile: boolean, count: number) {
   const ids = new Set<string>();
   await page.goto('/session');
@@ -52,7 +52,7 @@ test('[SCR-01, SCR-03] a fresh Home shows empty numbers and Start', { tag: '@smo
   await expect(page.getByRole('link', { name: /^Start/ })).toHaveAttribute('href', '/session');
 });
 
-test('[SCR-01] a session round shows up in Home after a reload', async ({ page, isMobile }) => {
+test('[SCR-01] a session shows up in Home after a reload', async ({ page, isMobile }) => {
   await page.goto('/');
   await expect(newToday(page)).toHaveText('0 of 15 new today', WAIT);
   await expect(learning(page)).toHaveText('0');

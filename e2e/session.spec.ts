@@ -7,10 +7,10 @@ import {
   startWithProgress,
   next,
   question,
-  seedSummarySavedRun,
+  seedFinishedSessionRun,
   summary,
   WAIT,
-  writeMasteredUnitedStatesWithFewDue,
+  writeMasteredUnitedStatesFinishedSession,
   writeOneCountryDueAtL1,
   writeOneCountryDueAtL3,
   writeOneDueAtEachRung,
@@ -68,7 +68,7 @@ test('[SES-10] from Home, each question shows its rung on the globe, with the re
   expect(seen).toEqual([1, 2, 3]);
 });
 
-test('[SES-11] a missed L1 review is not asked again: Next ends the round, with everything done for today', async ({
+test('[SES-11] a missed L1 review is not asked again: Next ends the session, with everything done for today', async ({
   page,
 }, testInfo) => {
   const file = testInfo.outputPath('one-country-due-at-l1.json');
@@ -82,45 +82,50 @@ test('[SES-11] a missed L1 review is not asked again: Next ends the round, with 
   await page.getByRole('group', { name: 'Options' }).getByRole('button', { name: wrong, exact: true }).click();
   await expect(page.getByRole('status')).toHaveText(/^Incorrect/);
   await next(page);
-  await expect(summary(page)).toHaveText('Round done: 0 of 1 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 0 of 1 right', WAIT);
   await expect(page.getByText('That is everything for today.')).toBeVisible();
   await expect(question(page)).toHaveCount(0);
 });
 
-test('[SES-13, SES-22, SES-25] a round ends in a summary, and progress survives a reload', async ({
+test('[SES-13, SES-22, SES-25] a 25-question session asks question 21 after 20 answers, then ends in one summary that survives a reload', async ({
   page,
   isMobile,
 }, testInfo) => {
-  // 25 questions: the round ends at 20 with questions left.
   const file = testInfo.outputPath('ten-due-at-l1.json');
   await writeTenDueAtL1(file);
   await startWithProgress(page, file);
   await page.getByRole('link', { name: /^Start/ }).click();
   const asked = new Set<string>();
-  for (let i = 0; i < 25 && !(await summary(page).isVisible()); i++) {
+  const header = page.getByText(/^Question \d+ · \d+ of \d+ done$/);
+  for (let i = 0; i < 25; i++) {
     const q = await current(page);
     asked.add(q.itemId);
-    // Every third answer is wrong (6 of the 20), so the round has wrong answers too.
+    if (i === 20) {
+      // No summary and no Keep going after the 20th answer: the 21st question is asked (SES-13).
+      await expect(header).toHaveText(/^Question 21 · /);
+      await expect(summary(page)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Keep going' })).toHaveCount(0);
+    }
+    // Every third answer is wrong (8 of the 25), so the session has wrong answers too.
     await answer(page, isMobile, q, { miss: i % 3 === 2 });
     await next(page);
     await expect(question(page).or(summary(page))).toBeVisible(WAIT);
   }
-  await expect(summary(page)).toHaveText('Round done: 14 of 20 right');
+  expect(asked.size).toBe(25);
+  await expect(summary(page)).toHaveText('Session done: 17 of 25 right');
   // Every answer is written to IndexedDB before the reload.
   await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
-  await expect(page.getByRole('button', { name: 'Keep going' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Keep going' })).toHaveCount(0);
+  await expect(page.getByText('That is everything for today.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Back to Home' })).toBeVisible();
 
-  // The tab resumes its run: the same summary, then the rest of the queue, with nothing from
-  // round one asked again (SES-11).
+  // The tab resumes its run: the same summary.
   await page.reload();
-  await expect(summary(page)).toHaveText('Round done: 14 of 20 right', WAIT);
-  await page.getByRole('button', { name: 'Keep going' }).click();
-  expect(asked.size).toBe(20);
-  expect(asked.has((await current(page)).itemId)).toBe(false);
+  await expect(summary(page)).toHaveText('Session done: 17 of 25 right', WAIT);
+  await expect(page.getByText('That is everything for today.')).toBeVisible();
 });
 
-test('[SES-25] a reload mid-round carries on at the next question, with the round counted as before', async ({
+test('[SES-25] a reload mid-session carries on at the next question, with the session counted as before', async ({
   page,
   isMobile,
 }) => {
@@ -140,47 +145,31 @@ test('[SES-25] a reload mid-round carries on at the next question, with the roun
   expect(await current(page)).toEqual(before);
 });
 
-test('[SES-25, SES-C05] a reload on a summary with questions left keeps its unlock line, and Keep going starts the next round afresh', async ({
+test('[SES-25, SES-22, SES-C05] a reload on the summary keeps its unlock line and Test out link, and says that is everything for today', async ({
   page,
-  isMobile,
 }, testInfo) => {
-  const file = testInfo.outputPath('us-mastered-with-few-due.json');
-  await writeMasteredUnitedStatesWithFewDue(file);
+  const file = testInfo.outputPath('us-mastered-finished-session.json');
+  await writeMasteredUnitedStatesFinishedSession(file);
   await startWithProgress(page, file);
-  // Round one ended at its summary with three questions left: seeded, not played through.
-  await seedSummarySavedRun(page);
+  // The session ended at its summary: seeded, not played through.
+  await seedFinishedSessionRun(page);
   await page.goto('/session');
 
   const unlock = page.getByText("Unlocked: United States's regions");
   const testOut = page.getByRole('link', { name: 'Test out' });
   const keepGoing = page.getByRole('button', { name: 'Keep going' });
-  // Answers every question correctly until a summary shows, then waits for the answers to be saved.
-  const answerToSummary = async () => {
-    for (let i = 0; i < 60 && !(await summary(page).isVisible()); i++) {
-      await answer(page, isMobile, await current(page));
-      await next(page);
-      await expect(question(page).or(summary(page))).toBeVisible(WAIT);
-    }
-    await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
-  };
-
-  await expect(summary(page)).toHaveText('Round done: 20 of 20 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 20 of 20 right', WAIT);
   await expect(unlock).toBeVisible();
   await expect(testOut).toBeVisible();
-  await expect(keepGoing).toBeVisible();
-
-  await page.reload();
-  await expect(summary(page)).toHaveText('Round done: 20 of 20 right', WAIT);
-  await expect(unlock).toBeVisible();
-  await expect(testOut).toBeVisible();
-
-  // The next round lists only what it mastered: a reload in it resumes it, and its summary has no line.
-  await keepGoing.click();
-  await current(page);
-  await page.reload();
-  await answerToSummary();
+  await expect(keepGoing).toHaveCount(0);
   await expect(page.getByText('That is everything for today.')).toBeVisible();
-  await expect(unlock).toHaveCount(0);
+
+  await page.reload();
+  await expect(summary(page)).toHaveText('Session done: 20 of 20 right', WAIT);
+  await expect(unlock).toBeVisible();
+  await expect(testOut).toBeVisible();
+  await expect(keepGoing).toHaveCount(0);
+  await expect(page.getByText('That is everything for today.')).toBeVisible();
 });
 
 test('[SES-10] a missed tap is incorrect, with its km and a low score', async ({ page, isMobile }, testInfo) => {
@@ -213,7 +202,7 @@ test('[EXR-17, EXR-C07] Space on the last answer moves into the summary, and the
   await expect(summary(page)).toBeVisible(WAIT);
   // A regression guard, not a guard of ours: a browser button acts on Space's keyup only after
   // its own keydown, so the Space that moved on cannot press a button that gains focus after it.
-  // (This round ends the day, so the summary has no Keep going: a real button of our own stands in.
+  // (The summary has no button of its own: a real button of ours stands in.
   // The script is a string: the e2e project has no DOM types.)
   await page.evaluate(`(() => {
     const button = document.createElement('button');
@@ -232,7 +221,7 @@ test('[EXR-17, EXR-C07] Space on the last answer moves into the summary, and the
   await expect(page).toHaveURL(/\/session$/);
 });
 
-test('[SES-24, SES-18] test-out opens from the link on a round summary', async ({ page, isMobile }, testInfo) => {
+test('[SES-24, SES-18] test-out opens from the link on the session summary', async ({ page, isMobile }, testInfo) => {
   const file = testInfo.outputPath('us-one-pass-from-mastery.json');
   await writeUnitedStatesOnePassFromMastery(file);
   await startWithProgress(page, file);
@@ -242,7 +231,7 @@ test('[SES-24, SES-18] test-out opens from the link on a round summary', async (
   expect(q).toMatchObject({ itemId: 'country:united-states', rung: 3 });
   await answer(page, isMobile, q);
   await next(page);
-  await expect(summary(page)).toHaveText('Round done: 1 of 1 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 1 of 1 right', WAIT);
   await expect(summary(page)).toBeFocused();
   await page.getByRole('link', { name: 'Test out' }).click();
   await expect(page).toHaveURL(/\/placement\/united-states$/);
@@ -273,7 +262,7 @@ test('[SES-23, SES-C05, SES-C07] a country mastered behind a shut gate gets its 
   await answer(page, isMobile, second);
   await next(page);
 
-  await expect(summary(page)).toHaveText('Round done: 2 of 2 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 2 of 2 right', WAIT);
   // Germany was mastered one country short of its gate; the second answer opened it.
   const unlocked = page.getByText(/^Unlocked: Germany's regions/);
   await expect(unlocked).toBeVisible();
@@ -341,7 +330,7 @@ test('[SES-18] Next moves focus to the new question', { tag: '@smoke' }, async (
 const left = (page: Page) => page.getByRole('link', { name: /^Continue \(\d+ left\)$/ });
 
 for (const how of ['its Back to Home link', 'the app bar']) {
-  test(`[SES-27, SES-28, SCR-03, SCR-C06, GLB-36] leaving after 3 answers by ${how} keeps the round, and Home's Continue carries on`, async ({
+  test(`[SES-27, SES-28, SCR-03, SCR-C06, GLB-36] leaving after 3 answers by ${how} keeps the session, and Home's Continue carries on`, async ({
     page,
     isMobile,
   }) => {
@@ -391,7 +380,7 @@ test('[SES-28, SES-27, SES-C05] quitting a new session before answering keeps it
   expect(await current(page)).toEqual(before);
 });
 
-test('[STO-14, SES-27] resetting progress drops the kept round, so Home offers Start again', async ({
+test('[STO-14, SES-27] resetting progress drops the kept session, so Home offers Start again', async ({
   page,
   isMobile,
 }) => {
@@ -450,20 +439,24 @@ test('[SES-27, SES-28] leaving on a reveal carries on at the next question', asy
 test('[SES-27, SCR-03] leaving on a summary keeps it, with its unlock line and Test out link', { tag: '@nogl' }, async ({
   page,
 }, testInfo) => {
-  const file = testInfo.outputPath('us-mastered-with-few-due.json');
-  await writeMasteredUnitedStatesWithFewDue(file);
+  const file = testInfo.outputPath('us-mastered-finished-session.json');
+  await writeMasteredUnitedStatesFinishedSession(file);
   await startWithProgress(page, file);
-  await seedSummarySavedRun(page);
+  await seedFinishedSessionRun(page);
   await page.goto('/session');
-  await expect(summary(page)).toHaveText('Round done: 20 of 20 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 20 of 20 right', WAIT);
   await page.getByRole('link', { name: 'Back to Home' }).click();
-  await left(page).click();
-  await expect(summary(page)).toHaveText('Round done: 20 of 20 right', WAIT);
+  // Nothing is left to ask, so Home offers no Continue (SCR-03); the kept summary is still there.
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByText('nothing to study right now')).toBeVisible(WAIT);
+  await expect(left(page)).toHaveCount(0);
+  await page.goBack();
+  await expect(summary(page)).toHaveText('Session done: 20 of 20 right', WAIT);
   await expect(page.getByText("Unlocked: United States's regions")).toBeVisible();
   await expect(page.getByRole('link', { name: 'Test out' })).toBeVisible();
 });
 
-test('[SES-27, SCR-03] a kept round from another day is not offered: Home shows Start, and a fresh session starts', async ({
+test('[SES-27, SCR-03] a kept session from another day is not offered: Home shows Start, and a fresh session starts', async ({
   page,
   isMobile,
 }) => {
@@ -499,7 +492,7 @@ test('[SES-25] a reload after answering, before Next, carries on at the next que
   expect((await current(page)).itemId).not.toBe(first.itemId);
 });
 
-test('[SES-21, SES-22, SES-23] the last round waits for the next session, then nothing is left to study', async ({
+test('[SES-21, SES-22, SES-23] the last session waits for the next session, then nothing is left to study', async ({
   page,
   isMobile,
 }, testInfo) => {
@@ -510,8 +503,8 @@ test('[SES-21, SES-22, SES-23] the last round waits for the next session, then n
   await page.getByRole('link', { name: /^Start/ }).click();
   await answer(page, isMobile, await current(page));
   await next(page);
-  await expect(summary(page)).toHaveText('Round done: 1 of 1 right', WAIT);
-  // The round mastered the United States, which unlocks its regions for a later session.
+  await expect(summary(page)).toHaveText('Session done: 1 of 1 right', WAIT);
+  // The session mastered the United States, which unlocks its regions for a later session.
   await expect(page.getByText(/^Unlocked: United States's regions/)).toBeVisible();
   await expect(page.getByText(/next session/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Keep going' })).toHaveCount(0);
@@ -519,7 +512,7 @@ test('[SES-21, SES-22, SES-23] the last round waits for the next session, then n
   await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
 
   // Today's new items are used up by the imported countries, and nothing else is due.
-  // The finished round is kept (SES-27) and would show its summary again, so drop it first.
+  // The finished session is kept (SES-27) and would show its summary again, so drop it first.
   await page.getByRole('link', { name: 'Back to Home' }).click();
   await page.evaluate(() => sessionStorage.removeItem('geography-trainer:session-run'));
   await page.goto('/session');
@@ -557,20 +550,20 @@ test('[SES-27, SES-C05] a summary reopened after its test-out was finished shows
   page,
   isMobile,
 }, testInfo) => {
-  const file = testInfo.outputPath('us-mastered-with-few-due.json');
-  await writeMasteredUnitedStatesWithFewDue(file);
+  const file = testInfo.outputPath('us-mastered-finished-session.json');
+  await writeMasteredUnitedStatesFinishedSession(file);
   await startWithProgress(page, file);
-  await seedSummarySavedRun(page);
+  await seedFinishedSessionRun(page);
   await page.goto('/session');
-  await expect(summary(page)).toHaveText('Round done: 20 of 20 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 20 of 20 right', WAIT);
   await page.getByRole('link', { name: 'Test out' }).click();
   await answer(page, isMobile, await current(page, 'placement-question'));
   await page.getByRole('button', { name: 'Finish now' }).click();
   await expect(page.getByRole('heading', { name: 'Placement done' })).toBeVisible(WAIT);
 
   await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
-  await left(page).click();
-  await expect(summary(page)).toHaveText('Round done: 20 of 20 right', WAIT);
+  await page.goto('/session');
+  await expect(summary(page)).toHaveText('Session done: 20 of 20 right', WAIT);
   await expect(page.getByText("Unlocked: United States's regions")).toBeVisible();
   await expect(page.getByRole('link', { name: 'Test out' })).toHaveCount(0);
 });
@@ -598,13 +591,13 @@ test('[SES-25, SES-C05] a reload on the last summary of the day keeps its unlock
   await answer(page, isMobile, await current(page));
   await next(page);
   const unlocked = page.getByText(/^Unlocked: United States's regions/);
-  await expect(summary(page)).toHaveText('Round done: 1 of 1 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 1 of 1 right', WAIT);
   await expect(unlocked).toBeVisible();
   await expect(page.getByRole('link', { name: 'Test out' })).toBeVisible();
   await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
 
   await page.reload();
-  await expect(summary(page)).toHaveText('Round done: 1 of 1 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 1 of 1 right', WAIT);
   await expect(unlocked).toBeVisible();
   await expect(page.getByRole('link', { name: 'Test out' })).toBeVisible();
   await expect(page.getByText(/everything for today/)).toBeVisible();
@@ -613,14 +606,14 @@ test('[SES-25, SES-C05] a reload on the last summary of the day keeps its unlock
 
   // The write on mount keeps the run through StrictMode's remount, so it survives a second reload.
   await page.reload();
-  await expect(summary(page)).toHaveText('Round done: 1 of 1 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 1 of 1 right', WAIT);
   await expect(unlocked).toBeVisible();
   await expect(page.getByRole('link', { name: 'Test out' })).toBeVisible();
   await expect(page.getByText(/everything for today/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Keep going' })).toHaveCount(0);
 });
 
-test('[SES-25, SES-C05, SES-C07] a reload mid-round keeps what the round has mastered, a region naming its country', async ({
+test('[SES-25, SES-C05, SES-C07] a reload mid-session keeps what the session has mastered, a region naming its country', async ({
   page,
   isMobile,
 }, testInfo) => {
@@ -641,6 +634,6 @@ test('[SES-25, SES-C05, SES-C07] a reload mid-round keeps what the round has mas
   expect(await current(page)).toEqual(second);
   await answer(page, isMobile, second);
   await next(page);
-  await expect(summary(page)).toHaveText('Round done: 2 of 2 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 2 of 2 right', WAIT);
   await expect(page.getByText("Unlocked: Bayern's places (Germany)")).toBeVisible();
 });

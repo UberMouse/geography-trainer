@@ -1,8 +1,7 @@
 // Runs a session over the queue `buildSession` produced, asking each question once (any answer at
 // the item's rung holds it back for ANSWER_GAP_MS, so only a later session asks it again), and
-// splits the session into rounds. Pure and immutable: every function returns a new run.
+// runs without a break until the queue is empty. Pure and immutable: every function returns a new run.
 
-import { SESSION_ROUND_SIZE } from './config';
 import type { SessionQuestion } from './session';
 
 export interface SessionRun {
@@ -10,14 +9,12 @@ export interface SessionRun {
   readonly queue: readonly SessionQuestion[];
   /** Answers and skips in the whole session. */
   readonly answered: number;
-  /** Questions answered in the current round. */
-  readonly answeredInRound: number;
-  /** Correct answers in the current round. */
-  readonly correctInRound: number;
+  /** Graded answers (not skips) in the whole session. */
+  readonly graded: number;
+  /** Graded answers that were correct. */
+  readonly correct: number;
   /** Answers and skips so far this session, per item id. */
   readonly asks: Readonly<Record<string, number>>;
-  /** The round's most questions: min(SESSION_ROUND_SIZE, answeredInRound + queue.length). */
-  readonly roundTotal: number;
   /** How many distinct items the session started with. */
   readonly itemTotal: number;
 }
@@ -31,27 +28,18 @@ export interface RunAnswer {
   correct: boolean;
 }
 
-const roundTotalOf = (answeredInRound: number, queueLength: number): number =>
-  Math.min(SESSION_ROUND_SIZE, answeredInRound + queueLength);
-
 export function startRun(questions: readonly SessionQuestion[]): SessionRun {
   return {
     queue: [...questions],
     answered: 0,
-    answeredInRound: 0,
-    correctInRound: 0,
+    graded: 0,
+    correct: 0,
     asks: {},
-    roundTotal: roundTotalOf(0, questions.length),
     itemTotal: new Set(questions.map((q) => q.itemId)).size,
   };
 }
 
-/** A round ends after SESSION_ROUND_SIZE answers or when the queue empties. */
-export function roundEnded(run: SessionRun): boolean {
-  return run.answeredInRound >= SESSION_ROUND_SIZE || run.queue.length === 0;
-}
-
-/** True when questions remain, so a finished round offers "Keep going". */
+/** True while the queue is not empty; false is the session's end, and its summary. */
 export function questionsRemain(run: SessionRun): boolean {
   return run.queue.length > 0;
 }
@@ -63,21 +51,19 @@ export function questionsRemain(run: SessionRun): boolean {
 export function answerCurrent(run: SessionRun, answer: RunAnswer): SessionRun {
   const [current, ...queue] = run.queue;
   if (!current) throw new Error('No current question');
-  const answeredInRound = run.answeredInRound + 1;
   return {
     queue,
     answered: run.answered + 1,
-    answeredInRound,
-    correctInRound: run.correctInRound + (answer.correct ? 1 : 0),
+    graded: run.graded + 1,
+    correct: run.correct + (answer.correct ? 1 : 0),
     asks: { ...run.asks, [current.itemId]: (run.asks[current.itemId] ?? 0) + 1 },
-    roundTotal: roundTotalOf(answeredInRound, queue.length),
     itemTotal: run.itemTotal,
   };
 }
 
 /**
  * Drops the current question (the head of the queue). It counts towards
- * `answered` (so the next question remounts) and the item's asks, but not the round's answered or
+ * `answered` (so the next question remounts) and the item's asks, but not the graded or
  * correct counts: it was never graded. For an answer that could not be recorded. Throws when the
  * queue is empty.
  */
@@ -87,15 +73,9 @@ export function skipCurrent(run: SessionRun): SessionRun {
   return {
     queue,
     answered: run.answered + 1,
-    answeredInRound: run.answeredInRound,
-    correctInRound: run.correctInRound,
+    graded: run.graded,
+    correct: run.correct,
     asks: { ...run.asks, [current.itemId]: (run.asks[current.itemId] ?? 0) + 1 },
-    roundTotal: roundTotalOf(run.answeredInRound, queue.length),
     itemTotal: run.itemTotal,
   };
-}
-
-/** "Keep going": the next round, with its counts at zero and the queue as it is. */
-export function nextRound(run: SessionRun): SessionRun {
-  return { ...run, answeredInRound: 0, correctInRound: 0, roundTotal: roundTotalOf(0, run.queue.length) };
 }

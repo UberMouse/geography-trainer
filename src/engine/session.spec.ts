@@ -368,12 +368,11 @@ describe('[SES-C01] session constants', () => {
     expect({
       DAILY_NEW_CAP: config.DAILY_NEW_CAP,
       SESSION_MAX_RUN: config.SESSION_MAX_RUN,
-      SESSION_ROUND_SIZE: config.SESSION_ROUND_SIZE,
     }).toEqual({
       DAILY_NEW_CAP: 15,
       SESSION_MAX_RUN: 2,
-      SESSION_ROUND_SIZE: 20,
     });
+    expect(config).not.toHaveProperty('SESSION_ROUND_SIZE');
     expect(config).not.toHaveProperty('SESSION_REQUEUE_GAP');
     expect(config).not.toHaveProperty('SESSION_MAX_ASKS_PER_ITEM');
   });

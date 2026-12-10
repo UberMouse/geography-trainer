@@ -32,8 +32,8 @@ export interface ProgressStore {
   finishPlacement(key: string, rows: ItemProgress[]): Promise<void>;
   /**
    * Clears progress, answers and markers (not settings), and drops unsaved answers, once pending
-   * writes settled, and the tab's kept session round with them. A failed reset throws and leaves
-   * the stored data, the queue and the kept round unchanged.
+   * writes settled, and the tab's kept session with them. A failed reset throws and leaves
+   * the stored data, the queue and the kept session unchanged.
    */
   resetProgress(): Promise<void>;
   /**
@@ -42,9 +42,9 @@ export interface ProgressStore {
    */
   exportProgress(now: Date): Promise<ProgressFile>;
   /**
-   * Replaces everything stored, and drops unsaved answers and the tab's kept session round, once
+   * Replaces everything stored, and drops unsaved answers and the tab's kept session, once
    * pending writes settled. An invalid file, or a failed import, throws and leaves the stored data,
-   * the queue and the kept round unchanged.
+   * the queue and the kept session unchanged.
    */
   importProgress(parsed: unknown): Promise<void>;
 }

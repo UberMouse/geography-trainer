@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DAILY_NEW_CAP, MC_FAST_MS, SESSION_ROUND_SIZE } from '../engine/config';
+import { DAILY_NEW_CAP, MC_FAST_MS } from '../engine/config';
 import { buildSession } from '../engine/session';
 import { answerCurrent, startRun } from '../engine/sessionRun';
 import { createProgress, type ItemProgress } from '../engine/srs';
@@ -56,7 +56,7 @@ describe('[SES-14, SES-C07] questionHeader', () => {
   const questions = (n: number) =>
     Array.from({ length: n }, (_, i) => ({ itemId: `country:c${i}`, rung: 1 as const }));
 
-  it('counts the question in its round and the items done out of those started', () => {
+  it('counts the question in the session and the items done out of those started', () => {
     expect(questionHeader(startRun(questions(50)))).toBe('Question 1 · 0 of 50 done');
     expect(questionHeader(startRun(questions(7)))).toBe('Question 1 · 0 of 7 done');
   });
@@ -321,19 +321,19 @@ describe('[SES-23, SES-C07] gateOpenedLines', () => {
     );
   const fillerIds = (from: number, to: number) => fillers.slice(from, to).map((f) => `country:${f.id}`);
 
-  it('names 60 when the round brings the count from below 60 to 60', () => {
+  it('names 60 when the session brings the count from below 60 to 60', () => {
     expect(gateOpenedLines(curriculum, progressWith(58), ['country:big', 'place:b0'])).toEqual([
       { id: 'gate:60', text: "You've mastered 60 countries: regions and places are open for 1 of them", opened: 1 },
     ]);
   });
 
-  it('names 150 when the round brings the count from below 150 to 150 or more', () => {
+  it('names 150 when the session brings the count from below 150 to 150 or more', () => {
     expect(gateOpenedLines(curriculum, progressWith(149), ['country:small', ...fillerIds(147, 149)])).toEqual([
       { id: 'gate:150', text: "You've mastered 150 countries: regions and places are open for 1 of them", opened: 1 },
     ]);
   });
 
-  it('gives both lines, 60 then 150, for a round that crosses both', () => {
+  it('gives both lines, 60 then 150, for a session that crosses both', () => {
     expect(gateOpenedLines(curriculum, progressWith(148), fillerIds(0, 148)).map((l) => l.id)).toEqual([
       'gate:60',
       'gate:150',
@@ -382,7 +382,7 @@ describe('[SES-23, SES-C07] gateOpenedLines', () => {
     ]);
   });
 
-  it('gives no line for a round that crosses no gate, and counts a repeated id once', () => {
+  it('gives no line for a session that crosses no gate, and counts a repeated id once', () => {
     expect(gateOpenedLines(curriculum, progressWith(59), ['country:small'])).toEqual([]);
     expect(gateOpenedLines(curriculum, progressWith(56), ['country:big'])).toEqual([]);
     expect(gateOpenedLines(curriculum, progressWith(58), ['country:big', 'country:big', 'place:b0'])).toHaveLength(1);
@@ -391,26 +391,26 @@ describe('[SES-23, SES-C07] gateOpenedLines', () => {
 });
 
 describe('[SES-23, SES-C05, SES-C07] withGateRecheck', () => {
-  it('is the same round when nothing new is testable', () => {
-    const round = { mastered: ['country:peru', 'country:chile'], testable: ['country:peru'] };
-    expect(withGateRecheck(round, () => false)).toBe(round);
-    expect(withGateRecheck(round, (id) => id === 'country:peru')).toBe(round);
+  it('is the same mastery when nothing new is testable', () => {
+    const mastery = { mastered: ['country:peru', 'country:chile'], testable: ['country:peru'] };
+    expect(withGateRecheck(mastery, () => false)).toBe(mastery);
+    expect(withGateRecheck(mastery, (id) => id === 'country:peru')).toBe(mastery);
   });
 
   it('adds only country ids, after the testable ones, in mastered order and once each', () => {
-    const round = {
+    const mastery = {
       mastered: ['country:peru', 'region:fr.bre', 'country:chile', 'country:japan', 'country:chile'],
       testable: ['region:fr.bre'],
     };
-    expect(withGateRecheck(round, (id) => id !== 'country:japan')).toEqual({
-      mastered: round.mastered,
+    expect(withGateRecheck(mastery, (id) => id !== 'country:japan')).toEqual({
+      mastered: mastery.mastered,
       testable: ['region:fr.bre', 'country:peru', 'country:chile'],
     });
   });
 
   it('leaves a non-country mastered id out even when it is testable', () => {
-    const round = { mastered: ['region:fr.bre'], testable: [] };
-    expect(withGateRecheck(round, () => true)).toBe(round);
+    const mastery = { mastered: ['region:fr.bre'], testable: [] };
+    expect(withGateRecheck(mastery, () => true)).toBe(mastery);
   });
 });
 
@@ -433,15 +433,15 @@ describe('[SES-26, SES-C05] resumable', () => {
     expect(resumable(empty, () => [])).toBe(empty);
   });
   it('is the session when the queue still has questions, due reviews or not', () => {
-    const midRound = saved([question]);
-    expect(resumable(midRound, () => [question])).toBe(midRound);
+    const midSession = saved([question]);
+    expect(resumable(midSession, () => [question])).toBe(midSession);
   });
   it('does not consult the due reviews while the queue has questions', () => {
-    const midRound = saved([question]);
+    const midSession = saved([question]);
     const due = vi.fn(() => {
       throw new Error('No card for rung 1');
     });
-    expect(resumable(midRound, due)).toBe(midRound);
+    expect(resumable(midSession, due)).toBe(midSession);
     expect(due).not.toHaveBeenCalled();
   });
   it('is null when the queue is empty and an item it asked has come due again', () => {
@@ -461,7 +461,7 @@ describe('[SES-25, SES-C07] withMastered', () => {
       mastered: ['country:france', 'country:peru', 'country:chile'],
       testable: ['country:france', 'country:chile'],
     });
-    // The round it was given is not changed.
+    // The run it was given is not changed.
     expect(start).toEqual({ mastered: ['country:france'], testable: ['country:france'] });
   });
 });
@@ -499,7 +499,7 @@ describe('[SES-10, SES-11] a fresh learner answering correctly and unhurried', (
     expect(run.queue).toHaveLength(DAILY_NEW_CAP);
     const asked = new Set<number>();
     // The page's own steps: ask the head of the queue, record the answer, apply it to the run.
-    while (run.answeredInRound < SESSION_ROUND_SIZE && run.queue.length > 0) {
+    while (run.queue.length > 0) {
       const question = run.queue[0]!;
       asked.add(question.rung);
       // A correct L1 answer slower than MC_FAST_MS (Good); a correct tap inside the border (Good).
@@ -509,7 +509,7 @@ describe('[SES-10, SES-11] a fresh learner answering correctly and unhurried', (
       run = answerCurrent(run, { correct: true });
     }
     expect(run.queue).toEqual([]);
-    expect(run.answeredInRound).toBe(DAILY_NEW_CAP);
+    expect(run.graded).toBe(DAILY_NEW_CAP);
     expect([...asked]).toEqual([1]);
     expect(Object.values(run.asks).every((n) => n === 1)).toBe(true);
     expect(Object.values(progress).every((p) => p.rung === 1)).toBe(true);
@@ -522,32 +522,32 @@ describe('[SES-10, SES-13, SES-15] sessionPageReducer', () => {
   const other = startRun(questions(2));
   const skipped = startRun(questions(1));
   const progress = { 'country:c0': mastered('country:c0') };
-  const round = { mastered: ['country:c0'], testable: ['country:c0'] };
+  const mastery = { mastered: ['country:c0'], testable: ['country:c0'] };
   const initial = initialSessionPageState(null, questions(3), {});
   const run = initial.run;
 
-  it('starts a new session on a fresh run with an empty round, and a resumed one on its run and round', () => {
-    expect(initial).toEqual({ run, answeredRun: null, recordFailed: false, round: { mastered: [], testable: [] }, progress: {} });
+  it('starts a new session on a fresh run with empty mastery, and a resumed one on its run and mastery', () => {
+    expect(initial).toEqual({ run, answeredRun: null, recordFailed: false, mastery: { mastered: [], testable: [] }, progress: {} });
     const resumed = initialSessionPageState({ run: other, mastered: ['a'], testable: ['b'] }, questions(3), progress);
-    expect(resumed).toEqual({ run: other, answeredRun: null, recordFailed: false, round: { mastered: ['a'], testable: ['b'] }, progress });
+    expect(resumed).toEqual({ run: other, answeredRun: null, recordFailed: false, mastery: { mastered: ['a'], testable: ['b'] }, progress });
   });
 
-  it('answered sets the progress, the round and the answered run, and keeps the run', () => {
-    const state = sessionPageReducer(initial, { type: 'answered', progress, round, answeredRun: other });
+  it('answered sets the progress, the mastery and the answered run, and keeps the run', () => {
+    const state = sessionPageReducer(initial, { type: 'answered', progress, mastery, answeredRun: other });
     expect(state.progress).toBe(progress);
-    expect(state.round).toBe(round);
+    expect(state.mastery).toBe(mastery);
     expect(state.answeredRun).toBe(other);
     expect(state.run).toBe(run);
     expect(state.recordFailed).toBe(false);
   });
 
   it('next moves the answered run into the run and clears the answered run and the failure', () => {
-    const waiting = { ...initial, answeredRun: other, recordFailed: true, round, progress };
+    const waiting = { ...initial, answeredRun: other, recordFailed: true, mastery, progress };
     const state = sessionPageReducer(waiting, { type: 'next' });
     expect(state.run).toBe(other);
     expect(state.answeredRun).toBeNull();
     expect(state.recordFailed).toBe(false);
-    expect(state.round).toBe(round);
+    expect(state.mastery).toBe(mastery);
     expect(state.progress).toBe(progress);
   });
 
@@ -559,30 +559,12 @@ describe('[SES-10, SES-13, SES-15] sessionPageReducer', () => {
   });
 
   it('recordFailed sets the skipped run and the flag, and keeps the rest', () => {
-    const before = { ...initial, round, progress };
+    const before = { ...initial, mastery, progress };
     const state = sessionPageReducer(before, { type: 'recordFailed', answeredRun: skipped });
     expect(state.answeredRun).toBe(skipped);
     expect(state.recordFailed).toBe(true);
     expect(state.run).toBe(run);
-    expect(state.round).toBe(round);
+    expect(state.mastery).toBe(mastery);
     expect(state.progress).toBe(progress);
-  });
-
-  it('nextRound also clears a pending answered run and the failure flag', () => {
-    const waiting = { ...initial, answeredRun: skipped, recordFailed: true, round, progress };
-    const state = sessionPageReducer(waiting, { type: 'nextRound', run: other });
-    expect(state.run).toBe(other);
-    expect(state.answeredRun).toBeNull();
-    expect(state.recordFailed).toBe(false);
-  });
-
-  it('nextRound empties the round and sets the run, and keeps the progress', () => {
-    const before = { ...initial, round, progress };
-    const state = sessionPageReducer(before, { type: 'nextRound', run: other });
-    expect(state.round).toEqual({ mastered: [], testable: [] });
-    expect(state.run).toBe(other);
-    expect(state.progress).toBe(progress);
-    expect(state.answeredRun).toBeNull();
-    expect(state.recordFailed).toBe(false);
   });
 });

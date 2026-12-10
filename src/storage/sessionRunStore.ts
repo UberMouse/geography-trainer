@@ -1,4 +1,4 @@
-// The session in progress, kept in this tab's sessionStorage so a reload resumes the round where it
+// The session in progress, kept in this tab's sessionStorage so a reload resumes the session where it
 // was (its queue and counter) instead of building a new one. Per tab and short-lived: progress
 // itself lives in IndexedDB; this only remembers the run's place. Storage can be missing or throw
 // (private windows, blocked site data): every access is guarded, and a failure means a fresh run.
@@ -9,10 +9,10 @@ import { isMastered, type ProgressMap } from '../engine/srs';
 
 const KEY = 'geography-trainer:session-run';
 
-/** What a reload resumes: the run, and what the round has mastered (the summary's unlock lines and Test out links). */
+/** What a reload resumes: the run, and what the session has mastered (the summary's unlock lines and Test out links). */
 export interface SavedSession {
   run: SessionRun;
-  /** Ids of the items that passed from not mastered to mastered in the current round, in answer order. */
+  /** Ids of the items that passed from not mastered to mastered in the session, in answer order. */
   mastered: readonly string[];
   /** Those of `mastered` whose unlock line links to a test-out, as judged when each was mastered. */
   testable: readonly string[];
@@ -39,7 +39,7 @@ function isRun(r: unknown): r is SessionRun {
   return (
     Array.isArray(run['queue']) &&
     run['queue'].every(isQuestion) &&
-    ['answered', 'answeredInRound', 'correctInRound', 'roundTotal', 'itemTotal'].every((k) => isCount(run[k])) &&
+    ['answered', 'graded', 'correct', 'itemTotal'].every((k) => isCount(run[k])) &&
     typeof asks === 'object' &&
     asks !== null &&
     Object.values(asks).every(isCount)

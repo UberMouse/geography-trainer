@@ -111,7 +111,7 @@ describe('[SCR-03, SCR-C06] itemsLeft', () => {
     expect(itemsLeft({ ...again, run: { ...again.run, itemTotal: 3 } })).toBe(1);
   });
 
-  it('offers nothing when no round is kept or the kept one has no questions left', () => {
+  it('offers nothing when no session is kept or the kept one has no questions left', () => {
     expect(itemsLeft(null)).toBeNull();
     expect(itemsLeft(kept([]))).toBeNull();
   });

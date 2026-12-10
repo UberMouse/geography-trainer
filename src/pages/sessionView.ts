@@ -76,11 +76,11 @@ export function answerEntry(
 }
 
 /**
- * "Question 3 · 4 of 15 done": the current question's number within its round, and the session's
+ * "Question 3 · 4 of 15 done": the current question's number within the session, and the session's
  * items finished out of those it started with.
  */
 export function questionHeader(run: SessionRun): string {
-  return `Question ${run.answeredInRound + 1} · ${itemsDone(run)} of ${run.itemTotal} done`;
+  return `Question ${run.graded + 1} · ${itemsDone(run)} of ${run.itemTotal} done`;
 }
 
 /**
@@ -134,44 +134,44 @@ export function keptRun(
 
 /**
  * `saved` with `testable` cut to the ids for which `shows` still holds, so a test-out finished
- * since the round was saved is not offered again; `mastered` (the unlock lines) is kept whole.
+ * since the session was saved is not offered again; `mastered` (the unlock lines) is kept whole.
  */
 export function keepTestable(saved: SavedSession, shows: (itemId: string) => boolean): SavedSession {
   return { ...saved, testable: saved.testable.filter(shows) };
 }
 
-/** What the current round has mastered: the unlock lines' ids, and those with a Test out link. */
-export interface RoundMastery {
+/** What the session has mastered: the unlock lines' ids, and those with a Test out link. */
+export interface SessionMastery {
   mastered: readonly string[];
   testable: readonly string[];
 }
 
-/** `round` with `itemId` added as mastered, and as testable when `testOut` (answer order kept). */
-export function withMastered(round: RoundMastery, itemId: string, testOut: boolean): RoundMastery {
+/** `mastery` with `itemId` added as mastered, and as testable when `testOut` (answer order kept). */
+export function withMastered(mastery: SessionMastery, itemId: string, testOut: boolean): SessionMastery {
   return {
-    mastered: [...round.mastered, itemId],
-    testable: testOut ? [...round.testable, itemId] : round.testable,
+    mastered: [...mastery.mastered, itemId],
+    testable: testOut ? [...mastery.testable, itemId] : mastery.testable,
   };
 }
 
 /**
- * `round` with each country id (`country:…`) in `mastered` that is not yet in `testable` and that
- * `isTestable` now accepts appended to `testable`, in `mastered` order; `round` itself when none
+ * `mastery` with each country id (`country:…`) in `mastered` that is not yet in `testable` and that
+ * `isTestable` now accepts appended to `testable`, in `mastered` order; `mastery` itself when none
  * is. A country mastered while its gate was shut joins `testable` this way once the gate opens.
  */
-export function withGateRecheck(round: RoundMastery, isTestable: (itemId: string) => boolean): RoundMastery {
-  const added = round.mastered.filter(
+export function withGateRecheck(mastery: SessionMastery, isTestable: (itemId: string) => boolean): SessionMastery {
+  const added = mastery.mastered.filter(
     (id, i) =>
       itemTier(id) === 'country' &&
-      !round.testable.includes(id) &&
-      round.mastered.indexOf(id) === i &&
+      !mastery.testable.includes(id) &&
+      mastery.mastered.indexOf(id) === i &&
       isTestable(id),
   );
-  return added.length === 0 ? round : { ...round, testable: [...round.testable, ...added] };
+  return added.length === 0 ? mastery : { ...mastery, testable: [...mastery.testable, ...added] };
 }
 
 /**
- * The round summary's lines for the items mastered in the round, each with the mastered item's
+ * The session summary's lines for the items mastered in the session, each with the mastered item's
  * id: "Unlocked: France's regions", "Unlocked: Brittany's places (France)". A region's line names
  * its country, so a region and a country of the same name stay apart. A country whose gate is
  * shut in `progress` gets "United States: its regions open once you've mastered 60 countries (23
@@ -189,7 +189,7 @@ export function unlockLines(
   const lines: { id: string; text: string }[] = [];
   let count: number | undefined;
   const masteredCountries = () => (count ??= masteredCountryCount(curriculum, progress));
-  // Whether a region mastered this round opened its country's regions with no places (CUR-C06):
+  // Whether a region mastered this session opened its country's regions with no places (CUR-C06):
   // the country is mastered with its gate open, has such regions, and every region with places is
   // now mastered. Said once per country, on the first such region's line.
   const hasRegionsWithoutPlaces = (countryId: string): boolean =>
@@ -235,7 +235,7 @@ export function unlockLines(
 
 /**
  * One line per gate count (GATE_WAVE1_MASTERED_COUNTRIES, then GATE_WAVE2_MASTERED_COUNTRIES) the
- * round crossed: `masteredCountryCount(progress)` reaches it, and the count less the round's
+ * session crossed: `masteredCountryCount(progress)` reaches it, and the count less the session's
  * mastered countries (`masteredIds`) is below it. `opened` is how many mastered countries with
  * children have that gate, and the text names the count and it: "You've mastered 60 countries:
  * regions and places are open for 28 of them". With `opened` 0 the text says instead that the
@@ -247,8 +247,8 @@ export function gateOpenedLines(
   masteredIds: readonly string[],
 ): { id: string; text: string; opened: number }[] {
   const now = masteredCountryCount(curriculum, progress);
-  const roundCountries = [...new Set(masteredIds)].filter((id) => curriculum.items.get(id)?.tier === 'country');
-  const before = now - roundCountries.length;
+  const sessionCountries = [...new Set(masteredIds)].filter((id) => curriculum.items.get(id)?.tier === 'country');
+  const before = now - sessionCountries.length;
   const lines: { id: string; text: string; opened: number }[] = [];
   for (const gate of [GATE_WAVE1_MASTERED_COUNTRIES, GATE_WAVE2_MASTERED_COUNTRIES]) {
     if (before >= gate || now < gate) continue;
@@ -271,25 +271,24 @@ export function gateOpenedLines(
   return lines;
 }
 
-/** The Session page's state: the run, the answered run awaiting Next, the failure flag, the round's mastery and the progress as of the last answer. */
+/** The Session page's state: the run, the answered run awaiting Next, the failure flag, the session's mastery and the progress as of the last answer. */
 export interface SessionPageState {
   run: SessionRun;
   /** The run after the current question's answer; it becomes `run` when the learner presses Next. */
   answeredRun: SessionRun | null;
   /** True when the current question's answer could not be recorded and the question is skipped. */
   recordFailed: boolean;
-  /** What this round has mastered, saved with the run, so a reload on a summary or mid-round keeps it. */
-  round: RoundMastery;
+  /** What the session has mastered, saved with the run, so a reload on the summary or mid-session keeps it. */
+  mastery: SessionMastery;
   progress: ProgressMap;
 }
 
 export type SessionPageAction =
-  | { type: 'answered'; progress: ProgressMap; round: RoundMastery; answeredRun: SessionRun }
+  | { type: 'answered'; progress: ProgressMap; mastery: SessionMastery; answeredRun: SessionRun }
   | { type: 'recordFailed'; answeredRun: SessionRun }
-  | { type: 'next' }
-  | { type: 'nextRound'; run: SessionRun };
+  | { type: 'next' };
 
-/** The page's state on load: a resumed run and round, or a new run over `questions`. */
+/** The page's state on load: a resumed run and mastery, or a new run over `questions`. */
 export function initialSessionPageState(
   resumed: SavedSession | null,
   questions: readonly SessionQuestion[],
@@ -299,7 +298,7 @@ export function initialSessionPageState(
     run: resumed?.run ?? startRun(questions),
     answeredRun: null,
     recordFailed: false,
-    round: { mastered: resumed?.mastered ?? [], testable: resumed?.testable ?? [] },
+    mastery: { mastered: resumed?.mastered ?? [], testable: resumed?.testable ?? [] },
     progress,
   };
 }
@@ -307,12 +306,10 @@ export function initialSessionPageState(
 export function sessionPageReducer(state: SessionPageState, action: SessionPageAction): SessionPageState {
   switch (action.type) {
     case 'answered':
-      return { ...state, progress: action.progress, round: action.round, answeredRun: action.answeredRun };
+      return { ...state, progress: action.progress, mastery: action.mastery, answeredRun: action.answeredRun };
     case 'recordFailed':
       return { ...state, recordFailed: true, answeredRun: action.answeredRun };
     case 'next':
       return { ...state, run: state.answeredRun ?? state.run, answeredRun: null, recordFailed: false };
-    case 'nextRound':
-      return { ...state, round: { mastered: [], testable: [] }, run: action.run, answeredRun: null, recordFailed: false };
   }
 }

@@ -1,10 +1,10 @@
 import { writeMasteredTexas } from './placementHelpers';
 import {
-  seedSummarySavedRun,
+  seedFinishedSessionRun,
   startWithProgress,
   summary,
   WAIT,
-  writeMasteredUnitedStatesWithFewDue,
+  writeMasteredUnitedStatesFinishedSession,
 } from './sessionHelpers';
 import { appBar, expect, test, type Page } from './test';
 
@@ -263,11 +263,11 @@ test.describe('[SES-29] the session page is headed Study', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Study' })).toBeVisible();
   });
 
-  test('it stays on a round summary', async ({ page }, testInfo) => {
-    const file = testInfo.outputPath('us-mastered-with-few-due.json');
-    await writeMasteredUnitedStatesWithFewDue(file);
+  test('it stays on the session summary', async ({ page }, testInfo) => {
+    const file = testInfo.outputPath('us-mastered-finished-session.json');
+    await writeMasteredUnitedStatesFinishedSession(file);
     await startWithProgress(page, file);
-    await seedSummarySavedRun(page);
+    await seedFinishedSessionRun(page);
     await page.goto('/session');
     await expect(summary(page)).toBeVisible(WAIT);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);

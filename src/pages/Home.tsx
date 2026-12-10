@@ -94,7 +94,7 @@ function HomeContent({ data, now }: HomeContentProps) {
     () => todayNumbers(curriculum, data.progress, now, tzOffset(now), data.dailyNewCap),
     [curriculum, data.progress, now, data.dailyNewCap],
   );
-  // The round this tab kept, read as the Session page reads it (SCR-C06).
+  // The session this tab kept, read as the Session page reads it (SCR-C06).
   const left = useMemo(
     () => itemsLeft(keptRun(curriculum, data.progress, now)),
     [curriculum, data.progress, now],
