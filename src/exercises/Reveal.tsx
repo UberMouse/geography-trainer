@@ -61,7 +61,14 @@ export default function Reveal({
       )}
       {result && note}
       {result && (
-        <Button onClick={onNext} autoFocus>
+        <Button
+          onClick={onNext}
+          // A held Enter that answered repeats onto this button once it has focus: not a press.
+          onKeyDown={(event) => {
+            if (event.repeat) event.preventDefault();
+          }}
+          autoFocus
+        >
           Next
         </Button>
       )}

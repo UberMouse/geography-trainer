@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DAILY_NEW_CAP, MC_FAST_MS } from '../engine/config';
 import { buildSession } from '../engine/session';
 import { answerCurrent, startRun } from '../engine/sessionRun';
-import { createProgress, type ItemProgress } from '../engine/srs';
+import { applyNameAnswer, createProgress, type ItemProgress } from '../engine/srs';
 import { earlyCountries, gateFillers, withFillersMastered } from '../engine/gateFixtures';
 import { Rating } from 'ts-fsrs';
 import type { ExerciseResult } from '../exercises/types';
@@ -19,6 +19,7 @@ import {
   questionHeader,
   questionSeed,
   keepTestable,
+  nameLines,
   resumable,
   sessionPageReducer,
   unlockLines,
@@ -114,6 +115,14 @@ describe('[SES-16, SES-C06] answerEntry', () => {
     );
   });
 
+  it('[SES-30] schedules a name item with applyNameAnswer: the rung and the ladder stay as they were', () => {
+    const nameQuestion = { itemId: 'name:france', rung: 1 as const };
+    const { after, entry } = answerEntry(undefined, nameQuestion, result, now, 0);
+    expect(after).toEqual(applyNameAnswer(createProgress('name:france', now), result.rating, now));
+    expect(after.rung).toBe(1);
+    expect(entry.answer).toMatchObject({ itemId: 'name:france', rung: 1, rating: Rating.Good });
+  });
+
   it('carries km and maptapScore only when the result has them', () => {
     const plain = answerEntry(undefined, question, result, now, 0).entry.answer;
     expect(plain.km).toBeUndefined();
@@ -186,6 +195,10 @@ describe('the full tree', () => {
 
     it('throws for an unknown item', () => {
       expect(() => countriesNeedingRegions(curriculum, ['place:nope'])).toThrow('Unknown item');
+    });
+
+    it('needs nothing for a name question', () => {
+      expect(countriesNeedingRegions(curriculum, ['name:fr', 'name:jp'])).toEqual([]);
     });
   });
 
@@ -278,6 +291,28 @@ describe('the full tree', () => {
         ]);
       });
     });
+  });
+});
+
+describe('[SES-31, SES-C07] nameLines', () => {
+  const nameOf = (id: string) => ({ 'country:fr': 'France', 'country:pe': 'Peru', 'country:jp': 'Japan' })[id] ?? id;
+
+  it('names the countries mastered, in answer order, once each', () => {
+    expect(nameLines(['country:fr', 'country:pe'], nameOf)).toEqual([
+      { id: 'names', text: 'France and Peru can now be named from the globe.' },
+    ]);
+    expect(nameLines(['country:pe', 'country:fr', 'country:pe', 'country:jp'], nameOf)[0]?.text).toBe(
+      'Peru, France and Japan can now be named from the globe.',
+    );
+    expect(nameLines(['country:fr'], nameOf)[0]?.text).toBe('France can now be named from the globe.');
+  });
+
+  it('leaves out regions and places, and says nothing when no country was mastered', () => {
+    expect(nameLines(['region:fr.idf', 'place:paris'], nameOf)).toEqual([]);
+    expect(nameLines([], nameOf)).toEqual([]);
+    expect(nameLines(['region:fr.idf', 'country:fr'], nameOf)[0]?.text).toBe(
+      'France can now be named from the globe.',
+    );
   });
 });
 

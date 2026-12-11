@@ -1,4 +1,4 @@
-import { countryItemId } from '../engine/curriculum';
+import { countryItemId, isNameItemId, nameCountryId } from '../engine/curriculum';
 import {
   countryCandidates,
   placeCandidates,
@@ -48,6 +48,17 @@ const pointRecord = (
 ): PointRecord => ({ id: f.id, name: f.properties.name, lng, lat });
 
 const outside = (frame: AreaFeature, at: LngLat): boolean => !frameTest(frame)(at);
+
+/**
+ * The item a question's exercise is built from (EXR-C12): a name item's country (`country:<id>`),
+ * else the item id itself.
+ */
+export const exerciseItemIdOf = (itemId: string): string =>
+  isNameItemId(itemId) ? nameCountryId(itemId) : itemId;
+
+/** Every country as the name matcher takes it (EXR-C10): its item id and display name. */
+export const matchableCountries = (countries: CountriesData): { id: string; name: string }[] =>
+  countries.countries.map((c) => ({ id: countryItemId(c.id), name: c.name }));
 
 function splitId(itemId: string): [string, string] {
   const at = itemId.indexOf(':');

@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { ALPHA_REGIONS, COUNTRIES, DATA, DATA_WITH_ALPHA, PLACES } from './fixtures';
 import { mulberry32 } from '../engine/rng';
 import { buildChoices } from './options';
-import { buildExerciseItem, COUNTRIES_WITH_THE, countryInText, distinctCandidates } from './item';
+import {
+  buildExerciseItem,
+  COUNTRIES_WITH_THE,
+  countryInText,
+  distinctCandidates,
+  exerciseItemIdOf,
+  matchableCountries,
+} from './item';
 
 const ids = (xs: { id: string }[]) => xs.map((x) => x.id).sort();
 
@@ -319,5 +326,22 @@ describe('[EXR-25] a territory item', () => {
     const item = buildExerciseItem('place:b1', data);
     expect(item.name).toBe('B1');
     expect(buildChoices(item, mulberry32(1))).toContainEqual({ id: 'place:b1', name: 'B1' });
+  });
+});
+
+describe('[EXR-C12] the exercise item of a name question', () => {
+  it('builds a name item from its country, and any other item from itself', () => {
+    expect(exerciseItemIdOf('name:alpha')).toBe('country:alpha');
+    expect(exerciseItemIdOf('country:alpha')).toBe('country:alpha');
+    expect(exerciseItemIdOf('place:b1')).toBe('place:b1');
+    expect(buildExerciseItem(exerciseItemIdOf('name:alpha'), DATA).id).toBe('country:alpha');
+  });
+
+  it('[EXR-C10] offers every country to the matcher by item id and display name', () => {
+    expect(matchableCountries(COUNTRIES)).toEqual([
+      { id: 'country:alpha', name: 'Alpha' },
+      { id: 'country:beta', name: 'Beta' },
+      { id: 'country:gamma', name: 'Gamma' },
+    ]);
   });
 });

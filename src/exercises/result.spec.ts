@@ -6,6 +6,7 @@ import {
   choiceResult,
   distanceText,
   formatKm,
+  nameResult,
   RATING_LABEL,
   tapResult,
   verdictText,
@@ -128,5 +129,20 @@ describe('[EXR-14, EXR-C05] formatKm', () => {
     expect(formatKm(9.94)).toBe('9.9');
     expect(formatKm(0)).toBe('0.0');
     expect(formatKm(1234.4)).toBe('1,234');
+  });
+});
+
+describe('[EXR-C11, GRD-29] nameResult', () => {
+  const item = buildExerciseItem('country:beta', DATA);
+
+  it('is correct when the item is the one named, graded by speed, with no km or score', () => {
+    expect(nameResult(item, 'country:beta', 1000)).toEqual({ rating: Rating.Easy, correct: true, timeMs: 1000 });
+    expect(nameResult(item, 'country:beta', 10_000).rating).toBe(Rating.Good);
+    expect(nameResult(item, 'country:beta', 25_000).rating).toBe(Rating.Hard);
+  });
+
+  it('is incorrect (Again) for another country or for giving up (null)', () => {
+    expect(nameResult(item, 'country:alpha', 1000)).toEqual({ rating: Rating.Again, correct: false, timeMs: 1000 });
+    expect(nameResult(item, null, 1000)).toEqual({ rating: Rating.Again, correct: false, timeMs: 1000 });
   });
 });

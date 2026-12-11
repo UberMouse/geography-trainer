@@ -6,7 +6,8 @@ import type { Rung } from '../engine/srs';
 import type { Place } from '../engine/types';
 import { loadPlaces, loadRegions, type CountriesData, type RegionsData } from '../data/loaders';
 import Exercise from '../exercises/Exercise';
-import { buildExerciseItem } from '../exercises/item';
+import { buildExerciseItem, matchableCountries } from '../exercises/item';
+import NameExercise from '../exercises/NameExercise';
 import { RATING_LABEL, formatKm } from '../exercises/result';
 import type { ExerciseResult } from '../exercises/types';
 import { targetPoint } from '../maps/geo';
@@ -18,7 +19,11 @@ const DEFAULT_ITEM = 'country:france';
 const RUNGS: Rung[] = [1, 2, 3];
 const TIERS: Tier[] = ['country', 'region', 'place'];
 
-const parseRung = (text: string | null): Rung => {
+/** The playground's rung: 1-3, or `name` for a country's name question (SCR-C13). */
+type PlaygroundRung = Rung | 'name';
+
+const parseRung = (text: string | null): PlaygroundRung => {
+  if (text === 'name') return 'name';
   const n = Number(text);
   return RUNGS.includes(n as Rung) ? (n as Rung) : 1;
 };
@@ -46,7 +51,7 @@ function hashOf(text: string): number {
 
 /**
  * Dev-only: run one exercise on the shared globe. The item and rung live in the URL
- * (`?item=<id>&rung=<1-3>`), so e2e can open any question directly.
+ * (`?item=<id>&rung=<1-3|name>`), so e2e can open any question directly.
  */
 export default function ExercisePlayground({
   countries,
@@ -72,8 +77,10 @@ function Picker({
   const [seed, setSeed] = useState(1);
   const [last, setLast] = useState<ExerciseResult | null>(null);
   const itemId = params.get('item') ?? DEFAULT_ITEM;
-  const rung = parseRung(params.get('rung'));
+  const asked = parseRung(params.get('rung'));
   const located = locate(itemId, places);
+  // `name` is a country's question; any other item asks rung 1 (SCR-C13).
+  const rung: PlaygroundRung = asked === 'name' && located?.tier !== 'country' ? 1 : asked;
   const country = countries.countries.find((c) => c.id === located?.countryId);
   const needsRegions = !!country?.hasRegions && located?.tier !== 'country';
   const [regions, retryRegions] = useLoaded<RegionsData | undefined>(
@@ -158,6 +165,9 @@ function Picker({
                 L{r}
               </option>
             ))}
+            <option value="name" disabled={located.tier !== 'country'}>
+              Name it
+            </option>
           </select>
         </label>
       </div>
@@ -221,7 +231,7 @@ function Run({
   onAnswer,
 }: {
   itemId: string;
-  rung: Rung;
+  rung: PlaygroundRung;
   tier: Tier;
   countryId: string;
   countries: CountriesData;
@@ -242,6 +252,7 @@ function Run({
       return { error: errorMessage(error) };
     }
   }, [itemId, data]);
+  const matchable = useMemo(() => matchableCountries(countries), [countries]);
   const items = useMemo(() => itemsOf(tier, countryId, data), [tier, countryId, data]);
   // Seed, item and round hashed together (XOR collides), so each item shuffles its options
   // differently yet reproducibly.
@@ -293,14 +304,26 @@ function Run({
           {lng.toFixed(2)},{lat.toFixed(2)}
         </span>
       </p>
-      <Exercise
-        key={`${seed}:${round}`}
-        item={item}
-        rung={rung}
-        seed={exerciseSeed}
-        onAnswer={onAnswer}
-        onNext={next}
-      />
+      {rung === 'name' ? (
+        <NameExercise
+          key={`${seed}:${round}`}
+          item={item}
+          rung={1}
+          seed={exerciseSeed}
+          countries={matchable}
+          onAnswer={onAnswer}
+          onNext={next}
+        />
+      ) : (
+        <Exercise
+          key={`${seed}:${round}`}
+          item={item}
+          rung={rung}
+          seed={exerciseSeed}
+          onAnswer={onAnswer}
+          onNext={next}
+        />
+      )}
     </>
   );
 }

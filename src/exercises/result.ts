@@ -1,5 +1,5 @@
 import { Rating, type Grade } from 'ts-fsrs';
-import { gradeMultipleChoice, gradeTap, isPass, maptapScore } from '../engine/grading';
+import { gradeMultipleChoice, gradeName, gradeTap, isPass, maptapScore } from '../engine/grading';
 import { measureTap, type LngLat } from '../maps/geo';
 import type { Tier } from '../engine/curriculum';
 import type { ExerciseItem, ExerciseResult } from './types';
@@ -69,4 +69,13 @@ export function tapResult(item: ExerciseItem, tap: LngLat, timeMs: number): Exer
     km: item.tier === 'place' ? m.kmFromAnswer : m.kmOutsideBorder,
     maptapScore: maptapScore(m.kmFromAnswer, m.inside),
   };
+}
+
+/**
+ * A name question's result (EXR-C11): `correct` when `chosenId` (null for "I don't know") is the
+ * item, graded by `gradeName`; no `km` or `maptapScore`.
+ */
+export function nameResult(item: ExerciseItem, chosenId: string | null, timeMs: number): ExerciseResult {
+  const correct = chosenId === item.id;
+  return { rating: gradeName(correct, timeMs), correct, timeMs };
 }

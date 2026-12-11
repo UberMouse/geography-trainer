@@ -2,6 +2,7 @@
 
 import {
   countryGate,
+  isNameItemId,
   itemKey,
   itemTier,
   masteredCountryCount,
@@ -13,7 +14,7 @@ import { GATE_WAVE1_MASTERED_COUNTRIES, GATE_WAVE2_MASTERED_COUNTRIES } from '..
 import { itemsDone, startRun, type SessionRun } from '../engine/sessionRun';
 import type { SessionQuestion } from '../engine/session';
 import { dueQuestions } from '../engine/session';
-import { applyAnswer, createProgress, isMastered, localDayKey, type ItemProgress, type ProgressMap } from '../engine/srs';
+import { applyAnswer, applyNameAnswer, createProgress, isMastered, localDayKey, type ItemProgress, type ProgressMap } from '../engine/srs';
 import type { ExerciseResult } from '../exercises/types';
 import type { AnswerEntry } from '../storage/repo';
 import { loadSessionRun, type SavedSession } from '../storage/sessionRunStore';
@@ -49,13 +50,10 @@ export function answerEntry(
   // ts-fsrs throws when `now` is before the card's last review (a clock that ran ahead), so schedule from the later time.
   const lastReview = before?.cards[question.rung]?.last_review;
   const scheduledAt = lastReview !== undefined && lastReview > now.getTime() ? new Date(lastReview) : now;
-  const after = applyAnswer(
-    before ?? createProgress(question.itemId, now),
-    question.rung,
-    result.rating,
-    scheduledAt,
-    dayKey,
-  );
+  const start = before ?? createProgress(question.itemId, now);
+  const after = isNameItemId(question.itemId)
+    ? applyNameAnswer(start, result.rating, scheduledAt)
+    : applyAnswer(start, question.rung, result.rating, scheduledAt, dayKey);
   return {
     after,
     entry: {
@@ -231,6 +229,21 @@ export function unlockLines(
     lines.push({ id, text: `Unlocked: ${nameOf(id)}'s ${unlocked.tier}s${partial}${owner}${rest}` });
   }
   return lines;
+}
+
+/**
+ * The summary's line for the countries mastered in the session (SES-31): the distinct country ids
+ * among `masteredIds`, in answer order, "France and Peru can now be named from the globe.", or no
+ * line when there are none. `nameOf` gives a country's display name.
+ */
+export function nameLines(
+  masteredIds: readonly string[],
+  nameOf: (itemId: string) => string,
+): { id: string; text: string }[] {
+  const names = [...new Set(masteredIds)].filter((id) => itemTier(id) === 'country').map(nameOf);
+  if (names.length === 0) return [];
+  const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}`;
+  return [{ id: 'names', text: `${list} can now be named from the globe.` }];
 }
 
 /**

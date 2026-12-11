@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 import Exercise, { type ExerciseViewProps } from '../exercises/Exercise';
 import type { ExerciseItem, ExerciseResult } from '../exercises/types';
+import NameExercise from '../exercises/NameExercise';
 import { targetPoint } from '../maps/geo';
 import { questionSeed } from './sessionView';
 
@@ -9,6 +10,8 @@ export default function QuestionFrame({
   ref,
   testId,
   item,
+  questionId = item.id,
+  nameCountries,
   rung,
   position,
   salt,
@@ -19,7 +22,12 @@ export default function QuestionFrame({
 }: {
   ref?: Ref<HTMLDivElement>;
   testId: string;
+  /** The exercise item: a name question's country (`exerciseItemIdOf`). */
   item: ExerciseItem;
+  /** The question's own item id (`name:<id>` for a name question); `item.id` when omitted. */
+  questionId?: string;
+  /** Given for a name question, which renders `NameExercise` (EXR-C12): the countries to match. */
+  nameCountries?: readonly { id: string; name: string }[] | undefined;
   rung: ExerciseViewProps['rung'];
   /** How many questions came before this one. */
   position: number;
@@ -29,28 +37,31 @@ export default function QuestionFrame({
   note?: ReactNode;
   children?: ReactNode;
 }) {
+  const exerciseProps = {
+    item,
+    seed: questionSeed(questionId, position, salt),
+    onAnswer,
+    onNext,
+    opening: position === 0,
+    note,
+  };
   return (
     <div
       ref={ref}
       tabIndex={-1}
       className="question-frame"
       data-testid={testId}
-      data-item-id={item.id}
+      data-item-id={questionId}
       data-item-name={item.name}
       // Dev builds: where e2e aims a tap.
       data-answer={import.meta.env.DEV ? targetPoint(item.target).join(',') : undefined}
       data-rung={rung}
     >
-      <Exercise
-        key={position}
-        item={item}
-        rung={rung}
-        seed={questionSeed(item.id, position, salt)}
-        onAnswer={onAnswer}
-        onNext={onNext}
-        opening={position === 0}
-        note={note}
-      />
+      {nameCountries ? (
+        <NameExercise key={position} {...exerciseProps} rung={1} countries={nameCountries} />
+      ) : (
+        <Exercise key={position} {...exerciseProps} rung={rung} />
+      )}
       {children}
     </div>
   );

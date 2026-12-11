@@ -1,7 +1,7 @@
 import { Alert, Anchor, Group, Stack, Text, Title } from '@mantine/core';
-import { useEffect, useReducer, useState, type Ref } from 'react';
+import { useEffect, useMemo, useReducer, useState, type Ref } from 'react';
 import { Link } from 'react-router';
-import { gateOpen, itemKey, type Curriculum } from '../engine/curriculum';
+import { gateOpen, isNameItemId, itemKey, nameCountryId, type Curriculum } from '../engine/curriculum';
 import { buildSession, type SessionQuestion } from '../engine/session';
 import {
   answerCurrent,
@@ -11,7 +11,7 @@ import {
 import { isMastered, localDayKey, type ItemProgress, type ProgressMap } from '../engine/srs';
 import { introducedToday } from '../engine/today';
 import { loadRegions, type CountriesData, type RegionsData } from '../data/loaders';
-import { buildExerciseItem } from '../exercises/item';
+import { buildExerciseItem, exerciseItemIdOf, matchableCountries } from '../exercises/item';
 import type { ExerciseItem, ExerciseResult } from '../exercises/types';
 import { progressStore } from '../storage/progressStore';
 import { saveSessionRun, type SavedSession } from '../storage/sessionRunStore';
@@ -21,6 +21,7 @@ import {
   answerEntry,
   countriesNeedingRegions,
   gateOpenedLines,
+  nameLines,
   questionHeader,
   keepTestable,
   initialSessionPageState,
@@ -86,7 +87,10 @@ const loadSessionData = async (): Promise<SessionData> => {
   for (const { itemId } of questions) {
     if (items.has(itemId)) continue;
     const countryId = itemKey(curriculum.items.get(itemId)!.countryId);
-    items.set(itemId, buildExerciseItem(itemId, { countries, places, regions: regions.get(countryId) }));
+    items.set(
+      itemId,
+      buildExerciseItem(exerciseItemIdOf(itemId), { countries, places, regions: regions.get(countryId) }),
+    );
   }
   return { countries, progress, finishedTests, curriculum, questions, resumed, dayKey, regions, items };
 };
@@ -137,11 +141,13 @@ function Runner({ data }: { data: SessionData }) {
   const ended = !questionsRemain(run);
   // Prebuilt at load: a new item on every render would redraw the globe and move its camera again.
   const item = question ? items.get(question.itemId)! : null;
+  const matchable = useMemo(() => matchableCountries(countries), [countries]);
   const { questionRef, endRef } = useFocusOnChange(run.answered, ended);
 
   // A country's name is in `countries`; a region is only mastered after being asked or in a resumed
   // session, and either way its country's regions were loaded.
   const nameOf = (itemId: string): string => {
+    if (isNameItemId(itemId)) return nameOf(nameCountryId(itemId));
     const item = curriculum.items.get(itemId)!;
     const id = itemKey(itemId);
     if (item.tier === 'country') return countries.countries.find((c) => c.id === id)?.name ?? id;
@@ -243,6 +249,8 @@ function Runner({ data }: { data: SessionData }) {
         ref={questionRef}
         testId="session-question"
         item={item}
+        questionId={question.itemId}
+        nameCountries={isNameItemId(question.itemId) ? matchable : undefined}
         rung={question.rung}
         position={run.answered}
         salt={salt}
@@ -273,6 +281,7 @@ interface SessionSummaryProps {
 function SessionSummary({ curriculum, progress, mastery, run, unsaved, endRef, nameOf }: SessionSummaryProps) {
   const unlocks = unlockLines(curriculum, progress, mastery.mastered, nameOf);
   const gates = gateOpenedLines(curriculum, progress, mastery.mastered);
+  const names = nameLines(mastery.mastered, nameOf);
   return (
     <Stack data-unsaved={unsaved} align="flex-start">
       <Title order={2} size="h4" ref={endRef} tabIndex={-1} className="session-summary">
@@ -292,6 +301,9 @@ function SessionSummary({ curriculum, progress, mastery, run, unsaved, endRef, n
         </Text>
       ))}
       {gates.map((line) => (
+        <Text key={line.id}>{line.text}</Text>
+      ))}
+      {names.map((line) => (
         <Text key={line.id}>{line.text}</Text>
       ))}
       {(gates.some((line) => line.opened > 0) ||
