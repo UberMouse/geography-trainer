@@ -117,14 +117,22 @@ own spaced-repetition schedule and joins the daily session like any other item; 
 country's own rungs or its mastery.
 
 ## PRD-19 Games on the same globe
-A Play page holds games played on the same globe with the same press-and-hold tap. The first is
-Five Taps: five places, from easy to hard, each tap scored as maptap scores it, the later rounds
-counting double and triple, for a total out of 1000. Games are for fun and practice: the learner
-plays as many as they like, nothing about a game is kept, and a game never changes what the
-learner is studying, except through PRD-20.
+A Play page holds games played on the same globe. Five Taps: five places, from easy to hard, each
+answered with the press-and-hold tap and scored as maptap scores it, the later rounds counting
+double and triple, for a total out of 1000. Hot & Cold (PRD-21): find a hidden country by typing
+guesses. Games are for fun and practice: the learner plays as many as they like, nothing about a
+game is kept, and a game never changes what the learner is studying, except through PRD-20.
 
-## PRD-20 A game can send a place to study
-After a round, the learner can say they didn't really know the place. If they have already
-started it, that counts as a miss in their study, so it comes back soon by the same rules as any
-miss. If it is unlocked but not yet started, it goes to the front of the new items, still within
-the daily limit. A place that is still locked cannot be sent, and the game says what unlocks it.
+## PRD-20 A game can send a place or a country to study
+After a round, or at the end of a game, the learner can say they didn't really know a place or
+country the game showed. If they have already started it, that counts as a miss in their study,
+so it comes back soon by the same rules as any miss. If it is unlocked but not yet started, it goes
+to the front of the new items, still within the daily limit. A place that is still locked cannot
+be sent, and the game says what unlocks it. A country is never locked.
+
+## PRD-21 Hot & Cold: find a hidden country by distance
+One of the app's countries or territories is hidden. The learner types the names of countries; each
+is drawn on the globe in a colour for how far its border is from the hidden one's, closer reading
+hotter, with a legend, and listed with its distance. A typed name is matched as the name card
+matches it, and a near miss is only ever offered back. The game ends when the hidden country is
+guessed or the learner gives up, and it then shows the country.

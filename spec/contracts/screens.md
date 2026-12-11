@@ -73,6 +73,7 @@ Up: SCR-13, SCR-27, SCR-29, GAM-01
 | `/settings` | Settings |
 | `/play` | Play, the list of games (GAM-C04) |
 | `/play/five-taps` | a new game of Five Taps (GAM-C04) |
+| `/play/hot-and-cold` | a new game of Hot & Cold (GAM-C08) |
 | `/credits` | Credits |
 | `/playground` | the playground, only when `import.meta.env.DEV` |
 | any other path | redirects to `/` |

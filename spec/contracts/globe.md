@@ -61,7 +61,7 @@ MAX_PIXEL_RATIO)`, followed when the screen's ratio changes.
 | `WIDE_SCREEN` | `(min-width: 48em)` (768px) |
 
 ### GLB-C09 Globe modes and their layers
-Up: GLB-09, GLB-10, GLB-11, GLB-18
+Up: GLB-09, GLB-10, GLB-11, GLB-18, GLB-42
 
 ```ts
 type GlobeMode =
@@ -73,7 +73,7 @@ type GlobeMode =
       | { kind: 'region'; feature: RegionFeature; country: CountryFeature; regions: RegionFeature[] }
       | { kind: 'place'; place: Place; country: CountryFeature; regions?: RegionFeature[] } }
   | { kind: 'progress'; features: IdentifiedFeature[]; fills: Record<string, string>;
-      dots?: { id: string; at: LngLat; colour: string }[] };
+      dots?: { id: string; at: LngLat; colour: string }[]; fillOpacity?: number; emphasis?: string };
 modeLayers(mode: GlobeMode): { sources: Record<string, GeoJsonSource>; layers: GlobeLayer[] }
 ```
 
@@ -88,7 +88,7 @@ sources. Layers, bottom to top:
 | highlight country | `gt-country-borders`, `gt-highlight-fill`, `gt-highlight-line` |
 | highlight region | `gt-region-borders`, `gt-country-outline`, `gt-highlight-fill`, `gt-highlight-line` |
 | highlight place | `gt-region-borders` (only with `regions`), `gt-country-outline`, `gt-highlight-dot` |
-| progress | `gt-progress-fill` (filter `['has', 'fill']`, colour from each feature's `fill` property), `gt-progress-borders`, `gt-progress-dots` (`PROGRESS_DOTS_LAYER`, only with dots; each dot's `id` and `colour` are properties) |
+| progress | `gt-progress-fill` (filter `['has', 'fill']`, colour from each feature's `fill` property), `gt-progress-borders`, `gt-progress-emphasis` (only with `emphasis`: `borderLines` of that one feature), `gt-progress-dots` (`PROGRESS_DOTS_LAYER`, only with dots; each dot's `id` and `colour` are properties) |
 
 Paint:
 
@@ -100,14 +100,16 @@ Paint:
 | `gt-highlight-fill` | fill | `#ffd43b` | | 0.35 |
 | `gt-highlight-line` | line | `#ffd43b` | 2 | 0.85 |
 | `gt-highlight-dot` | circle | `#ff922b` | `PROGRESS_DOT_RADIUS` 6, white stroke 2 | |
-| `gt-progress-fill` | fill | each feature's `fill` | | 0.55 |
+| `gt-progress-fill` | fill | each feature's `fill` | | `fillOpacity ?? 0.55` |
+| `gt-progress-emphasis` | line | `#ffffff` | 3 | 1 |
 | `gt-progress-dots` | circle | each dot's `colour` | `PROGRESS_DOT_RADIUS` 6, white stroke 2 | |
 
 Line layers draw `borderLines(features)`: each ring split at its cut edges, an edge with both ends
 at longitude ±180 or both at latitude −90, which the data holds exactly. Fill layers keep the
 polygons. `borderLines` and each source are memoised per array, so the same features give the
 same data object and the globe skips `setData`. A mode's set replaces the previous one's in place,
-below the reveal's first layer.
+below the reveal's first layer. The fill source's data is memoised per `features` and `fills` objects,
+so a change of `emphasis` alone sends no fill data.
 
 ### GLB-C10 The reveal and markers
 Up: GLB-12
@@ -134,7 +136,7 @@ type GlobeMarker = { kind: 'name'; at: LngLat; text: string };
 colours live in `src/maps/globeOptions.ts`, the layers in `src/maps/globeLayers.ts`.
 
 ### GLB-C11 Taps and progress selection
-Up: GLB-14, GLB-15, GLB-18
+Up: GLB-14, GLB-15, GLB-18, GLB-42
 
 The globe listens to MapLibre's `click` (which a drag or pinch does not fire):
 
@@ -143,8 +145,12 @@ The globe listens to MapLibre's `click` (which a drag or pinch does not fire):
    sphere and ignored.
 3. The point is wrapped to [-180, 180]. In progress mode the selection is the nearest dot within
    `DOT_DRAWN_PX` of the click, else `featureAt(features, point)` (the first feature
-   `geoContains` holds it), else the nearest dot within `DOT_SLACK_PX`, and `onSelect(id)` gets it;
-   `onTap` is never called. In every other mode `onTap(point)` gets it.
+   `geoContains` holds it), else the nearest dot within `DOT_SLACK_PX`, and `onSelect(id)` gets it, or
+   `onSelect(null)` when nothing is hit; `onTap` is never called. In every other mode `onTap(point)` gets it.
+4. In progress mode with `onHover`, MapLibre's `mousemove`, at most once per frame and not while the
+   camera moves, hit-tests the same way (dot within `DOT_DRAWN_PX`, else `featureAt`; off the sphere is
+   nothing) and calls `onHover(id | null)` only when the result changes; `mouseout` calls
+   `onHover(null)`. The canvas cursor is `pointer` over a hit.
 
 | Constant (`src/maps/globeOptions.ts`) | Value |
 |---|---|
@@ -153,17 +159,19 @@ The globe listens to MapLibre's `click` (which a drag or pinch does not fire):
 | `DOT_SLACK_PX` | `PROGRESS_DOT_RADIUS` + 8 = 14 CSS px |
 
 ### GLB-C12 `useGlobe` and the provider
-Up: GLB-01, GLB-13, GLB-21, GLB-41
+Up: GLB-01, GLB-13, GLB-21, GLB-41, GLB-42
 
 ```ts
 interface GlobeSettings {
   mode?: GlobeMode; reveal?: Reveal | null; markers?: GlobeMarker[];
-  onTap?: (at: LngLat) => void; onHold?: (at: LngLat) => void; onSelect?: (id: string) => void;
+  onTap?: (at: LngLat) => void; onHold?: (at: LngLat) => void; onSelect?: (id: string | null) => void;
+  onHover?: (id: string | null) => void;   // progress mode only
 }
 useGlobe(settings?: GlobeSettings): GlobeCamera
 moveCamera(camera: GlobeCamera, move: CameraMove): void
 ```
 
+- `onSelect` gets `null` when a progress-mode tap hits nothing (GLB-C11); Home and Progress ignore null.
 - `GlobeProvider` wraps the app; `SharedGlobe` renders the one `Globe` inside `GlobeLayout`.
   `useGlobe` outside a provider throws.
 - A caller with `settings` shows them while it is mounted; the latest caller to show wins. On its
@@ -314,6 +322,7 @@ set title still in place, whichever order the pages go in, and `APP_NAME` once n
 | a test-out | its heading (PLC-18); `Test out` while it loads, after its load fails, or while unavailable |
 | Play | `Play` |
 | Five Taps | `Five Taps` |
+| Hot & Cold | `Hot & Cold` |
 | Settings | `Settings` |
 | Credits | `Credits` |
 | the playground | `Playground` |

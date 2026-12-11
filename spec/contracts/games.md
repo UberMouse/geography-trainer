@@ -42,20 +42,23 @@ In `src/pages/playView.ts`:
 ```ts
 type FlagStatus = { kind: 'locked'; reason: string } | { kind: 'review' } | { kind: 'new' };
 flagStatus(curriculum, progress: Record<string, ItemProgress>, itemId: string, names: ReadonlyMap<string, string>): FlagStatus
-flagEntry(before: ItemProgress | undefined, itemId: string, round: ExerciseResult, now: Date,
-          tzOffsetMinutes: number): { after: ItemProgress; entry: AnswerEntry }
+flagEntry(before: ItemProgress | undefined, itemId: string, round: Pick<ExerciseResult, 'timeMs' | 'km' | 'maptapScore'>,
+          now: Date, tzOffsetMinutes: number): { after: ItemProgress; entry: AnswerEntry }
 ```
 
 - `flagStatus`: `locked` when `itemState` (CUR-C07) is `locked`. Its `reason` is the `unlockText` of
   the item's row in `childRows(curriculum, progress, item.parent, names)` (SCR-C09). Otherwise it is
-  `review` when the item's progress `isIntroduced` (GRD-C08), else `new`.
+  `review` when the item's progress `isIntroduced` (GRD-C08), else `new`. A country item is never
+  `locked` (its `parent` is null, CUR-C07), so a country's status is `review` or `new`.
 - `flagEntry` for an introduced item is `answerEntry(before, { itemId, rung: before.rung },
   { ...round, rating: Again, correct: false }, now, tzOffsetMinutes)` (SES-C06), with
   `entry.answer.flag = true`. So it uses `applyAnswer`'s Again at the item's current rung, with the
-  round's `timeMs`, `km` and `maptapScore`. For an item not introduced it is
+  round's `timeMs`, `km` and `maptapScore`. Hot & Cold passes `{ timeMs: 0 }`: its answer has `timeMs` 0
+  and no `km` or `maptapScore`. For an item not introduced it is
   `after = flagNew(before ?? createProgress(itemId, now), now)` (GRD-C08) and `entry = { progress: after }`, with no
   answer. The page calls it only when `flagStatus` is not `locked`, pushes `entry` onto
   `progressStore.answers` (STO-C07), and keeps `after` in its own progress map.
+- `FlagControl` (`src/pages/FlagControl.tsx`) is the control both games render.
 
 | Wording (paraphrase allowed in the spec, exact in code) | Value |
 |---|---|
@@ -68,7 +71,9 @@ flagEntry(before: ItemProgress | undefined, itemId: string, round: ExerciseResul
 ### GAM-C04 The Play pages
 Up: GAM-01, GAM-03, GAM-04, GAM-05, GAM-06, GAM-09
 
-- `GAMES` (`src/pages/playView.ts`): `[{ id: 'five-taps', name: 'Five Taps', blurb, path: '/play/five-taps' }]`.
+- `GAMES` (`src/pages/playView.ts`): `[{ id: 'five-taps', name: 'Five Taps', blurb, path: '/play/five-taps' },
+  { id: 'hot-and-cold', name: 'Hot & Cold', blurb, path: '/play/hot-and-cold' }]`, in that order. Hot & Cold's blurb is
+  `A country or territory is hidden. Type a guess and the globe colours it by how far its border is from the hidden one's: the hotter, the closer.`
   `src/pages/Play.tsx` (`/play`) has the heading `Play`, sets the title `Play`, and shows one card per game with a
   link to its `path`. It sets nothing on the globe.
 - `src/pages/FiveTaps.tsx` (`/play/five-taps`) has the heading and title `Five Taps`. Each game loads with
@@ -94,3 +99,90 @@ Up: GAM-01, GAM-03, GAM-04, GAM-05, GAM-06, GAM-09
   `data-testid="game-round"`, and a Play again button follows them.
 - `QuestionFrame` (`src/pages/QuestionFrame.tsx`) takes `opening?: boolean`, defaulting to `position === 0`,
   and `verdict?: boolean`, defaulting to true, which it passes through to `Exercise` (EXR-C07).
+
+### GAM-C05 Hot & Cold constants
+Up: GAM-12, GAM-13, GAM-15
+
+| Constant | Value | Lives in |
+|---|---|---|
+| `HOT_COLD_BANDS` | `[{ below: 250, colour: '#e31a1c' }, { below: 1000, colour: '#fc4e2a' }, { below: 2500, colour: '#fd8d3c' }, { below: 5000, colour: '#feb24c' }, { below: 10000, colour: '#fed976' }, { below: Infinity, colour: '#ffffb2' }]`, km, for a distance above 0 (ColorBrewer YlOrRd, 7 classes) | `src/pages/hotColdView.ts` |
+| `HOT_COLD_TOUCHING` | `#b10026`, a distance of 0 | `src/pages/hotColdView.ts` |
+| `HOT_COLD_TARGET` | `#22b8cf`, the hidden country once the game ends | `src/pages/hotColdView.ts` |
+| `HOT_COLD_TOUCH_KM` | 1 km: a border distance below it is 0 | `src/pages/hotColdView.ts` |
+| `HOT_COLD_FILL_OPACITY` | 0.8 | `src/pages/hotColdView.ts` |
+| `HOT_COLD_VIEW_KM` | 4000 km: a guess's camera is `{ kind: 'span', at: answerPoint(f), km: max(HOT_COLD_VIEW_KM, 1.5 × featureSpanKm(f)) }` | `src/pages/hotColdView.ts` |
+| `HOT_COLD_DOT_SPAN_KM` | 100 km: a drawn country that is `pointOnly` or whose `featureSpanKm` is below it also has a dot at its `answerPoint` | `src/pages/hotColdView.ts` |
+
+`hotColdColour(km)` is `HOT_COLD_TOUCHING` at 0, else the first band whose `below` is above `km`.
+The legend's labels are `0`, `250`, `1,000`, `2,500`, `5,000`, `10,000 km` at the band boundaries,
+captioned `Border to border, from the hidden country`, and a `HOT_COLD_TARGET` swatch reads
+`The hidden country`. A test pins each band's edges, both sides.
+
+### GAM-C06 Drawing the hidden country
+Up: GAM-10
+
+```ts
+pickHotColdTarget(ids: readonly string[], rng: Rng): string   // ids[Math.floor(rng() * ids.length)]
+```
+
+In `src/engine/games.ts`; one `rng()` call; throws an `Error` when `ids` is empty. The page passes the
+item ids of `matchableCountries(countries)` (EXR-C10), in the data's order: all 242. A test checks
+the committed data has 242 and that seed 24 hides `country:germany`.
+
+### GAM-C07 A game of Hot & Cold
+Up: GAM-11, GAM-12, GAM-14, GAM-16, GAM-17
+
+In `src/pages/hotColdView.ts`:
+
+```ts
+interface HotColdGuess { id: string; km: number }
+interface HotColdState { targetId: string; guesses: readonly HotColdGuess[]; over: null | 'won' | 'gaveUp';
+                         flagged: Readonly<Record<string, FlagKind>> }
+type HotColdAction = { type: 'guessed'; id: string; km: number } | { type: 'gaveUp' }
+                   | { type: 'flagged'; itemId: string; kind: FlagKind };
+hotColdReducer(state, action): HotColdState
+byDistance(state): HotColdGuess[]          // km ascending, then guess order
+hotColdKmText(km): string                  // 'touching' at 0, else `${Math.round(km).toLocaleString('en')} km`
+guessKm(targetId, target, id, guess): number   // 0 when id === targetId, else borderDistanceKm (GLB-C21), 0 below HOT_COLD_TOUCH_KM
+```
+
+- `guessed` is ignored once `over` is set or when `id` is already guessed; it appends, and sets
+  `over: 'won'` when `id === targetId`. `gaveUp` is ignored once `over` is set. `flagged` is ignored
+  unless `over` is set, or when the item is already flagged.
+- The page computes `km` before dispatching; the reducer never measures.
+- The game lives only in React state, never in `sessionStorage`, `localStorage` or IndexedDB.
+
+### GAM-C08 The Hot & Cold page
+Up: GAM-10, GAM-11, GAM-13, GAM-14, GAM-15, GAM-16, GAM-17, GAM-18
+
+`src/pages/HotCold.tsx` (`/play/hot-and-cold`) has the heading and title `Hot & Cold`. Each game loads with
+`useLoaded('hot-and-cold#<game number>', …)`: `loadWorldData()`, then `pickHotColdTarget` with
+`mulberry32(seed)`, the seed as in GAM-C04 (`?seed=` in dev builds, the first game's first load
+only). A failed load shows `WORLD_LOAD_FAILURE` with Retry, which draws again. The runner is keyed by
+game number. In dev builds the game's container has `data-target` = the hidden item id.
+
+The globe: `useGlobe({ mode, markers, onHover, onSelect })` with a progress mode (GLB-C09) whose
+`features` are all 242 countries' features (as the Progress page's countries view passes them), so
+`gt-progress-borders` draws every border; `fills` hold the guesses' colours from `hotColdColour` and,
+once over, the target's `HOT_COLD_TARGET`. `onHover` and `onSelect` may report an unguessed country's
+id: the page shows nothing for it (GAM-15). Names are display names (`countryDisplayName`), as in the
+list, the line after a guess, the marker and the end; `fillOpacity` `HOT_COLD_FILL_OPACITY`; `dots` per GAM-C05; `emphasis` the
+hovered, focused or pressed country. One name marker at most, at `answerPoint`, text
+`<name> · <hotColdKmText(km)>`, or `<name> · the hidden country` for the target. The camera goes to
+`{ kind: 'world' }` on load and per GAM-C05 after each counted guess and at the end.
+
+The field is as the name card's (EXR-C11: `autoComplete="off"`, `autoCorrect="off"`,
+`autoCapitalize="words"`, `spellCheck={false}`, `enterKeyHint="go"`, scrolled into view when focused),
+labelled `Country or territory`; the submit button `Guess`, beside it `Give up`. Rows are
+`data-testid="hot-cold-guess"`; the latest row has `data-latest`. The end's rows are
+`data-testid="hot-cold-end-row"`, the hidden country's first, each with a `FlagControl`; `Play again` follows.
+
+| Wording | Value |
+|---|---|
+| header | `Guesses: <n>`, with a link `Back to Play` to `/play` |
+| no match | `No country or territory is called that.` |
+| repeat | `You already guessed <name>.` |
+| did you mean | `Did you mean:` and a button per country |
+| after a guess | `<name>: <dist>.`; from the second, followed by ` Closer than any guess before.` or ` Not as close as <best name> (<dist>).` |
+| win heading | `Found in <n> guesses` (`1 guess`) |
+| give-up heading | `It was <name>` |

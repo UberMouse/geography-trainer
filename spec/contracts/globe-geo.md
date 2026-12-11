@@ -20,6 +20,7 @@ Up: GLB-22, GLB-23, GLB-24, GLB-25, GLB-26, GLB-27
 | `INTERIOR_REFINES` | 3 | passes | finer grids after the first |
 | `INTERIOR_BOUNDARY_VERTICES` | 250 | vertices | the boundary is thinned to about this many when scoring |
 | `NEAR_BOUNDARY_TRIES` | 100 | triangles per ring | the sliver fallback's budget |
+| `BORDER_CHUNK_EDGES` | 32 | edges | the run of consecutive ring edges bounded by one cap in borderDistanceKm |
 
 All live in `src/maps/geo.ts`.
 
@@ -93,3 +94,21 @@ Builds once an azimuthal equal-area projection centred on the frame's centroid a
 `[[FRAME_PADDING, FRAME_PADDING], [FRAME_SIZE − FRAME_PADDING, FRAME_SIZE − FRAME_PADDING]]`;
 a point is on the frame when it projects to finite x and y within `[0, FRAME_SIZE]`. The answer
 for a point does not depend on which other points were tested.
+
+### GLB-C21 `borderDistanceKm`
+Up: GAM-12
+
+`borderDistanceKm(a: AreaFeature, b: AreaFeature): number` in `src/maps/geo.ts`: the least
+great-circle distance in km between the two shapes. It is 0 when an edge of one meets or crosses an
+edge of the other, or a vertex of one lies inside the other (`geoContains`). Otherwise it is the
+least, over every pair of edges, of the four endpoint-to-arc distances (as `measureTap`'s border
+distance, GLB-C02). Edges are the rings' edges without their cut edges (`isCut`, now in `geo.ts`: both
+ends at longitude ±180, or both at latitude −90). The result is symmetric and exact for the
+polygons given. Pruning by caps around runs of `BORDER_CHUNK_EDGES` edges changes only its cost.
+Each feature's prepared edges are cached per feature object.
+
+A test checks it against a brute-force reference on committed pairs, checks each 'about' distance in
+GAM-12 within 5% of its value, and checks: touching
+neighbours give 0; Germany–Poland 0; England–France within 2 km of 33 km; Cyprus–Türkiye within
+5 km of 68 km; Fiji–Tuvalu and Russia–United States across the antimeridian; Bonaire's disc to its
+neighbours.

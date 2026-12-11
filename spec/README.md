@@ -27,7 +27,7 @@ Areas and their ID prefixes:
 | `placement.md` | `PLC` | the placement test and test-out: ability estimate, stopping, seeding |
 | `session.md` | `SES` | building a session, running it, resume after reload, the counter, the summary |
 | `exercises.md` | `EXR` | the three exercise types on screen, the reveal, camera moves per question |
-| `games.md` | `GAM` | the Play page and its games (Five Taps): rounds, scoring, the end-of-game breakdown, and flagging a place for study from a game |
+| `games.md` | `GAM` | the Play page and its games (Five Taps, Hot & Cold): rounds, scoring, the end-of-game breakdown, and flagging a place for study from a game |
 | `globe.md` | `GLB` | the one globe: imagery, layer modes, gestures, spherical maths, the app shell and layout |
 | `screens.md` | `SCR` | Home, Progress and its drill-down, Settings, Credits, the dev playground |
 | `storage.md` | `STO` | IndexedDB, saving, export and import, reset, the loaded data files |

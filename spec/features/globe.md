@@ -570,6 +570,7 @@ Scenario Outline: each path shows its page in the column
     | /session                         | a session                          |
     | /play                            | Play, the list of games            |
     | /play/five-taps                  | a new game of Five Taps            |
+    | /play/hot-and-cold               | a new game of Hot & Cold           |
     | /settings                        | Settings                           |
     | /credits                         | Credits                            |
     | /playground                      | the playground, in development builds only |
@@ -658,7 +659,7 @@ Scenario Outline: the browser tab's title
     | Home                         | the app's name alone                      |
     | Progress                     | Progress, then the app's name             |
     | Play                         | Play, then the app's name                 |
-    | a game                       | the game's name (Five Taps), then the app's name |
+    | a game                       | the game's name (Five Taps, Hot & Cold), then the app's name |
     | a country's or region's page | its name, then the app's name             |
     | a session                    | Study, then the app's name                |
     | the placement test           | Placement test, then the app's name       |
@@ -675,4 +676,30 @@ Scenario: deployed under a sub-path
   Given the site is built for a sub-path such as /geography-trainer/
   When the learner opens or reloads any page's link under it
   Then the page is shown, and links stay under the sub-path
+```
+
+### GLB-42 Progress mode reports what the pointer is over
+Up: PRD-08, PRD-09
+
+```gherkin
+Scenario Outline: a mouse over the globe in progress mode
+  Given the globe is in progress mode with features and dots, and the page listens for hovering
+  When the pointer rests <where>
+  Then <reported> is reported
+  Examples:
+    | where                                 | reported                        |
+    | on a dot as drawn                     | the dot's item                  |
+    | inside a feature, off any dot         | the feature                     |
+    | in no feature, or off the sphere      | nothing                         |
+  When the pointer leaves the globe
+  Then nothing is reported
+
+Scenario: only changes are reported
+  When the pointer moves within one feature
+  Then it is reported once
+
+Scenario: a tap on nothing
+  Given progress mode
+  When the learner taps the sphere in no feature and clear of every dot
+  Then the selection is reported as nothing
 ```
