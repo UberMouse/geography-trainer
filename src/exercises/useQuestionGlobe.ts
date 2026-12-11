@@ -1,11 +1,12 @@
 import { useEffect, useMemo } from 'react';
+import type { CountryFeature } from '../data/loaders';
 import type { Rung } from '../engine/srs';
 import type { LngLat } from '../maps/geo';
 import { moveCamera, useGlobe } from '../maps/globeContext';
 import {
+  answeredMode,
   questionCamera,
   questionMarkers,
-  questionMode,
   questionReveal,
   revealCamera,
 } from './questionGlobe';
@@ -24,6 +25,7 @@ export function useQuestionGlobe({
   opening,
   held = null,
   answered,
+  revealCountries,
   onTap,
   onHold,
 }: {
@@ -33,10 +35,12 @@ export function useQuestionGlobe({
   /** The point the answering hold was on (L2, L3). */
   held?: LngLat | null | undefined;
   answered: boolean;
+  /** Their borders replace the question's mode once answered (EXR-C03). */
+  revealCountries?: CountryFeature[] | undefined;
   onTap?: ((at: LngLat) => void) | undefined;
   onHold?: ((at: LngLat) => void) | undefined;
 }) {
-  const mode = questionMode(item, rung);
+  const mode = answeredMode(item, rung, answered, revealCountries);
   // A tap question reveals the held point, which no longer changes once answered.
   const reveal = useMemo(
     () => (answered ? questionReveal(item, held ?? undefined) : null),

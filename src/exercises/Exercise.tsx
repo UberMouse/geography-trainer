@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { CountryFeature } from '../data/loaders';
 import HighlightExercise from './HighlightExercise';
 import TapExercise from './TapExercise';
 import type { ExerciseProps } from './types';
@@ -9,6 +10,8 @@ export type ExerciseViewProps = ExerciseProps & {
   note?: ReactNode;
   /** False leaves out the reveal's verdict line (a game round). Default true. */
   verdict?: boolean | undefined;
+  /** L2 and L3: once answered, the globe draws their borders and the reveal names the tap's country (a game round). */
+  revealCountries?: CountryFeature[] | undefined;
 };
 
 /**

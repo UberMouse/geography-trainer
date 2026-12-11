@@ -2,7 +2,7 @@ import { Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import type { LngLat } from '../maps/geo';
 import { HOLD_HINT } from './holdHint';
-import { tapResult } from './result';
+import { tapCountryText, tapResult } from './result';
 import Reveal from './Reveal';
 import type { ExerciseViewProps } from './Exercise';
 import { useQuestion } from './useQuestion';
@@ -21,6 +21,7 @@ export default function TapExercise({
   opening,
   note,
   verdict,
+  revealCountries,
 }: ExerciseViewProps & { rung: 2 | 3 }) {
   const [held, setHeld] = useState<LngLat | null>(null);
   const [hinted, setHinted] = useState(false);
@@ -31,6 +32,7 @@ export default function TapExercise({
     opening,
     held,
     answered: result !== null,
+    revealCountries,
     onTap: () => setHinted(true),
     onHold: (at) => {
       setHeld(at);
@@ -44,7 +46,10 @@ export default function TapExercise({
         Tap <strong>{item.label}</strong>
       </Text>
       {hinted && !result && <Text c="dimmed">{HOLD_HINT}</Text>}
-      <Reveal item={item} result={result} onNext={onNext} note={note} verdict={verdict} />
+      <Reveal item={item} result={result} onNext={onNext} note={note}
+        verdict={verdict}
+        tapCountry={revealCountries && held ? tapCountryText(revealCountries, held) : undefined}
+      />
     </Stack>
   );
 }

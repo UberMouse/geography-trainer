@@ -17,6 +17,7 @@ export default function Reveal({
   onNext,
   note,
   verdict = true,
+  tapCountry,
 }: {
   item: ExerciseItem;
   result: ExerciseResult | null;
@@ -25,6 +26,8 @@ export default function Reveal({
   note?: ReactNode;
   /** False leaves out the verdict line (a game round, GAM-04): the distance and score stay. */
   verdict?: boolean | undefined;
+  /** The tap's country line (`tapCountryText`, EXR-C05), on its own line after the distance and score. */
+  tapCountry?: string | undefined;
 }) {
   const answered = result !== null;
   // Space and Enter are Next, but only from the answer on (EXR-C07).
@@ -64,8 +67,10 @@ export default function Reveal({
           </>
         )}
         {!verdict && distanceLine}
+        {!verdict && tapCountry && <span style={{ display: 'block' }}>{tapCountry}</span>}
       </Text>
       {verdict && distanceLine && <Text>{distanceLine}</Text>}
+      {verdict && distanceLine && tapCountry && <Text>{tapCountry}</Text>}
       {result && note}
       {result && (
         <Button

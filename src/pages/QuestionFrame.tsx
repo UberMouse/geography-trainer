@@ -2,6 +2,7 @@ import type { ReactNode, Ref } from 'react';
 import Exercise, { type ExerciseViewProps } from '../exercises/Exercise';
 import type { ExerciseItem, ExerciseResult } from '../exercises/types';
 import NameExercise from '../exercises/NameExercise';
+import type { CountryFeature } from '../data/loaders';
 import { targetPoint } from '../maps/geo';
 import { questionSeed } from './sessionView';
 
@@ -19,6 +20,7 @@ export default function QuestionFrame({
   onNext,
   opening = position === 0,
   verdict,
+  revealCountries,
   note,
   children,
 }: {
@@ -40,6 +42,8 @@ export default function QuestionFrame({
   opening?: boolean;
   /** False leaves out the reveal's verdict line (a game round); default true. */
   verdict?: boolean | undefined;
+  /** Passed to `Exercise`: a game round's reveal draws these borders and names the tap's country. */
+  revealCountries?: CountryFeature[] | undefined;
   note?: ReactNode;
   children?: ReactNode;
 }) {
@@ -50,6 +54,7 @@ export default function QuestionFrame({
     onNext,
     opening,
     verdict,
+    revealCountries,
     note,
   };
   return (

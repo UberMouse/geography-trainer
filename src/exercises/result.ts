@@ -1,6 +1,8 @@
 import { Rating, type Grade } from 'ts-fsrs';
 import { gradeMultipleChoice, gradeName, gradeTap, isPass, maptapScore } from '../engine/grading';
+import type { CountryFeature } from '../data/loaders';
 import { measureTap, type LngLat } from '../maps/geo';
+import { featureAt } from '../maps/globeLayers';
 import type { Tier } from '../engine/curriculum';
 import type { ExerciseItem, ExerciseResult } from './types';
 
@@ -46,6 +48,17 @@ export function verdictText(result: Pick<ExerciseResult, 'correct' | 'rating'>):
 export function distanceText(tier: Tier, km: number): string {
   if (tier === 'place') return `${formatKm(km)} km away`;
   return km === 0 ? 'inside the border' : `${formatKm(km)} km outside the border`;
+}
+
+/**
+ * Which country a held point is in, for a game reveal (EXR-C05): `Your tap: <name>` (the
+ * country's display name, as loaded) for the first of `countries` that holds `at`, else
+ * `Your tap: in the sea`.
+ */
+export function tapCountryText(countries: CountryFeature[], at: LngLat): string {
+  const id = featureAt(countries, at);
+  const name = countries.find((c) => c.id === id)?.properties.name;
+  return `Your tap: ${name ?? 'in the sea'}`;
 }
 
 /** A multiple-choice answer's result: `correct` when the item itself was chosen. */

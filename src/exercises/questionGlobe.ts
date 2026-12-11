@@ -7,6 +7,7 @@ import {
   NEIGHBOURHOOD_VIEW_KM,
   type CameraMove,
 } from '../maps/camera';
+import type { CountryFeature } from '../data/loaders';
 import { answerPoint, distanceKm, midpoint, targetPoint, type LngLat } from '../maps/geo';
 import type { GlobeMarker, GlobeMode, Reveal } from '../maps/globeLayers';
 import type { ExerciseItem } from './types';
@@ -17,6 +18,28 @@ import type { ExerciseItem } from './types';
  */
 export function questionMode(item: ExerciseItem, rung: Rung): GlobeMode {
   return rung === 1 ? item.highlightMode : rung === 2 ? item.bordersMode : item.bareMode;
+}
+
+const revealModes = new WeakMap<CountryFeature[], GlobeMode>();
+
+/**
+ * The globe's mode for a question in its current state: once `answered` with `revealCountries`
+ * (EXR-C03), their borders; otherwise `questionMode`'s.
+ */
+export function answeredMode(
+  item: ExerciseItem,
+  rung: Rung,
+  answered: boolean,
+  revealCountries?: CountryFeature[],
+): GlobeMode {
+  if (!answered || !revealCountries) return questionMode(item, rung);
+  // One object per array, so the globe keeps the borders it drew while the game goes on.
+  let mode = revealModes.get(revealCountries);
+  if (!mode) {
+    mode = { kind: 'countryBorders', countries: revealCountries };
+    revealModes.set(revealCountries, mode);
+  }
+  return mode;
 }
 
 /** An L1 area's view is this many times its main part's span, so the part takes about 2/5 of the shorter side. */

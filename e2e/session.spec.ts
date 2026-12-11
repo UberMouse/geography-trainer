@@ -175,7 +175,7 @@ test('[SES-25, SES-22, SES-C05] a reload on the summary keeps its unlock line an
   await expect(page.getByText('That is everything for today.')).toBeVisible();
 });
 
-test('[SES-10] a missed tap is incorrect, with its km and a low score', async ({ page, isMobile }, testInfo) => {
+test('[SES-10, EXR-C07] a missed tap is incorrect, with its km and a low score, and its reveal draws no country borders and names no country', async ({ page, isMobile }, testInfo) => {
   const file = testInfo.outputPath('one-country-due-at-l3.json');
   await writeOneCountryDueAtL3(file);
   await startWithProgress(page, file);
@@ -188,6 +188,8 @@ test('[SES-10] a missed tap is incorrect, with its km and a low score', async ({
     10_000,
   );
   await expect(page.getByTestId('reveal-score')).toHaveText(/^\d$/);
+  await expect(page.getByText('Your tap:')).toHaveCount(0);
+  expect(await hook.layerIds(page)).not.toContain('gt-country-borders');
 });
 
 test('[EXR-17, EXR-C07] Space on the last answer moves into the summary, and the key-up presses nothing there', async ({

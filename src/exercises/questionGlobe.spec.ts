@@ -5,6 +5,7 @@ import { ALPHA_REGIONS, COUNTRIES, DATA, DATA_WITH_ALPHA } from './fixtures';
 import { buildExerciseItem } from './item';
 import type { ExerciseItem } from './types';
 import {
+  answeredMode,
   CONTINENT_VIEW_KM,
   questionCamera,
   questionMarkers,
@@ -337,5 +338,22 @@ describe('[EXR-C03] questionMarkers', () => {
     expect(questionMarkers(country, true)).toEqual([
       { kind: 'name', at: answerPoint(COUNTRIES.features[0]!), text: 'Alpha' },
     ]);
+  });
+});
+
+describe('[EXR-C03] answeredMode', () => {
+  const item = buildExerciseItem('country:beta', DATA);
+  const countries = DATA.countries.features;
+
+  it('is the countries borders, the same object for the same array, once answered with revealCountries', () => {
+    const mode = answeredMode(item, 3, true, countries);
+    expect(mode).toEqual({ kind: 'countryBorders', countries });
+    expect(answeredMode(item, 3, true, countries)).toBe(mode);
+  });
+
+  it('is the question mode while unanswered, or without revealCountries', () => {
+    expect(answeredMode(item, 3, false, countries)).toBe(questionMode(item, 3));
+    expect(answeredMode(item, 3, true)).toBe(questionMode(item, 3));
+    expect(answeredMode(item, 2, true)).toBe(item.bordersMode);
   });
 });

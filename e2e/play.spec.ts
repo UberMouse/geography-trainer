@@ -80,6 +80,32 @@ test('[GAM-03, GAM-04, GAM-C04, EXR-C05, EXR-C07] a round starts from the whole 
   await expect(page.getByTestId('game-points')).toHaveCount(0);
 });
 
+test('[GAM-04] the reveal draws the borders under it and names the country the hold landed in, or the sea; the next question is bare again', async ({
+  page,
+  isMobile,
+}) => {
+  await openGame(page);
+  const borders = 'gt-country-borders';
+  const status = page.getByRole('status');
+  // The question itself is bare.
+  expect(await hook.layerIds(page)).not.toContain(borders);
+
+  await holdGlobe(page, isMobile, [19.1, 52.1]);
+  await expect(status).toContainText('Your tap: Poland');
+  const layers = await hook.layerIds(page);
+  expect(layers).toContain(borders);
+  const reveal = layers.filter((id) => id.startsWith('gt-reveal'));
+  expect(reveal.length).toBeGreaterThan(0);
+  expect(layers.indexOf(borders)).toBeLessThan(layers.indexOf(reveal[0]!));
+
+  await next(page);
+  await expect(header(page, 2)).toBeVisible();
+  await expect.poll(() => hook.layerIds(page)).not.toContain(borders);
+
+  await holdGlobe(page, isMobile, [-30, 30]);
+  await expect(status).toContainText('Your tap: in the sea');
+});
+
 test('[GAM-03] a short tap only shows the hint to press and hold', { tag: '@mobile' }, async ({ page, isMobile }) => {
   await openGame(page);
   const q = await current(page, 'game-question');

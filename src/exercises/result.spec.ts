@@ -1,5 +1,8 @@
 import { Rating } from 'ts-fsrs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import realCountries from '../../public/data/countries.topo.json';
+import { clearDataCache } from '../data/fetchJson';
+import { loadCountries, type CountryFeature } from '../data/loaders';
 import { ALPHA_REGIONS, DATA, DATA_WITH_ALPHA } from './fixtures';
 import { buildExerciseItem } from './item';
 import {
@@ -8,6 +11,7 @@ import {
   formatKm,
   nameResult,
   RATING_LABEL,
+  tapCountryText,
   tapResult,
   verdictText,
 } from './result';
@@ -144,5 +148,27 @@ describe('[EXR-C11, GRD-29] nameResult', () => {
   it('is incorrect (Again) for another country or for giving up (null)', () => {
     expect(nameResult(item, 'country:alpha', 1000)).toEqual({ rating: Rating.Again, correct: false, timeMs: 1000 });
     expect(nameResult(item, null, 1000)).toEqual({ rating: Rating.Again, correct: false, timeMs: 1000 });
+  });
+});
+
+describe('[EXR-C05, GAM-04] tapCountryText on the committed country data', () => {
+  let countries: CountryFeature[];
+  beforeAll(async () => {
+    clearDataCache();
+    vi.stubGlobal('fetch', async () => Response.json(realCountries));
+    countries = (await loadCountries()).features;
+    vi.unstubAllGlobals();
+  });
+
+  it('names the country holding the point', () => {
+    expect(tapCountryText(countries, [19.1, 52.1])).toBe('Your tap: Poland');
+  });
+
+  it('says "in the sea" where no country holds the point', () => {
+    expect(tapCountryText(countries, [-30, 30])).toBe('Your tap: in the sea');
+  });
+
+  it('uses the display name as loaded: a territory with its sovereign in brackets', () => {
+    expect(tapCountryText(countries, [-64.75, 32.3])).toBe('Your tap: Bermuda (UK)');
   });
 });

@@ -8,10 +8,10 @@ import type { ExerciseItem, ExerciseResult } from './types';
 const item = { tier: 'place', label: 'Oslo' } as ExerciseItem;
 const result: ExerciseResult = { rating: Rating.Again, correct: false, timeMs: 900, km: 420, maptapScore: 81 };
 
-const html = (verdict?: boolean) =>
+const html = (verdict?: boolean, tapCountry?: string) =>
   renderToString(
     <MantineProvider>
-      <Reveal item={item} result={result} onNext={() => {}} verdict={verdict} />
+      <Reveal item={item} result={result} onNext={() => {}} verdict={verdict} tapCountry={tapCountry} />
     </MantineProvider>,
   );
 
@@ -40,5 +40,21 @@ describe('[EXR-C05, GAM-04] the reveal verdict', () => {
     const status = /<p[^>]*role="status"[^>]*>(.*?)<\/p>/.exec(html())?.[1] ?? '';
     expect(status).toMatch(/it is (<!-- -->)?Oslo/);
     expect(status).not.toContain('420 km');
+  });
+});
+
+describe('[EXR-C05, GAM-04] the reveal tap country line', () => {
+  const statusOf = (out: string) => /<p[^>]*role="status"[^>]*>(.*?)<\/p>/.exec(out)?.[1] ?? '';
+
+  it('is in the status region after the distance and score, on its own line', () => {
+    const status = statusOf(html(false, 'Your tap: Poland'));
+    expect(status).toContain('Your tap: Poland');
+    expect(status.indexOf('Your tap: Poland')).toBeGreaterThan(status.indexOf('>81<'));
+    expect(status).toMatch(/<span style="display:block">Your tap: Poland<\/span>/);
+  });
+
+  it('is absent when not given', () => {
+    expect(html(false)).not.toContain('Your tap');
+    expect(html()).not.toContain('Your tap');
   });
 });

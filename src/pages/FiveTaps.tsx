@@ -1,7 +1,7 @@
 import { Anchor, Button, Group, Stack, Text, Title } from '@mantine/core';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { loadRegions, type RegionsData } from '../data/loaders';
+import { loadRegions, type CountryFeature, type RegionsData } from '../data/loaders';
 import { countryItemId, itemKey, placeItemId, regionItemId, type Curriculum } from '../engine/curriculum';
 import { FIVE_TAPS_MAX_POINTS, pickFiveTaps, roundPoints } from '../engine/games';
 import { mulberry32 } from '../engine/rng';
@@ -36,6 +36,8 @@ interface GameData {
   state: FiveTapsState;
   /** The exercise item of each round, in round order. */
   items: readonly ExerciseItem[];
+  /** Every country's feature, the reveal's borders and the tap's country (the same array each round). */
+  countries: CountryFeature[];
   curriculum: Curriculum;
   /** The learner's progress when the game loaded; a flag updates the copy the game keeps. */
   progress: Record<string, ItemProgress>;
@@ -66,7 +68,7 @@ const loadGame = async (game: number, fresh: boolean): Promise<GameData> => {
   for (const c of countries.countries) names.set(countryItemId(c.id), c.name);
   for (const owner of loaded) for (const r of owner.regions) names.set(regionItemId(r.id), r.name);
   for (const p of places) names.set(placeItemId(p.id), p.name);
-  return { state: initialFiveTaps(rounds), items, curriculum, progress, names };
+  return { state: initialFiveTaps(rounds), items, countries: countries.features, curriculum, progress, names };
 };
 
 /** Five Taps: five bare-globe taps scored as maptap scores them. A game is kept nowhere. */
@@ -101,7 +103,7 @@ function Runner({
   focusFirst: boolean;
   onPlayAgain: () => void;
 }) {
-  const { items, curriculum, names } = data;
+  const { items, countries, curriculum, names } = data;
   const [state, dispatch] = useReducer(fiveTapsReducer, data.state);
   const [progress, setProgress] = useState(data.progress);
   const flag = (itemId: string, result: ExerciseResult, kind: FlagKind) => {
@@ -175,6 +177,7 @@ function Runner({
         salt={0}
         opening
         verdict={false}
+        revealCountries={countries}
         onAnswer={(result) => dispatch({ type: 'answered', result })}
         onNext={() => dispatch({ type: 'next' })}
         note={
