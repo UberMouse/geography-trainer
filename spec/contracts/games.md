@@ -166,16 +166,29 @@ The globe: `useGlobe({ mode, markers, onHover, onSelect })` with a progress mode
 `gt-progress-borders` draws every border; `fills` hold the guesses' colours from `hotColdColour` and,
 once over, the target's `HOT_COLD_TARGET`. `onHover` and `onSelect` may report an unguessed country's
 id: the page shows nothing for it (GAM-15). Names are display names (`countryDisplayName`), as in the
-list, the line after a guess, the marker and the end; `fillOpacity` `HOT_COLD_FILL_OPACITY`; `dots` per GAM-C05; `emphasis` the
-hovered, focused or pressed country. One name marker at most, at `answerPoint`, text
-`<name> · <hotColdKmText(km)>`, or `<name> · the hidden country` for the target. The camera goes to
-`{ kind: 'world' }` on load and per GAM-C05 after each counted guess and at the end.
+list, the line after a guess, the marker and the end; `fillOpacity` `HOT_COLD_FILL_OPACITY`; `dots` one per
+filled country that GAM-C05 says gets one, its `id` the country's item id and its `colour` the country's fill.
+
+The page keeps two ids, each kept only when it is a guess or, once over, the target (any other id
+counts as none):
+- `hovered`: from `onHover`, or the list row the pointer rests on or that has focus; it clears
+  when the pointer leaves the row or the row loses focus.
+- `selected`: set by a counted guess (that guess), `onSelect` (`null` or an unguessed id clears
+  it), a pressed row, and the end (the target).
+
+The shown country is `hovered ?? selected`. `emphasis` is it, and there is one name marker at most, on it,
+at `answerPoint`, text `<name> · <hotColdKmText(km)>`, or `<name> · the hidden country` for the target.
+The camera goes to `{ kind: 'world' }` on load, and per GAM-C05 to a country when a guess of it is
+counted, when its row is pressed, and to the target at the end. Pointing, tapping and the rows work
+the same after the end.
 
 The field is as the name card's (EXR-C11: `autoComplete="off"`, `autoCorrect="off"`,
 `autoCapitalize="words"`, `spellCheck={false}`, `enterKeyHint="go"`, scrolled into view when focused),
 labelled `Country or territory`; the submit button `Guess`, beside it `Give up`. Rows are
 `data-testid="hot-cold-guess"`; the latest row has `data-latest`. The end's rows are
-`data-testid="hot-cold-end-row"`, the hidden country's first, each with a `FlagControl`; `Play again` follows.
+`data-testid="hot-cold-end-row"`: the hidden country's first (its colour, name and `the hidden country`), then
+every other guess in `byDistance` order (colour, name, distance), the hidden country never twice; each
+has a `FlagControl`; `Play again` follows.
 
 | Wording | Value |
 |---|---|

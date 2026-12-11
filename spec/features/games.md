@@ -368,27 +368,34 @@ Scenario Outline: the line after a guess
 Up: PRD-21, PRD-08, PRD-09
 
 ```gherkin
-Scenario: pointing on a desktop
-  When the pointer rests on a guessed country, or its dot
-  Then its name and distance show on the globe at the country, and it is outlined
-  When the pointer leaves it
-  Then they go
+Scenario: the selected country
+  When a guess is counted
+  Then it is the selected country: its name and distance show on the globe at it, and it is outlined
+  When the learner taps or clicks a guessed country, or its dot
+  Then that one is selected instead
+  When they tap or click somewhere that is no guess
+  Then nothing is selected, and nothing shows
 
-Scenario: tapping on a phone
-  When the learner taps a guessed country, or its dot
-  Then its name and distance show at it, and it is outlined
-  When they tap somewhere that is no guess
-  Then they go
+Scenario: pointing
+  When the pointer rests on a guessed country, or its dot
+  Then its name and distance show at it, and it is outlined, in place of the selected one's
+  When the pointer leaves it
+  Then the selected country's show again, if one is selected
 
 Scenario: a list row
   When the pointer rests on a row of the list, or it has focus
-  Then that country is outlined on the globe
+  Then that country is outlined on the globe and its name and distance show
   When the learner presses the row
-  Then the camera flies to it and its name and distance show
+  Then it is selected, and the camera flies to it
 
 Scenario: unguessed land
-  When the pointer rests on, or a tap lands on, a country not guessed
-  Then nothing shows
+  When the pointer rests on a country not guessed
+  Then nothing shows for it, and the selected country's stay
+
+Scenario: after the end
+  Given the game has ended
+  Then the hidden country is selected
+    And pointing, tapping and the list's rows work as before, the hidden country among them
 ```
 
 ### GAM-16 The game ends when the country is found, or given up
@@ -406,6 +413,7 @@ Scenario: giving up
   Then the hidden country is drawn in its colour and named, and the camera flies to it
     And the heading names it
     And the guesses stay drawn and listed
+    And the field and its buttons are disabled, with focus on the heading
 
 Scenario: play again
   Given the game has ended
