@@ -5,7 +5,11 @@ import type { ExerciseProps } from './types';
 
 /** An exercise's props, plus a line for its reveal (above Next). Kept out of `types.ts`, which
  * the build-data scripts import without React. */
-export type ExerciseViewProps = ExerciseProps & { note?: ReactNode };
+export type ExerciseViewProps = ExerciseProps & {
+  note?: ReactNode;
+  /** False leaves out the reveal's verdict line (a game round). Default true. */
+  verdict?: boolean | undefined;
+};
 
 /**
  * The exercise for `rung`, in the column, driving the app's globe: L1 highlighted → name, L2

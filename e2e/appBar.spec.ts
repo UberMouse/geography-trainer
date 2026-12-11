@@ -22,6 +22,8 @@ const currentLinks = async (page: Page) => {
 test.describe('[GLB-36, GLB-C17] the app bar', () => {
   const pages: [string, string[]][] = [
     ['/', ['Geography Trainer']],
+    ['/play', ['Play']],
+    ['/play/five-taps', ['Play']],
     ['/progress', ['Progress']],
     ['/progress/united-states', ['Progress']],
     ['/settings', ['Settings']],
@@ -33,6 +35,7 @@ test.describe('[GLB-36, GLB-C17] the app bar', () => {
     test(`${path} shows the bar with ${current[0] ?? 'no link'} current`, { tag: '@nogl' }, async ({ page }) => {
       await page.goto(path);
       await expect(link(page, 'Geography Trainer')).toHaveAttribute('href', '/');
+      await expect(link(page, 'Play')).toHaveAttribute('href', '/play');
       await expect(link(page, 'Progress')).toHaveAttribute('href', '/progress');
       await expect(link(page, 'Settings')).toHaveAttribute('href', '/settings');
       expect(await currentLinks(page)).toEqual(current);
@@ -66,7 +69,7 @@ test.describe('[GLB-36, GLB-C17] the app bar', () => {
 
   test('at phone width the bar fits on one line, and nothing scrolls sideways', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const path of ['/', '/progress', '/settings']) {
+    for (const path of ['/', '/play', '/progress', '/settings']) {
       await page.goto(path);
       await expect(link(page, 'Settings')).toBeVisible();
       const tops: number[] = [];
@@ -79,6 +82,37 @@ test.describe('[GLB-36, GLB-C17] the app bar', () => {
       expect(fits, `${path} has no horizontal scroll`).toBe(true);
     }
   });
+});
+
+test.describe('[GLB-36, GLB-C17] the four-link bar at 360px', { tag: '@mobile' }, () => {
+  test.use({ viewport: { width: 360, height: 780 } });
+
+  test('fits on one line within the 16px gutter, and nothing scrolls sideways', async ({ page }) => {
+    for (const path of ['/', '/play', '/progress', '/settings']) {
+      await page.goto(path);
+      await expect(link(page, 'Settings')).toBeVisible();
+      await expect(appBar(page).getByRole('link')).toHaveCount(4);
+      const tops: number[] = [];
+      for (const a of await appBar(page).getByRole('link').all()) tops.push((await a.boundingBox())!.y);
+      expect(Math.max(...tops) - Math.min(...tops), `${path} bar on one line`).toBeLessThan(2);
+      const column = (await page.getByTestId('column').boundingBox())!;
+      const last = (await link(page, 'Settings').boundingBox())!;
+      expect(last.x + last.width).toBeLessThanOrEqual(column.x + column.width - 16 + 0.5);
+      const fits = await page.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth);
+      expect(fits, `${path} has no horizontal scroll`).toBe(true);
+    }
+  });
+});
+
+test('[GLB-36] in the 320px column beside the globe the four links fit on one line', async ({ page }) => {
+  await page.goto('/');
+  await expect(link(page, 'Settings')).toBeVisible();
+  const column = (await page.getByTestId('column').boundingBox())!;
+  const boxes = await Promise.all((await appBar(page).getByRole('link').all()).map((a) => a.boundingBox()));
+  const tops = boxes.map((box) => box!.y);
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
+  const last = boxes.at(-1)!;
+  expect(last.x + last.width).toBeLessThanOrEqual(column.x + column.width - 16 + 0.5);
 });
 
 test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
@@ -197,6 +231,8 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
 test.describe('[GLB-38, GLB-C18] the tab title names the page', () => {
   const titles: [string, string][] = [
     ['/', 'Geography Trainer'],
+    ['/play', 'Play · Geography Trainer'],
+    ['/play/five-taps', 'Five Taps · Geography Trainer'],
     ['/progress', 'Progress · Geography Trainer'],
     ['/settings', 'Settings · Geography Trainer'],
     ['/credits', 'Credits · Geography Trainer'],

@@ -1,0 +1,31 @@
+import { MantineProvider } from '@mantine/core';
+import { renderToString } from 'react-dom/server';
+import { Rating } from 'ts-fsrs';
+import { describe, expect, it } from 'vitest';
+import Reveal from './Reveal';
+import type { ExerciseItem, ExerciseResult } from './types';
+
+const item = { tier: 'place', label: 'Oslo' } as ExerciseItem;
+const result: ExerciseResult = { rating: Rating.Again, correct: false, timeMs: 900, km: 420, maptapScore: 81 };
+
+const html = (verdict?: boolean) =>
+  renderToString(
+    <MantineProvider>
+      <Reveal item={item} result={result} onNext={() => {}} verdict={verdict} />
+    </MantineProvider>,
+  );
+
+describe('[EXR-C05, GAM-04] the reveal verdict', () => {
+  it('shows the verdict line by default', () => {
+    expect(html()).toMatch(/it is (<!-- -->)?Oslo/);
+  });
+
+  it('leaves the verdict line out with verdict false, and keeps the distance and score', () => {
+    const out = html(false);
+    expect(out).not.toMatch(/it is/);
+    expect(out).not.toMatch(/Correct|Incorrect|Missed|Wrong/i);
+    expect(out).toContain('420 km away');
+    expect(out).toContain('>81<');
+    expect(out).toContain('Next');
+  });
+});

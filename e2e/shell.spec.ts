@@ -10,6 +10,7 @@ const globeSlot = (page: Page) => page.getByTestId('globe-slot');
 /** Every page, with something on it that shows it has rendered. */
 const PAGES = [
   { path: '/', heading: 'Geography Trainer' },
+  { path: '/play', heading: 'Play' },
   { path: '/progress', heading: 'Progress' },
   { path: '/progress/france', heading: 'France' },
   { path: '/placement', heading: 'Placement test' },

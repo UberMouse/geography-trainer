@@ -8,6 +8,10 @@
   background: var(--mantine-color-body);
 }
 
+.bar a {
+  white-space: nowrap;
+}
+
 .bar a[aria-current='page'] {
   text-decoration: underline;
 }

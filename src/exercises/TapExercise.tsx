@@ -20,6 +20,7 @@ export default function TapExercise({
   onNext,
   opening,
   note,
+  verdict,
 }: ExerciseViewProps & { rung: 2 | 3 }) {
   const [held, setHeld] = useState<LngLat | null>(null);
   const [hinted, setHinted] = useState(false);
@@ -43,7 +44,7 @@ export default function TapExercise({
         Tap <strong>{item.label}</strong>
       </Text>
       {hinted && !result && <Text c="dimmed">{HOLD_HINT}</Text>}
-      <Reveal item={item} result={result} onNext={onNext} note={note} />
+      <Reveal item={item} result={result} onNext={onNext} note={note} verdict={verdict} />
     </Stack>
   );
 }

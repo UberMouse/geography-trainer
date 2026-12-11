@@ -128,11 +128,12 @@ test('[SCR-05, SCR-07, SCR-08, SCR-C03] a fresh Home offers the placement test, 
   await expect(legend.filter({ hasText: 'Locked' })).toHaveCount(0);
 
   const bar = appBar(page);
+  await expect(bar.getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/play');
   await expect(bar.getByRole('link', { name: 'Progress' })).toHaveAttribute('href', '/progress');
   await expect(bar.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
   await expect(bar.getByRole('link', { name: 'Geography Trainer' })).toHaveAttribute('aria-current', 'page');
-  // Home's own column has no second link to either.
-  await expect(page.getByRole('main').getByRole('link', { name: /Progress|Settings/ })).toHaveCount(0);
+  // Home's own column has no second link to any of them.
+  await expect(page.getByRole('main').getByRole('link', { name: /Play|Progress|Settings/ })).toHaveCount(0);
 });
 
 test('[SCR-03, SCR-05] once the only question is answered, Home has nothing to study', async ({

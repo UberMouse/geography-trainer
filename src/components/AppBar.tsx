@@ -20,26 +20,27 @@ type BarClick = {
 
 const LINKS = [
   { text: APP_NAME, to: '/', end: true },
+  { text: 'Play', to: '/play', end: false },
   { text: 'Progress', to: '/progress', end: false },
   { text: 'Settings', to: '/settings', end: true },
 ];
 
 /**
- * The bar at the top of every page's column: the app's name (Home), Progress and Settings. The link
- * to the page shown is marked current (Progress's also on its drill-down pages) and does nothing.
+ * The bar at the top of every page's column: the app's name (Home), Play, Progress and Settings. The link
+ * to the page shown is marked current (Play's and Progress's also on their sub-pages) and does nothing.
  */
 export default function AppBar() {
   const { pathname } = useLocation();
   return (
     <nav aria-label="Main" className={classes.bar}>
-      <Group justify="space-between" wrap="nowrap" gap="sm">
+      <Group justify="space-between" wrap="nowrap" gap="xs">
         {LINKS.map(({ text, to, end }) => (
           <Anchor
             key={to}
             component={NavLink}
             to={to}
             end={end}
-            size="sm"
+            size="xs"
             fw={to === '/' ? 700 : undefined}
             onClick={(event: BarClick) => {
               const plain =

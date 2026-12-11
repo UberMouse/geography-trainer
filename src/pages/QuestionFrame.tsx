@@ -17,6 +17,8 @@ export default function QuestionFrame({
   salt,
   onAnswer,
   onNext,
+  opening = position === 0,
+  verdict,
   note,
   children,
 }: {
@@ -34,6 +36,10 @@ export default function QuestionFrame({
   salt: number;
   onAnswer: (result: ExerciseResult) => void;
   onNext: () => void;
+  /** Start an L3 country or place from the whole world; default: the page's first question. */
+  opening?: boolean;
+  /** False leaves out the reveal's verdict line (a game round); default true. */
+  verdict?: boolean | undefined;
   note?: ReactNode;
   children?: ReactNode;
 }) {
@@ -42,7 +48,8 @@ export default function QuestionFrame({
     seed: questionSeed(questionId, position, salt),
     onAnswer,
     onNext,
-    opening: position === 0,
+    opening,
+    verdict,
     note,
   };
   return (

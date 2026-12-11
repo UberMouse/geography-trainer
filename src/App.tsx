@@ -8,7 +8,9 @@ import { useNewPageFocus } from './components/useNewPageFocus';
 import { GlobeProvider, SharedGlobe } from './maps/GlobeProvider';
 import Credits from './pages/Credits';
 import Home from './pages/Home';
+import FiveTaps from './pages/FiveTaps';
 import Placement from './pages/Placement';
+import Play from './pages/Play';
 import Progress from './pages/Progress';
 import ProgressDrill from './pages/ProgressDrill';
 import Playground from './pages/Playground';
@@ -41,6 +43,8 @@ export default function App() {
                 <SaveStatus />
                 <Routes>
                   <Route path="/" element={<Home />} />
+                  <Route path="/play" element={<Play />} />
+                  <Route path="/play/five-taps" element={<FiveTaps />} />
                   <Route path="/progress" element={<Progress />} />
                   <Route path="/progress/:country" element={<ProgressDrill />} />
                   <Route path="/progress/:country/:region" element={<ProgressDrill />} />

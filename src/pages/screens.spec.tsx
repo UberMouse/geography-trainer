@@ -33,6 +33,8 @@ describe('[SCR-C05] the routes', () => {
   it.each([
     ['/', 'Geography Trainer'],
     ['/progress', 'Progress'],
+    ['/play', 'Play'],
+    ['/play/five-taps', 'Five Taps'],
     ['/settings', 'Settings'],
     ['/credits', 'Credits'],
   ])('%s renders its page', (path, heading) => {
@@ -132,16 +134,18 @@ describe('[GLB-36, GLB-C17] the app bar', () => {
   };
 
   it.each([
-    ['/', ['Geography Trainer*', 'Progress', 'Settings']],
-    ['/progress', ['Geography Trainer', 'Progress*', 'Settings']],
-    ['/progress/france', ['Geography Trainer', 'Progress*', 'Settings']],
-    ['/progress/france/france.bretagne', ['Geography Trainer', 'Progress*', 'Settings']],
-    ['/settings', ['Geography Trainer', 'Progress', 'Settings*']],
-    ['/credits', ['Geography Trainer', 'Progress', 'Settings']],
-    ['/session', ['Geography Trainer', 'Progress', 'Settings']],
-    ['/placement', ['Geography Trainer', 'Progress', 'Settings']],
-    ['/placement/france', ['Geography Trainer', 'Progress', 'Settings']],
-  ])('%s shows the three links, current as the table says', (path, links) => {
+    ['/', ['Geography Trainer*', 'Play', 'Progress', 'Settings']],
+    ['/progress', ['Geography Trainer', 'Play', 'Progress*', 'Settings']],
+    ['/progress/france', ['Geography Trainer', 'Play', 'Progress*', 'Settings']],
+    ['/progress/france/france.bretagne', ['Geography Trainer', 'Play', 'Progress*', 'Settings']],
+    ['/settings', ['Geography Trainer', 'Play', 'Progress', 'Settings*']],
+    ['/play', ['Geography Trainer', 'Play*', 'Progress', 'Settings']],
+    ['/play/five-taps', ['Geography Trainer', 'Play*', 'Progress', 'Settings']],
+    ['/credits', ['Geography Trainer', 'Play', 'Progress', 'Settings']],
+    ['/session', ['Geography Trainer', 'Play', 'Progress', 'Settings']],
+    ['/placement', ['Geography Trainer', 'Play', 'Progress', 'Settings']],
+    ['/placement/france', ['Geography Trainer', 'Play', 'Progress', 'Settings']],
+  ])('%s shows the four links, current as the table says', (path, links) => {
     expect(bar(path)).toEqual(links);
   });
 });

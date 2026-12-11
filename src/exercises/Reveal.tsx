@@ -16,12 +16,15 @@ export default function Reveal({
   result,
   onNext,
   note,
+  verdict = true,
 }: {
   item: ExerciseItem;
   result: ExerciseResult | null;
   onNext: () => void;
   /** Shown above Next once answered. */
   note?: ReactNode;
+  /** False leaves out the verdict line (a game round, GAM-04): the distance and score stay. */
+  verdict?: boolean | undefined;
 }) {
   const answered = result !== null;
   // Space and Enter are Next, but only from the answer on (EXR-C07).
@@ -39,7 +42,7 @@ export default function Reveal({
   return (
     <Stack gap="xs">
       <Text role="status">
-        {result && (
+        {result && verdict && (
           <>
             <Text span fw={700} c={TONE_COLOUR[verdictText(result).tone]}>
               {verdictText(result).text}
