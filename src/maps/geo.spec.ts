@@ -730,6 +730,15 @@ describe('[GLB-C21] borderDistanceKm', () => {
     expect(borderDistanceKm(wide, tall)).toBe(0);
   });
 
+  it('gives 0 for a sliver inside another shape whose own cap pokes out of the other cap', () => {
+    // The outer square's cap is about 14.1 degrees around the origin. The sliver's vertices are
+    // within it (13.1 degrees), but its cap, 9 degrees about (0, 9.4), reaches past it (18.4 > 14.1).
+    const outer = poly([[-10, -10], [-10, 10], [10, 10], [10, -10], [-10, -10]]);
+    const sliver = poly([[-9, 9], [-9, 9.8], [9, 9.8], [9, 9], [-9, 9]]);
+    expect(borderDistanceKm(outer, sliver)).toBe(0);
+    expect(borderDistanceKm(sliver, outer)).toBe(0);
+  });
+
   it('measures two separate squares by their nearest edges', () => {
     const left = poly([[-5, -1], [-5, 1], [-3, 1], [-3, -1], [-5, -1]]);
     const right = poly([[3, -1], [3, 1], [5, 1], [5, -1], [3, -1]]);

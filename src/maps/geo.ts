@@ -611,12 +611,13 @@ function edgeAngle(x: Float64Array, i: number, y: Float64Array, j: number): numb
 
 /** Whether the first vertex of any polygon of `inner` lies inside a polygon of `outer`. */
 function vertexInside(inner: PreparedShape, outer: PreparedShape): boolean {
-  for (const { coordinates, cap: part } of inner.polygons) {
+  for (const { coordinates } of inner.polygons) {
     const vertex = coordinates[0]![0]! as LngLat;
+    const vertexVec = toVec(vertex);
     for (const o of outer.polygons) {
-      // A polygon inside another lies within the other's cap, unless that is 90 degrees or more
-      // wide, which may not hold its polygon. The cap test spares most `geoContains` calls.
-      const maybe = o.cap.radius >= Math.PI / 2 || angle(o.cap.centre, part.centre) + part.radius <= o.cap.radius;
+      // A vertex inside a polygon lies within its cap, unless that is 90 degrees or more wide,
+      // which may not hold its polygon. The cap test spares most `geoContains` calls.
+      const maybe = o.cap.radius >= Math.PI / 2 || angle(o.cap.centre, vertexVec) <= o.cap.radius;
       if (maybe && geoContains({ type: 'Polygon', coordinates: o.coordinates }, vertex)) return true;
     }
   }
