@@ -100,8 +100,9 @@ In `src/exercises/result.ts`.
 `verdict?: boolean`, default true; false leaves out the verdict line (GAM-04), and the distance,
 maptap's score and the rest of the reveal stay. Given `revealCountries` (EXR-C07), a tap's reveal
 adds, in its status region on its own line after the distance and score, `tapCountryText(revealCountries, at)`:
-`Your tap: <name>`, the `properties.name` of `featureAt(revealCountries, at)` (the first feature whose
-polygons hold the held point, GLB-C11), or `Your tap: in the sea` when none does. `tapCountryText` lives in
+`Your tap: <name>`, the `properties.name` (the display name, as loaded) of the country whose id
+`featureAt(revealCountries, at)` returns (the first feature whose polygons hold the held point, GLB-C11),
+or `Your tap: in the sea` when none does. `tapCountryText` lives in
 `src/exercises/result.ts`.
 
 `formatKm(km)` rounds to one decimal first; under 10 it shows that one decimal, else whole km
