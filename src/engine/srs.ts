@@ -53,6 +53,8 @@ export interface ItemProgress {
   l3PassDays: string[];
   /** True from a drop from L3 until the item climbs back to L3. */
   inL3Lapse: boolean;
+  /** True from a climb back to L3 out of a lapse until the next pass at L3; absent otherwise. */
+  l3Relearn?: boolean;
   /**
    * Epoch ms of the item's first answer as a new item (an answer while `!isIntroduced`), else null.
    * A placement seed is null until then, and a `passed` seed (already introduced) stays null forever.
@@ -142,14 +144,19 @@ export function applyAnswer(
 
   const introducedAt = isIntroduced(progress) ? progress.introducedAt : now.getTime();
   const answered = { ...progress, cards, l3PassDays, introducedAt };
+  if (rung === 3 && progress.rung === 3 && isPass(rating)) delete answered.l3Relearn;
   if (!isCounted(progress, rung, now)) return answered;
 
   let { rung: current, highestRung, inL3Lapse } = progress;
+  let l3Relearn = answered.l3Relearn;
   const ladder = nextRun(progress.ladder, current, rating, now.getTime());
   if (ladder.passes >= LADDER_CLIMB_PASSES) {
     // Two Easy picks skip a rung: a country plainly known by name goes straight from L1 to L3.
     current = Math.min(3, current + (ladder.easy >= LADDER_CLIMB_PASSES ? 2 : 1)) as Rung;
-    if (current === 3) inL3Lapse = false;
+    if (current === 3) {
+      if (inL3Lapse) l3Relearn = true;
+      inL3Lapse = false;
+    }
   } else if (ladder.misses >= LADDER_DROP_MISSES) {
     if (current === 3) inL3Lapse = true;
     current = (current - 1) as Rung;
@@ -168,6 +175,7 @@ export function applyAnswer(
     rung: current,
     highestRung,
     inL3Lapse,
+    ...(l3Relearn === undefined ? {} : { l3Relearn }),
     ladder: { at: now.getTime(), passes: 0, easy: 0, misses: 0 },
   };
 }
@@ -231,6 +239,16 @@ export function isUnconfirmedSeed(progress: ItemProgress): boolean {
  */
 export function isMastered(progress: ItemProgress): boolean {
   return progress.l3PassDays.length >= MASTERY_DISTINCT_DAYS || isUnconfirmedSeed(progress);
+}
+
+/** True from a lapse at L3 until the item is passed at L3 again after climbing back (a mastered item keeps its mastery meanwhile). */
+export function isRelearning(progress: ItemProgress): boolean {
+  return progress.inL3Lapse || progress.l3Relearn === true;
+}
+
+/** Mastered as the learner sees it: mastered and not relearning. Unlocking reads `isMastered`, not this. */
+export function isLearned(progress: ItemProgress): boolean {
+  return isMastered(progress) && !isRelearning(progress);
 }
 
 /**

@@ -3,7 +3,7 @@
 import { DAILY_NEW_CAP } from './config';
 import type { Curriculum } from './curriculum';
 import { buildSession, dueQuestions } from './session';
-import { isMastered, isStudied, localDayKey, type ProgressMap } from './srs';
+import { isLearned, isStudied, localDayKey, type ProgressMap } from './srs';
 
 export interface TodayNumbers {
   due: number;
@@ -43,7 +43,7 @@ export function todayNumbers(
   for (const id of curriculum.items.keys()) {
     const p = progress[id];
     if (!p) continue;
-    if (isMastered(p)) learned++;
+    if (isLearned(p)) learned++;
     else if (isStudied(p)) learning++;
   }
   return {

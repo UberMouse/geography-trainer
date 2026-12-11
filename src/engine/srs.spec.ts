@@ -13,7 +13,9 @@ import {
   creditSeedTestDay,
   dueRung,
   isIntroduced,
+  isLearned,
   isMastered,
+  isRelearning,
   isStudied,
   isUnconfirmedSeed,
   localDayKey,
@@ -443,6 +445,67 @@ describe('[GRD-17] introducedAt', () => {
   it('survives JSON as null', () => {
     const p = createProgress('a', T0);
     expect(JSON.parse(JSON.stringify(p))).toEqual(p);
+  });
+});
+
+describe('[GRD-28, GRD-C08] relearning', () => {
+  /** Mastered by passes on two days, then lapsed: two misses at L3 on day 20. */
+  function lapsed(): ItemProgress {
+    return twice(answer(answer(atRung3(), 3, Rating.Good, 1), 3, Rating.Good, 5), Rating.Again, 20);
+  }
+  /** `lapsed`, climbed back to L3 with two passes at L2. */
+  function climbedBack(): ItemProgress {
+    return twice(lapsed(), Rating.Good, 21);
+  }
+
+  it('[GRD-28] a mastered item is relearning from its lapse, through the climb back, until it is passed at L3', () => {
+    let p = lapsed();
+    expect(p).toMatchObject({ rung: 2, inL3Lapse: true });
+    expect(isMastered(p)).toBe(true);
+    expect(isRelearning(p)).toBe(true);
+    expect(isLearned(p)).toBe(false);
+    p = climbedBack();
+    expect(p).toMatchObject({ rung: 3, inL3Lapse: false, l3Relearn: true });
+    expect(isMastered(p)).toBe(true);
+    expect(isRelearning(p)).toBe(true);
+    expect(isLearned(p)).toBe(false);
+    p = answer(p, 3, Rating.Good, 22);
+    expect('l3Relearn' in p).toBe(false);
+    expect(isRelearning(p)).toBe(false);
+    expect(isLearned(p)).toBe(true);
+  });
+
+  it('[GRD-28] Hard or Again at L3 after the climb back keeps it relearning', () => {
+    const p = climbedBack();
+    for (const rating of [Rating.Hard, Rating.Again]) {
+      const q = answer(p, 3, rating, 22);
+      expect(q).toMatchObject({ rung: 3, l3Relearn: true });
+      expect(isRelearning(q)).toBe(true);
+    }
+  });
+
+  it('[GRD-28] an uncounted pass at L3 after the climb back ends it too', () => {
+    const p = answer(climbedBack(), 3, Rating.Good, 21.15);
+    expect('l3Relearn' in p).toBe(false);
+    expect(isLearned(p)).toBe(true);
+  });
+
+  it('[GRD-28, GRD-13] a pass at L3 during the lapse, off its rung, does not end it', () => {
+    const p = answer(lapsed(), 3, Rating.Good, 21);
+    expect(p).toMatchObject({ rung: 2, inL3Lapse: true });
+    expect(isRelearning(p)).toBe(true);
+    expect(isLearned(p)).toBe(false);
+  });
+
+  it('[GRD-28] an item that never lapsed is not relearning, and a lapse before mastery sets no l3Relearn', () => {
+    expect(isRelearning(createProgress('x', T0))).toBe(false);
+    const mastered = answer(answer(atRung3(), 3, Rating.Good, 1), 3, Rating.Good, 5);
+    expect(isRelearning(mastered)).toBe(false);
+    expect(isLearned(mastered)).toBe(true);
+    const early = twice(twice(atRung3(), Rating.Again, 1), Rating.Good, 2);
+    expect(early).toMatchObject({ rung: 3, inL3Lapse: false, l3Relearn: true });
+    expect(isMastered(early)).toBe(false);
+    expect(isLearned(early)).toBe(false);
   });
 });
 

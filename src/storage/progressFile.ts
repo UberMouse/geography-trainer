@@ -96,6 +96,9 @@ function checkProgress(row: unknown, index: number) {
     throw new Error(`${where}.l3PassDays has days but highestRung is not 3`);
   }
   if (typeof row.inL3Lapse !== 'boolean') throw new Error(`${where}.inL3Lapse is not a boolean`);
+  if (row.l3Relearn !== undefined && typeof row.l3Relearn !== 'boolean') {
+    throw new Error(`${where}.l3Relearn is not a boolean`);
+  }
   if (row.introducedAt !== null && !isEpochMs(row.introducedAt)) {
     throw new Error(`${where}.introducedAt is not an epoch-ms number or null`);
   }

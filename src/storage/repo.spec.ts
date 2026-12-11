@@ -92,6 +92,19 @@ describe('[STO-C08] export and import', () => {
     expect(after).toEqual(before);
   });
 
+  it('[STO-08, STO-10, GRD-28] round-trips l3Relearn, and accepts a row without it', async () => {
+    const withIt = { ...answered('country:peru'), l3Relearn: true };
+    await repo.recordAnswer({ progress: withIt, answer: answerRow('country:peru') });
+    await repo.recordAnswer({ progress: answered('country:france'), answer: answerRow('country:france') });
+    const before = await repo.exportProgress(NOW);
+    repo.close();
+    repo = createRepo(`test-relearn-${counter}`);
+    await repo.importProgress(JSON.parse(JSON.stringify(before)));
+    const after = await repo.loadProgress();
+    expect(after['country:peru']).toEqual(withIt);
+    expect('l3Relearn' in after['country:france']!).toBe(false);
+  });
+
   it('[STO-09] import replaces: rows not in the file are gone, unknown item ids are kept', async () => {
     await seed();
     const file = await repo.exportProgress(NOW);
@@ -131,6 +144,7 @@ describe('[STO-10, STO-C04] import rejection leaves the database unchanged', () 
     ['no card for the rung', (f) => ((f.progress[0].rung = 3), (f.progress[0].highestRung = 3)), /no card for its rung/],
     ['l3PassDays holding a number', (f) => (f.progress[0].l3PassDays = [1]), /l3PassDays/],
     ['a non-boolean inL3Lapse', (f) => (f.progress[0].inL3Lapse = 0), /inL3Lapse/],
+    ['a non-boolean l3Relearn', (f) => (f.progress[0].l3Relearn = 1), /progress\[0\]\.l3Relearn is not a boolean/],
     ['an undefined introducedAt', (f) => delete f.progress[0].introducedAt, /introducedAt/],
     ['an exportedAt that is not a date', (f) => (f.exportedAt = 'yesterday'), /exportedAt/],
     [

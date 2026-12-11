@@ -116,6 +116,15 @@ describe('today', () => {
     expect(t.newToday).toBe(0);
   });
 
+  it('[SES-09, GRD-28] counts a relearning item as learning, not learned', () => {
+    const later = new Date(NOW.getTime() + 2 * DAY);
+    const m = mastered(cid(1), new Date(NOW.getTime() - 30 * DAY));
+    const progress = { [cid(0)]: m, [cid(1)]: { ...m, itemId: cid(1), l3Relearn: true } };
+    const t = todayNumbers(cur, progress, later, 0, 5);
+    expect(t.learned).toBe(1);
+    expect(t.learning).toBe(1);
+  });
+
   it('[SES-09, SES-C03] ignores progress rows for ids outside the curriculum', () => {
     const progress = {
       'region:gone': answered('region:gone', NOW),

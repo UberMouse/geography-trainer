@@ -538,6 +538,33 @@ describe('tierCounts', () => {
   });
 });
 
+describe('[GRD-28] a relearning item in the displayed state', () => {
+  const relearning = (id: string): ItemProgress => ({ ...mastered(id), l3Relearn: true });
+
+  it('[CUR-14, CUR-C07] shows as learning, while its children stay unlocked (isMastered)', () => {
+    const c = fixture();
+    const progress = { 'country:france': relearning('country:france') };
+    expect(itemState(c, progress, 'country:france')).toBe('learning');
+    expect(itemState(c, progress, 'region:france.corse')).toBe('new');
+    expect(itemState(c, { 'country:france': mastered('country:france') }, 'country:france')).toBe('mastered');
+  });
+
+  it('[CUR-15, CUR-C07] counts a relearning descendant as learning, not mastered', () => {
+    const c = fixture();
+    const progress = { 'country:france': mastered('country:france'), 'region:france.corse': relearning('region:france.corse') };
+    const s = subtreeProgress(c, progress, 'country:france');
+    const base = subtreeProgress(c, { 'country:france': mastered('country:france'), 'region:france.corse': mastered('region:france.corse') }, 'country:france');
+    expect(s.mastered).toBe(base.mastered - 1);
+    expect(s.learning).toBe(base.learning + 1);
+    expect(s.unlocked).toBe(base.unlocked);
+  });
+
+  it('[CUR-16, CUR-C07] counts a relearning item as learning, not learned', () => {
+    const t = tierCounts(fixture(), { 'country:france': relearning('country:france') });
+    expect(t.country).toEqual({ total: 3, learning: 1, learned: 0 });
+  });
+});
+
 describe('unlockedBy', () => {
   it('[CUR-17, CUR-C07] gives the children and their tier, null without children', () => {
     const c = fixture();
@@ -657,11 +684,11 @@ describe('[GRD-15, CUR-14] mastery', () => {
     expect(stateOf(p)).toBe('learning');
   });
 
-  it('keeps mastery through a later miss', () => {
+  it('[GRD-28] keeps mastery through a later miss, but shows it as learning', () => {
     const p = answerOn(answerOn(answerOn(answerOn(atTopRung(), 0), 3), 30, Rating.Again), 30.1, Rating.Again);
     expect(p.rung).toBe(2);
     expect(isMastered(p)).toBe(true);
-    expect(stateOf(p)).toBe('mastered');
+    expect(stateOf(p)).toBe('learning');
   });
 });
 

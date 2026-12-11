@@ -10,7 +10,7 @@ import {
   GATE_WAVE2_MASTERED_COUNTRIES,
 } from './config';
 import { compareIds } from './compare';
-import { isIntroduced, isMastered, isStudied, type ProgressMap } from './srs';
+import { isIntroduced, isLearned, isMastered, isStudied, type ProgressMap } from './srs';
 import type { Country, Place, Region } from './types';
 
 export type Tier = 'country' | 'region' | 'place';
@@ -440,7 +440,7 @@ function stateOf(
 ): ItemState {
   if (!isUnlocked(curriculum, progress, item, ctx)) return 'locked';
   const own = progress[item.id];
-  if (own && isMastered(own)) return 'mastered';
+  if (own && isLearned(own)) return 'mastered';
   if (own && isStudied(own)) return 'learning';
   return 'new';
 }
@@ -509,7 +509,7 @@ export function tierCounts(curriculum: Curriculum, progress: ProgressMap): Recor
     count.total++;
     const own = progress[item.id];
     if (!own) continue;
-    if (isMastered(own)) count.learned++;
+    if (isLearned(own)) count.learned++;
     else if (isStudied(own)) count.learning++;
   }
   return out;
