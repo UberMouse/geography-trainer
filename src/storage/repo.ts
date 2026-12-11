@@ -13,16 +13,17 @@ import {
   type Settings,
 } from './settings';
 
-/** What the session saves for one answer: the item's new progress and the answer's log row. */
+/** What is saved for one answer: the item's new progress and, when it has one, the answer's log row. */
 export interface AnswerEntry {
   progress: ItemProgress;
-  answer: NewAnswer;
+  /** Absent when the entry only changes the progress row (a flag on a new item, GAM-C03). */
+  answer?: NewAnswer | undefined;
 }
 
 export interface ProgressRepo {
   /** Every stored progress row by item id. Rejects when the database cannot be opened. */
   loadProgress(): Promise<Record<string, ItemProgress>>;
-  /** Writes the item's progress and appends the answer row in one transaction. */
+  /** Writes the item's progress and appends the answer row, when there is one, in one transaction. */
   recordAnswer(entry: AnswerEntry): Promise<void>;
   /** Adds the rows in one transaction, skipping any item that already has a stored row. */
   seedProgress(rows: ItemProgress[]): Promise<void>;
@@ -84,7 +85,7 @@ export function createRepo(name: string = DB_NAME): ProgressRepo {
     async recordAnswer({ progress, answer }) {
       await db.transaction('rw', db.progress, db.answers, async () => {
         await db.progress.put(progress);
-        await db.answers.add(answer);
+        if (answer) await db.answers.add(answer);
       });
     },
 

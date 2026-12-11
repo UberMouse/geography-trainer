@@ -14,6 +14,8 @@ export interface AnswerRow {
   timeMs: number;
   km?: number | undefined;
   maptapScore?: number | undefined;
+  /** The miss a game's flag recorded (GRD-31); absent on every other answer. */
+  flag?: true | undefined;
   /** Epoch ms. */
   at: number;
   /** The learner's local day, `YYYY-MM-DD`. */

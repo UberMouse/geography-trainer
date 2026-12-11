@@ -64,6 +64,15 @@ describe('[STO-C07] createProgressStore', () => {
     expect(await repo.loadProgress()).toEqual({});
   });
 
+  it('[STO-24] an entry with no answer saves its progress row in turn and logs no answer', async () => {
+    const store = createProgressStore(repo);
+    const progress = { ...createProgress('place:oslo', NOW), flaggedAt: NOW.getTime() };
+    store.answers.push({ progress });
+    expect((await store.loadProgress())['place:oslo']).toEqual(progress);
+    expect(await repo.loadProgress()).toEqual({ 'place:oslo': progress });
+    expect((await repo.exportProgress(NOW)).answers).toEqual([]);
+  });
+
   it('[STO-12] importProgress waits for a queued write and is not overwritten by it', async () => {
     const source = createRepo(`store-source-${counter}`);
     try {

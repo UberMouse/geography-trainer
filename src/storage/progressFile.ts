@@ -102,6 +102,9 @@ function checkProgress(row: unknown, index: number) {
   if (row.introducedAt !== null && !isEpochMs(row.introducedAt)) {
     throw new Error(`${where}.introducedAt is not an epoch-ms number or null`);
   }
+  if (row.flaggedAt !== undefined && !isEpochMs(row.flaggedAt)) {
+    throw new Error(`${where}.flaggedAt is not an epoch-ms number`);
+  }
   if (row.ladder !== undefined) checkLadder(row.ladder, `${where}.ladder`);
   if (isNameItemId(row.itemId)) checkNameRow(row, where);
 }
@@ -147,6 +150,7 @@ function checkAnswer(row: unknown, index: number) {
   if (!isNum(row.timeMs)) throw new Error(`${where}.timeMs is not a number`);
   if (!isEpochMs(row.at)) throw new Error(`${where}.at is not an epoch-ms number`);
   if (!isDayKey(row.dayKey)) throw new Error(`${where}.dayKey is not a YYYY-MM-DD day`);
+  if (row.flag !== undefined && row.flag !== true) throw new Error(`${where}.flag is not true`);
   for (const key of ['km', 'maptapScore']) {
     if (row[key] !== undefined && !isNum(row[key])) throw new Error(`${where}.${key} is not a number`);
   }

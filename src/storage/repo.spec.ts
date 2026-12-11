@@ -123,6 +123,50 @@ describe('[STO-C08] export and import', () => {
   });
 });
 
+describe('[STO-24, STO-C01, STO-C02, STO-C04, STO-C08] flags', () => {
+  const flaggedNew = { ...createProgress('place:oslo', NOW), flaggedAt: NOW.getTime() };
+
+  it('[STO-24, STO-C08] recordAnswer with no answer writes only the progress row', async () => {
+    await repo.recordAnswer({ progress: flaggedNew });
+    expect(await repo.loadProgress()).toEqual({ 'place:oslo': flaggedNew });
+    expect((await repo.exportProgress(NOW)).answers).toEqual([]);
+  });
+
+  it('[STO-24, STO-C01, STO-C02, STO-C04] a flagged new place and a flagged miss survive export and import; the version stays 3', async () => {
+    const studied = { ...answered('place:bergen', Rating.Again), flaggedAt: NOW.getTime() };
+    await repo.recordAnswer({ progress: flaggedNew });
+    await repo.recordAnswer({
+      progress: studied,
+      answer: answerRow('place:bergen', { rung: 3, rating: 1, correct: false, flag: true }),
+    });
+    const file = await repo.exportProgress(NOW);
+    expect(file.version).toBe(3);
+    repo.close();
+    repo = createRepo(`test-flags-${counter}`);
+    await repo.importProgress(JSON.parse(JSON.stringify(file)));
+    const after = await repo.loadProgress();
+    expect(after['place:oslo']).toEqual(flaggedNew);
+    expect(after['place:bergen']).toEqual(studied);
+    const answers = (await repo.exportProgress(NOW)).answers;
+    expect(answers).toHaveLength(1);
+    expect(answers[0]?.flag).toBe(true);
+  });
+
+  it('[STO-24] reset removes flags', async () => {
+    await repo.recordAnswer({ progress: flaggedNew });
+    await repo.resetProgress();
+    expect(await repo.loadProgress()).toEqual({});
+  });
+
+  it('[STO-24] a file with no flags imports as before', async () => {
+    await seed();
+    const file = await repo.exportProgress(NOW);
+    expect(file.progress.some((row) => 'flaggedAt' in row)).toBe(false);
+    expect(file.answers.some((row) => 'flag' in row)).toBe(false);
+    await expect(repo.importProgress(JSON.parse(JSON.stringify(file)))).resolves.toBeUndefined();
+  });
+});
+
 describe('[STO-10, STO-C04] import rejection leaves the database unchanged', () => {
   type Mutate = (file: Record<string, any>) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
   const cases: [string, Mutate, RegExp][] = [
@@ -190,6 +234,11 @@ describe('[STO-10, STO-C04] import rejection leaves the database unchanged', () 
       ),
       /progress\[1\]\.l3PassDays has days but highestRung is not 3/,
     ],
+    ['a flaggedAt of 1.5', (f) => (f.progress[0].flaggedAt = 1.5), /progress\[0\]\.flaggedAt/],
+    ['a flaggedAt of null', (f) => (f.progress[0].flaggedAt = null), /progress\[0\]\.flaggedAt/],
+    ['a flaggedAt of 1e20', (f) => (f.progress[0].flaggedAt = 1e20), /progress\[0\]\.flaggedAt/],
+    ['an answer flag of false', (f) => (f.answers[0].flag = false), /answers\[0\]\.flag/],
+    ['an answer flag of 1', (f) => (f.answers[0].flag = 1), /answers\[0\]\.flag/],
     ['an introducedAt of 1e20', (f) => (f.progress[0].introducedAt = 1e20), /introducedAt/],
     ['a card due of 1e20', (f) => (f.progress[0].cards[1].due = 1e20), /due/],
     ['a card last_review of 1e300', (f) => (f.progress[0].cards[1].last_review = 1e300), /last_review/],
