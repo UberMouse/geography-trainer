@@ -25,7 +25,7 @@ import { maptapScore } from '../engine/grading';
 import type { Place } from '../engine/types';
 import { answerPoint, measureTap, type IdentifiedFeature, type LngLat } from '../maps/geo';
 import { useGlobe } from '../maps/globeContext';
-import type { GlobeMarker, GlobeMode, GlobeModeKind, Reveal } from '../maps/globeLayers';
+import type { GlobeMarker, GlobeMode, GlobeModeKind, ProgressDot, Reveal } from '../maps/globeLayers';
 import Status from './LoadStatus';
 import { useLoaded } from './useLoaded';
 
@@ -44,6 +44,9 @@ type HighlightKind = Tier;
 type ProgressTier = 'countries' | 'regions';
 
 /** Demo fills for a tier: by id, every third feature left out, the rest in the palette's colours in turn. */
+/** A dot in the Atlantic, in no feature: something to hover and tap that is not a country. */
+const DEMO_DOTS: ProgressDot[] = [{ id: 'demo-dot', at: [-40, 20], colour: '#e64980' }];
+
 function demoFills(features: IdentifiedFeature[]): Record<string, string> {
   const fills: Record<string, string> = {};
   let k = 0;
@@ -109,6 +112,9 @@ function GlobeTab({
   const [lastTap, setLastTap] = useState<LngLat | null>(null);
   const [lastHold, setLastHold] = useState<LngLat | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  // What hovering reported: the latest, and every report in order.
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [hoverLog, setHoverLog] = useState<(string | null)[]>([]);
 
   const country = countries.find((c) => c.id === countryId) ?? countries[0]!;
   const hasRegions = country.properties.hasRegions;
@@ -162,7 +168,7 @@ function GlobeTab({
       case 'progress': {
         const features: IdentifiedFeature[] =
           effectiveTier === 'regions' && regions ? regions : countries;
-        return { kind: 'progress', features, fills: demoFills(features) };
+        return { kind: 'progress', features, fills: demoFills(features), dots: DEMO_DOTS };
       }
     }
   }, [modeKind, countries, country, regions, region, effectiveHighlight, effectiveTier, place]);
@@ -183,7 +189,12 @@ function GlobeTab({
       reveal ? [{ kind: 'name', at: answer, text: country.properties.name }] : undefined,
     [reveal, answer, country],
   );
-  const globe = useGlobe({ mode, reveal, markers, onTap: setLastTap, onHold: setLastHold, onSelect: setSelected });
+  const globe = useGlobe({ mode, reveal, markers, onTap: setLastTap, onHold: setLastHold, onSelect: setSelected,
+    onHover: (id) => {
+      setHovered(id);
+      setHoverLog((log) => [...log, id]);
+    },
+  });
 
   const usesCountry =
     modeKind === 'regionBorders' || modeKind === 'highlight' || modeKind === 'progress';
@@ -293,6 +304,12 @@ function GlobeTab({
       {modeKind === 'progress' ? (
         <Text size="sm">
           Selected: <span data-testid="globe-selected">{selected ?? 'none'}</span>
+        </Text>
+      ) : null}
+      {modeKind === 'progress' ? (
+        <Text size="sm">
+          Hovered: <span data-testid="globe-hovered">{hovered ?? 'none'}</span>, reports:{' '}
+          <span data-testid="globe-hover-log">{hoverLog.map((id) => id ?? 'none').join(',')}</span>
         </Text>
       ) : null}
     </Stack>

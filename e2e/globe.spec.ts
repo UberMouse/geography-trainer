@@ -491,7 +491,7 @@ test('[GLB-10] the reveal stays above the mode as the mode changes', async ({ pa
     .toEqual(['gt-region-borders', 'gt-country-outline', ...reveal]);
 });
 
-test('[GLB-18, GLB-C11, GLB-C15] in progress mode a tap selects the feature it lands in, and is no tap', async ({
+test('[GLB-18, GLB-42, GLB-C11, GLB-C15] in progress mode a tap selects the feature it lands in, nothing on the sea, and is no tap', async ({
   page,
   isMobile,
 }) => {
@@ -505,11 +505,54 @@ test('[GLB-18, GLB-C11, GLB-C15] in progress mode a tap selects the feature it l
   await expect(selected).toHaveText('france');
   // Mid-Atlantic: in no feature and far from any dot.
   await tapAt(page, isMobile, await hook.project(page, [-30, 30]));
-  await nextFrame(page);
-  await expect(selected).toHaveText('france');
+  await expect(selected).toHaveText('none');
   await expect(lastTap).toHaveText('none');
   await pickMode(page, 'Bare');
   await expect.poll(() => hook.progress(page)).toBeNull();
+});
+
+test('[GLB-42, GLB-C11] in progress mode the mouse reports the dot or feature it is over, once, and nothing elsewhere', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'a mouse');
+  const { box } = await readyGlobe(page);
+  await pickMode(page, 'Progress');
+  await expect.poll(async () => (await hook.progress(page))?.dots.length).toBe(1);
+  // The pointer is only tested while the camera is still.
+  await expect.poll(() => hook.moving(page)).toBe(false);
+  const hovered = page.getByTestId('globe-hovered');
+  const log = page.getByTestId('globe-hover-log');
+  const cursor = () => page.locator('canvas.maplibregl-canvas').evaluate((el) => (el as unknown as { style: { cursor: string } }).style.cursor);
+  const over = async (at: [number, number]) => {
+    const { x, y } = await hook.project(page, at);
+    await page.mouse.move(x, y);
+  };
+  await expect(hovered).toHaveText('none');
+
+  await over([2.35, 48.85]);
+  await expect(hovered).toHaveText('france');
+  expect(await cursor()).toBe('pointer');
+  // Moving within the feature, then on to the dot, reports the dot with no second France.
+  await over([2, 47]);
+  await over([-40, 20]);
+  await expect(hovered).toHaveText('demo-dot');
+  expect(await cursor()).toBe('pointer');
+  // The space around the sphere is nothing.
+  await page.mouse.move(box.x + 2, box.y + 2);
+  await expect(hovered).toHaveText('none');
+  expect(await cursor()).toBe('');
+  await over([2.35, 48.85]);
+  await expect(hovered).toHaveText('france');
+  // In no feature and clear of every dot.
+  await over([-30, 30]);
+  await expect(hovered).toHaveText('none');
+  await over([2.35, 48.85]);
+  await expect(hovered).toHaveText('france');
+  // Leaving the globe, into the panel beside it.
+  await page.mouse.move(box.x - 10, box.y + box.height / 2);
+  await expect(hovered).toHaveText('none');
+  await expect(log).toHaveText('france,demo-dot,none,france,none,france,none');
 });
 
 test('[GLB-20, GLB-C13] fitting a country frames its main part', async ({ page }) => {

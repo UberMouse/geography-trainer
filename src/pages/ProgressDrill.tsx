@@ -161,7 +161,7 @@ function Drill({
     mode,
     onSelect: selects
       ? (id) => {
-          if (curriculum.items.has(regionItemId(id))) void navigate(`${regionBase}/${id}`);
+          if (id !== null && curriculum.items.has(regionItemId(id))) void navigate(`${regionBase}/${id}`);
         }
       : undefined,
   });

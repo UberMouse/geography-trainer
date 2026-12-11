@@ -34,8 +34,10 @@ export interface GlobeSettings {
   markers?: GlobeMarker[] | undefined;
   /** A tap on the globe (not a drag, not the space around it). Not in progress mode. */
   onTap?: ((at: LngLat) => void) | undefined;
-  /** Progress mode: a tap on one of its dots, else inside one of its features, by id. */
-  onSelect?: ((id: string) => void) | undefined;
+  /** Progress mode: a tap on one of its dots, else inside one of its features, by id; null for a tap on neither. */
+  onSelect?: ((id: string | null) => void) | undefined;
+  /** Progress mode: the dot or feature the mouse is over, by id, or null; reported when it changes. */
+  onHover?: ((id: string | null) => void) | undefined;
   /** A press held on the globe until its ring filled: the point pressed. Not in progress mode. */
   onHold?: ((at: LngLat) => void) | undefined;
 }
@@ -78,6 +80,7 @@ export function useGlobe(settings?: GlobeSettings): GlobeCamera {
   const { mode, reveal, markers } = settings ?? {};
   const taps = settings?.onTap !== undefined;
   const selects = settings?.onSelect !== undefined;
+  const hovers = settings?.onHover !== undefined;
   const holds = settings?.onHold !== undefined;
   const { show, clear } = api;
   useEffect(() => {
@@ -88,9 +91,10 @@ export function useGlobe(settings?: GlobeSettings): GlobeCamera {
       markers,
       onTap: taps ? (at) => latest.current?.onTap?.(at) : undefined,
       onSelect: selects ? (id) => latest.current?.onSelect?.(id) : undefined,
+      onHover: hovers ? (id) => latest.current?.onHover?.(id) : undefined,
       onHold: holds ? (at) => latest.current?.onHold?.(at) : undefined,
     });
     return () => clear(owner);
-  }, [show, clear, owner, shows, mode, reveal, markers, taps, selects, holds]);
+  }, [show, clear, owner, shows, mode, reveal, markers, taps, selects, hovers, holds]);
   return api.camera;
 }

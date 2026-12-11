@@ -18,6 +18,7 @@ export function useCountriesGlobe(data: WorldData, looks: ReadonlyMap<string, Co
   const camera = useGlobe({
     mode,
     onSelect: (id) => {
+      if (id === null) return;
       void navigate(`/progress/${id}`);
     },
   });

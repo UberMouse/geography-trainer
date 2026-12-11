@@ -115,6 +115,10 @@ export type GlobeMode =
       features: IdentifiedFeature[];
       fills: Record<string, string>;
       dots?: ProgressDot[] | undefined;
+      /** The fill's opacity, 0.55 by default. */
+      fillOpacity?: number | undefined;
+      /** The id of a feature of `features` to outline in white over the borders. */
+      emphasis?: string | undefined;
     };
 
 export type GlobeModeKind = GlobeMode['kind'];
@@ -202,11 +206,11 @@ export function borderLines(features: AreaFeature[]): Feature<MultiLineString>[]
   return lines;
 }
 
-const line = (id: string, source: string, colour: string, width: number): GlobeLayer => ({
+const line = (id: string, source: string, colour: string, width: number, opacity = 0.85): GlobeLayer => ({
   id,
   type: 'line',
   source,
-  paint: { 'line-color': colour, 'line-width': width, 'line-opacity': 0.85 },
+  paint: { 'line-color': colour, 'line-width': width, 'line-opacity': opacity },
 });
 
 const dot = (
@@ -281,20 +285,51 @@ function highlight(target: HighlightTarget): LayerSet {
   };
 }
 
+const fillSources = new WeakMap<IdentifiedFeature[], WeakMap<Record<string, string>, GeoJsonSource>>();
+
+/**
+ * The fill source: each feature with its colour as a property, so one fill layer draws every one
+ * of them. The same source for the same `features` and `fills` objects, so a change of anything
+ * else sends no fill data.
+ */
+function fillSource(features: IdentifiedFeature[], fills: Record<string, string>): GeoJsonSource {
+  let byFills = fillSources.get(features);
+  if (!byFills) fillSources.set(features, (byFills = new WeakMap()));
+  let source = byFills.get(fills);
+  if (!source) {
+    source = collection(
+      features.map((f) => {
+        const fill = fills[f.id];
+        return { ...f, properties: fill ? { ...f.properties, fill } : f.properties };
+      }),
+    );
+    byFills.set(fills, source);
+  }
+  return source;
+}
+
+const alone = new WeakMap<AreaFeature, AreaFeature[]>();
+
+/** The feature in an array of its own, the same one each time (so `borderLines` is memoised). */
+function only(feature: AreaFeature): AreaFeature[] {
+  let list = alone.get(feature);
+  if (!list) alone.set(feature, (list = [feature]));
+  return list;
+}
+
 function progress(
   features: IdentifiedFeature[],
   fills: Record<string, string>,
   dots: ProgressDot[] = [],
+  fillOpacity = 0.55,
+  emphasis?: string,
 ): LayerSet {
-  // The colour rides on each feature as a property, so one fill layer draws every one of them.
-  const coloured = features.map((f) => {
-    const fill = fills[f.id];
-    return { ...f, properties: fill ? { ...f.properties, fill } : f.properties };
-  });
+  const emphasised = emphasis === undefined ? undefined : features.find((f) => f.id === emphasis);
   return {
     sources: {
-      'gt-progress': collection(coloured),
+      'gt-progress': fillSource(features, fills),
       'gt-progress-borders': collection(borderLines(features)),
+      ...(emphasised ? { 'gt-progress-emphasis': collection(borderLines(only(emphasised))) } : {}),
       // MapLibre drops string feature ids, so the id rides as a property.
       ...(dots.length
         ? {
@@ -310,9 +345,10 @@ function progress(
         type: 'fill',
         source: 'gt-progress',
         filter: ['has', 'fill'],
-        paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': 0.55 },
+        paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': fillOpacity },
       },
       line('gt-progress-borders', 'gt-progress-borders', BORDER, 1),
+      ...(emphasised ? [line('gt-progress-emphasis', 'gt-progress-emphasis', '#ffffff', 3, 1)] : []),
       // Above the fills and borders; absent without dots (the globe's hit test checks for it).
       ...(dots.length ? [dot(PROGRESS_DOTS_LAYER, PROGRESS_DOTS_LAYER, ['get', 'colour'])] : []),
     ],
@@ -331,7 +367,7 @@ export function modeLayers(mode: GlobeMode): LayerSet {
     case 'highlight':
       return highlight(mode.target);
     case 'progress':
-      return progress(mode.features, mode.fills, mode.dots);
+      return progress(mode.features, mode.fills, mode.dots, mode.fillOpacity, mode.emphasis);
   }
 }
 

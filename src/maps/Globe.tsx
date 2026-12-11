@@ -114,8 +114,10 @@ export interface GlobeProps {
   markers?: GlobeMarker[] | undefined;
   /** A tap on the globe (not a drag, not the space around it), lng in [-180, 180]. Not in progress mode. */
   onTap?: ((at: LngLat) => void) | undefined;
-  /** Progress mode: a tap on one of its dots, else inside one of its features, by id. */
-  onSelect?: ((id: string) => void) | undefined;
+  /** Progress mode: a tap on one of its dots, else inside one of its features, by id; null for a tap on neither. */
+  onSelect?: ((id: string | null) => void) | undefined;
+  /** Progress mode: the dot or feature the mouse is over, by id, or null; reported when it changes. */
+  onHover?: ((id: string | null) => void) | undefined;
   /** A press held until its ring filled (GLB-C20): the point pressed, lng in [-180, 180]. Not in progress mode. */
   onHold?: ((at: LngLat) => void) | undefined;
   ref?: Ref<GlobeHandle>;
@@ -258,6 +260,7 @@ type Latest = RefObject<{
   mode: GlobeMode;
   onTap: GlobeProps['onTap'];
   onSelect: GlobeProps['onSelect'];
+  onHover: GlobeProps['onHover'];
   onHold: GlobeProps['onHold'];
 }>;
 type CameraState = RefObject<{ opened: boolean; held: ((map: maplibregl.Map) => void) | null }>;
@@ -282,11 +285,61 @@ function attachTap(map: maplibregl.Map, latest: Latest, heldClick: RefObject<boo
         dotAt(map, e.point, DOT_DRAWN_PX) ??
         featureAt(current.features, [lng, lat]) ??
         dotAt(map, e.point, DOT_SLACK_PX);
-      if (id !== undefined) select?.(id);
+      select?.(id ?? null);
     } else {
       tap?.([lng, lat]);
     }
   });
+}
+
+/**
+ * What the mouse is over in progress mode (GLB-C11 step 4): `onHover` with the dot or feature
+ * under it, when that changes. At most one hit test per animation frame, none while the camera
+ * moves; the first one after it stops is on the next `mousemove`. Returns the detach.
+ */
+function attachHover(map: maplibregl.Map, latest: Latest): () => void {
+  const canvas = map.getCanvas();
+  let frame = 0;
+  let shown: string | null = null;
+  let moved: MapMouseEvent | null = null;
+
+  const report = (id: string | null) => {
+    canvas.style.cursor = id === null ? '' : 'pointer';
+    if (id === shown) return;
+    shown = id;
+    latest.current.onHover?.(id);
+  };
+  const hit = (e: MapMouseEvent): string | null => {
+    const current = latest.current.mode;
+    if (current.kind !== 'progress') return null;
+    // The space around the sphere unprojects to a point on its edge: not a hit.
+    const back = map.project(e.lngLat);
+    if (Math.hypot(back.x - e.point.x, back.y - e.point.y) > OFF_GLOBE_PX) return null;
+    const { lng, lat } = e.lngLat.wrap();
+    return dotAt(map, e.point, DOT_DRAWN_PX) ?? featureAt(current.features, [lng, lat]) ?? null;
+  };
+  const test = () => {
+    frame = 0;
+    if (moved && !map.isMoving()) report(hit(moved));
+  };
+  const onMove = (e: MapMouseEvent) => {
+    if (!latest.current.onHover) return;
+    moved = e;
+    if (!frame && !map.isMoving()) frame = requestAnimationFrame(test);
+  };
+  const onOut = () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    moved = null;
+    report(null);
+  };
+  map.on('mousemove', onMove);
+  map.on('mouseout', onOut);
+  return () => {
+    cancelAnimationFrame(frame);
+    map.off('mousemove', onMove);
+    map.off('mouseout', onOut);
+  };
 }
 
 /** Where the hold ring is drawn, in the globe's own CSS px; `id` is the press, so each press mounts a fresh ring. */
@@ -565,16 +618,16 @@ function HoldRing({ at }: { at: RingAt }) {
  * `reveal` on top. One map per mount; props update its layers in place. Map movement never
  * re-renders it.
  */
-export default function Globe({ mode, reveal, markers, onTap, onSelect, onHold, ref }: GlobeProps) {
+export default function Globe({ mode, reveal, markers, onTap, onSelect, onHover, onHold, ref }: GlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [failed, setFailed] = useState(false);
   // The mounted map once its style has loaded; null before that and after it is removed.
   const [readyMap, setReadyMap] = useState<maplibregl.Map | null>(null);
   // The latest props, for the map's event handlers, which are bound once.
-  const latest = useRef({ mode, onTap, onSelect, onHold });
+  const latest = useRef({ mode, onTap, onSelect, onHover, onHold });
   useEffect(() => {
-    latest.current = { mode, onTap, onSelect, onHold };
+    latest.current = { mode, onTap, onSelect, onHover, onHold };
   });
   // The hold ring's centre while a hold is live, and the live hold, for the settings to cancel.
   const [ring, setRing] = useState<RingAt | null>(null);
@@ -623,6 +676,7 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHold, 
     const holding = attachHold(map, container, latest, setRing, heldClick);
     holdRef.current = holding.hold;
     attachTap(map, latest, heldClick);
+    const detachHover = attachHover(map, latest);
     const fitState: FitState = { fitted: mountZoom, beforeMove: null };
     attachFit(map, container, camera, fitState);
     const detachOpening = attachOpening(map, {
@@ -637,6 +691,7 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHold, 
 
     return () => {
       holding.detach();
+      detachHover();
       holdRef.current = null;
       detachPixelRatio();
       detachAttribution();

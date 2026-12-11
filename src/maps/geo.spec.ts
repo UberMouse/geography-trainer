@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { geoArea, geoCentroid, geoContains } from 'd3-geo';
+import { feature } from 'topojson-client';
+import type { GeometryCollection, Topology } from 'topojson-specification';
+import realCountries from '../../public/data/countries.topo.json';
 import {
   EARTH_RADIUS_KM,
   FRAME_PADDING,
   FRAME_SIZE,
+  BORDER_CHUNK_EDGES,
   INTERIOR_BOUNDARY_VERTICES,
   INTERIOR_GRID,
   INTERIOR_REFINES,
@@ -13,7 +17,9 @@ import {
   NEAR_BOUNDARY_TRIES,
   POINT_FEATURE_RADIUS_KM,
   answerPoint,
+  borderDistanceKm,
   distanceKm,
+  isCut,
   ensureArea,
   frameTest,
   mainPart,
@@ -477,6 +483,7 @@ describe('[GLB-C01] spherical constants', () => {
       INTERIOR_REFINES,
       INTERIOR_BOUNDARY_VERTICES,
       NEAR_BOUNDARY_TRIES,
+      BORDER_CHUNK_EDGES,
     }).toEqual({
       EARTH_RADIUS_KM: 6371,
       POINT_FEATURE_RADIUS_KM: 2,
@@ -489,6 +496,7 @@ describe('[GLB-C01] spherical constants', () => {
       INTERIOR_REFINES: 3,
       INTERIOR_BOUNDARY_VERTICES: 250,
       NEAR_BOUNDARY_TRIES: 100,
+      BORDER_CHUNK_EDGES: 32,
     });
   });
 });
@@ -546,5 +554,184 @@ describe('[GLB-26, GLB-C05] ensureArea of a non-areal feature', () => {
         },
       }),
     ).toThrow(/road/);
+  });
+});
+
+// The committed countries, as `loadCountries` builds them: topojson-client features, each with an area.
+const COUNTRIES = new Map(
+  feature(realCountries as unknown as Topology, (realCountries as unknown as Topology).objects.countries as GeometryCollection)
+    .features.map((f) => [String(f.id), ensureArea(f)] as const),
+);
+const country = (id: string): AreaFeature => {
+  const f = COUNTRIES.get(id);
+  if (!f) throw new Error(`no country ${id}`);
+  return f;
+};
+/**
+ * The definition of `borderDistanceKm` with no pruning: every edge pair. Written apart from it, in
+ * cosines, with each edge's normal and the two vectors that test whether a point's foot is on it.
+ */
+function bruteBorderKm(a: AreaFeature, b: AreaFeature): number {
+  const polygonsOf = (f: AreaFeature) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates);
+  // Per edge, 15 numbers: its ends p and q, the unit normal n, then n x p and q x n.
+  const edgesOf = (f: AreaFeature) => {
+    const out: number[] = [];
+    const vec = ([lng, lat]: number[]) => {
+      const phi = (lat! * Math.PI) / 180;
+      const lambda = (lng! * Math.PI) / 180;
+      return [Math.cos(phi) * Math.cos(lambda), Math.cos(phi) * Math.sin(lambda), Math.sin(phi)];
+    };
+    const cr = (u: number[], v: number[]) => [
+      u[1]! * v[2]! - u[2]! * v[1]!,
+      u[2]! * v[0]! - u[0]! * v[2]!,
+      u[0]! * v[1]! - u[1]! * v[0]!,
+    ];
+    for (const poly of polygonsOf(f)) {
+      for (const ring of poly) {
+        for (let i = 0; i + 1 < ring.length; i++) {
+          if (isCut(ring[i]!, ring[i + 1]!)) continue;
+          const p = vec(ring[i]!);
+          const q = vec(ring[i + 1]!);
+          const n = cr(p, q);
+          const len = Math.hypot(n[0]!, n[1]!, n[2]!);
+          // A degenerate edge has no great circle: only its ends count.
+          const un = len < 1e-12 ? [0, 0, 0] : n.map((c) => c / len);
+          out.push(...p, ...q, ...un, ...cr(un, p), ...cr(q, un));
+        }
+      }
+    }
+    return Float64Array.from(out);
+  };
+  // Containment, as the spec words it: a vertex of one inside the other.
+  const firstVertices = (f: AreaFeature) =>
+    polygonsOf(f)
+      .filter((p) => p[0]?.length)
+      .map((p) => p[0]![0]! as LngLat);
+  if (firstVertices(a).some((v) => geoContains(b, v)) || firstVertices(b).some((v) => geoContains(a, v))) return 0;
+
+  const x = edgesOf(a);
+  const y = edgesOf(b);
+  // The cosine of the angle from the point at `p` in `from` to the edge at `e` in `to`.
+  const cosTo = (from: Float64Array, p: number, to: Float64Array, e: number) => {
+    const [px, py, pz] = [from[p]!, from[p + 1]!, from[p + 2]!];
+    let best = Math.max(
+      px * to[e]! + py * to[e + 1]! + pz * to[e + 2]!,
+      px * to[e + 3]! + py * to[e + 4]! + pz * to[e + 5]!,
+    );
+    const pn = px * to[e + 6]! + py * to[e + 7]! + pz * to[e + 8]!;
+    const onArc =
+      px * to[e + 9]! + py * to[e + 10]! + pz * to[e + 11]! >= 0 &&
+      px * to[e + 12]! + py * to[e + 13]! + pz * to[e + 14]! >= 0;
+    if (onArc && (to[e + 6] !== 0 || to[e + 7] !== 0 || to[e + 8] !== 0)) {
+      best = Math.max(best, Math.sqrt(Math.max(0, 1 - pn * pn)));
+    }
+    return best;
+  };
+  let bestCos = -1;
+  for (let i = 0; i < x.length; i += 15) {
+    for (let j = 0; j < y.length; j += 15) {
+      // The great circles meet at ±m; the edges cross when m lies on both arcs.
+      const mx = x[i + 7]! * y[j + 8]! - x[i + 8]! * y[j + 7]!;
+      const my = x[i + 8]! * y[j + 6]! - x[i + 6]! * y[j + 8]!;
+      const mz = x[i + 6]! * y[j + 7]! - x[i + 7]! * y[j + 6]!;
+      if (Math.hypot(mx, my, mz) > 1e-12) {
+        for (const s of [1, -1]) {
+          const px = s * mx;
+          const py = s * my;
+          const pz = s * mz;
+          const onX = px * x[i + 9]! + py * x[i + 10]! + pz * x[i + 11]! >= 0 && px * x[i + 12]! + py * x[i + 13]! + pz * x[i + 14]! >= 0;
+          const onY = px * y[j + 9]! + py * y[j + 10]! + pz * y[j + 11]! >= 0 && px * y[j + 12]! + py * y[j + 13]! + pz * y[j + 14]! >= 0;
+          if (onX && onY) return 0;
+        }
+      }
+      bestCos = Math.max(bestCos, cosTo(x, i, y, j), cosTo(x, i + 3, y, j), cosTo(y, j, x, i), cosTo(y, j + 3, x, i));
+    }
+  }
+  return Math.acos(Math.min(1, bestCos)) * EARTH_RADIUS_KM;
+}
+
+
+const km = (a: string, b: string) => borderDistanceKm(country(a), country(b));
+
+describe('[GLB-C21] borderDistanceKm', () => {
+  const pairs: [string, string][] = [
+    ['germany', 'poland'],
+    ['france', 'england'],
+    ['turkiye', 'cyprus'],
+    ['fiji', 'tuvalu'], // Fiji is cut at the antimeridian
+    ['denmark', 'greenland'],
+    ['bonaire', 'venezuela'],
+    ['spain', 'new-zealand'],
+    ['canada', 'united-states'],
+    ['russia', 'united-states'], // across the antimeridian
+    ['russia', 'antarctica'],
+    ['indonesia', 'antarctica'],
+    ['canada', 'russia'],
+  ];
+
+  it.each(pairs)('equals the brute force on %s and %s, and is symmetric', { timeout: 120_000 }, (a, b) => {
+    const fast = km(a, b);
+    expect(fast).toBeCloseTo(bruteBorderKm(country(a), country(b)), 2);
+    expect(km(b, a)).toBeCloseTo(fast, 6);
+  });
+
+  it('gives 0 for the touching rows of GAM-12', () => {
+    for (const [a, b] of [
+      ['germany', 'poland'],
+      ['brazil', 'france'],
+      ['morocco', 'spain'],
+    ] as const) {
+      expect(km(a, b)).toBe(0);
+    }
+  });
+
+  it('puts England 33 km, Cyprus 68 km and the rest of GAM-12 away', () => {
+    expect(Math.abs(km('england', 'france') - 33)).toBeLessThan(2);
+    expect(Math.abs(km('cyprus', 'turkiye') - 68)).toBeLessThan(5);
+    expect(km('russia', 'canada')).toBeGreaterThan(1230 * 0.95);
+    expect(km('russia', 'canada')).toBeLessThan(1230 * 1.05);
+    expect(km('spain', 'new-zealand')).toBeGreaterThan(17170 * 0.95);
+    expect(km('spain', 'new-zealand')).toBeLessThan(17170 * 1.05);
+  });
+
+  it('measures across the antimeridian and from a point-only disc', () => {
+    expect(km('fiji', 'tuvalu')).toBeGreaterThan(300);
+    expect(km('fiji', 'tuvalu')).toBeLessThan(700);
+    expect(km('russia', 'united-states')).toBeLessThan(20);
+    const bonaire = km('bonaire', 'venezuela');
+    expect(bonaire).toBeGreaterThan(20);
+    expect(bonaire).toBeLessThan(100);
+  });
+
+  it('gives 0 for a shape inside another and for crossing shapes with no vertex inside the other', () => {
+    const outer = poly([[-10, -10], [-10, 10], [10, 10], [10, -10], [-10, -10]]);
+    const inner = poly([[-2, -2], [-2, 2], [2, 2], [2, -2], [-2, -2]]);
+    expect(borderDistanceKm(outer, inner)).toBe(0);
+    const wide = poly([[-20, -1], [-20, 1], [20, 1], [20, -1], [-20, -1]]);
+    const tall = poly([[-1, -20], [-1, 20], [1, 20], [1, -20], [-1, -20]]);
+    expect(borderDistanceKm(wide, tall)).toBe(0);
+  });
+
+  it('measures two separate squares by their nearest edges', () => {
+    const left = poly([[-5, -1], [-5, 1], [-3, 1], [-3, -1], [-5, -1]]);
+    const right = poly([[3, -1], [3, 1], [5, 1], [5, -1], [3, -1]]);
+    expect(borderDistanceKm(left, right)).toBeCloseTo(6 * KM_PER_DEG, 0);
+  });
+});
+
+describe('[GAM-12] a guess is measured border to border', () => {
+  it('gives the distance of each row of the outline', () => {
+    expect(km('germany', 'poland')).toBe(0);
+    expect(km('brazil', 'france')).toBe(0);
+    expect(km('morocco', 'spain')).toBe(0);
+    expect(km('france', 'england')).toBeCloseTo(33, -1);
+    expect(Math.abs(km('turkiye', 'cyprus') - 68)).toBeLessThan(5); // GLB-C21's own tolerance
+    expect(Math.abs(km('russia', 'canada') - 1230)).toBeLessThan(0.05 * 1230);
+    expect(Math.abs(km('spain', 'new-zealand') - 17170)).toBeLessThan(0.05 * 17170);
+  });
+
+  it('measures a territory from its own shape', () => {
+    expect(km('germany', 'denmark')).toBe(0);
+    expect(km('germany', 'greenland')).toBeGreaterThan(1000);
   });
 });

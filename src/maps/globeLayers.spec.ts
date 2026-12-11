@@ -250,6 +250,48 @@ describe('[GLB-09, GLB-C09] modeLayers', () => {
     ]);
   });
 
+  it('[GLB-C09] progress draws an emphasised feature as a white outline between the borders and the dots', () => {
+    const dots = [{ id: 'paris', at: [2.35, 48.85] as [number, number], colour: '#ff0000' }];
+    const set = modeLayers({ kind: 'progress', features: frRegions, fills: {}, dots, emphasis: 'france.b' });
+    expect(layerIds(set)).toEqual([
+      'gt-progress-fill',
+      'gt-progress-borders',
+      'gt-progress-emphasis',
+      PROGRESS_DOTS_LAYER,
+    ]);
+    expect(set.layers[2]).toMatchObject({
+      type: 'line',
+      paint: { 'line-color': '#ffffff', 'line-width': 3, 'line-opacity': 1 },
+    });
+    expect(dataOf(set, 'gt-progress-emphasis')).toEqual(borderLines([frRegions[1]!]));
+    // Without emphasis, or for an id that is not in the features, there is no such layer.
+    for (const emphasis of [undefined, 'nowhere']) {
+      const plain = modeLayers({ kind: 'progress', features: frRegions, fills: {}, emphasis });
+      expect(layerIds(plain)).not.toContain('gt-progress-emphasis');
+      expect(plain.sources).not.toHaveProperty('gt-progress-emphasis');
+    }
+  });
+
+  it('[GLB-C09] progress fills at fillOpacity, 0.55 without one', () => {
+    const opacity = (fillOpacity?: number) =>
+      (modeLayers({ kind: 'progress', features: frRegions, fills: {}, fillOpacity }).layers[0] as {
+        paint: Record<string, unknown>;
+      }).paint['fill-opacity'];
+    expect(opacity()).toBe(0.55);
+    expect(opacity(0.8)).toBe(0.8);
+  });
+
+  it('[GLB-C09] progress sends the same fill data for the same features and fills, whatever else changes', () => {
+    const fills = { 'france.a': '#ff0000' };
+    const first = modeLayers({ kind: 'progress', features: frRegions, fills });
+    const emphasised = modeLayers({ kind: 'progress', features: frRegions, fills, emphasis: 'france.a', fillOpacity: 0.8 });
+    expect(emphasised.sources['gt-progress']).toBe(first.sources['gt-progress']);
+    // A new fills object, or new features, is new data.
+    expect(modeLayers({ kind: 'progress', features: frRegions, fills: { ...fills } }).sources['gt-progress']).not.toBe(
+      first.sources['gt-progress'],
+    );
+  });
+
   it('progress without dots, or with none, has no dot layer or source', () => {
     for (const dots of [undefined, []]) {
       const set = modeLayers({ kind: 'progress', features: frRegions, fills: {}, dots });
@@ -473,6 +515,7 @@ describe('[GLB-C09, GLB-C10] layer paint', () => {
         features: frRegions,
         fills: {},
         dots: [{ id: 'paris', at: [2.35, 48.85], colour: '#123456' }],
+        emphasis: 'france.a',
       }),
       revealLayers({ target: { kind: 'area', feature: france }, tap: { at: [0, 0], answer: [1, 1] } }),
       revealLayers({ target: { kind: 'point', at: [2.35, 48.85] } }),
@@ -480,11 +523,11 @@ describe('[GLB-C09, GLB-C10] layer paint', () => {
     const paint = Object.fromEntries(
       sets.flatMap((s) => s.layers).map((l) => [l.id, { type: l.type, ...('paint' in l ? l.paint : {}) }]),
     );
-    const line = (colour: string, width: number) => ({
+    const line = (colour: string, width: number, opacity = 0.85) => ({
       type: 'line',
       'line-color': colour,
       'line-width': width,
-      'line-opacity': 0.85,
+      'line-opacity': opacity,
     });
     const circle = (colour: unknown) => ({
       type: 'circle',
@@ -502,6 +545,7 @@ describe('[GLB-C09, GLB-C10] layer paint', () => {
       'gt-highlight-line': line('#ffd43b', 2),
       'gt-highlight-dot': circle('#ff922b'),
       'gt-progress-fill': { type: 'fill', 'fill-color': ['get', 'fill'], 'fill-opacity': 0.55 },
+      'gt-progress-emphasis': line('#ffffff', 3, 1),
       'gt-progress-dots': circle(['get', 'colour']),
       'gt-reveal-target-line': line('#40c057', 2.5),
       'gt-reveal-target-dot': circle('#40c057'),

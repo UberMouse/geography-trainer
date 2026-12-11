@@ -85,6 +85,23 @@ test('[SCR-06, SCR-15, SCR-17] a tap on Home opens a country, a tap there its re
   await expect(page).toHaveURL(/\/progress\/germany\/germany\.bayern$/);
 });
 
+test('[GLB-C12, GLB-42] a tap on the sea opens nothing on Home or on a country page', async ({ page, isMobile }) => {
+  const sea: LngLat = [-30, 30];
+  await page.goto('/');
+  await progressShowing(page, 'germany');
+  await tapGlobe(page, isMobile, sea);
+  // No signal marks that nothing happened, so elapsed time is what this checks (as below).
+  await page.waitForTimeout(1_000);
+  await expect(page).toHaveURL(/\/$/);
+
+  await tapGlobe(page, isMobile, GERMANY);
+  await expect(page).toHaveURL(/\/progress\/germany$/);
+  await progressShowing(page, 'germany.bayern');
+  await tapGlobe(page, isMobile, sea);
+  await page.waitForTimeout(1_000);
+  await expect(page).toHaveURL(/\/progress\/germany$/);
+});
+
 test('[SCR-32] the started list and the country picker name a territory with its state, and its page names it so', { tag: '@nogl' }, async ({
   page,
 }, testInfo) => {
