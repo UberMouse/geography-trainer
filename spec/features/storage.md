@@ -201,6 +201,7 @@ Scenario Outline: malformed files are rejected
       | a card whose memory the scheduler cannot use                  | memory state          |
       | L3 pass days that are not real distinct days, or below L3     | l3PassDays            |
       | a lapse flag that is not true or false                        | inL3Lapse             |
+      | a relearning flag that is present and not true or false       | l3Relearn             |
       | an introduction time that is neither a date nor empty         | introducedAt          |
       | a ladder count that is not a time with whole counts in range  | ladder                |
       | an answer id that is not a whole number in range              | the answer id         |

@@ -53,8 +53,8 @@ todayNumbers(curriculum, progress, now: Date, tzOffsetMinutes: number, dailyCap 
   due: number;            // dueQuestions(...).length
   newToday: number;       // introducedToday(...)
   dailyCap: number;
-  learning: number;       // studied (isStudied) and not mastered
-  learned: number;        // mastered (isMastered)
+  learning: number;       // studied (isStudied) and not learned
+  learned: number;        // learned (isLearned: mastered and not relearning, GRD-C08)
   sessionLength: number;  // buildSession({ ..., introducedToday: newToday, dailyCap }).length
 }
 ```

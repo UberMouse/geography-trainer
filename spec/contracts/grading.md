@@ -113,7 +113,7 @@ Up: GRD-09, GRD-15, GRD-19, GRD-27
 | `PLACEMENT_SEED_STABILITY_DAYS` | 2 days | `src/engine/config.ts` | a review seed's minimum (and default) days until due |
 
 ### GRD-C07 Item progress format
-Up: GRD-08, GRD-11, GRD-17, GRD-21, GRD-27
+Up: GRD-08, GRD-11, GRD-17, GRD-21, GRD-27, GRD-28
 
 Progress is plain JSON: no `Date`s, no class instances. Every srs function returns new data and
 never mutates its argument. Storage stores it as is and the export file carries it.
@@ -126,6 +126,7 @@ interface ItemProgress {
   cards: Partial<Record<1 | 2 | 3, StoredCard>>; // one card per rung reached (a rung skipped by Easy has none)
   l3PassDays: string[];                     // sorted, distinct local days "YYYY-MM-DD" with an L3 pass
   inL3Lapse: boolean;                       // from a drop from L3 until the item is back at L3
+  l3Relearn?: boolean;                      // true from a climb back to L3 out of a lapse until the next pass at L3; absent otherwise
   introducedAt: number | null;              // epoch ms of the first answer as a new item
   ladder?: LadderCount;                     // absent until the first counted answer: an empty run
 }
@@ -149,15 +150,17 @@ interface StoredCard {                      // a ts-fsrs Card with its dates as 
 ```
 
 ### GRD-C08 The srs functions
-Up: GRD-08, GRD-09, GRD-10, GRD-12, GRD-13, GRD-14, GRD-15, GRD-16, GRD-17, GRD-18, GRD-19, GRD-27, STO-21, CUR-24
+Up: GRD-08, GRD-09, GRD-10, GRD-12, GRD-13, GRD-14, GRD-15, GRD-16, GRD-17, GRD-18, GRD-19, GRD-27, GRD-28, STO-21, CUR-24
 
 | Function | Contract |
 |---|---|
 | `localDayKey(now: Date, tzOffsetMinutes: number): string` | the local `YYYY-MM-DD`; the offset is minutes **east** of UTC (the negation of `Date.getTimezoneOffset()`) |
 | `createProgress(itemId, now)` | rung 1, one new L1 card due `now`, `introducedAt: null`, no `ladder` |
-| `applyAnswer(progress, rung, rating, now, dayKey)` | schedules `cards[rung]` with FSRS at `now`, counted or not, and sets `introducedAt` as before (GRD-17), counted or not. Adds `dayKey` to `l3PassDays` on a pass at rung 3 while the current rung is 3, counted or not. The answer is counted when `rung === progress.rung` and `ladder` is absent or `now − ladder.at >= ANSWER_GAP_MS`. Only a counted answer updates `ladder` or moves the ladder (GRD-C06). A counted answer sets `ladder.at = now` and updates the run: a pass (Good, Easy; Hard at L1) at L1 or L2 adds 1 to `passes`, adds 1 to `easy` when Easy and sets it to 0 otherwise, and sets `misses` to 0; a pass at L3 sets `misses` to 0 only; an Again at L2 or L3 adds 1 to `misses` and sets `passes` and `easy` to 0; an Again at L1 sets `passes` and `easy` to 0 only; a Hard at L2 or L3 sets all three to 0. When `passes` reaches `LADDER_CLIMB_PASSES` the item climbs (2 rungs from L1 when `easy` did too), and when `misses` reaches `LADDER_DROP_MISSES` it drops; a move leaves `ladder` as `{ at: now, passes: 0, easy: 0, misses: 0 }`. A drop from 3 sets `inL3Lapse`; a climb to 3 clears it. A card first reached is new and due `now`; a card stepped down to keeps its state with `due = now`; a card climbed back to is left as it is. Throws when `rung > highestRung` or the rung has no card |
+| `applyAnswer(progress, rung, rating, now, dayKey)` | schedules `cards[rung]` with FSRS at `now`, counted or not, and sets `introducedAt` as before (GRD-17), counted or not. Adds `dayKey` to `l3PassDays` on a pass at rung 3 while the current rung is 3, counted or not. The answer is counted when `rung === progress.rung` and `ladder` is absent or `now − ladder.at >= ANSWER_GAP_MS`. Only a counted answer updates `ladder` or moves the ladder (GRD-C06). A counted answer sets `ladder.at = now` and updates the run: a pass (Good, Easy; Hard at L1) at L1 or L2 adds 1 to `passes`, adds 1 to `easy` when Easy and sets it to 0 otherwise, and sets `misses` to 0; a pass at L3 sets `misses` to 0 only; an Again at L2 or L3 adds 1 to `misses` and sets `passes` and `easy` to 0; an Again at L1 sets `passes` and `easy` to 0 only; a Hard at L2 or L3 sets all three to 0. When `passes` reaches `LADDER_CLIMB_PASSES` the item climbs (2 rungs from L1 when `easy` did too), and when `misses` reaches `LADDER_DROP_MISSES` it drops; a move leaves `ladder` as `{ at: now, passes: 0, easy: 0, misses: 0 }`. A drop from 3 sets `inL3Lapse`; a climb to 3 clears it, and when it was set, sets `l3Relearn: true`. A pass at rung 3 while the current rung is 3, counted or not, leaves the result without an `l3Relearn` key. A card first reached is new and due `now`; a card stepped down to keeps its state with `due = now`; a card climbed back to is left as it is. Throws when `rung > highestRung` or the rung has no card |
 | `isIntroduced(p)` | some card has `reps > 0` |
 | `isStudied(p)` | `introducedAt !== null`, or some card has `reps > 1` |
+| `isRelearning(p)` | `p.inL3Lapse`, or `p.l3Relearn === true` (GRD-28) |
+| `isLearned(p)` | `isMastered(p)` and not `isRelearning(p)`: mastered as the learner sees it (CUR-14) |
 | `isUnconfirmedSeed(p)` | a placement review seed never answered: `isIntroduced(p)` and not `isStudied(p)` |
 | `isMastered(p)` | `l3PassDays.length >= MASTERY_DISTINCT_DAYS`, or `isUnconfirmedSeed(p)`. `l3PassDays` only grows, so mastery by pass days is never undone; an unconfirmed seed's ends at its first answer, which leaves it mastered only when that answer adds its second pass day |
 | `dueRung(p)` | `p.rung` |

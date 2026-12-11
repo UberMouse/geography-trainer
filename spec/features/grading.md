@@ -435,6 +435,39 @@ Scenario Outline: its confirmation review keeps or takes back that mastery
     | Again  | not mastered, still at L3 with one miss counted (GRD-09), with one L3 pass day |
 ```
 
+### GRD-28 A lapse shows a mastered item as relearning until it is passed at L3 again
+Up: PRD-04, PRD-07
+
+*Why:* mastery is never lost (GRD-15), so what it unlocked stays open (CUR-11), but a learner who
+can no longer place an item should not see it as learned. From a lapse at L3 until it is passed at
+L3 again, an item is *relearning*, and it shows as learning (CUR-14).
+
+```gherkin
+Scenario: a mastered item that lapses is relearning until it is passed at L3 again
+  Given an item mastered by L3 passes on two different days
+  When two counted misses in a row at L3 drop it to L2
+  Then it is still mastered
+    And it is relearning
+  When two counted passes in a row at L2 climb it back to L3
+  Then it is still relearning
+  When it is next passed at L3
+  Then it is no longer relearning
+
+Scenario: a near miss or a miss after the climb back keeps it relearning
+  Given a relearning item back at L3
+  When it is rated Hard or Again at L3
+  Then it is still relearning
+
+Scenario: a pass at L3 during the lapse does not end it
+  Given a relearning item in an L3 lapse, at L2
+  When it is passed at L3 (an answer off its rung, GRD-13)
+  Then it is still relearning
+
+Scenario: an item that has never lapsed is not relearning
+  Given a fresh item, or one that has never dropped from L3
+  Then it is not relearning
+```
+
 ### GRD-16 Pass days are the learner's local calendar days
 Up: PRD-04
 

@@ -149,6 +149,7 @@ Scenario: a mastered country is missed at the top rung
   When they miss Tuvalu at the top rung and it drops back a rung
   Then Tuvalu is still mastered
     And Tuvalu's places stay unlocked
+    And Tuvalu shows as learning until it is passed at L3 again (GRD-28)
 ```
 
 ### CUR-24 A missed placement confirmation takes back what it opened, but nothing already answered
@@ -317,6 +318,9 @@ Scenario: only places of the chosen types
 ### CUR-14 Each item is locked, new, learning or mastered
 Up: PRD-07
 
+*Why:* the state is what the learner sees. A mastered item that is relearning (GRD-28) still
+unlocks what it did, but shows as learning.
+
 ```gherkin
 Scenario Outline: an item's state
   Given an item <situation>
@@ -331,7 +335,8 @@ Scenario Outline: an item's state
     | that is unlocked with only a close-miss or probably-known placement seed, unanswered | new |
     | with a passed or likely-known placement seed, unanswered (GRD-15) | mastered |
     | that has been answered in a session and is not mastered      | learning |
-    | that is mastered                                             | mastered |
+    | that is mastered and relearning (GRD-28)                     | learning |
+    | that is mastered and not relearning                          | mastered |
 ```
 
 ### CUR-15 Progress under an item counts its whole subtree
@@ -341,7 +346,7 @@ Up: PRD-07
 Scenario: counts below an item
   Given a country or region
   Then the counts below it cover all its descendants (regions and places), not itself:
-    how many in all, mastered, learning, and not locked
+    how many in all, mastered, learning, and not locked, each by its state (CUR-14)
     And its mastered share is mastered over all, 0 when it has no descendants
 ```
 
@@ -352,7 +357,8 @@ Up: PRD-07
 Scenario: tier totals
   Given any progress
   Then each tier (countries, regions, places) has a total, a learning count and a learned count
-    And learned means mastered, and learning means answered in a session and not mastered
+    And learned means its state is mastered (CUR-14), so a relearning item is not learned
+    And learning means answered in a session and not learned
     And progress for ids not in the tree is ignored
 ```
 

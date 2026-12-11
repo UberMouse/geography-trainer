@@ -118,11 +118,13 @@ tierCounts(curriculum, progress): Record<Tier, { total, learning, learned }>
 unlockedBy(curriculum, itemId): { tier: 'region' | 'place'; childIds: string[] } | null
 ```
 
+- Unlocking (CUR-C06, CUR-C08) and what mastering an item unlocks read `isMastered`, never
+  `isLearned`: a relearning item keeps open what it opened.
 - `itemState`: `locked` when the item is not unlocked by `unlockedItems`' rule (CUR-C06, without
-  a place-type filter); else `mastered` (`isMastered`),
+  a place-type filter); else `mastered` (`isLearned`, GRD-C08: mastered and not relearning),
   `learning` (`isStudied`: `introducedAt` set, or a card with `reps > 1`), or `new`.
-- `subtreeProgress` counts descendants only; `unlocked` is every state but `locked`.
-- `tierCounts`: `learned` is mastered, `learning` is studied and not mastered; ids not in
+- `subtreeProgress` counts descendants only, each by its `itemState`; `unlocked` is every state but `locked`.
+- `tierCounts`: `learned` is `isLearned`, `learning` is studied and not `isLearned`; ids not in
   `items` are ignored. It does not look at lock state.
 - `unlockedBy`: the item's children and the tier of the first; null when it has none.
 - `itemState`, `subtreeProgress` and `unlockedBy` throw an `Error` for an id not in `items`.

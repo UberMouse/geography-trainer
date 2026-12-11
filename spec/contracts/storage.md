@@ -92,6 +92,7 @@ older-version message, anything else not 3 throws `Unsupported version: <v>`); `
 | `l3PassDays` | distinct real calendar days `YYYY-MM-DD`; non-empty only when `highestRung` is 3 |
 | `ladder` | absent, or an object (not `null`, not an array) whose `at` is epoch ms and whose `passes`, `easy` and `misses` are integers ≥ 0, with `passes` < `LADDER_CLIMB_PASSES`, `misses` < `LADDER_DROP_MISSES`, `easy` ≤ `passes`, and not both `passes` and `misses` above 0; the message names `progress[<i>].ladder`. No check against the row's other fields |
 | `inL3Lapse`, `correct` | booleans |
+| `l3Relearn` | absent, or a boolean |
 | `introducedAt` | epoch ms or `null` |
 | `timeMs`, `km`, `maptapScore` | finite numbers (`km`, `maptapScore` may be absent) |
 | `dayKey` | a real calendar day `YYYY-MM-DD` |

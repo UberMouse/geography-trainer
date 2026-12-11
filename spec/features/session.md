@@ -195,6 +195,10 @@ Scenario: learning versus learned
   Given one item answered once, one mastered and one with no answer yet
   Then one is learning and one is learned
 
+Scenario: a relearning item is learning, not learned
+  Given a mastered item that is relearning (GRD-28)
+  Then it counts as learning and not as learned
+
 Scenario: an item answered under 2 hours ago is not due
   Given an item answered an hour ago, whose card is due again
   Then it does not count as due
