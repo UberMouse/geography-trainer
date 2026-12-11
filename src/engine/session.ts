@@ -86,7 +86,7 @@ function partnerRecent(curriculum: Curriculum, progress: ProgressMap, itemId: st
 }
 
 /** The questions in order, without any whose partner is already in `seen` (which collects each one kept). */
-function keepFirstOfPartners(curriculum: Curriculum, questions: SessionQuestion[], seen: Set<string>): SessionQuestion[] {
+export function keepFirstOfPartners(curriculum: Curriculum, questions: SessionQuestion[], seen: Set<string>): SessionQuestion[] {
   return questions.filter(({ itemId }) => {
     const partner = partnerOf(curriculum, itemId);
     if (partner !== undefined && seen.has(partner)) return false;
