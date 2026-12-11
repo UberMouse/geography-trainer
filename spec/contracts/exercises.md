@@ -199,7 +199,8 @@ character that is not a letter, a digit or a space becomes a space; spaces colla
 
 A country's *forms* are the normalized `name`; the normalized `name` with a trailing bracketed part
 (` (…)`) removed; and the normalized entries of `COUNTRY_ALIASES[id]`. The text matches exactly when
-its normalized form equals one form of exactly one country. Otherwise, with `n` the normalized
+its normalized form equals one form of exactly one country. A text whose normalized form is a key
+of `SHARED_NAMES` (normalized) is never exact: its countries are suggested, by `name`. Otherwise, with `n` the normalized
 text's length, the allowed edits are 0 when `n < 4`, 1 when `4 ≤ n < 8`, else 2; each country's
 distance is the least optimal-string-alignment distance (insertions, deletions, substitutions,
 adjacent transpositions) from the text to its forms; the countries at the least distance, when it
@@ -210,6 +211,7 @@ is within the allowed edits, are suggested (at most `MATCH_MAX_SUGGESTIONS`, by 
 |---|---|---|
 | `MATCH_MAX_SUGGESTIONS` | 3 | `src/engine/countryNames.ts` |
 | `COUNTRY_ALIASES` | the table below, keyed by country item id | `src/engine/countryNames.ts` |
+| `SHARED_NAMES` | `Congo` → `country:democratic-republic-of-the-congo`, `country:republic-of-the-congo`; `Korea` → `country:north-korea`, `country:south-korea`; `Virgin Islands` → `country:british-virgin-islands`, `country:us-virgin-islands` | `src/engine/countryNames.ts` |
 
 | Country (id) | Also known as |
 |---|---|
@@ -223,14 +225,14 @@ is within the allowed edits, are suggested (at most `MATCH_MAX_SUGGESTIONS`, by 
 | `country:myanmar` | Burma |
 | `country:naoero` | Nauru |
 | `country:democratic-republic-of-the-congo` | DRC, DR Congo, Congo-Kinshasa |
-| `country:republic-of-the-congo` | Congo, Congo-Brazzaville |
+| `country:republic-of-the-congo` | Congo-Brazzaville |
 | `country:cape-verde` | Cabo Verde |
 | `country:north-macedonia` | Macedonia |
 | `country:federated-states-of-micronesia` | Micronesia |
 | `country:vatican-city` | Vatican, Holy See |
 | `country:united-arab-emirates` | UAE |
 | `country:bosnia-and-herzegovina` | Bosnia |
-| `country:south-korea` | Korea, Republic of Korea |
+| `country:south-korea` | Republic of Korea |
 | `country:north-korea` | DPRK |
 | `country:netherlands` | Holland |
 | `country:turks-and-caicos` | Turks and Caicos Islands |
@@ -246,7 +248,8 @@ is within the allowed edits, are suggested (at most `MATCH_MAX_SUGGESTIONS`, by 
 | `country:palestine` | State of Palestine |
 | `country:sao-tome-and-principe` | Sao Tome |
 
-A test checks every key is a country in the committed data.
+A test checks every key, and every country `SHARED_NAMES` lists, is a country in the committed
+data, and that no `SHARED_NAMES` key is a form of any country.
 
 ### EXR-C11 `NameExercise` and its result
 Up: EXR-27, EXR-28, EXR-29, EXR-30, EXR-32, GRD-29

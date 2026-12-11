@@ -512,7 +512,8 @@ Up: PRD-18
 
 Matching ignores letter case, accents, punctuation, extra spaces and a leading "the"; it reads
 "&" as "and" and "St" as "Saint", and it knows a country by its name, its name without the
-bracket (EXR-25) and the other names it is commonly called.
+bracket (EXR-25) and the other names it is commonly called. A name two countries share, such as
+"Congo", is never taken as either: both are offered back.
 
 ```gherkin
 Scenario Outline: what typed text matches
@@ -533,6 +534,7 @@ Scenario Outline: what typed text matches
     | Frnace                                          | is offered back as France                  |
     | Phillipines                                     | is offered back as the Philippines         |
     | Malt                                            | is offered back as Mali and as Malta       |
+    | Congo, or Korea                                 | is offered back as both countries so named |
     | Atlantis                                        | matches nothing                            |
     | nothing, or only spaces                         | is empty                                   |
 
