@@ -9,6 +9,7 @@ import { GlobeProvider, SharedGlobe } from './maps/GlobeProvider';
 import Credits from './pages/Credits';
 import Home from './pages/Home';
 import FiveTaps from './pages/FiveTaps';
+import HotCold from './pages/HotCold';
 import Placement from './pages/Placement';
 import Play from './pages/Play';
 import Progress from './pages/Progress';
@@ -45,6 +46,7 @@ export default function App() {
                   <Route path="/" element={<Home />} />
                   <Route path="/play" element={<Play />} />
                   <Route path="/play/five-taps" element={<FiveTaps />} />
+                  <Route path="/play/hot-and-cold" element={<HotCold />} />
                   <Route path="/progress" element={<Progress />} />
                   <Route path="/progress/:country" element={<ProgressDrill />} />
                   <Route path="/progress/:country/:region" element={<ProgressDrill />} />

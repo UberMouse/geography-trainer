@@ -70,6 +70,12 @@ describe('App', () => {
     }
   });
 
+  it('[GLB-32] renders the games\' routes (loading first)', () => {
+    expect(render('/play/five-taps')).toMatch(h1('Five Taps'));
+    expect(render('/play/hot-and-cold')).toMatch(h1('Hot &amp; Cold'));
+    expect(render('/play/hot-and-cold')).toContain('Loading…');
+  });
+
   it('[GLB-32] has the playground route in development builds only', () => {
     expect(render('/playground')).toMatch(h1('Map playground'));
     vi.stubEnv('DEV', false);

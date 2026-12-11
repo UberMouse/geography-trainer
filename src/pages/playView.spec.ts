@@ -40,10 +40,17 @@ const tap = (maptapScore: number): ExerciseResult => ({
 });
 
 describe('[GAM-C04] the games listed', () => {
-  it('lists Five Taps at /play/five-taps', () => {
+  it('[GAM-01] lists Five Taps, then Hot & Cold, at their paths', () => {
     expect(GAMES.map(({ id, name, path }) => ({ id, name, path }))).toEqual([
       { id: 'five-taps', name: 'Five Taps', path: '/play/five-taps' },
+      { id: 'hot-and-cold', name: 'Hot & Cold', path: '/play/hot-and-cold' },
     ]);
+  });
+
+  it("gives Hot & Cold's blurb verbatim", () => {
+    expect(GAMES[1].blurb).toBe(
+      "A country or territory is hidden. Type a guess and the globe colours it by how far its border is from the hidden one's: the hotter, the closer.",
+    );
   });
 });
 
@@ -235,6 +242,29 @@ describe('[GAM-C03, GAM-08, GRD-31] flagging a round\'s place', () => {
       const { after, entry } = flag(before, at('10:00'));
       expect(entry.answer?.flag).toBe(true);
       expect(after.introducedAt).toBe(before.introducedAt);
+    });
+
+    it('[GAM-C03, GAM-17] a country is never locked: review once started, else new', () => {
+      expect(flagStatus(curriculum, {}, country, names)).toEqual({ kind: 'new' });
+      expect(flagStatus(curriculum, { [country]: createProgress(country, at('10:00')) }, country, names)).toEqual({ kind: 'new' });
+      expect(flagStatus(curriculum, { [country]: masteredCountry }, country, names)).toEqual({ kind: 'review' });
+    });
+
+    it('[GAM-C03, GAM-17] Hot & Cold flags with timeMs 0 and no km or maptap score', () => {
+      const started = { ...masteredCountry, cards: { 3: { ...masteredCountry.cards[3]!, last_review: at('09:00').getTime() - DAY } } };
+      const { entry } = flagEntry(started, country, { timeMs: 0 }, at('10:00'), 0);
+      expect(entry.answer).toEqual({
+        itemId: country,
+        rung: 3,
+        rating: Rating.Again,
+        correct: false,
+        timeMs: 0,
+        at: at('10:00').getTime(),
+        dayKey: localDayKey(at('10:00'), 0),
+        flag: true,
+      });
+      expect(entry.answer?.km).toBeUndefined();
+      expect(entry.answer?.maptapScore).toBeUndefined();
     });
 
     it('[GAM-C03, GAM-08, CUR-27] a place not introduced goes to the front of the new items, with no answer', () => {

@@ -27,6 +27,11 @@ interface GlobeHook {
 export interface ProgressReading {
   fills: Record<string, string>;
   dots: { id: string; at: LngLat; colour: string }[];
+  /** The ids of every feature drawn. */
+  features: string[];
+  fillOpacity?: number;
+  /** The id of the feature outlined, if any. */
+  emphasis?: string;
 }
 
 /** The page's `window.__globe` (the e2e specs have no DOM types, so no `window`). */

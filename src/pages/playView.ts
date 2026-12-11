@@ -18,6 +18,13 @@ export const GAMES = [
       'Five places, from easy to hard: press and hold where each is on the bare globe. The later rounds count double and triple, for up to 1000 points.',
     path: '/play/five-taps',
   },
+  {
+    id: 'hot-and-cold',
+    name: 'Hot & Cold',
+    blurb:
+      "A country or territory is hidden. Type a guess and the globe colours it by how far its border is from the hidden one's: the hotter, the closer.",
+    path: '/play/hot-and-cold',
+  },
 ] as const;
 
 /** What flagging a place did: a miss logged for review, or a move to the front of the new items. */

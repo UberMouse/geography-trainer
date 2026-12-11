@@ -35,6 +35,7 @@ describe('[SCR-C05] the routes', () => {
     ['/progress', 'Progress'],
     ['/play', 'Play'],
     ['/play/five-taps', 'Five Taps'],
+    ['/play/hot-and-cold', 'Hot &amp; Cold'],
     ['/settings', 'Settings'],
     ['/credits', 'Credits'],
   ])('%s renders its page', (path, heading) => {
@@ -141,6 +142,7 @@ describe('[GLB-36, GLB-C17] the app bar', () => {
     ['/settings', ['Geography Trainer', 'Play', 'Progress', 'Settings*']],
     ['/play', ['Geography Trainer', 'Play*', 'Progress', 'Settings']],
     ['/play/five-taps', ['Geography Trainer', 'Play*', 'Progress', 'Settings']],
+    ['/play/hot-and-cold', ['Geography Trainer', 'Play*', 'Progress', 'Settings']],
     ['/credits', ['Geography Trainer', 'Play', 'Progress', 'Settings']],
     ['/session', ['Geography Trainer', 'Play', 'Progress', 'Settings']],
     ['/placement', ['Geography Trainer', 'Play', 'Progress', 'Settings']],

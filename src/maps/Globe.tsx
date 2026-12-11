@@ -78,6 +78,15 @@ export interface MarkerReading {
   lngLat: LngLat;
 }
 
+/** Progress mode as the test hook reports it. */
+export interface ProgressReading {
+  fills: Record<string, string>;
+  dots: ProgressDot[];
+  features: string[];
+  fillOpacity: number | undefined;
+  emphasis: string | undefined;
+}
+
 /** Dev builds only: what e2e specs read off the mounted globe. */
 export interface GlobeTestHook {
   /** A point's position in viewport CSS pixels. */
@@ -96,8 +105,11 @@ export interface GlobeTestHook {
   markers(): MarkerReading[];
   /** A camera movement is in progress (MapLibre's isMoving). */
   moving(): boolean;
-  /** In progress mode, its fills (id → colour) and dots; null in any other mode. */
-  progress(): { fills: Record<string, string>; dots: ProgressDot[] } | null;
+  /**
+   * In progress mode, its fills (id → colour), dots, the ids of its features, its fill opacity (if
+   * set) and the id it outlines (if any); null in any other mode.
+   */
+  progress(): ProgressReading | null;
 }
 
 declare global {
@@ -541,7 +553,13 @@ function installTestHook(
     progress: () => {
       const current = latest.current.mode;
       return current.kind === 'progress'
-        ? { fills: current.fills, dots: current.dots ?? [] }
+        ? {
+            fills: current.fills,
+            dots: current.dots ?? [],
+            features: current.features.map((f) => f.id),
+            fillOpacity: current.fillOpacity,
+            emphasis: current.emphasis,
+          }
         : null;
     },
   };
