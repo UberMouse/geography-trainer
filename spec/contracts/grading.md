@@ -95,6 +95,21 @@ maptapScore(km: number, inside = false): number     // Math.round(maptapScoreRaw
 Live in `src/engine/config.ts`. `inside: true` returns 100 before `km` is looked at; otherwise a
 negative or NaN `km` throws a `RangeError`.
 
+### GRD-C13 Name-answer speed thresholds
+Up: GRD-29
+
+| Constant | Value | Rule |
+|---|---|---|
+| `NAME_FAST_MS` | 8,000 ms | the right country with `timeMs < NAME_FAST_MS` is Easy |
+| `NAME_SLOW_MS` | 20,000 ms | the right country with `timeMs > NAME_SLOW_MS` is Hard; between the two (inclusive) is Good |
+
+*Why:* the multiple-choice limits (GRD-C02) plus about 4 s to type a name on a phone keyboard,
+and room to correct it.
+
+Live in `src/engine/config.ts`. `gradeName(correct: boolean, timeMs: number): Grade` in
+`src/engine/grading.ts`; another country, or giving up, is Again whatever the time. It throws a
+`RangeError` for a negative or NaN `timeMs`, even for a wrong answer.
+
 ## The ladder and scheduling
 
 ### GRD-C06 Ladder and mastery constants
@@ -159,6 +174,7 @@ Up: GRD-08, GRD-09, GRD-10, GRD-12, GRD-13, GRD-14, GRD-15, GRD-16, GRD-17, GRD-
 | `applyAnswer(progress, rung, rating, now, dayKey)` | schedules `cards[rung]` with FSRS at `now`, counted or not, and sets `introducedAt` as before (GRD-17), counted or not. Adds `dayKey` to `l3PassDays` on a pass at rung 3 while the current rung is 3, counted or not. The answer is counted when `rung === progress.rung` and `ladder` is absent or `now − ladder.at >= ANSWER_GAP_MS`. Only a counted answer updates `ladder` or moves the ladder (GRD-C06). A counted answer sets `ladder.at = now` and updates the run: a pass (Good, Easy; Hard at L1) at L1 or L2 adds 1 to `passes`, adds 1 to `easy` when Easy and sets it to 0 otherwise, and sets `misses` to 0; a pass at L3 sets `misses` to 0 only; an Again at L2 or L3 adds 1 to `misses` and sets `passes` and `easy` to 0; an Again at L1 sets `passes` and `easy` to 0 only; a Hard at L2 or L3 sets all three to 0. When `passes` reaches `LADDER_CLIMB_PASSES` the item climbs (2 rungs from L1 when `easy` did too), and when `misses` reaches `LADDER_DROP_MISSES` it drops; a move leaves `ladder` as `{ at: now, passes: 0, easy: 0, misses: 0 }`. A drop from 3 sets `inL3Lapse`; a climb to 3 clears it, and when it was set, sets `l3Relearn: true`. A pass at rung 3 while the current rung is 3, counted or not, leaves the result without an `l3Relearn` key. A card first reached is new and due `now`; a card stepped down to keeps its state with `due = now`; a card climbed back to is left as it is. Throws when `rung > highestRung` or the rung has no card |
 | `isIntroduced(p)` | some card has `reps > 0` |
 | `isStudied(p)` | `introducedAt !== null`, or some card has `reps > 1` |
+| `applyNameAnswer(progress, rating, now)` | a name card's answer (GRD-30): schedules `cards[1]` with FSRS at `now` and sets `introducedAt` as `applyAnswer` does; never changes `rung` (1), `highestRung` (1), `ladder`, `l3PassDays`, `inL3Lapse` or `l3Relearn`. Throws when `cards[1]` is missing |
 | `isRelearning(p)` | `p.inL3Lapse`, or `p.l3Relearn === true` (GRD-28) |
 | `isLearned(p)` | `isMastered(p)` and not `isRelearning(p)`: mastered as the learner sees it (CUR-14) |
 | `isUnconfirmedSeed(p)` | a placement review seed never answered: `isIntroduced(p)` and not `isStudied(p)` |

@@ -591,10 +591,11 @@ Scenario Outline: the address picks the question
     | item             | rung              | shown                                         |
     | any known item   | 1, 2 or 3         | that item at that rung                        |
     | any known item   | 7, a word, empty  | that item at the first rung                   |
+    | a country        | name              | that country as a name question               |
     | an unknown item  | any               | a message naming it, and a button to France   |
 
 Scenario: the controls
-  Then the developer can pick the tier, the country, the rung and, below country tier, the item
+  Then the developer can pick the tier, the country, the rung (and, for a country, the name question) and, below country tier, the item
     And can jump to a random item, or the next one after an answer
     And after an answer a panel shows its rating, whether it was right, its time, its distance
       and its maptap score

@@ -155,6 +155,24 @@ Scenario: a round trip to another device
     And a new answer there gets the next id after the highest imported one
 ```
 
+### STO-23 Name cards are exported, imported and reset like any progress
+Up: PRD-10, PRD-18
+
+```gherkin
+Scenario: a round trip
+  Given progress with name cards and their answers
+  When the learner exports and imports the file elsewhere
+  Then every name card and its answers are restored as they were, and the file's version is unchanged
+
+Scenario: a file from before name cards still imports
+  Given an export with no name cards
+  Then it imports, and each mastered country's name card is new
+
+Scenario: reset
+  When the learner resets
+  Then name cards go with all other progress
+```
+
 ## Import
 
 ### STO-09 Import replaces all progress and leaves device settings alone
@@ -202,6 +220,7 @@ Scenario Outline: malformed files are rejected
       | L3 pass days that are not real distinct days, or below L3     | l3PassDays            |
       | a lapse flag that is not true or false                        | inL3Lapse             |
       | a relearning flag that is present and not true or false       | l3Relearn             |
+      | a name card not at rung 1, or with pass days, a lapse or a ladder | the field          |
       | an introduction time that is neither a date nor empty         | introducedAt          |
       | a ladder count that is not a time with whole counts in range  | ladder                |
       | an answer id that is not a whole number in range              | the answer id         |

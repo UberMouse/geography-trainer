@@ -505,6 +505,149 @@ Scenario Outline: the item is not built
     | a place in a country with a regions tier whose region is not in the data   |
 ```
 
+## Typed country names
+
+### EXR-26 A typed name is matched to a country, or offered back
+Up: PRD-18
+
+Matching ignores letter case, accents, punctuation, extra spaces and a leading "the"; it reads
+"&" as "and" and "St" as "Saint", and it knows a country by its name, its name without the
+bracket (EXR-25) and the other names it is commonly called.
+
+```gherkin
+Scenario Outline: what typed text matches
+  When the learner types <text>
+  Then it <matches>
+  Examples:
+    | text                                            | matches                                    |
+    | france, FRANCE, or France with spaces around it | is France, exactly                         |
+    | cote divoire                                    | is Côte d'Ivoire, exactly                  |
+    | Ivory Coast                                     | is Côte d'Ivoire, exactly, by another name |
+    | USA, or America                                 | is the United States, exactly              |
+    | Turkey                                          | is Türkiye, exactly                        |
+    | Georgia                                         | is Georgia (Country), exactly              |
+    | Bermuda, or Bermuda (UK)                        | is Bermuda, exactly                        |
+    | St Lucia                                        | is Saint Lucia, exactly                    |
+    | Trinidad & Tobago                               | is Trinidad and Tobago, exactly            |
+    | The Gambia                                      | is Gambia, exactly                         |
+    | Frnace                                          | is offered back as France                  |
+    | Phillipines                                     | is offered back as the Philippines         |
+    | Malt                                            | is offered back as Mali and as Malta       |
+    | Atlantis                                        | matches nothing                            |
+    | nothing, or only spaces                         | is empty                                   |
+
+Scenario: a near miss is never taken as an exact match
+  When the learner types a name one letter off a country's
+  Then it is offered back, not taken
+```
+
+### EXR-27 A name question shades the country and asks for its name
+Up: PRD-18, PRD-08
+
+```gherkin
+Scenario: the question
+  Given a country's name card
+  When it is asked
+  Then the globe and the camera are as for the country at L1 (EXR-01, EXR-09): shaded among every country's borders, a point-only country as its small disc near its point
+    And the prompt asks which country this is, with a text field, a submit button and an "I don't know" button
+    And no options are offered, and nothing names it on the globe (EXR-08)
+    And the field has focus, and the browser offers no autocomplete or autocorrection
+```
+
+### EXR-28 Only an exact name is taken; a near one is offered back
+Up: PRD-18
+
+```gherkin
+Scenario Outline: what a submission does
+  Given an unanswered name question
+  When the learner submits text that <is>
+  Then <outcome>
+  Examples:
+    | is                                             | outcome                                                                                    |
+    | empty (EXR-26)                                 | nothing happens, and nothing is graded                                                     |
+    | an exact match for a country (EXR-26)          | it is graded at once as that country                                                       |
+    | offered back as one or more countries (EXR-26) | "did you mean" offers each of them as a button, and nothing is graded                      |
+    | a match for nothing                            | it says no country is called that, to try again or say they don't know; nothing is graded |
+
+Scenario: picking a suggestion
+  Given "did you mean" offers France
+  When the learner picks France
+  Then the answer is graded as France
+
+Scenario: typing again replaces the suggestions
+  Given "did you mean" is showing
+  When the learner changes the text
+  Then the suggestions go, and the next submission is judged afresh
+
+Scenario: giving up
+  When the learner presses "I don't know", with or without text typed
+  Then the answer is graded as incorrect
+
+Scenario: one answer per question
+  Given an answered name question
+  Then the field and its buttons are disabled, keeping what was typed, and another submission changes nothing
+```
+
+### EXR-29 The name question's reveal
+Up: PRD-18, PRD-01
+
+```gherkin
+Scenario Outline: the reveal
+  Given a name question answered with <answer>
+  Then the verdict is as for its rating (EXR-13), and <then>
+    And the shading stays, the country is outlined and its name shows at its answer point, as after a choice (EXR-15)
+    And there is no distance and no score
+  Examples:
+    | answer          | then                                                          |
+    | the country     | nothing more                                                  |
+    | another country | it names the country it is, and the country the learner named |
+    | "I don't know"  | it names the country it is                                    |
+
+Scenario: a territory is named with its state
+  Given Bermuda's name card, answered
+  Then the reveal names it Bermuda (UK), as everywhere (EXR-25)
+```
+
+### EXR-30 Enter submits, then Next, never both at once
+Up: PRD-18, PRD-06
+
+```gherkin
+Scenario: Enter in the field submits
+  Given an unanswered name question with text typed
+  When the learner presses Enter
+  Then the text is submitted
+    And Space in the field types a space
+
+Scenario: the Enter that answers does not also move on
+  When the learner answers with Enter and keeps it held
+  Then the reveal stays, with Next focused
+  When they press Enter or Space again
+  Then it is Next (EXR-17)
+```
+
+### EXR-31 A phone's keyboard does not hide the question
+Up: PRD-18, PRD-09
+Verified: manual — Playwright cannot raise a soft keyboard; checked in a phone browser
+
+```gherkin
+Scenario: the keyboard is up
+  Given a phone-width screen and a name question with the field focused
+  When the on-screen keyboard opens
+  Then the prompt, the field, its buttons and any message stay visible above the keyboard
+    And the shaded country stays on screen
+    And nothing scrolls sideways
+```
+
+### EXR-32 A name question and its suggestions fit a phone
+Up: PRD-18, PRD-09
+
+```gherkin
+Scenario: phone width
+  Given a phone-width screen
+  When a name question shows, with "did you mean" offering three countries
+  Then everything is within the panel at a 16px gutter, and nothing scrolls sideways
+```
+
 ## Layout
 
 ### EXR-23 No sideways scroll at phone width

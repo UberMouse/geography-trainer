@@ -71,7 +71,7 @@ The file is JSON (`ProgressFile`, `src/storage/progressFile.ts`):
 No `setting:` row is ever written to the file. Versions 1 and 2 are the four-rung ladder's files.
 
 ### STO-C04 Import validation
-Up: STO-10, STO-11, STO-13, STO-22
+Up: STO-10, STO-11, STO-13, STO-22, STO-23
 
 `validateProgressFile(parsed: unknown): ProgressFile` (`src/storage/progressFile.ts`) returns the
 same object typed, or throws an `Error` naming the first problem (`progress[0].rung is not 1-3`).
@@ -99,7 +99,10 @@ older-version message, anything else not 3 throws `Unsupported version: <v>`); `
 | `placementsDone` | an array of distinct `isPlacementKey` strings |
 | `progress[].itemId`, `answers[].id` | unique within the file |
 
-Item ids are not checked against the curriculum: an unknown id imports as is.
+Item ids are not checked against the curriculum: an unknown id imports as is. A progress row whose
+`itemId` starts `name:` must also have `rung` and `highestRung` 1, no card but `"1"`, empty
+`l3PassDays`, `inL3Lapse` false, and no `ladder` or `l3Relearn`; the message names the field. An
+answer with a `name:` id must have `rung` 1. `FILE_VERSION` stays 3.
 
 ### STO-C05 The daily new-item limit
 Up: STO-15

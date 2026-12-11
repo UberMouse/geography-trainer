@@ -126,30 +126,87 @@ Scenario: filtered place types are left out, due and new
 ### SES-07 Runs of one exercise type are kept short
 Up: PRD-06
 
+The exercise types are the three rungs and the name question; "type" below means one of those
+four.
+
 ```gherkin
-Scenario: no more than 2 questions in a row share a rung when the mix allows
-  Given a session's questions span more than one rung
+Scenario: no more than 2 questions in a row are the same type when the mix allows
+  Given a session's questions span more than one type
     And some order of them has no run longer than 2
   When a session is built
-  Then no 3 questions in a row share a rung
+  Then no 3 questions in a row are the same type
     And building it again gives the same order
 
 Scenario: when a run longer than 2 is unavoidable, it is the shortest possible
   Given 3 L2 reviews and 15 new L1 items
   When a session is built
-  Then its longest run of one rung is 4, the shortest any order allows
+  Then its longest run of one type is 4, the shortest any order allows
     And the L2 questions are spread through it rather than spent at the start
 
 Scenario: a new item can come before an overdue review to break a run
   Given 2 due L2 reviews and 4 new L1 items
   When a session is built
-  Then no 3 questions in a row share a rung
+  Then no 3 questions in a row are the same type
     And so a new item is asked between the reviews
 
-Scenario: a single-rung session keeps its order
-  Given every question is at the same rung
+Scenario: a single-type session keeps its order
+  Given every question is of the same type
   When a session is built
   Then they stay in priority order as one run
+
+Scenario: name questions are a type of their own
+  Given 2 new L1 countries and 2 new name cards
+  When a session is built
+  Then no 3 questions in a row are the same type, and an L1 question and a name question may sit side by side
+```
+
+### SES-30 A name card joins the session, kept apart from its country
+Up: PRD-18, PRD-06, PRD-03
+
+*Why:* naming a country straight after tapping it, or the other way round, tests short-term memory.
+
+```gherkin
+Scenario: due and new name cards
+  Given a name card due now, and a new name card unlocked, with room in the daily limit
+  When a session is built
+  Then the due one is asked among the reviews, and the new one among the new items, counting toward the limit
+
+Scenario: a country and its name card are never in one session
+  Given a country and its name card both due, or new
+  When a session is built
+  Then only the one that comes first in the session's priority is asked
+
+Scenario Outline: each waits 2 hours after the other
+  Given <first> was answered an hour ago
+  When a session is built
+  Then <second> is not asked, even when it is due or new
+  Examples:
+    | first         | second        |
+    | the country   | its name card |
+    | the name card | its country   |
+```
+
+### SES-31 The summary says which countries can now be named
+Up: PRD-18, PRD-06
+
+```gherkin
+Scenario: countries mastered in the session
+  Given France and Peru were mastered in the session
+  Then the summary has a line saying France and Peru can now be named from the globe
+
+Scenario: after a reload
+  Given that summary is reloaded
+  Then the line is the same
+```
+
+### SES-32 A saved session with a name question carries on
+Up: PRD-18, PRD-06
+
+```gherkin
+Scenario: a reload with a name question next
+  Given a session whose next question is a name card, new or due
+  When the learner reloads
+  Then the same name question is asked
 ```
 
 ## Today
@@ -198,6 +255,10 @@ Scenario: learning versus learned
 Scenario: a relearning item is learning, not learned
   Given a mastered item that is relearning (GRD-28)
   Then it counts as learning and not as learned
+
+Scenario: a name card is neither learning nor learned
+  Given a name card that has been answered
+  Then it counts toward neither, but counts as introduced on the day of its first answer, and as due when it is due
 
 Scenario: an item answered under 2 hours ago is not due
   Given an item answered an hour ago, whose card is due again
@@ -360,7 +421,7 @@ Up: PRD-06, PRD-09
 ```gherkin
 Scenario: focus moves to what replaced the button
   When the learner presses Next
-  Then focus moves to the new question
+  Then focus moves to the new question, into its text field for a name question
   When the session ends
   Then focus moves to the summary's heading
 ```

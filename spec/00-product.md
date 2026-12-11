@@ -38,6 +38,9 @@ teaches where in the country a region lies, as a step towards the places in it; 
 never asks a region. Places keep maptap's own top rung: maptap's name for them (which already
 names the country, and the region where maptap gives one), on the bare globe.
 
+A mastered country is then also learned the other way round: shown, the learner names it
+(PRD-18).
+
 ## PRD-04 Spaced repetition keeps what was learned
 Every answer is graded and fed to an FSRS scheduler, which decides when each item comes back. Fast
 and close answers push an item further out; misses bring it back soon. Mastered items stay in
@@ -104,3 +107,11 @@ Every page offers Home, Progress and Settings in one step, from the same place, 
 session or a test is running and when a page fails to load. Leaving an activity goes back to where
 it began: a session and the placement test to Home, a test-out to the page of the country or region
 it tests.
+
+## PRD-18 A mastered country is also named from the globe
+Once a country is mastered, the learner also learns to name it: the country is shaded on the globe
+and they type its name, with no options to choose from. A typed name is taken only when it matches
+a country's name, or another name it is known by, letter case, accents and punctuation aside. A
+near miss is offered back as "did you mean", never accepted on its own. Naming a country has its
+own spaced-repetition schedule and joins the daily session like any other item; it never moves the
+country's own rungs or its mastery.

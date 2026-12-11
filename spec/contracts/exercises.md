@@ -132,7 +132,7 @@ Up: EXR-06, EXR-07, EXR-10, EXR-17, EXR-18
 | Prop | Is |
 |---|---|
 | `item: ExerciseItem` | what is asked |
-| `rung: 1 \| 2 \| 3` | L1 renders `HighlightExercise`, L2 and L3 `TapExercise` |
+| `rung: 1 \| 2 \| 3` | L1 renders `HighlightExercise`, L2 and L3 `TapExercise`; a name question renders `NameExercise` instead (EXR-C12) |
 | `seed: number` | seeds the options (`mulberry32(seed)`); a number, so React's double-run initialiser picks the same options |
 | `onAnswer(result)` | called exactly once per question, when it is answered |
 | `onNext()` | called when the learner presses Next after the reveal, or Space or Enter (below) |
@@ -176,3 +176,105 @@ button of its own. It hands the globe (through `useQuestionGlobe`, EXR-C03):
 | Constant | Value | Lives in |
 |---|---|---|
 | `HOLD_HINT` | `Press and hold on the globe to answer.` | `src/exercises/holdHint.ts` (a plain module, so the e2e specs can import it without React) |
+
+### EXR-C10 `matchCountryName`
+Up: EXR-26, EXR-28
+
+`matchCountryName(text: string, countries: readonly { id: string; name: string }[]): NameMatch` in
+`src/engine/countryNames.ts` (pure; `countries` are the loaded `Country`s, `name` their display
+name, STO-C10):
+
+```ts
+type NameMatch =
+  | { kind: 'empty' }                             // nothing but spaces
+  | { kind: 'exact'; countryId: string }
+  | { kind: 'suggest'; countryIds: string[] }     // 1..MATCH_MAX_SUGGESTIONS, sorted by name
+  | { kind: 'none' };
+```
+
+`normalizeName(s)`: NFD, combining marks removed, lower case; `&` becomes ` and `; every character
+that is not a letter, a digit or a space becomes a space; spaces collapsed and trimmed; a leading
+`the ` dropped; a word `st` becomes `saint`.
+
+A country's *forms* are the normalized `name`; the normalized `name` with a trailing bracketed part
+(` (…)`) removed; and the normalized entries of `COUNTRY_ALIASES[id]`. The text matches exactly when
+its normalized form equals one form of exactly one country. Otherwise, with `n` the normalized
+text's length, the allowed edits are 0 when `n < 4`, 1 when `4 ≤ n < 8`, else 2; each country's
+distance is the least optimal-string-alignment distance (insertions, deletions, substitutions,
+adjacent transpositions) from the text to its forms; the countries at the least distance, when it
+is within the allowed edits, are suggested (at most `MATCH_MAX_SUGGESTIONS`, by `name`), else
+`none`. Two countries sharing an exact form is a data error: the function throws naming the form.
+
+| Constant | Value | Lives in |
+|---|---|---|
+| `MATCH_MAX_SUGGESTIONS` | 3 | `src/engine/countryNames.ts` |
+| `COUNTRY_ALIASES` | the table below, keyed by country item id | `src/engine/countryNames.ts` |
+
+| Country (id) | Also known as |
+|---|---|
+| `country:united-states` | USA, US, America, United States of America |
+| `country:united-kingdom` | UK |
+| `country:cote-d-ivoire` | Ivory Coast |
+| `country:czechia` | Czech Republic |
+| `country:turkiye` | Turkey |
+| `country:eswatini` | Swaziland |
+| `country:timor-leste` | East Timor |
+| `country:myanmar` | Burma |
+| `country:naoero` | Nauru |
+| `country:democratic-republic-of-the-congo` | DRC, DR Congo, Congo-Kinshasa |
+| `country:republic-of-the-congo` | Congo, Congo-Brazzaville |
+| `country:cape-verde` | Cabo Verde |
+| `country:north-macedonia` | Macedonia |
+| `country:federated-states-of-micronesia` | Micronesia |
+| `country:vatican-city` | Vatican, Holy See |
+| `country:united-arab-emirates` | UAE |
+| `country:bosnia-and-herzegovina` | Bosnia |
+| `country:south-korea` | Korea, Republic of Korea |
+| `country:north-korea` | DPRK |
+| `country:netherlands` | Holland |
+| `country:turks-and-caicos` | Turks and Caicos Islands |
+| `country:us-virgin-islands` | United States Virgin Islands |
+| `country:falkland-islands` | Falklands |
+| `country:south-georgia` | South Georgia and the South Sandwich Islands |
+| `country:pitcairn-islands` | Pitcairn |
+| `country:midway-atoll` | Midway |
+| `country:northern-mariana-islands` | Northern Marianas |
+| `country:russia` | Russian Federation |
+| `country:vietnam` | Viet Nam |
+| `country:laos` | Lao |
+| `country:palestine` | State of Palestine |
+| `country:sao-tome-and-principe` | Sao Tome |
+
+A test checks every key is a country in the committed data.
+
+### EXR-C11 `NameExercise` and its result
+Up: EXR-27, EXR-28, EXR-29, EXR-30, EXR-32, GRD-29
+
+`src/exercises/NameExercise.tsx` takes the country's `ExerciseItem` (EXR-C12), the countries for the
+matcher and the same `onAnswer`/`onNext`/`opening` as `Exercise` (EXR-C07). It sets the globe and
+camera as L1 does (`questionMode(item, 1)`, `questionCamera(item, 1, opening)`) and reveals as L1
+(`questionReveal(item)`, no tap).
+
+A submission runs `matchCountryName`: `empty` does nothing; `exact` answers
+`nameResult(item, countryId, timeMs)`; `suggest` shows the countries' names as buttons, and a
+pick answers `nameResult(item, pickedId, timeMs)`; `none` shows the no-match line. A change to the
+text clears the suggestions and the line. "I don't know" answers `nameResult(item, null, timeMs)`.
+`timeMs` runs from the first render's commit to the answer.
+
+`nameResult(item, chosenId: string | null, timeMs)` in `src/exercises/result.ts`: `correct` is
+`chosenId === item.id`, `rating` is `gradeName(correct, timeMs)` (GRD-C13), with no `km` or
+`maptapScore`. The reveal names the country chosen when it is another, by its display name.
+
+The field has `autoComplete="off"`, `autoCorrect="off"`, `autoCapitalize="words"`,
+`spellCheck={false}` and `enterKeyHint="go"`; it is focused on mount and scrolled into view
+(`block: 'nearest'`) when focused. Once answered the field and its buttons are disabled and Next
+takes focus. The Next button ignores a `keydown` whose `repeat` is true, so the held Enter that
+answered never presses it.
+
+### EXR-C12 A name question's exercise item
+Up: EXR-27, SES-32
+
+`exerciseItemIdOf(itemId)` in `src/exercises/item.ts`: `nameCountryId(itemId)` (CUR-C09) for a
+name item id, else `itemId`. The Session page and the playground build the question's item with
+`buildExerciseItem(exerciseItemIdOf(id), …)` and render `NameExercise` when `isNameItemId(id)`.
+`questionSeed` (SES-C06) keys by the question's own item id.

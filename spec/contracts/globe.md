@@ -249,7 +249,7 @@ settled after the opening jump and the map has first gone idle, `data-ready="tru
 wraps these for the specs.
 
 ### GLB-C16 Layout
-Up: GLB-29, GLB-30, GLB-31, GLB-35
+Up: GLB-29, GLB-30, GLB-31, GLB-35, EXR-31
 
 `src/components/GlobeLayout.module.css` and `src/App.tsx`:
 
@@ -262,6 +262,7 @@ Up: GLB-29, GLB-30, GLB-31, GLB-35
 | phone: globe | at least 50dvh |
 | column padding (the gutter) | 16px |
 | root | fixed to the viewport, 100dvh, `overflow: hidden` |
+| the on-screen keyboard | `index.html`'s viewport meta has `interactive-widget=resizes-content`, so an open keyboard shrinks the root rather than covering the column (EXR-31) |
 | pages that hide the globe at phone width (`NO_PHONE_GLOBE`) | `/settings`, `/credits`; the globe stays mounted with `display: none` |
 | colour scheme | Mantine, forced dark |
 

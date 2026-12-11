@@ -14,7 +14,7 @@ Up: SES-03, SES-07
 All live in `src/engine/config.ts`.
 
 ### SES-C02 Building the queue
-Up: SES-01, SES-02, SES-03, SES-04, SES-05, SES-06, SES-07, SES-11
+Up: SES-01, SES-02, SES-03, SES-04, SES-05, SES-06, SES-07, SES-11, SES-30
 
 ```ts
 interface SessionQuestion { itemId: string; rung: 1 | 2 | 3 }
@@ -42,6 +42,12 @@ dueQuestions(input: Pick<SessionInput, 'curriculum' | 'progress' | 'now' | 'plac
   - each pick is the highest-priority remaining question that keeps the run within the target and
     leaves a remainder that can still meet it; failing that, the first within the target; failing
     that, the first.
+- Name cards (CUR-C09) and their countries are *partners*. `dueQuestions` and the new items both
+  leave out an item whose partner's latest `last_review` (any card) is less than `ANSWER_GAP_MS`
+  before `now`; and the queue keeps only the first, in the order above, of a partner pair, before
+  interleaving. A name card's question is at rung 1.
+- The interleave counts runs by exercise type, `name` for a name item, else the rung, where it
+  says "rung" above.
 - Pure and deterministic: no clock, no randomness, inputs not mutated.
 
 ### SES-C03 Today's numbers
@@ -53,15 +59,16 @@ todayNumbers(curriculum, progress, now: Date, tzOffsetMinutes: number, dailyCap 
   due: number;            // dueQuestions(...).length
   newToday: number;       // introducedToday(...)
   dailyCap: number;
-  learning: number;       // studied (isStudied) and not learned
-  learned: number;        // learned (isLearned: mastered and not relearning, GRD-C08)
+  learning: number;       // studied (isStudied) and not learned; name items skipped
+  learned: number;        // learned (isLearned: mastered and not relearning, GRD-C08); name items skipped
   sessionLength: number;  // buildSession({ ..., introducedToday: newToday, dailyCap }).length
 }
 ```
 
 - `tzOffsetMinutes` is minutes **east** of UTC (`-new Date().getTimezoneOffset()`); the local day is
   `localDayKey(now, tzOffsetMinutes)`, a `YYYY-MM-DD` string.
-- Only ids in `curriculum.items` are counted. No place-type filter is applied.
+- Only ids in `curriculum.items` are counted. No place-type filter is applied. `due`, `newToday` and
+  `sessionLength` count name items; `learning` and `learned` do not.
 - Pure; `src/engine/today.ts`.
 
 ### SES-C04 The session run
@@ -167,6 +174,8 @@ answerEntry(before: ItemProgress | undefined, question, result: ExerciseResult, 
 questionSeed(itemId: string, position: number, salt: number): number
 ```
 
+- For a name item, `answerEntry` applies the rating with `applyNameAnswer` (GRD-C08) at rung 1;
+  the rest of this entry holds for it as for any item.
 - `answerEntry` applies the rating to `before` (or `createProgress(itemId, now)`) at the asked rung,
   scheduled at the later of `now` and that card's `last_review`; `entry.progress` is `after`, and
   `entry.answer` carries `itemId, rung, rating, correct, timeMs, km?, maptapScore?`, `at` = `now`
@@ -177,7 +186,7 @@ questionSeed(itemId: string, position: number, salt: number): number
   `run.answered` as the position.
 
 ### SES-C07 The page's view helpers
-Up: SES-10, SES-14, SES-21, SES-23, SES-25
+Up: SES-10, SES-14, SES-21, SES-23, SES-25, SES-31
 
 - `questionHeader(run)`: the question number `graded + 1`, then `itemsDone(run)` of
   `itemTotal` done.
@@ -200,6 +209,9 @@ Up: SES-10, SES-14, SES-21, SES-23, SES-25
   number, and with `opened` 0 says instead that that wave's countries open as each is mastered.
   Shown after the unlock lines. The summary's "next session" sentence counts a gate line only
   when its `opened` is above 0.
+- `nameLines(masteredIds, nameOf)`: one `{ id: 'names', text }` naming, in answer order, the
+  distinct country ids among `masteredIds`, saying they can now be named from the globe; `[]` when
+  there are none. Shown after the gate lines; it does not count toward the "next session" sentence.
 - `withMastered(mastery, itemId, testOut)`: `mastery` (`{ mastered, testable }`, a `SessionMastery`)
   with `itemId` appended to `mastered`, and to `testable` when `testOut`; the page's bookkeeping
   for SES-C05's two lists.

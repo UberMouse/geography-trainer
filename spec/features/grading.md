@@ -600,6 +600,51 @@ Scenario: applying an answer leaves the old progress alone
   Then the progress it was applied to is unchanged
 ```
 
+## Name cards
+
+### GRD-29 A typed name is rated by correctness and speed
+Up: PRD-18, PRD-04
+
+*Why:* typing a name takes a few seconds longer than picking an option.
+
+```gherkin
+Scenario Outline: a name answer's rating
+  Given a name question
+  When the learner gives <answer> after <seconds> s
+  Then the answer is rated <rating>
+  Examples:
+    | answer                                  | seconds | rating |
+    | another country                         | 2       | Again  |
+    | "I don't know"                          | 3       | Again  |
+    | the country                             | 7.999   | Easy   |
+    | the country                             | 8       | Good   |
+    | the country                             | 20      | Good   |
+    | the country                             | 20.001  | Hard   |
+    | the country, picked from "did you mean" | 5       | Easy   |
+
+Scenario: the time runs to the answer that is graded
+  Given the learner typed text that matched nothing, then typed again
+  Then the time is from the question's start to the answer that was graded
+
+Scenario: an impossible answer time is an error
+  When a name answer is graded with a negative or not-a-number time
+  Then grading fails with a range error
+```
+
+### GRD-30 A name card has one rung and never climbs
+Up: PRD-18, PRD-03
+
+```gherkin
+Scenario: answers schedule its one card
+  Given a name card answered on many days, at every rating
+  Then it stays at its one rung, with one card, scheduled by FSRS
+    And it is introduced by its first answer (GRD-17)
+    And its country's rung, run, pass days and mastery are unchanged
+
+Scenario: a name card is never mastered
+  Then it counts as learning once answered, and never as mastered
+```
+
 ## Multiple-choice options
 
 ### GRD-22 A question offers the answer and three wrong options, shuffled

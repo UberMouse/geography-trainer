@@ -48,9 +48,10 @@ Ids are namespaced by tier, so a place and a country with the same data id never
 
 ```ts
 type Tier = 'country' | 'region' | 'place';
+type ItemTier = Tier | 'name';    // CUR-C09
 interface CurriculumItem {
   id: string;                     // namespaced
-  tier: Tier;
+  tier: ItemTier;
   parent: string | null;          // the item whose mastery unlocks this one; null for a country
   children: readonly string[];    // namespaced, in input order
   countryId: string;              // the owning country's item id (itself for a country)
@@ -59,7 +60,7 @@ interface CurriculumItem {
   place?: Place;                  // place items only
 }
 interface Curriculum {
-  items: ReadonlyMap<string, CurriculumItem>; // countries, then regions, then places, each in input order
+  items: ReadonlyMap<string, CurriculumItem>; // countries, then regions, then places, then name items, each in input order
   countryPlaceCount: ReadonlyMap<string, number>; // places per country item id, unfiltered
 }
 ```
@@ -94,6 +95,8 @@ unlockedItems(curriculum, progress: Record<itemId, ItemProgress>, opts?): Curric
 newItems(curriculum, progress, opts?): CurriculumItem[]
 ```
 
+- `unlockedItems`, for a name item (CUR-C09): unlocked when it is `isIntroduced`, or its country
+  `isMastered`, with no gate; kept by any `placeTypes`. The rules below are for the other tiers.
 - `unlockedItems`: in `items` order, the items whose parent is null; or that are themselves
   `isIntroduced` (GRD-C08), whatever their parent; or whose parent is a region that `isMastered`
   (GRD-C08); or whose parent is a country that `isMastered` and `gateOpen` holds for it
@@ -102,7 +105,7 @@ newItems(curriculum, progress, opts?): CurriculumItem[]
   siblings are checked. With `placeTypes`, places of other types and regions with no child of
   those types (so every region with no children) are dropped; countries are always kept.
 - `newItems`: `unlockedItems` without the ones that are `isIntroduced` (some card has
-  `reps > 0`), sorted by `difficulty` ascending (plus `DEEPER_TIER_ORDER_OFFSET` for a place, and
+  `reps > 0`), sorted by `difficulty` ascending (plus `DEEPER_TIER_ORDER_OFFSET` for a place or a name item, and
   for a region whose country is not `isEarlyCountry`; the item's own `difficulty` is
   unchanged), then `countryPlaceCount` of the owning country descending, then id ascending.
 
@@ -124,6 +127,8 @@ unlockedBy(curriculum, itemId): { tier: 'region' | 'place'; childIds: string[] }
   a place-type filter); else `mastered` (`isLearned`, GRD-C08: mastered and not relearning),
   `learning` (`isStudied`: `introducedAt` set, or a card with `reps > 1`), or `new`.
 - `subtreeProgress` counts descendants only, each by its `itemState`; `unlocked` is every state but `locked`.
+- `itemState` of a name item is `locked`, `new` or `learning`, never `mastered`.
+- `tierCounts` skips name items; its keys stay the three `Tier`s.
 - `tierCounts`: `learned` is `isLearned`, `learning` is studied and not `isLearned`; ids not in
   `items` are ignored. It does not look at lock state.
 - `unlockedBy`: the item's children and the tier of the first; null when it has none.
@@ -150,3 +155,18 @@ gateOpen(curriculum, progress, countryItemId): boolean    // masteredCountryCoun
 ```
 
 `isEarlyCountry`, `countryGate` and `gateOpen` throw an `Error` for an id that is not a country item.
+
+### CUR-C09 Name items
+Up: CUR-25, CUR-26, GRD-30, SES-30
+
+`nameItemId(id)` = `name:<id>`; `isNameItemId(id)` is true for the `name:` prefix;
+`nameCountryId(nameId)` is the country's item id, `country:<id>`. `buildCurriculum` adds one item
+per country, after the places, in country order:
+
+```ts
+{ id: 'name:<id>', tier: 'name', parent: 'country:<id>', children: [], countryId: 'country:<id>',
+  difficulty: /* the country's */, center: /* the country's */ }
+```
+
+The name item is not in its country's `children`, so `subtreeProgress`, `unlockedBy`, the deeper-tier
+gate, placement and test-out never see it. In `src/engine/curriculum.ts`.

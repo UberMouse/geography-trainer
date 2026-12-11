@@ -223,6 +223,7 @@ Up: SCR-30, SCR-31
 | `mode=globe` | the Globe tab |
 | `item=<item id>` | the exercise's item, `country:<id>`, `region:<country>.<region>` or `place:<id>`; default `country:france` |
 | `rung=1`, `2` or `3` | the exercise's rung; anything else is 1 |
+| `rung=name` | with a country `item`, its name question (EXR-C12); with any other item, rung 1 |
 
 The Exercises tab shows the item's id (`data-testid="item-id"`) and answer point, and the last
 result's rating, correctness, time, km and maptap score. The Globe tab's default mode is

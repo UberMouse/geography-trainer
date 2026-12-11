@@ -313,6 +313,47 @@ Scenario: only places of the chosen types
     And an empty filter leaves out every place, and no filter keeps every place
 ```
 
+## Name cards
+
+A *name card* is a country's second item: the country shaded, the learner types its name (PRD-18).
+
+### CUR-25 Mastering a country opens its name card
+Up: PRD-18, PRD-02
+
+```gherkin
+Scenario: every country has a name card, opened by the country's mastery alone
+  Given a country that is mastered, whatever its gate (CUR-21)
+  When the unlocked items are listed
+  Then its name card is unlocked
+    And the name card of a country that is not mastered is locked
+
+Scenario: a name card is not under its country
+  Given a mastered country
+  Then its name card is not one of its regions or places
+    And it counts toward none of the country's subtree counts, colours or unlock lines (CUR-15, CUR-17)
+
+Scenario: an answered name card stays open
+  Given a name card that has been answered
+    And its country's placement confirmation was later missed (CUR-24)
+  Then the name card stays unlocked
+
+Scenario: a place-type filter keeps name cards
+  Given a place-type filter
+  Then every unlocked name card is still listed
+```
+
+### CUR-26 A name card arrives as late as a region
+Up: PRD-18, PRD-06
+
+*Why:* countries are mastered about as fast as they are introduced, so name cards sorted with
+their country's band would take half of each day's new items.
+
+```gherkin
+Scenario: a name card sorts three bands after its country
+  Given new items: the name card of a band-1 country, a band-3 country, and a band-4 country with fewer places than the first
+  Then the order is the band-3 country, the name card, the band-4 country
+```
+
 ## Item states and counts
 
 ### CUR-14 Each item is locked, new, learning or mastered
@@ -359,7 +400,7 @@ Scenario: tier totals
   Then each tier (countries, regions, places) has a total, a learning count and a learned count
     And learned means its state is mastered (CUR-14), so a relearning item is not learned
     And learning means answered in a session and not learned
-    And progress for ids not in the tree is ignored
+    And progress for ids not in the tree, and name cards, are ignored
 ```
 
 ### CUR-17 Mastering an item names what it unlocks
