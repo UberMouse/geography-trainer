@@ -12,7 +12,7 @@ import {
 } from './curriculum';
 import { buildSession, dueQuestions } from './session';
 import { Rating } from 'ts-fsrs';
-import { applyAnswer, createProgress, localDayKey, nextDue, seedFromPlacement, type ItemProgress } from './srs';
+import { applyAnswer, createProgress, flagNew, localDayKey, nextDue, seedFromPlacement, type ItemProgress } from './srs';
 import type { Place } from './types';
 import { earlyCountries, gateFillers, withFillersMastered } from './gateFixtures';
 
@@ -380,6 +380,48 @@ describe('[SES-C01] session constants', () => {
     expect(config).not.toHaveProperty('SESSION_ROUND_SIZE');
     expect(config).not.toHaveProperty('SESSION_REQUEUE_GAP');
     expect(config).not.toHaveProperty('SESSION_MAX_ASKS_PER_ITEM');
+  });
+});
+
+describe('[SES-33, SES-C02] a place flagged for study', () => {
+  const cur = fixture(30);
+  const flagId = placeItemId('pc00');
+  const HOUR = 3_600_000;
+  // c00 is mastered (and not due), so its place is unlocked.
+  const base = (): Record<string, ItemProgress> => ({
+    [cid(0)]: { ...dueProgress(cid(0), 1, -9), l3PassDays: ['2026-03-01', '2026-03-02'] },
+  });
+  const flagged = (at: Date): Record<string, ItemProgress> => ({
+    ...base(),
+    [flagId]: flagNew(createProgress(flagId, at), at),
+  });
+  const ids = (qs: { itemId: string }[]) => qs.map((q) => q.itemId);
+
+  it('is the one new item when there is room for one, with 20 others waiting', () => {
+    const q = buildSession({ curriculum: cur, progress: flagged(NOW), now: NOW, introducedToday: 14, dailyCap: 15, rng });
+    expect(q).toEqual([{ itemId: flagId, rung: 1 }]);
+    expect(ids(buildSession({ curriculum: cur, progress: base(), now: NOW, introducedToday: 14, dailyCap: 15, rng }))).not.toContain(flagId);
+  });
+
+  it('waits when the limit is used up, then leads the next day', () => {
+    const progress = flagged(NOW);
+    const used = buildSession({ curriculum: cur, progress, now: NOW, introducedToday: 15, dailyCap: 15, rng });
+    expect(ids(used)).not.toContain(flagId);
+    const next = new Date(NOW.getTime() + DAY);
+    const tomorrow = buildSession({ curriculum: cur, progress, now: next, introducedToday: 0, dailyCap: 15, rng });
+    expect(ids(tomorrow)).toContain(flagId);
+    const news = tomorrow.filter((q) => !dueQuestions({ curriculum: cur, progress, now: next }).some((d) => d.itemId === q.itemId));
+    expect(news[0]).toEqual({ itemId: flagId, rung: 1 });
+  });
+
+  it('a studied place flagged at 10:00 is a due review at its current rung at 12:00, not before', () => {
+    const tenAm = new Date('2026-03-10T10:00:00Z');
+    const studied = applyAnswer(createProgress(flagId, tenAm), 1, Rating.Good, new Date(tenAm.getTime() - 2 * DAY), '2026-03-08');
+    const missed = applyAnswer(studied, 1, Rating.Again, tenAm, '2026-03-10');
+    const progress = { ...base(), [flagId]: missed };
+    const input = { curriculum: cur, progress, now: new Date(tenAm.getTime() + 2 * HOUR), introducedToday: 15, dailyCap: 15, rng };
+    expect(buildSession(input)).toContainEqual({ itemId: flagId, rung: 1 });
+    expect(ids(buildSession({ ...input, now: new Date(tenAm.getTime() + HOUR) }))).not.toContain(flagId);
   });
 });
 

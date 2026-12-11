@@ -399,12 +399,18 @@ export function unlockedItems(
   return out;
 }
 
-function compareNew(curriculum: Curriculum) {
+function compareNew(curriculum: Curriculum, progress: ProgressMap) {
   const orderOf = (item: CurriculumItem) =>
     item.tier === 'country' || (item.tier === 'region' && isEarlyCountry(curriculum, item.countryId))
       ? item.difficulty
       : item.difficulty + DEEPER_TIER_ORDER_OFFSET;
   return (a: CurriculumItem, b: CurriculumItem): number => {
+    // Flagged for study (CUR-27) first, the latest flag first, ties by id.
+    const fa = progress[a.id]?.flaggedAt;
+    const fb = progress[b.id]?.flaggedAt;
+    if (fa !== undefined && fb !== undefined) return fa !== fb ? fb - fa : compareIds(a.id, b.id);
+    if (fa !== undefined) return -1;
+    if (fb !== undefined) return 1;
     const da = orderOf(a);
     const db = orderOf(b);
     if (da !== db) return da < db ? -1 : 1;
@@ -416,7 +422,8 @@ function compareNew(curriculum: Curriculum) {
 }
 
 /** Unlocked items that are still new: no progress yet, or progress that has never been answered
- * (a fresh or placement-seeded item, see `isIntroduced`). Lowest difficulty first (a place's, and a
+ * (a fresh or placement-seeded item, see `isIntroduced`). Items flagged for study (`flaggedAt`) come
+ * first, the latest flag first, ties by id. Then lowest difficulty first (a place's, and a
  * region's outside the early countries (`isEarlyCountry`), counting DEEPER_TIER_ORDER_OFFSET
  * more), then the owning country's place count (descending), then id. */
 export function newItems(
@@ -429,7 +436,7 @@ export function newItems(
       const p = progress[item.id];
       return !p || !isIntroduced(p);
     })
-    .sort(compareNew(curriculum));
+    .sort(compareNew(curriculum, progress));
 }
 
 export type ItemState = 'locked' | 'new' | 'learning' | 'mastered';

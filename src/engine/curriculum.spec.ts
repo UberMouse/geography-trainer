@@ -41,7 +41,7 @@ import {
   REGIONS_TIER_MIN_PLACES,
   REGIONS_TIER_MIN_REGIONS,
 } from './config';
-import { applyAnswer, applyNameAnswer, createProgress, isMastered, localDayKey, seedFromPlacement, type ItemProgress } from './srs';
+import { applyAnswer, applyNameAnswer, createProgress, flagNew, isMastered, localDayKey, seedFromPlacement, type ItemProgress } from './srs';
 import type { Country, Place, Region } from './types';
 import { earlyCountries, gateFillers, withFillersMastered } from './gateFixtures';
 
@@ -356,6 +356,41 @@ describe('newItems', () => {
     // b and c (3 places, mean 4) rank before a (1 place, mean 2), b before c by id (c is inserted
     // first, so only the id key can put b ahead).
     expect(ids(newItems(c, {}))).toEqual(['country:b', 'country:c', 'country:a']);
+  });
+
+  describe('[CUR-27, CUR-C06] a place flagged for study', () => {
+    const unlocked = {
+      'country:france': mastered('country:france'),
+      'region:france.bretagne': mastered('region:france.bretagne'),
+    };
+    const flagged = (id: string, at: number) => flagNew(createProgress(id, T0), new Date(T0.getTime() + at));
+
+    it('comes before every other new item, the latest flag first, ties by id', () => {
+      const plain = ids(newItems(fixture(), unlocked));
+      expect(plain.indexOf('country:germany')).toBeLessThan(plain.indexOf('place:brest'));
+      const progress = { ...unlocked, 'place:brest': flagged('place:brest', 10), 'place:rennes': flagged('place:rennes', 20) };
+      expect(ids(newItems(fixture(), progress)).slice(0, 2)).toEqual(['place:rennes', 'place:brest']);
+      // Flag brest again later: it leads.
+      const again = { ...progress, 'place:brest': flagged('place:brest', 30) };
+      expect(ids(newItems(fixture(), again)).slice(0, 2)).toEqual(['place:brest', 'place:rennes']);
+      // The same time: by id.
+      const tied = { ...unlocked, 'place:rennes': flagged('place:rennes', 5), 'place:brest': flagged('place:brest', 5) };
+      expect(ids(newItems(fixture(), tied)).slice(0, 2)).toEqual(['place:brest', 'place:rennes']);
+      // The rest keep their order.
+      expect(ids(newItems(fixture(), progress)).slice(2)).toEqual(plain.filter((id) => id !== 'place:brest' && id !== 'place:rennes'));
+    });
+
+    it('neither unlocks nor introduces: a locked flagged place is no new item', () => {
+      const got = ids(newItems(fixture(), { 'place:brest': flagged('place:brest', 10) }));
+      expect(got).not.toContain('place:brest');
+    });
+
+    it('orders nothing once the place is answered', () => {
+      const answered = applyAnswer(flagged('place:brest', 10), 1, Rating.Good, T0, localDayKey(T0, 0));
+      expect(answered.flaggedAt).toBe(T0.getTime() + 10);
+      const got = ids(newItems(fixture(), { ...unlocked, 'place:brest': answered }));
+      expect(got).not.toContain('place:brest');
+    });
   });
 
   it('[CUR-12] applies the place-type filter to unlocked places', () => {

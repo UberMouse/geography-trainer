@@ -13,6 +13,7 @@ import {
   createProgress,
   creditSeedTestDay,
   dueRung,
+  flagNew,
   isIntroduced,
   isLearned,
   isMastered,
@@ -52,6 +53,31 @@ function atRung2(): ItemProgress {
 function atRung3(): ItemProgress {
   return twice(atRung2(), Rating.Good, 0.2);
 }
+
+describe('[GRD-C08, CUR-27] flagNew', () => {
+  it('sets flaggedAt to now and changes nothing else', () => {
+    const p = createProgress('place:x', T0);
+    const flagged = flagNew(p, new Date(T0.getTime() + 5000));
+    expect(flagged).toEqual({ ...p, flaggedAt: T0.getTime() + 5000 });
+    expect(p.flaggedAt).toBeUndefined();
+  });
+
+  it('moves the flag to the latest time when flagged again', () => {
+    const first = flagNew(createProgress('place:x', T0), T0);
+    expect(flagNew(first, new Date(T0.getTime() + DAY)).flaggedAt).toBe(T0.getTime() + DAY);
+  });
+
+  it('flags a placement seed that was never answered', () => {
+    const seed = seedFromPlacement('place:x', 'untestedAtOrBelow', T0, '2026-03-01');
+    expect(isIntroduced(seed)).toBe(false);
+    expect(flagNew(seed, T0).flaggedAt).toBe(T0.getTime());
+  });
+
+  it('throws for an introduced item', () => {
+    const answered = applyAnswer(createProgress('place:x', T0), 1, Rating.Good, T0, '2026-03-01');
+    expect(() => flagNew(answered, T0)).toThrow(Error);
+  });
+});
 
 describe('[GRD-16] localDayKey', () => {
   it('uses minutes east of UTC', () => {

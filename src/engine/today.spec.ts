@@ -2,7 +2,7 @@ import { Rating } from 'ts-fsrs';
 import { describe, expect, it } from 'vitest';
 import { DAILY_NEW_CAP } from './config';
 import { buildCurriculum } from './curriculum';
-import { buildSession } from './session';
+import { buildSession, dueQuestions } from './session';
 import { applyAnswer, applyNameAnswer, createProgress, localDayKey, type ItemProgress } from './srs';
 import { introducedToday, todayNumbers } from './today';
 import type { Country, Place } from './types';
@@ -212,6 +212,17 @@ describe("[SES-09, SES-C03] name cards in today's numbers", () => {
     const session = buildSession({ curriculum: cur, progress: base, now: NOW, introducedToday: 0, dailyCap: 40 });
     expect(session.map((q) => q.itemId)).toContain('name:c0');
     expect(t.sessionLength).toBe(session.length);
+  });
+
+  it('[SES-09, SES-C03] counts a country and its name card both due once, as a session asks only one', () => {
+    const at = new Date(NOW.getTime() - 30 * DAY);
+    const country = { ...answered(cid(0), at), l3PassDays: ['2026-01-01', '2026-01-02'] };
+    const progress = { [cid(0)]: country, 'name:c0': applyNameAnswer(createProgress('name:c0', at), Rating.Good, at) };
+    const t = todayNumbers(cur, progress, NOW, 0, 0);
+    expect(dueQuestions({ curriculum: cur, progress, now: NOW }).map((q) => q.itemId).sort()).toEqual([cid(0), 'name:c0']);
+    expect(t.due).toBe(1);
+    const session = buildSession({ curriculum: cur, progress, now: NOW, introducedToday: 0, dailyCap: 0 });
+    expect(session).toHaveLength(t.due);
   });
 
   it('counts an answered name card as introduced today, never learning or learned, and due when it is', () => {

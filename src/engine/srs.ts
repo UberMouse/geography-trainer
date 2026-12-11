@@ -62,6 +62,11 @@ export interface ItemProgress {
    * on today's local day.
    */
   introducedAt: number | null;
+  /**
+   * Epoch ms of the latest flag for study while the item was not introduced (CUR-27); absent
+   * otherwise. Kept, and ignored, once the item is introduced.
+   */
+  flaggedAt?: number;
   /** The run at the current rung; absent until the first counted answer, which reads as an empty run. */
   ladder?: LadderCount;
 }
@@ -194,6 +199,16 @@ export function applyNameAnswer(progress: ItemProgress, rating: Grade, now: Date
     cards: { ...progress.cards, 1: toStored(scheduler.next(fromStored(card), now, rating).card) },
     introducedAt: isIntroduced(progress) ? progress.introducedAt : now.getTime(),
   };
+}
+
+/**
+ * A flag for study on a not-yet-introduced item (CUR-27): a copy with `flaggedAt` set to `now`,
+ * nothing else changed. Throws when the item is introduced: a flag then is `applyAnswer` with
+ * Again at the item's rung (GRD-31).
+ */
+export function flagNew(progress: ItemProgress, now: Date): ItemProgress {
+  if (isIntroduced(progress)) throw new Error(`${progress.itemId} is introduced: flag it with an Again answer`);
+  return { ...progress, flaggedAt: now.getTime() };
 }
 
 /** An answer counts on the ladder when it is at the item's rung, ANSWER_GAP_MS or more after its last counted answer. */

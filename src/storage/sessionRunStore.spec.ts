@@ -1,7 +1,7 @@
 import { Rating } from 'ts-fsrs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { answerCurrent, startRun, type SessionRun } from '../engine/sessionRun';
-import { applyAnswer, applyNameAnswer, createProgress, seedFromPlacement, type ItemProgress } from '../engine/srs';
+import { applyAnswer, applyNameAnswer, createProgress, flagNew, seedFromPlacement, type ItemProgress } from '../engine/srs';
 import { clearFinishedSessionRun, clearSessionRun, loadSessionRun, parseSavedRun, saveSessionRun } from './sessionRunStore';
 
 const NOW = new Date('2026-03-01T09:00:00Z');
@@ -39,6 +39,14 @@ describe('parseSavedRun', () => {
       { itemId: 'country:chile', rung: 1 },
     ]);
     expect(parseSavedRun(saved(DAY, run), DAY, progress, known)).toEqual({ run, mastered: [], testable: [] });
+  });
+
+  it('[SES-33] keeps a saved queue as saved: a later flag changes nothing in it', () => {
+    const { run, progress } = midRun();
+    const flagged = { ...progress, 'place:rome': flagNew(createProgress('place:rome', NOW), NOW) };
+    const resumed = parseSavedRun(saved(DAY, run), DAY, flagged, (id) => known(id) || id === 'place:rome');
+    expect(resumed?.run.queue).toEqual(run.queue);
+    expect(resumed?.run.queue.map((q) => q.itemId)).not.toContain('place:rome');
   });
 
   it('[SES-26, SES-C05] starts afresh for nothing saved, another day, bad JSON or a malformed run', () => {

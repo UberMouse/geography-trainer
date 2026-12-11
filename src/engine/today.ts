@@ -2,7 +2,7 @@
 
 import { DAILY_NEW_CAP } from './config';
 import type { Curriculum } from './curriculum';
-import { buildSession, dueQuestions } from './session';
+import { buildSession, dueQuestions, keepFirstOfPartners } from './session';
 import { isLearned, isStudied, localDayKey, type ProgressMap } from './srs';
 
 export interface TodayNumbers {
@@ -47,7 +47,7 @@ export function todayNumbers(
     else if (isStudied(p)) learning++;
   }
   return {
-    due: dueQuestions({ curriculum, progress, now }).length,
+    due: keepFirstOfPartners(curriculum, dueQuestions({ curriculum, progress, now }), new Set()).length,
     newToday,
     dailyCap,
     learning,
