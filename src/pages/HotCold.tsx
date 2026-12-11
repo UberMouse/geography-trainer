@@ -165,11 +165,14 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
     setSuggested([]);
     if (guesses.some((g) => g.id === id)) {
       setMessage({ kind: 'repeat', id });
+      field.current?.focus();
       return;
     }
     // Measured before it is dispatched: the line after the guess needs its distance (GAM-C07).
     const km = guessKm(targetId, feature(targetId), id, feature(id));
     dispatch({ type: 'guessed', id, km });
+    // The end removes the rows, and an unmounting row fires no mouseleave or blur to clear its hover.
+    if (id === targetId) setHovered(null);
     setMessage(null);
     setText('');
     select(id);
@@ -191,6 +194,7 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
   const giveUp = () => {
     if (over) return;
     dispatch({ type: 'gaveUp' });
+    setHovered(null);
     setSuggested([]);
     setMessage(null);
     select(targetId);

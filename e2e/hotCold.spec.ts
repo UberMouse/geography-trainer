@@ -140,6 +140,7 @@ test('[GAM-11] typed names: a near miss is offered back, nothing found says so, 
   await button(page, 'France').click();
   await expect(line(page)).toHaveText('You already guessed France.');
   await expect(page.getByText('Did you mean:')).toHaveCount(0);
+  await expect(field(page)).toBeFocused();
 
   await guess(page, 'UK');
   await expect(page.getByText('Guesses: 2')).toBeVisible();
