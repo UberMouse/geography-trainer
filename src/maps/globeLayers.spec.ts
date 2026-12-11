@@ -11,6 +11,7 @@ import type { LngLat } from './geo';
 import {
   BACKDROP_MAXZOOM,
   BACKDROP_TILES,
+  applyLayers,
   borderLines,
   EOX_ATTRIBUTION,
   EOX_TILES,
@@ -30,6 +31,7 @@ import {
   SPACE_COLOUR,
   SPHERE_COLOUR,
   type GlobeMode,
+  type LayerMap,
   type LayerSet,
 } from './globeLayers';
 
@@ -289,6 +291,16 @@ describe('[GLB-09, GLB-C09] modeLayers', () => {
     // A new fills object, or new features, is new data.
     expect(modeLayers({ kind: 'progress', features: frRegions, fills: { ...fills } }).sources['gt-progress']).not.toBe(
       first.sources['gt-progress'],
+    );
+  });
+
+  it('[GLB-C09] progress sends the same dot data for the same dots array, whatever else changes', () => {
+    const dots = [{ id: 'a', at: [0, 0] as LngLat, colour: '#fff' }];
+    const first = modeLayers({ kind: 'progress', features: frRegions, fills: {}, dots });
+    const emphasised = modeLayers({ kind: 'progress', features: frRegions, fills: {}, dots, emphasis: 'france.a' });
+    expect(emphasised.sources[PROGRESS_DOTS_LAYER]).toBe(first.sources[PROGRESS_DOTS_LAYER]);
+    expect(modeLayers({ kind: 'progress', features: frRegions, fills: {}, dots: [...dots] }).sources[PROGRESS_DOTS_LAYER]).not.toBe(
+      first.sources[PROGRESS_DOTS_LAYER],
     );
   });
 
@@ -566,5 +578,100 @@ describe('[GLB-C09, GLB-C10] layer paint', () => {
     expect(path[0]).toEqual([0, 0]);
     expect(path.at(-1)).toEqual([90, 0]);
     expect(greatCircle([0, 0], [0.5, 0])).toHaveLength(2);
+  });
+});
+
+/** A map that holds layers and sources by id in order and records each call. */
+function fakeMap(initial?: LayerSet) {
+  const calls: string[] = [];
+  const layers: string[] = initial ? initial.layers.map((l) => l.id) : [];
+  const sources = new Map(initial ? Object.entries(initial.sources) : []);
+  const map: LayerMap = {
+    getLayer: (id) => (layers.includes(id) ? {} : undefined),
+    removeLayer: (id) => {
+      calls.push(`removeLayer ${id}`);
+      layers.splice(layers.indexOf(id), 1);
+    },
+    addLayer: (layer, before) => {
+      calls.push(`addLayer ${layer.id}`);
+      layers.splice(before ? layers.indexOf(before) : layers.length, 0, layer.id);
+    },
+    getSource: (id) =>
+      sources.has(id) ? { setData: () => void calls.push(`setData ${id}`) } : undefined,
+    addSource: (id, source) => {
+      calls.push(`addSource ${id}`);
+      sources.set(id, source);
+    },
+    removeSource: (id) => {
+      calls.push(`removeSource ${id}`);
+      sources.delete(id);
+    },
+  };
+  return { map, calls, layers };
+}
+
+describe('[GLB-C09] applyLayers', () => {
+  const fills = { 'france.a': '#ff0000' };
+  const dots = [{ id: 'a', at: [0, 0] as LngLat, colour: '#fff' }];
+  const progress = (emphasis?: string) =>
+    modeLayers({ kind: 'progress', features: frRegions, fills, dots, emphasis });
+  const reveal = revealLayers({ target: { kind: 'point', at: [2, 48] }, });
+
+  it('an emphasis change sends only the emphasis data and leaves every layer on the map', () => {
+    const a = progress('france.a');
+    const b = progress('france.b');
+    const { map, calls, layers } = fakeMap(a);
+    applyLayers(map, a, b);
+    expect(calls).toEqual(['setData gt-progress-emphasis']);
+    expect(layers).toEqual(layerIds(b));
+  });
+
+  it('a first emphasis is added below the dots without touching the other layers', () => {
+    const none = progress();
+    const a = progress('france.a');
+    const { map, calls, layers } = fakeMap(none);
+    applyLayers(map, none, a);
+    expect(calls).toEqual(['addSource gt-progress-emphasis', 'addLayer gt-progress-emphasis']);
+    expect(layers).toEqual(layerIds(a));
+    expect(layers.at(-1)).toBe(PROGRESS_DOTS_LAYER);
+    applyLayers(map, a, none);
+    expect(layers).toEqual(layerIds(none));
+  });
+
+  it('new layers go below beforeId, and another mode replaces them', () => {
+    const { map, layers } = fakeMap(reveal);
+    const first = progress();
+    applyLayers(map, { sources: {}, layers: [] }, first, reveal.layers[0]!.id);
+    expect(layers).toEqual([...layerIds(first), ...layerIds(reveal)]);
+    const other = modeLayers({ kind: 'countryBorders', countries });
+    applyLayers(map, first, other, reveal.layers[0]!.id);
+    expect(layers).toEqual([...layerIds(other), ...layerIds(reveal)]);
+  });
+
+  it('layers that stay in a different order are all removed and added again', () => {
+    const a = progress();
+    const reordered: LayerSet = { sources: a.sources, layers: [...a.layers].reverse() };
+    const { map, calls, layers } = fakeMap(a);
+    applyLayers(map, a, reordered);
+    expect(calls.filter((c) => c.startsWith('removeLayer'))).toHaveLength(a.layers.length);
+    expect(calls.filter((c) => c.startsWith('addLayer'))).toHaveLength(a.layers.length);
+    expect(layers).toEqual(layerIds(reordered));
+  });
+
+  it('a layer whose definition changed is re-added in its place and the rest stay', () => {
+    const a = modeLayers({ kind: 'progress', features: frRegions, fills, dots, emphasis: 'france.a' });
+    const b = modeLayers({ kind: 'progress', features: frRegions, fills, dots, emphasis: 'france.a', fillOpacity: 0.8 });
+    const { map, calls, layers } = fakeMap(a);
+    applyLayers(map, a, b);
+    expect(calls).toEqual(['removeLayer gt-progress-fill', 'addLayer gt-progress-fill']);
+    expect(layers).toEqual(layerIds(b));
+  });
+
+  it('removes every layer before its source', () => {
+    const a = progress('france.a');
+    const { map, calls } = fakeMap(a);
+    applyLayers(map, a, { sources: {}, layers: [] });
+    const lastLayer = calls.findLastIndex((c) => c.startsWith('removeLayer'));
+    expect(calls.findIndex((c) => c.startsWith('removeSource'))).toBeGreaterThan(lastLayer);
   });
 });

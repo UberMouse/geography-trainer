@@ -59,6 +59,9 @@ export const GlobeHandleContext = createContext<RefObject<GlobeHandle | null> | 
 /** The settings now shown on the globe; null shows the bare globe. */
 export const GlobeSettingsContext = createContext<GlobeSettings | null>(null);
 
+/** Whose settings are now shown on the globe (the `owner` they were shown for); null for none. */
+export const GlobeOwnerContext = createContext<string | null>(null);
+
 /**
  * The app's one globe, from a page or exercise: shows `settings` while the caller is mounted (and
  * until it shows other ones), and returns the camera. On unmount the caller's mode, reveal,

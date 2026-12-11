@@ -1,5 +1,5 @@
 import * as maplibregl from 'maplibre-gl';
-import type { GeoJSONSource, MapMouseEvent } from 'maplibre-gl';
+import type { MapMouseEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObject } from 'react';
@@ -8,6 +8,7 @@ import { featureBounds, NEIGHBOURHOOD_VIEW_KM, pairBounds, spanZoom, unionBounds
 import type { AreaFeature, LngLat } from './geo';
 import classes from './Globe.module.css';
 import {
+  applyLayers,
   BACKDROP_PROTOCOL,
   featureAt,
   fittedZoom,
@@ -50,6 +51,7 @@ import {
   WIDE_SCREEN,
 } from './globeOptions';
 import { createHold, holdEnds, type Hold, type HoldSettings } from './hold';
+import { hoverStale, leavesGlobe, type HoverSettings } from './hover';
 
 export interface GlobeHandle {
   /** Fly to frame the feature's main part. */
@@ -132,6 +134,8 @@ export interface GlobeProps {
   onHover?: ((id: string | null) => void) | undefined;
   /** A press held until its ring filled (GLB-C20): the point pressed, lng in [-180, 180]. Not in progress mode. */
   onHold?: ((at: LngLat) => void) | undefined;
+  /** Whose settings these are (the shared globe's); a change of owner forgets what hover last reported. */
+  owner?: string | undefined;
   ref?: Ref<GlobeHandle>;
 }
 
@@ -168,26 +172,6 @@ function dotAt(map: maplibregl.Map, point: maplibregl.Point, r: number): string 
     if (px <= r && (!nearest || px < nearest.px)) nearest = { id: String(hit.properties.id), px };
   }
   return nearest?.id;
-}
-
-/**
- * Replace the `prev` group of our layers and sources with `next`: sources that stay get their
- * new data (unless it is the same object), the rest are removed or added. Layers go below
- * `beforeId` when it is in the style.
- */
-function applyLayers(map: maplibregl.Map, prev: LayerSet, next: LayerSet, beforeId?: string) {
-  for (const layer of prev.layers) if (map.getLayer(layer.id)) map.removeLayer(layer.id);
-  for (const id of Object.keys(prev.sources)) {
-    if (!(id in next.sources) && map.getSource(id)) map.removeSource(id);
-  }
-  for (const [id, source] of Object.entries(next.sources)) {
-    const existing = map.getSource<GeoJSONSource>(id);
-    if (existing) {
-      if (prev.sources[id]?.data !== source.data) void existing.setData(source.data);
-    } else map.addSource(id, source);
-  }
-  const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
-  for (const layer of next.layers) map.addLayer(layer, before);
 }
 
 /** The zoom that fits the whole sphere in the container as it is now. */
@@ -341,7 +325,9 @@ function attachHover(map: maplibregl.Map, latest: Latest): { detach: () => void;
     moved = e;
     if (!frame && !map.isMoving()) frame = requestAnimationFrame(test);
   };
-  const onOut = () => {
+  const onOut = (e: MapMouseEvent) => {
+    // To a name marker, which sits in the canvas container: still over the globe.
+    if (!leavesGlobe(map.getCanvasContainer(), e.originalEvent.relatedTarget)) return;
     cancelAnimationFrame(frame);
     frame = 0;
     moved = null;
@@ -646,7 +632,7 @@ function HoldRing({ at }: { at: RingAt }) {
  * `reveal` on top. One map per mount; props update its layers in place. Map movement never
  * re-renders it.
  */
-export default function Globe({ mode, reveal, markers, onTap, onSelect, onHover, onHold, ref }: GlobeProps) {
+export default function Globe({ mode, reveal, markers, onTap, onSelect, onHover, onHold, owner, ref }: GlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [failed, setFailed] = useState(false);
@@ -735,11 +721,14 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHover,
     };
   }, []);
 
-  // Hover reporting is for progress mode with a listener: once either goes, what was shown is stale.
+  // Hover reporting is for progress mode with a listener: once either goes, or another caller's
+  // settings replace them, what was shown is stale.
   const hovering = mode.kind === 'progress' && !!onHover;
+  const heldHover = useRef<HoverSettings>({ hovering, owner });
   useEffect(() => {
-    if (!hovering) resetHover.current?.();
-  }, [hovering]);
+    if (hoverStale(heldHover.current, { hovering, owner })) resetHover.current?.();
+    heldHover.current = { hovering, owner };
+  }, [hovering, owner]);
 
   useEffect(() => {
     const map = readyMap;

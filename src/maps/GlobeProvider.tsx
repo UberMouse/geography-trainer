@@ -3,6 +3,7 @@ import Globe, { type GlobeHandle } from './Globe';
 import {
   GlobeApiContext,
   GlobeHandleContext,
+  GlobeOwnerContext,
   GlobeSettingsContext,
   type GlobeApi,
   type GlobeSettings,
@@ -53,7 +54,7 @@ export function GlobeProvider({ children }: { children: ReactNode }) {
     <GlobeApiContext.Provider value={api}>
       <GlobeHandleContext.Provider value={handle}>
         <GlobeSettingsContext.Provider value={shown?.settings ?? null}>
-          {children}
+          <GlobeOwnerContext.Provider value={shown?.owner ?? null}>{children}</GlobeOwnerContext.Provider>
         </GlobeSettingsContext.Provider>
       </GlobeHandleContext.Provider>
     </GlobeApiContext.Provider>
@@ -65,6 +66,7 @@ export function SharedGlobe() {
   const handle = useContext(GlobeHandleContext);
   if (!handle) throw new Error('SharedGlobe needs a GlobeProvider');
   const settings = useContext(GlobeSettingsContext);
+  const owner = useContext(GlobeOwnerContext);
   return (
     <Globe
       ref={handle}
@@ -75,6 +77,7 @@ export function SharedGlobe() {
       onSelect={settings?.onSelect}
       onHover={settings?.onHover}
       onHold={settings?.onHold}
+      owner={owner ?? undefined}
     />
   );
 }

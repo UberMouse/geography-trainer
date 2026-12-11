@@ -308,6 +308,19 @@ function fillSource(features: IdentifiedFeature[], fills: Record<string, string>
   return source;
 }
 
+const dotSources = new WeakMap<ProgressDot[], GeoJsonSource>();
+
+/** The dots source: the same one for the same `dots` array, so a change of anything else sends no dot data. */
+function dotSource(dots: ProgressDot[]): GeoJsonSource {
+  let source = dotSources.get(dots);
+  if (!source) {
+    // MapLibre drops string feature ids, so the id rides as a property.
+    source = collection(dots.map(({ id, at, colour }) => ({ ...point(at), properties: { id, colour } })));
+    dotSources.set(dots, source);
+  }
+  return source;
+}
+
 const alone = new WeakMap<AreaFeature, AreaFeature[]>();
 
 /** The feature in an array of its own, the same one each time (so `borderLines` is memoised). */
@@ -330,14 +343,7 @@ function progress(
       'gt-progress': fillSource(features, fills),
       'gt-progress-borders': collection(borderLines(features)),
       ...(emphasised ? { 'gt-progress-emphasis': collection(borderLines(only(emphasised))) } : {}),
-      // MapLibre drops string feature ids, so the id rides as a property.
-      ...(dots.length
-        ? {
-            [PROGRESS_DOTS_LAYER]: collection(
-              dots.map(({ id, at, colour }) => ({ ...point(at), properties: { id, colour } })),
-            ),
-          }
-        : {}),
+      ...(dots.length ? { [PROGRESS_DOTS_LAYER]: dotSource(dots) } : {}),
     },
     layers: [
       {
@@ -353,6 +359,48 @@ function progress(
       ...(dots.length ? [dot(PROGRESS_DOTS_LAYER, PROGRESS_DOTS_LAYER, ['get', 'colour'])] : []),
     ],
   };
+}
+
+/** The part of MapLibre's `Map` that `applyLayers` calls, so it can be tested without a browser. */
+export interface LayerMap {
+  getLayer(id: string): unknown;
+  removeLayer(id: string): unknown;
+  addLayer(layer: GlobeLayer, beforeId?: string): unknown;
+  getSource(id: string): unknown;
+  addSource(id: string, source: GeoJsonSource): unknown;
+  removeSource(id: string): unknown;
+}
+
+/**
+ * Replace the `prev` group of our layers and sources on `map` with `next` (GLB-C09): a layer whose
+ * definition is the same in both stays on the map, the rest of `prev`'s are removed and `next`'s
+ * new or changed ones added in order, each below the next staying layer, else below `beforeId`
+ * when it is in the style. Staying layers that are not in the same order in both sets are
+ * rebuilt with the rest. Sources that stay get their new data (unless it is the same object).
+ */
+export function applyLayers(map: LayerMap, prev: LayerSet, next: LayerSet, beforeId?: string): void {
+  const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
+  const was = new Map(prev.layers.map((l) => [l.id, JSON.stringify(l)]));
+  let stays = next.layers.filter((l) => was.get(l.id) === JSON.stringify(l) && map.getLayer(l.id));
+  const stayIds = new Set(stays.map((l) => l.id));
+  const order = (layers: GlobeLayer[]) => layers.filter((l) => stayIds.has(l.id)).map((l) => l.id).join();
+  if (order(prev.layers) !== order(next.layers)) stays = [];
+  const kept = new Set(stays.map((l) => l.id));
+  for (const layer of prev.layers) if (!kept.has(layer.id) && map.getLayer(layer.id)) map.removeLayer(layer.id);
+  for (const id of Object.keys(prev.sources)) {
+    if (!(id in next.sources) && map.getSource(id)) map.removeSource(id);
+  }
+  for (const [id, source] of Object.entries(next.sources)) {
+    const existing = map.getSource(id) as { setData(data: FeatureCollection): unknown } | undefined;
+    if (existing) {
+      if (prev.sources[id]?.data !== source.data) void existing.setData(source.data);
+    } else map.addSource(id, source);
+  }
+  next.layers.forEach((layer, i) => {
+    if (kept.has(layer.id)) return;
+    const above = next.layers.slice(i + 1).find((l) => kept.has(l.id));
+    map.addLayer(layer, above?.id ?? before);
+  });
 }
 
 /** The sources and layers a mode draws. */
