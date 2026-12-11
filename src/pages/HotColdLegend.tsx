@@ -32,9 +32,11 @@ export default function HotColdLegend() {
             c="dimmed"
             style={{
               position: 'absolute',
-              left: `${((i + 1) / COLOURS.length) * 100}%`,
-              transform: 'translateX(-50%)',
               whiteSpace: 'nowrap',
+              // The last label, with its unit, would run into the one before it, so it ends at the bar's end.
+              ...(i === HOT_COLD_LEGEND_LABELS.length - 1
+                ? { right: 0 }
+                : { left: `${((i + 1) / COLOURS.length) * 100}%`, transform: 'translateX(-50%)' }),
             }}
           >
             {label}

@@ -1,4 +1,4 @@
-import { globeHooked, hook } from './globeHook';
+import { expectWorldView, globeHooked, hook } from './globeHook';
 import {
   holdGlobe,
   antipode,
@@ -6,6 +6,7 @@ import {
   next,
   progressRow,
   startWithProgress,
+  stored,
   WAIT,
   writeMasteredUnitedStates,
   writeProgressFile,
@@ -36,56 +37,10 @@ async function playRound(page: Page, isMobile: boolean, { miss = false } = {}): 
   return Number(/= (\d+) points/.exec(text)![1]);
 }
 
-/** The camera is at the whole world at the opening view. */
-async function expectWorldView(page: Page) {
-  await expect
-    .poll(async () => {
-      const [lng, lat] = await hook.center(page);
-      const fit = (await hook.minZoom(page)) + Math.log2(Math.cos((lat * Math.PI) / 180));
-      return Math.abs(lng) < 0.01 && Math.abs(lat - 20) < 0.01 && Math.abs((await hook.zoom(page)) - fit) < 0.02;
-    })
-    .toBe(true);
-}
-
-/** Every row of the progress and answers stores of the app's database. */
-async function stored(page: Page) {
-  return page.evaluate(async () => {
-    const g = globalThis as unknown as {
-      indexedDB: {
-        databases(): Promise<{ name: string }[]>;
-        open(name: string): {
-          result: {
-            transaction(stores: string[]): {
-              objectStore(name: string): { getAll(): { result: unknown; onsuccess: () => void } };
-            };
-            close(): void;
-          };
-          onsuccess: () => void;
-        };
-      };
-    };
-    const name = (await g.indexedDB.databases())[0]!.name;
-    const open = g.indexedDB.open(name);
-    const db = await new Promise<typeof open.result>((done) => {
-      open.onsuccess = () => done(open.result);
-    });
-    const all = async (store: string) => {
-      const request = db.transaction([store]).objectStore(store).getAll();
-      await new Promise<void>((done) => {
-        request.onsuccess = () => done();
-      });
-      return request.result;
-    };
-    const rows = { progress: await all('progress'), answers: await all('answers') };
-    db.close();
-    return JSON.stringify(rows);
-  });
-}
-
-test('[GAM-01] Play lists Five Taps with a line on how it plays, and its button starts the game', async ({ page }) => {
+test('[GAM-01] Play lists Five Taps then Hot & Cold, each with a line on how it plays, and a button starts Five Taps', async ({ page }) => {
   await page.goto('/play');
   await expect(page.getByRole('heading', { level: 1, name: 'Play' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Five Taps']);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Five Taps', 'Hot & Cold']);
   await expect(page.getByText(/press and hold/)).toBeVisible();
   await page.getByRole('link', { name: 'Start Five Taps' }).click();
   await expect(page).toHaveURL(/\/play\/five-taps$/);

@@ -111,3 +111,14 @@ export const globeHooked = (page: Page) =>
       { timeout: 20_000 },
     )
     .not.toBeNull();
+
+/** The camera is at the whole world at the opening view. */
+export async function expectWorldView(page: Page) {
+  await expect
+    .poll(async () => {
+      const [lng, lat] = await hook.center(page);
+      const fit = (await hook.minZoom(page)) + Math.log2(Math.cos((lat * Math.PI) / 180));
+      return Math.abs(lng) < 0.01 && Math.abs(lat - 20) < 0.01 && Math.abs((await hook.zoom(page)) - fit) < 0.02;
+    })
+    .toBe(true);
+}

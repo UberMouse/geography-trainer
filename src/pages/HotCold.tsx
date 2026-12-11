@@ -1,5 +1,5 @@
 import { Anchor, Button, ColorSwatch, Group, Stack, Text, TextInput, Title } from '@mantine/core';
-import { useEffect, useMemo, useReducer, useRef, useState, type FormEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useFocusOnChange } from '../components/useFocusOnChange';
 import { usePageTitle } from '../components/usePageTitle';
@@ -61,8 +61,8 @@ const loadGame = async (game: number, fresh: boolean): Promise<GameData> => {
   const featureOf = new Map<string, CountryFeature>(countries.features.map((f) => [countryItemId(f.id), f]));
   const target = featureOf.get(targetId);
   if (!target) throw new Error(`No shape for ${targetId}`);
-  // Measuring prepares the hidden country's edges once, here, so no guess pays for it. A point-only
-  // country is the cheapest shape to measure against.
+  // Measuring prepares the hidden country's edges (cached per feature), once, here, so no guess
+  // pays for it. A point-only country is a disc, so the measure itself costs little.
   const others = countries.features.filter((f) => f !== target);
   borderDistanceKm(target, others.find((f) => f.properties.pointOnly) ?? others[0]!);
   return { targetId, features: countries.features, featureOf, matchable, curriculum, progress };
@@ -96,13 +96,15 @@ export default function HotCold() {
 /** A feature or dot id, as an item id: the globe reports a feature's own id and a dot's item id. */
 const itemIdOf = (id: string): string => (id.startsWith('country:') ? id : countryItemId(id));
 
-/** A row's pointer and focus handlers: hovering or focusing it shows its country on the globe (GAM-15). */
+/**
+ * A row's mouse and focus handlers: resting on it or focusing it shows its country on the globe
+ * (GAM-15). Mouse events, not pointer events: the globe reports the mouse leaving it after the
+ * pointer events of a row it moved onto, which would clear the row's hover.
+ */
 function rowHover(id: string, set: (update: (hovered: string | null) => string | null) => void) {
   const on = () => set(() => id);
   const off = () => set((hovered) => (hovered === id ? null : hovered));
-  // A touch has no pointer to rest: its press selects the row instead.
-  const mouse = (act: () => void) => (event: PointerEvent) => event.pointerType === 'mouse' && act();
-  return { onPointerEnter: mouse(on), onPointerLeave: mouse(off), onFocus: on, onBlur: off };
+  return { onMouseEnter: on, onMouseLeave: off, onFocus: on, onBlur: off };
 }
 
 function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void }) {
@@ -119,13 +121,13 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
   const { endRef } = useFocusOnChange(0, over !== null);
 
   const names = useMemo(() => new Map(matchable.map((c) => [c.id, c.name])), [matchable]);
-  const nameOf = (id: string) => names.get(id) ?? id;
-  const feature = (id: string) => featureOf.get(id)!;
+  const nameOf = useCallback((id: string) => names.get(id) ?? id, [names]);
+  const feature = useCallback((id: string) => featureOf.get(id)!, [featureOf]);
 
   // What is drawn changes with the guesses and the end only, so a hover re-sends no fill data.
   const drawn = useMemo(() => ({ targetId, guesses, over }), [targetId, guesses, over]);
-  const fills = useMemo(() => hotColdFills(drawn, feature), [drawn]); // eslint-disable-line react-hooks/exhaustive-deps
-  const dots = useMemo(() => hotColdDots(drawn, fills, feature), [drawn, fills]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fills = useMemo(() => hotColdFills(drawn, feature), [drawn, feature]);
+  const dots = useMemo(() => hotColdDots(drawn, fills, feature), [drawn, fills, feature]);
 
   // A hovered or selected id counts only when it is a guess or, once over, the hidden country (GAM-C08).
   const counts = (id: string | null): id is string =>
@@ -141,8 +143,7 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
     const km = guesses.find((g) => g.id === shown)?.km ?? 0;
     const detail = over !== null && shown === targetId ? 'the hidden country' : hotColdKmText(km);
     return [{ kind: 'name', at: answerPoint(feature(shown)), text: `${nameOf(shown)} · ${detail}` }];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, guesses, over, targetId]);
+  }, [shown, guesses, over, targetId, feature, nameOf]);
 
   const camera = useGlobe({
     mode,
@@ -323,25 +324,27 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
       <HotColdLegend />
       {over ? (
         <Stack gap="sm">
-          {hiddenFirst.map(({ id, colour, detail }) => (
-            <div key={id} data-testid="hot-cold-end-row">
-              <Stack gap={4} align="flex-start">
-                <div style={{ width: '100%' }}>{row(id, colour, detail)}</div>
-                {flagControl(id)}
-              </Stack>
-            </div>
-          ))}
+          <Stack component="ul" gap="sm" m={0} p={0} style={{ listStyle: 'none' }}>
+            {hiddenFirst.map(({ id, colour, detail }) => (
+              <li key={id} data-testid="hot-cold-end-row">
+                <Stack gap={4} align="flex-start">
+                  <div style={{ width: '100%' }}>{row(id, colour, detail)}</div>
+                  {flagControl(id)}
+                </Stack>
+              </li>
+            ))}
+          </Stack>
           <Button onClick={onPlayAgain}>Play again</Button>
         </Stack>
       ) : (
-        <Stack gap={4}>
+        <Stack component="ul" gap={4} m={0} p={0} style={{ listStyle: 'none' }}>
           {ordered.map((g) => (
-            <div key={g.id}>
+            <li key={g.id}>
               {row(g.id, hotColdColour(g.km), hotColdKmText(g.km), {
                 'data-testid': 'hot-cold-guess',
                 'data-latest': g.id === latest ? true : undefined,
               })}
-            </div>
+            </li>
           ))}
         </Stack>
       )}

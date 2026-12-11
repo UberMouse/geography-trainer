@@ -502,3 +502,38 @@ export async function seedFinishedSessionRun(page: Page) {
     { run, mastered: ['country:united-states'], testable: ['country:united-states'] },
   );
 }
+
+/** Every row of the progress and answers stores of the app's database. */
+export async function stored(page: Page) {
+  return page.evaluate(async () => {
+    const g = globalThis as unknown as {
+      indexedDB: {
+        databases(): Promise<{ name: string }[]>;
+        open(name: string): {
+          result: {
+            transaction(stores: string[]): {
+              objectStore(name: string): { getAll(): { result: unknown; onsuccess: () => void } };
+            };
+            close(): void;
+          };
+          onsuccess: () => void;
+        };
+      };
+    };
+    const name = (await g.indexedDB.databases())[0]!.name;
+    const open = g.indexedDB.open(name);
+    const db = await new Promise<typeof open.result>((done) => {
+      open.onsuccess = () => done(open.result);
+    });
+    const all = async (store: string) => {
+      const request = db.transaction([store]).objectStore(store).getAll();
+      await new Promise<void>((done) => {
+        request.onsuccess = () => done();
+      });
+      return request.result;
+    };
+    const rows = { progress: await all('progress'), answers: await all('answers') };
+    db.close();
+    return JSON.stringify(rows);
+  });
+}
