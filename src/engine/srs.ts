@@ -181,6 +181,21 @@ export function applyAnswer(
   };
 }
 
+/**
+ * A name card's answer (GRD-30): schedules its one card (rung 1) with FSRS at `now` and sets
+ * `introducedAt` as `applyAnswer` does. The ladder is never touched: the rungs, run, pass days,
+ * lapse flags and `l3Relearn` stay as they were. Throws when there is no card for rung 1.
+ */
+export function applyNameAnswer(progress: ItemProgress, rating: Grade, now: Date): ItemProgress {
+  const card = progress.cards[1];
+  if (!card) throw new Error('No card for rung 1');
+  return {
+    ...progress,
+    cards: { ...progress.cards, 1: toStored(scheduler.next(fromStored(card), now, rating).card) },
+    introducedAt: isIntroduced(progress) ? progress.introducedAt : now.getTime(),
+  };
+}
+
 /** An answer counts on the ladder when it is at the item's rung, ANSWER_GAP_MS or more after its last counted answer. */
 function isCounted(progress: ItemProgress, rung: Rung, now: Date): boolean {
   return rung === progress.rung && (!progress.ladder || now.getTime() - progress.ladder.at >= ANSWER_GAP_MS);

@@ -11,6 +11,11 @@ export const MC_FAST_MS = 4_000;
 /** A correct answer slower than this is Hard. */
 export const MC_SLOW_MS = 12_000;
 
+/** The right country named faster than this is Easy. */
+export const NAME_FAST_MS = 8_000;
+/** The right country named slower than this is Hard. */
+export const NAME_SLOW_MS = 20_000;
+
 // maptap's scoring: round(100 * exp(-3.5 * km / MAPTAP_SCORE_KM)), 0 at MAPTAP_SCORE_KM and beyond.
 export const MAPTAP_SCORE_KM = 16_250;
 export const MAPTAP_SCORE_DECAY = 3.5;

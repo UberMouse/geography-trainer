@@ -64,10 +64,11 @@ describe('[DAT-32, CUR-03, CUR-19] curriculum on the committed data', () => {
     const regionItems = [...c.items.values()].filter((i) => i.tier === 'region');
     expect(regionItems.map((r) => r.id).sort()).toEqual(regions.map((r) => `region:${r.id}`).sort());
     expect(regionItems.some((r) => r.children.length === 0)).toBe(true);
-    expect(c.items.size).toBe(countries.length + regionItems.length + places.length);
+    // Every country, region and place, and a name card for each country (CUR-C09).
+    expect(c.items.size).toBe(2 * countries.length + regionItems.length + places.length);
     const progress: Record<string, ItemProgress> = {};
     for (const item of c.items.values()) {
-      if (item.tier !== 'place') progress[item.id] = mastered(item.id);
+      if (item.tier !== 'place' && item.tier !== 'name') progress[item.id] = mastered(item.id);
     }
     const order = ids(newItems(c, progress));
     expect(order.indexOf('place:london')).toBeGreaterThanOrEqual(0);

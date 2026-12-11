@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { Rating, S_MIN } from 'ts-fsrs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyAnswer, createProgress, localDayKey, seedFromPlacement, type ItemProgress } from '../engine/srs';
+import { applyAnswer, applyNameAnswer, createProgress, localDayKey, seedFromPlacement, type ItemProgress } from '../engine/srs';
 import type { NewAnswer } from './db';
 import { startedByTier, validateProgressFile } from './progressFile';
 import { createRepo, type ProgressRepo } from './repo';
@@ -599,5 +599,84 @@ describe('[STO-C03] export version 3 and import', () => {
     file.placementsDone = value;
     await expect(repo.importProgress(file)).rejects.toThrow(/placement/);
     expect((await repo.exportProgress(NOW)).progress).toHaveLength(2);
+  });
+});
+
+describe('[STO-23, STO-10, STO-C04] name cards in the progress file', () => {
+  const nameCard = (id: string, rating: 1 | 2 | 3 | 4 = Rating.Good) =>
+    applyNameAnswer(createProgress(`name:${id}`, NOW), rating, NOW);
+
+  /** A repo with France and its name card, each answered once; the answers carry a name answer at rung 1. */
+  async function seedNames() {
+    await repo.recordAnswer({ progress: answered('country:france'), answer: answerRow('country:france') });
+    await repo.recordAnswer({ progress: nameCard('france'), answer: answerRow('name:france', { timeMs: 6000 }) });
+  }
+
+  it('[STO-23] round-trips a name card and its answers, the file version unchanged', async () => {
+    await seedNames();
+    await repo.recordAnswer({ progress: nameCard('france', Rating.Easy), answer: answerRow('name:france', { rating: 4 }) });
+    const before = await repo.exportProgress(NOW);
+    expect(before.version).toBe(3);
+    expect(before.progress.map((p) => p.itemId)).toEqual(['country:france', 'name:france']);
+    expect(before.answers.filter((a) => a.itemId === 'name:france')).toHaveLength(2);
+    repo.close();
+    repo = createRepo(`test-names-${counter}`);
+    await repo.importProgress(JSON.parse(JSON.stringify(before)));
+    expect(await repo.exportProgress(NOW)).toEqual(before);
+    expect((await repo.loadProgress())['name:france']).toEqual(nameCard('france', Rating.Easy));
+  });
+
+  it('[STO-23] imports a file from before name cards', async () => {
+    await repo.recordAnswer({ progress: answered('country:france'), answer: answerRow('country:france') });
+    const file = JSON.parse(JSON.stringify(await repo.exportProgress(NOW)));
+    expect(file.progress.some((p: { itemId: string }) => p.itemId.startsWith('name:'))).toBe(false);
+    expect(() => validateProgressFile(file)).not.toThrow();
+    await expect(repo.importProgress(file)).resolves.toBeUndefined();
+    expect(Object.keys(await repo.loadProgress())).toEqual(['country:france']);
+  });
+
+  it('[STO-23] reset clears name cards with all other progress', async () => {
+    await seedNames();
+    await repo.resetProgress();
+    expect(await repo.loadProgress()).toEqual({});
+    expect(await repo.exportProgress(NOW)).toMatchObject({ progress: [], answers: [] });
+  });
+
+  type Mutate = (file: Record<string, any>) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const cases: [string, Mutate, RegExp][] = [
+    [
+      'a name card at rung 2',
+      (f) => ((f.progress[1].rung = 2), (f.progress[1].highestRung = 2), (f.progress[1].cards[2] = f.progress[1].cards[1])),
+      /progress\[1\]\.rung is not 1/,
+    ],
+    ['a name card with highestRung 3', (f) => (f.progress[1].highestRung = 3), /progress\[1\]\.highestRung is not 1/],
+    ['a name card with a card for rung 2', (f) => (f.progress[1].cards[2] = f.progress[1].cards[1]), /progress\[1\]\.cards/],
+    ['a name card with pass days', (f) => (f.progress[1].l3PassDays = ['2026-03-01']), /progress\[1\]\.l3PassDays/],
+    ['a name card in a lapse', (f) => (f.progress[1].inL3Lapse = true), /progress\[1\]\.inL3Lapse/],
+    [
+      'a name card with a ladder',
+      (f) => (f.progress[1].ladder = { at: NOW.getTime(), passes: 0, easy: 0, misses: 0 }),
+      /progress\[1\]\.ladder/,
+    ],
+    ['a name card with l3Relearn', (f) => (f.progress[1].l3Relearn = true), /progress\[1\]\.l3Relearn/],
+    ['a name answer at rung 2', (f) => (f.answers[1].rung = 2), /answers\[1\]\.rung is not 1/],
+  ];
+
+  it.each(cases)('[STO-10] rejects %s, leaving the database unchanged', async (_name, mutate, message) => {
+    await seedNames();
+    const good = await repo.exportProgress(NOW);
+    const bad = JSON.parse(JSON.stringify(good));
+    mutate(bad);
+    await expect(repo.importProgress(bad)).rejects.toThrow(message);
+    expect(await repo.exportProgress(NOW)).toEqual(good);
+  });
+
+  it('[STO-10] still accepts the same rows on a country item', async () => {
+    await seedNames();
+    const file = JSON.parse(JSON.stringify(await repo.exportProgress(NOW)));
+    file.progress[0].l3PassDays = ['2026-03-01'];
+    file.progress[0].highestRung = 3;
+    file.progress[0].cards[3] = file.progress[0].cards[1];
+    expect(() => validateProgressFile(file)).not.toThrow();
   });
 });

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DAILY_NEW_CAP } from './config';
 import { buildCurriculum } from './curriculum';
 import { buildSession } from './session';
-import { applyAnswer, createProgress, localDayKey, type ItemProgress } from './srs';
+import { applyAnswer, applyNameAnswer, createProgress, localDayKey, type ItemProgress } from './srs';
 import { introducedToday, todayNumbers } from './today';
 import type { Country, Place } from './types';
 
@@ -186,5 +186,45 @@ describe('[SES-09] today across tiers', () => {
     );
     const roomy = todayNumbers(tiered, progress, NOW, 0, 4);
     expect(roomy.sessionLength).toBeGreaterThan(capped.sessionLength);
+  });
+});
+
+describe("[SES-09, SES-C03] name cards in today's numbers", () => {
+  const NOW = new Date('2026-03-10T12:00:00Z');
+  const later = new Date(NOW.getTime() + 30 * DAY);
+  // c0 is mastered long ago, so its name card is open; the card was answered once on NOW.
+  const nameCard = applyNameAnswer(createProgress('name:c0', NOW), Rating.Good, NOW);
+  // Mastered, last answered 30 days ago and not due for 100 more, so neither a review nor held by the 2-hour gap.
+  const old = answered(cid(0), new Date(NOW.getTime() - 30 * DAY));
+  const base = {
+    [cid(0)]: {
+      ...old,
+      l3PassDays: ['2026-01-01', '2026-01-02'],
+      cards: { 1: { ...old.cards[1]!, due: NOW.getTime() + 100 * DAY } },
+    },
+  };
+
+  it('counts a new name card in the session length, and none as learning or learned', () => {
+    const t = todayNumbers(cur, base, NOW, 0, 40);
+    expect(t.learned).toBe(1);
+    expect(t.learning).toBe(0);
+    // The cap is wide, so the new name card is in the session, and counted in its length.
+    const session = buildSession({ curriculum: cur, progress: base, now: NOW, introducedToday: 0, dailyCap: 40 });
+    expect(session.map((q) => q.itemId)).toContain('name:c0');
+    expect(t.sessionLength).toBe(session.length);
+  });
+
+  it('counts an answered name card as introduced today, never learning or learned, and due when it is', () => {
+    const progress = { ...base, 'name:c0': nameCard };
+    const same = todayNumbers(cur, progress, NOW, 0, 5);
+    expect(same.newToday).toBe(1);
+    expect(same.learning).toBe(0);
+    expect(same.learned).toBe(1);
+    const dueBefore = todayNumbers(cur, base, later, 0, 5).due;
+    const due = todayNumbers(cur, progress, later, 0, 5);
+    expect(due.newToday).toBe(0);
+    expect(due.due).toBe(dueBefore + 1);
+    expect(due.learning).toBe(0);
+    expect(due.learned).toBe(1);
   });
 });

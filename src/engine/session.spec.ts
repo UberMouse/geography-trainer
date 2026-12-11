@@ -4,6 +4,8 @@ import { DAILY_NEW_CAP } from './config';
 import {
   buildCurriculum,
   countryItemId,
+  isNameItemId,
+  nameItemId,
   placeItemId,
   unlockedItems,
   type Curriculum,
@@ -183,7 +185,8 @@ describe('buildSession', () => {
     };
     const q = buildSession({ curriculum: c, progress, now: NOW, introducedToday: 0, rng }).map((x) => x.itemId);
     // The early countries come as new countries; nothing of small's but p0 comes.
-    expect(q.filter((id) => !id.startsWith('country:early-'))).toEqual([placeItemId('p0')]);
+    // Small is mastered, so its name card is new too (CUR-25): not under test here.
+    expect(q.filter((id) => !id.startsWith('country:early-') && !id.startsWith('name:'))).toEqual([placeItemId('p0')]);
   });
 
   it('[SES-03] caps new items at dailyCap minus introducedToday', () => {
@@ -236,9 +239,11 @@ describe('buildSession', () => {
       fillers,
     );
     const input = { curriculum: c, progress, now: NOW, introducedToday: 0, rng };
-    const all = buildSession(input).map((x) => x.itemId);
+    // Mastered countries open their name cards (CUR-25): not under test here.
+    const unnamed = (q: { itemId: string }[]) => q.map((x) => x.itemId).filter((id) => !isNameItemId(id));
+    const all = unnamed(buildSession(input));
     expect(all).toEqual([placeItemId('c'), placeItemId('m'), placeItemId('d')]);
-    const cities = buildSession({ ...input, placeTypes: new Set(['city']) }).map((x) => x.itemId);
+    const cities = unnamed(buildSession({ ...input, placeTypes: new Set(['city']) }));
     expect(cities).toEqual([placeItemId('c'), placeItemId('d')]);
   });
 
@@ -375,5 +380,117 @@ describe('[SES-C01] session constants', () => {
     expect(config).not.toHaveProperty('SESSION_ROUND_SIZE');
     expect(config).not.toHaveProperty('SESSION_REQUEUE_GAP');
     expect(config).not.toHaveProperty('SESSION_MAX_ASKS_PER_ITEM');
+  });
+});
+
+describe('[SES-30, SES-07, SES-C02] name cards in a session', () => {
+  const HOUR = 3_600_000;
+  const cur = fixture(6);
+  const nameId = (n: number) => nameItemId(`c${String(n).padStart(2, '0')}`);
+  const masteredRow = (itemId: string, daysAgo = -9): ItemProgress => ({
+    ...dueProgress(itemId, 1, daysAgo),
+    l3PassDays: ['2026-03-01', '2026-03-02'],
+  });
+  /** `p` with its card last reviewed `ms` before NOW (and not due for a long while). */
+  const reviewedAgo = (p: ItemProgress, ms: number): ItemProgress => ({
+    ...p,
+    cards: { ...p.cards, 1: { ...p.cards[1]!, last_review: NOW.getTime() - ms, due: NOW.getTime() + 30 * DAY } },
+  });
+  const build = (progress: Record<string, ItemProgress>, extra: { dailyCap?: number; introducedToday?: number } = {}) =>
+    buildSession({ curriculum: cur, progress, now: NOW, introducedToday: 0, rng, ...extra });
+  const ids = (qs: { itemId: string }[]) => qs.map((q) => q.itemId);
+
+  it('asks a due name card among the reviews, at rung 1', () => {
+    const progress = { [cid(0)]: masteredRow(cid(0)), [nameId(0)]: dueProgress(nameId(0), 1, 1) };
+    expect(dueQuestions({ curriculum: cur, progress, now: NOW })).toEqual([{ itemId: nameId(0), rung: 1 }]);
+    expect(build(progress)).toContainEqual({ itemId: nameId(0), rung: 1 });
+  });
+
+  it('asks a new name card among the new items, counting it toward the daily limit', () => {
+    const progress = { [cid(0)]: masteredRow(cid(0)) };
+    // Two new countries sort before the name card, so a cap of 3 takes it and a cap of 2 does not.
+    expect(build(progress, { dailyCap: 3 })).toContainEqual({ itemId: nameId(0), rung: 1 });
+    expect(build(progress, { dailyCap: 3 })).toHaveLength(3);
+    expect(ids(build(progress, { dailyCap: 2 }))).not.toContain(nameId(0));
+    expect(build(progress, { dailyCap: 15, introducedToday: 14 })).toHaveLength(1);
+    // An unmastered country has no name card to ask.
+    expect(ids(build({}))).not.toContain(nameId(0));
+  });
+
+  it('asks only the first of a country and its name card, both due', () => {
+    // The name card is the more overdue, so it comes first and its country is left out.
+    const progress = { [cid(0)]: masteredRow(cid(0), 1), [nameId(0)]: dueProgress(nameId(0), 1, 2) };
+    const q = ids(build(progress));
+    expect(q).toContain(nameId(0));
+    expect(q).not.toContain(cid(0));
+    // And the other way round.
+    const flipped = { [cid(0)]: masteredRow(cid(0), 2), [nameId(0)]: dueProgress(nameId(0), 1, 1) };
+    expect(ids(build(flipped))).toContain(cid(0));
+    expect(ids(build(flipped))).not.toContain(nameId(0));
+  });
+
+  it('leaves out a new name card whose country is asked as a review, without using up a slot', () => {
+    const progress = { [cid(0)]: masteredRow(cid(0), 1) };
+    // Without the partner rule the name card (band 4) would take the third slot, ahead of c00's place.
+    const q = ids(build(progress, { dailyCap: 3 }));
+    expect(q).toEqual([cid(0), cid(1), cid(2), placeItemId('pc00')]);
+  });
+
+  it.each([
+    ['the country', 'its name card'],
+    ['the name card', 'its country'],
+  ])('holds %s back for 2 hours after %s was answered', (first) => {
+    const country = masteredRow(cid(0), 1);
+    const name = dueProgress(nameId(0), 1, 1);
+    const progress =
+      first === 'the country'
+        ? { [cid(0)]: reviewedAgo(country, HOUR), [nameId(0)]: name }
+        : { [cid(0)]: country, [nameId(0)]: reviewedAgo(name, HOUR) };
+    const asked = ids(build(progress));
+    expect(asked).not.toContain(first === 'the country' ? nameId(0) : cid(0));
+    expect(ids(dueQuestions({ curriculum: cur, progress, now: NOW }))).not.toContain(first === 'the country' ? nameId(0) : cid(0));
+  });
+
+  it('holds a new name card back for 2 hours after its country was answered, and releases it after', () => {
+    const country = masteredRow(cid(0));
+    expect(ids(build({ [cid(0)]: reviewedAgo(country, HOUR) }))).not.toContain(nameId(0));
+    expect(ids(build({ [cid(0)]: reviewedAgo(country, 2 * HOUR) }))).toContain(nameId(0));
+    expect(ids(build({ [cid(0)]: reviewedAgo(country, 2 * HOUR - 1) }))).not.toContain(nameId(0));
+  });
+
+  it('looks at any card of the partner for its last review', () => {
+    const country = masteredRow(cid(0));
+    const l3 = seedFromPlacement(cid(0), 'passed', NOW, localDayKey(NOW, 0));
+    const recent = { ...country, cards: { ...country.cards, 3: { ...l3.cards[3]!, last_review: NOW.getTime() - HOUR } } };
+    expect(ids(build({ [cid(0)]: recent }))).not.toContain(nameId(0));
+  });
+
+  it('counts a name question as a type of its own when breaking up runs', () => {
+    // Three due name cards, the most overdue, then three due L1 countries.
+    const progress: Record<string, ItemProgress> = {};
+    for (const n of [0, 1, 2]) {
+      progress[cid(n)] = masteredRow(cid(n));
+      progress[nameId(n)] = dueProgress(nameId(n), 1, 10);
+    }
+    for (const n of [3, 4, 5]) progress[cid(n)] = dueProgress(cid(n), 1, 1);
+    const q = build(progress, { dailyCap: 0 });
+    expect(q).toHaveLength(6);
+    const isName = q.map((x) => (x.itemId.startsWith('name:') ? 0 : 1));
+    expect(isName.filter((n) => n === 0)).toHaveLength(3);
+    expect(longestRun(isName)).toBe(2);
+  });
+
+  it('lets an L1 question and a name question sit side by side', () => {
+    const progress: Record<string, ItemProgress> = {
+      [cid(0)]: masteredRow(cid(0)),
+      [cid(1)]: masteredRow(cid(1)),
+      [nameId(0)]: dueProgress(nameId(0), 1, 3),
+      [nameId(1)]: dueProgress(nameId(1), 1, 2),
+      [cid(2)]: dueProgress(cid(2), 1, 1),
+      [cid(3)]: dueProgress(cid(3), 1, 0.5),
+    };
+    const q = build(progress, { dailyCap: 0 });
+    // The priority order is 2 names then 2 L1 countries: no run of 3, so it is kept as it is.
+    expect(ids(q)).toEqual([nameId(0), nameId(1), cid(2), cid(3)]);
   });
 });

@@ -5,6 +5,8 @@ import {
   MAPTAP_SCORE_KM,
   MC_FAST_MS,
   MC_SLOW_MS,
+  NAME_FAST_MS,
+  NAME_SLOW_MS,
   PLACE_EASY_KM,
   PLACE_GOOD_KM,
   PLACE_HARD_KM,
@@ -51,6 +53,17 @@ export function gradeMultipleChoice(correct: boolean, timeMs: number): Grade {
   if (!correct) return Rating.Again;
   if (timeMs < MC_FAST_MS) return Rating.Easy;
   if (timeMs > MC_SLOW_MS) return Rating.Hard;
+  return Rating.Good;
+}
+
+/** Grade a typed country name: another country, or giving up, is Again; the right one is Easy/Good/Hard by speed. */
+export function gradeName(correct: boolean, timeMs: number): Grade {
+  if (Number.isNaN(timeMs) || timeMs < 0) {
+    throw new RangeError(`timeMs must be a non-negative number, got ${timeMs}`);
+  }
+  if (!correct) return Rating.Again;
+  if (timeMs < NAME_FAST_MS) return Rating.Easy;
+  if (timeMs > NAME_SLOW_MS) return Rating.Hard;
   return Rating.Good;
 }
 

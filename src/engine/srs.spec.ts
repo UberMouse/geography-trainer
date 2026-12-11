@@ -9,6 +9,7 @@ import {
 } from './config';
 import {
   applyAnswer,
+  applyNameAnswer,
   createProgress,
   creditSeedTestDay,
   dueRung,
@@ -850,5 +851,65 @@ describe('[GRD-C08] creditSeedTestDay', () => {
     for (const [name, p] of Object.entries(cases)) {
       expect(creditSeedTestDay(p, dayKeyOf), name).toBe(p);
     }
+  });
+});
+
+describe('[GRD-30, GRD-C08] applyNameAnswer', () => {
+  const fresh = () => createProgress('name:x', T0);
+  const nameAnswer = (p: ItemProgress, rating: Grade, d: number) => applyNameAnswer(p, rating, at(d));
+
+  it('introduces the card on its first answer and keeps that day', () => {
+    const first = nameAnswer(fresh(), Rating.Good, 1);
+    expect(first.introducedAt).toBe(at(1).getTime());
+    expect(isIntroduced(first)).toBe(true);
+    expect(nameAnswer(first, Rating.Good, 3).introducedAt).toBe(at(1).getTime());
+  });
+
+  it('schedules its one card with FSRS at the answer time', () => {
+    const p = nameAnswer(fresh(), Rating.Good, 1);
+    const card = p.cards[1]!;
+    expect(card.reps).toBe(1);
+    expect(card.last_review).toBe(at(1).getTime());
+    expect(card.due).toBeGreaterThan(at(1).getTime());
+    // The same card as the ladder's L1 answer makes of a fresh item.
+    expect(card).toEqual(answer(createProgress('x', T0), 1, Rating.Good, 1).cards[1]);
+    expect(nameAnswer(fresh(), Rating.Again, 1).cards[1]!.due).toBeLessThan(card.due);
+  });
+
+  it('never climbs, drops or sets a run, whatever the ratings and days', () => {
+    let p = fresh();
+    for (let d = 0; d < 40; d++) {
+      p = nameAnswer(p, ([Rating.Easy, Rating.Good, Rating.Hard, Rating.Again] as const)[d % 4]!, d);
+      expect(p.rung).toBe(1);
+      expect(p.highestRung).toBe(1);
+      expect(Object.keys(p.cards)).toEqual(['1']);
+      expect(p.l3PassDays).toEqual([]);
+      expect(p.inL3Lapse).toBe(false);
+      expect(p).not.toHaveProperty('ladder');
+      expect(p).not.toHaveProperty('l3Relearn');
+    }
+    for (let d = 40; d < 80; d++) p = nameAnswer(p, Rating.Easy, d);
+    expect(p.rung).toBe(1);
+  });
+
+  it('is studied once answered and never mastered', () => {
+    let p = fresh();
+    expect(isStudied(p)).toBe(false);
+    for (let d = 0; d < 10; d++) p = nameAnswer(p, Rating.Easy, d);
+    expect(isStudied(p)).toBe(true);
+    expect(isMastered(p)).toBe(false);
+    expect(isLearned(p)).toBe(false);
+  });
+
+  it('changes no field but cards and introducedAt, and does not mutate its input', () => {
+    const before = fresh();
+    const snapshot = JSON.stringify(before);
+    const after = nameAnswer(before, Rating.Good, 1);
+    expect(JSON.stringify(before)).toBe(snapshot);
+    expect({ ...after, cards: before.cards, introducedAt: null }).toEqual(before);
+  });
+
+  it('throws without a card for rung 1', () => {
+    expect(() => applyNameAnswer({ ...fresh(), cards: {} }, Rating.Good, T0)).toThrow(/rung 1/);
   });
 });

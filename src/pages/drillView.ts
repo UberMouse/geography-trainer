@@ -133,7 +133,7 @@ export function childRows(
     const heldBySiblings = siblingsText !== null && child.tier === 'region' && child.children.length === 0;
     return {
       itemId: childId,
-      tier: child.tier,
+      tier: child.tier as Tier, // children are never name items (CUR-C09)
       name: nameOf(childId),
       state,
       stateLabel: STATE_LABELS[state],

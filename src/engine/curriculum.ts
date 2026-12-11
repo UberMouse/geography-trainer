@@ -14,11 +14,13 @@ import { isIntroduced, isLearned, isMastered, isStudied, type ProgressMap } from
 import type { Country, Place, Region } from './types';
 
 export type Tier = 'country' | 'region' | 'place';
+/** A curriculum item's tier: the three `Tier`s, and `name` for a country's name card (CUR-C09). */
+export type ItemTier = Tier | 'name';
 
 export interface CurriculumItem {
-  /** Namespaced: `country:<id>`, `region:<id>` or `place:<id>`. */
+  /** Namespaced: `country:<id>`, `region:<id>`, `place:<id>` or `name:<country id>`. */
   readonly id: string;
-  readonly tier: Tier;
+  readonly tier: ItemTier;
   /** Namespaced id of the item whose mastery unlocks this one; null for countries. */
   readonly parent: string | null;
   /** Namespaced ids of the items this one unlocks, in input order. */
@@ -52,11 +54,18 @@ export interface UnlockOptions {
 }
 
 /** A namespaced item id as the builders make it. Fields and parameters stay `string`: it is assignable to one. */
-export type ItemId = `${Tier}:${string}`;
+export type ItemId = `${ItemTier}:${string}`;
 
 export const countryItemId = (id: string): ItemId => `country:${id}`;
 export const regionItemId = (id: string): ItemId => `region:${id}`;
 export const placeItemId = (id: string): ItemId => `place:${id}`;
+/** The name card of country `id` (the data id, not the item id). */
+export const nameItemId = (id: string): ItemId => `name:${id}`;
+
+const NAME_PREFIX = 'name:';
+export const isNameItemId = (id: string): boolean => id.startsWith(NAME_PREFIX);
+/** The country item id of a name item id: `name:fr` -> `country:fr`. */
+export const nameCountryId = (nameId: string): ItemId => countryItemId(nameId.slice(NAME_PREFIX.length));
 
 const TIERS: Readonly<Record<Tier, true>> = { country: true, region: true, place: true };
 const isTier = (s: string): s is Tier => Object.hasOwn(TIERS, s);
@@ -217,6 +226,19 @@ export function buildCurriculum(
     const regionIds = items.get(id)!.children.filter((c) => items.get(c)!.tier === 'region');
     setBands(regionIds);
   }
+  for (const id of countryIds) {
+    const country = items.get(id)!;
+    const nameId = nameItemId(itemKey(id));
+    items.set(nameId, {
+      id: nameId,
+      tier: 'name',
+      parent: id,
+      children: [],
+      countryId: id,
+      difficulty: country.difficulty,
+      center: country.center,
+    });
+  }
   return { items, countryPlaceCount };
 }
 
@@ -328,8 +350,8 @@ function unlockContext(curriculum: Curriculum, progress: ProgressMap, masteredCo
   };
 }
 
-/** A country is unlocked; so is an item that is itself `isIntroduced`, whatever its parent; else a
- * region's child once the region is mastered; a country's child once the country is mastered, the
+/** A country is unlocked; so is an item that is itself `isIntroduced`, whatever its parent; a name
+ * item also once its country is mastered, with no gate; else a region's child once the region is mastered; a country's child once the country is mastered, the
  * country's gate is open and, for a region with no children, every sibling region with children is
  * mastered. */
 function isUnlocked(
@@ -343,6 +365,7 @@ function isUnlocked(
   if (own !== undefined && isIntroduced(own)) return true;
   const parentProgress = progress[item.parent];
   if (!parentProgress || !isMastered(parentProgress)) return false;
+  if (item.tier === 'name') return true;
   if (curriculum.items.get(item.parent)!.tier !== 'country') return true;
   if (ctx.masteredCountries() < countryGate(curriculum, item.parent)) return false;
   return item.tier !== 'region' || item.children.length > 0 || ctx.regionsMastered(item.parent);
@@ -440,13 +463,13 @@ function stateOf(
 ): ItemState {
   if (!isUnlocked(curriculum, progress, item, ctx)) return 'locked';
   const own = progress[item.id];
-  if (own && isLearned(own)) return 'mastered';
+  if (own && item.tier !== 'name' && isLearned(own)) return 'mastered';
   if (own && isStudied(own)) return 'learning';
   return 'new';
 }
 
 /** Locked while not unlocked (`unlockedItems`' rule, without a place-type filter); else mastered,
- * learning (studied, see `isStudied`) or new. A caller asking for many items can pass
+ * learning (studied, see `isStudied`) or new. A name item is never mastered. A caller asking for many items can pass
  * `masteredCountries` (`masteredCountryCount` of the same progress), counted once. Throws for an
  * unknown id. */
 export function itemState(
@@ -497,7 +520,7 @@ export function subtreeProgress(
 /** `mastered / total`, 0 for an empty subtree. */
 export const masteredShare = (s: SubtreeProgress): number => (s.total === 0 ? 0 : s.mastered / s.total);
 
-/** Per-tier totals over the curriculum's items; progress rows for other ids are ignored. */
+/** Per-tier totals over the curriculum's items, name items skipped; progress rows for other ids are ignored. */
 export function tierCounts(curriculum: Curriculum, progress: ProgressMap): Record<Tier, TierCount> {
   const out: Record<Tier, TierCount> = {
     country: { total: 0, learning: 0, learned: 0 },
@@ -505,6 +528,7 @@ export function tierCounts(curriculum: Curriculum, progress: ProgressMap): Recor
     place: { total: 0, learning: 0, learned: 0 },
   };
   for (const item of curriculum.items.values()) {
+    if (item.tier === 'name') continue;
     const count = out[item.tier];
     count.total++;
     const own = progress[item.id];

@@ -6,6 +6,8 @@ import {
   MAPTAP_SCORE_KM,
   MC_FAST_MS,
   MC_SLOW_MS,
+  NAME_FAST_MS,
+  NAME_SLOW_MS,
   PLACE_EASY_KM,
   PLACE_GOOD_KM,
   PLACE_HARD_KM,
@@ -14,6 +16,7 @@ import {
 } from './config';
 import {
   gradeMultipleChoice,
+  gradeName,
   gradeTap,
   isPass,
   maptapScore,
@@ -190,5 +193,31 @@ describe('[GRD-03] a region tap inside, far from the answer point', () => {
     expect(
       gradeTap({ tier: 'region', inside: true, kmFromAnswer: 900, kmOutsideBorder: 0, featureSizeKm: 1000 }),
     ).toBe(Rating.Good);
+  });
+});
+
+describe('[GRD-29, GRD-C13] gradeName', () => {
+  it.each([
+    [false, 2_000, Rating.Again],
+    [false, 3_000, Rating.Again],
+    [false, 30_000, Rating.Again],
+    [true, 7_999, Rating.Easy],
+    [true, 5_000, Rating.Easy],
+    [true, 8_000, Rating.Good],
+    [true, 20_000, Rating.Good],
+    [true, 20_001, Rating.Hard],
+  ] as const)('rates correct=%s after %d ms %d', (correct, timeMs, rating) => {
+    expect(gradeName(correct, timeMs)).toBe(rating);
+  });
+
+  it('throws a RangeError for a negative or NaN time, a wrong answer too', () => {
+    for (const correct of [true, false]) {
+      expect(() => gradeName(correct, -1)).toThrow(RangeError);
+      expect(() => gradeName(correct, NaN)).toThrow(RangeError);
+    }
+  });
+
+  it('pins its thresholds', () => {
+    expect({ NAME_FAST_MS, NAME_SLOW_MS }).toEqual({ NAME_FAST_MS: 8_000, NAME_SLOW_MS: 20_000 });
   });
 });

@@ -8,10 +8,13 @@ import {
   gateOpen,
   countryItemId,
   isEarlyCountry,
+  isNameItemId,
   itemKey,
   itemState,
   itemStates,
   itemTier,
+  nameCountryId,
+  nameItemId,
   placeItemId,
   regionItemId,
   regionsWithPlaces,
@@ -38,7 +41,7 @@ import {
   REGIONS_TIER_MIN_PLACES,
   REGIONS_TIER_MIN_REGIONS,
 } from './config';
-import { applyAnswer, createProgress, isMastered, localDayKey, seedFromPlacement, type ItemProgress } from './srs';
+import { applyAnswer, applyNameAnswer, createProgress, isMastered, localDayKey, seedFromPlacement, type ItemProgress } from './srs';
 import type { Country, Place, Region } from './types';
 import { earlyCountries, gateFillers, withFillersMastered } from './gateFixtures';
 
@@ -132,7 +135,8 @@ describe('buildCurriculum', () => {
 
   it('[CUR-05, CUR-C04] keeps ids of different tiers from colliding', () => {
     const c = buildCurriculum([country('x', 1, false)], [], [place('x', 'x', null, 1)]);
-    expect(c.items.size).toBe(2);
+    // The country and the place, and the country's name card (CUR-C09).
+    expect(c.items.size).toBe(3);
   });
 
   it("[CUR-20, CUR-C03] bands countries among countries and regions among their country's, and counts places per country", () => {
@@ -184,7 +188,8 @@ describe('buildCurriculum', () => {
     expect(c.items.get('country:france')!.children).toEqual(['region:france.empty', 'region:france.a']);
     expect(c.items.get('region:france.a')!.difficulty).toBe(1);
     expect(c.items.get('country:tuvalu')!.children).toEqual(['place:q']);
-    expect(c.items.size).toBe(6);
+    // Two countries, two regions, two places, then two name cards (CUR-C09).
+    expect(c.items.size).toBe(8);
   });
 
   it('[CUR-06, CUR-C05] throws on a place with an unknown country or a missing region', () => {
@@ -368,7 +373,10 @@ describe('newItems', () => {
       'country:france': mastered('country:france'),
       'region:france.bretagne': mastered('region:france.bretagne'),
     });
-    const got = ids(newItems(gated(), progress, { placeTypes: new Set(['city', 'monument', 'capital']) }));
+    // The mastered France also opens its name card, which CUR-26 sorts three bands later: not under test here.
+    const got = ids(newItems(gated(), progress, { placeTypes: new Set(['city', 'monument', 'capital']) })).filter(
+      (id) => !id.startsWith('name:'),
+    );
     // Difficulties: germany 1, tuvalu 6; corse 5, counting its own as a region of an early country
     // (France is early in this fixture); rennes 2 and brest 3, each counting 3 more as a place.
     // rennes ties corse and goes first by id; brest ties tuvalu and goes first on France's 3 places.
@@ -1195,5 +1203,123 @@ describe('[CUR-24, GRD-15, CUR-21] a skipped country on the committed data', () 
     expect(gateOpen(world, shut, TR)).toBe(false);
     const unlocked = new Set(ids(unlockedItems(world, shut)));
     for (const child of childrenOf(TR)) expect(unlocked.has(child), child).toBe(false);
+  });
+});
+
+describe('[CUR-C09, CUR-C04] name items', () => {
+  it('reads and writes their ids', () => {
+    expect(nameItemId('france')).toBe('name:france');
+    expect(isNameItemId('name:france')).toBe(true);
+    expect(isNameItemId('country:france')).toBe(false);
+    expect(isNameItemId('place:name:x')).toBe(false);
+    expect(nameCountryId('name:france')).toBe('country:france');
+  });
+
+  it("adds one per country after the places, in country order, outside the country's children", () => {
+    const c = fixture();
+    expect([...c.items.keys()].slice(-3)).toEqual(['name:france', 'name:germany', 'name:tuvalu']);
+    expect([...c.items.values()].filter((i) => i.tier === 'name')).toHaveLength(3);
+    for (const id of ['france', 'germany', 'tuvalu']) {
+      const country = c.items.get(`country:${id}`)!;
+      expect(c.items.get(`name:${id}`)).toEqual({
+        id: `name:${id}`,
+        tier: 'name',
+        parent: `country:${id}`,
+        children: [],
+        countryId: `country:${id}`,
+        difficulty: country.difficulty,
+        center: country.center,
+      });
+      expect(country.children.some(isNameItemId)).toBe(false);
+    }
+    expect(c.countryPlaceCount.get('country:france')).toBe(3);
+  });
+
+  it('gives a country with no places a name item with its Infinity difficulty and no centre', () => {
+    const c = buildCurriculum([country('nowhere', 0, false)], [], []);
+    expect(c.items.get('name:nowhere')).toMatchObject({ difficulty: Infinity, center: null });
+  });
+});
+
+describe('[CUR-25, CUR-C06] a name card opens with its country', () => {
+  // The early countries have more places than `small`, so `small` has a gate (CUR-21).
+  const early = earlyCountries(4);
+  const gatedFixture = () =>
+    buildCurriculum([country('small', 1, false), ...early.countries], [], [place('p0', 'small', null, 1), ...early.places]);
+  const unlockedIds = (c: Curriculum, progress: Record<string, ItemProgress>, placeTypes?: ReadonlySet<string>) =>
+    ids(unlockedItems(c, progress, { placeTypes }));
+
+  it("is unlocked by its country being mastered alone, whatever the country's gate", () => {
+    const c = gatedFixture();
+    const progress = { 'country:small': mastered('country:small') };
+    const got = unlockedIds(c, progress);
+    expect(got).toContain('name:small');
+    expect(got).not.toContain('name:early-0');
+    expect(got).not.toContain('place:p0'); // the country's own child stays behind its gate
+    expect(ids(newItems(c, progress))).toContain('name:small');
+  });
+
+  it('counts a placement seed never answered as a mastered country', () => {
+    const c = gatedFixture();
+    const seed = seedFromPlacement('country:small', 'passed', T0, localDayKey(T0, 0));
+    expect(unlockedIds(c, { 'country:small': seed })).toContain('name:small');
+  });
+
+  it("keeps an answered name card unlocked when its country is no longer mastered", () => {
+    const c = gatedFixture();
+    const card = applyNameAnswer(createProgress('name:small', T0), Rating.Good, T0);
+    expect(unlockedIds(c, {})).not.toContain('name:small');
+    expect(unlockedIds(c, { 'name:small': card })).toContain('name:small');
+    expect(ids(newItems(c, { 'name:small': card }))).not.toContain('name:small');
+  });
+
+  it('keeps every unlocked name card under a place-type filter', () => {
+    const c = gatedFixture();
+    const progress = { 'country:small': mastered('country:small') };
+    expect(unlockedIds(c, progress, new Set(['no-such-type']))).toContain('name:small');
+  });
+
+  it("leaves a name card out of its country's subtree counts", () => {
+    const c = fixture();
+    const progress = { 'country:tuvalu': mastered('country:tuvalu') };
+    expect(subtreeProgress(c, progress, 'country:tuvalu')).toEqual({ total: 1, mastered: 0, learning: 0, unlocked: 1 });
+    expect(unlockedBy(c, 'country:tuvalu')).toEqual({ tier: 'place', childIds: ['place:funafuti'] });
+  });
+});
+
+describe('[CUR-26, CUR-C06] where a name card sorts among new items', () => {
+  it('sorts three bands after its country', () => {
+    const c = fixture(); // germany band 1, france band 3, tuvalu band 6
+    const progress = { 'country:germany': mastered('country:germany') };
+    // (Germany's own region opens too; leave the other tiers out.)
+    const got = newItems(c, progress).filter((i) => i.tier === 'country' || i.tier === 'name');
+    expect(ids(got)).toEqual(['country:france', 'name:germany', 'country:tuvalu']);
+    expect(c.items.get('name:germany')!.difficulty + DEEPER_TIER_ORDER_OFFSET).toBe(4);
+  });
+});
+
+describe('[CUR-16, CUR-C07] name cards in states and counts', () => {
+  const c = fixture();
+  const stateOfName = (progress: Record<string, ItemProgress>) => itemState(c, progress, 'name:tuvalu');
+
+  it('is locked, new, then learning once answered, never mastered', () => {
+    expect(stateOfName({})).toBe('locked');
+    const open = { 'country:tuvalu': mastered('country:tuvalu') };
+    expect(stateOfName(open)).toBe('new');
+    const card = applyNameAnswer(createProgress('name:tuvalu', T0), Rating.Easy, T0);
+    expect(stateOfName({ ...open, 'name:tuvalu': card })).toBe('learning');
+    // Even a row that looks mastered (not one a name answer can make) is not.
+    const odd = { ...card, l3PassDays: ['2026-01-01', '2026-01-02'] };
+    expect(stateOfName({ ...open, 'name:tuvalu': odd })).toBe('learning');
+    expect(itemStates(c, { ...open, 'name:tuvalu': card }, ['name:tuvalu'])).toEqual(['learning']);
+  });
+
+  it('skips name items in the tier counts', () => {
+    const open = { 'country:tuvalu': mastered('country:tuvalu') };
+    const before = tierCounts(c, open);
+    const card = applyNameAnswer(createProgress('name:tuvalu', T0), Rating.Good, T0);
+    expect(tierCounts(c, { ...open, 'name:tuvalu': card })).toEqual(before);
+    expect(Object.keys(before).sort()).toEqual(['country', 'place', 'region']);
+    expect(before.country.total).toBe(3);
   });
 });

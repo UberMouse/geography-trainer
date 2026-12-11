@@ -1,7 +1,7 @@
 import { Rating } from 'ts-fsrs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { answerCurrent, startRun, type SessionRun } from '../engine/sessionRun';
-import { applyAnswer, createProgress, seedFromPlacement, type ItemProgress } from '../engine/srs';
+import { applyAnswer, applyNameAnswer, createProgress, seedFromPlacement, type ItemProgress } from '../engine/srs';
 import { clearFinishedSessionRun, clearSessionRun, loadSessionRun, parseSavedRun, saveSessionRun } from './sessionRunStore';
 
 const NOW = new Date('2026-03-01T09:00:00Z');
@@ -225,5 +225,29 @@ describe('[PLC-C10] clearFinishedSessionRun', () => {
     expect(() => clearFinishedSessionRun()).not.toThrow();
     vi.stubGlobal('sessionStorage', undefined);
     expect(() => clearFinishedSessionRun()).not.toThrow();
+  });
+});
+
+describe('[SES-32, SES-C05] a saved run with a name question', () => {
+  const nameCard = applyNameAnswer(createProgress('name:france', NOW), Rating.Good, NOW);
+  const knownNames = (id: string) => id.startsWith('country:') || id.startsWith('name:');
+  const run = startRun([
+    { itemId: 'name:peru', rung: 1 },
+    { itemId: 'name:france', rung: 1 },
+    { itemId: 'country:chile', rung: 1 },
+  ]);
+
+  it('resumes with a new name card (no progress) or a due one (its rung-1 card) next, as it was', () => {
+    const progress = { 'name:france': nameCard };
+    expect(parseSavedRun(saved(DAY, run), DAY, progress, knownNames)).toEqual({ run, mastered: [], testable: [] });
+    const dueFirst = answerCurrent(run, { correct: true });
+    expect(dueFirst.queue[0]).toEqual({ itemId: 'name:france', rung: 1 });
+    expect(parseSavedRun(saved(DAY, dueFirst), DAY, progress, knownNames)?.run).toEqual(dueFirst);
+  });
+
+  it('starts afresh when the name card is no longer a known item, or its card is gone', () => {
+    expect(parseSavedRun(saved(DAY, run), DAY, {}, known)).toBeNull();
+    const noCard = { ...nameCard, cards: {} };
+    expect(parseSavedRun(saved(DAY, run), DAY, { 'name:france': noCard }, knownNames)).toBeNull();
   });
 });

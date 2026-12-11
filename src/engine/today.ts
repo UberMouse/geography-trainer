@@ -42,7 +42,7 @@ export function todayNumbers(
   let learned = 0;
   for (const id of curriculum.items.keys()) {
     const p = progress[id];
-    if (!p) continue;
+    if (!p || curriculum.items.get(id)!.tier === 'name') continue;
     if (isLearned(p)) learned++;
     else if (isStudied(p)) learning++;
   }

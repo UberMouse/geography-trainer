@@ -2,7 +2,7 @@
 
 import { S_MIN } from 'ts-fsrs';
 import { LADDER_CLIMB_PASSES, LADDER_DROP_MISSES } from '../engine/config';
-import { itemTier } from '../engine/curriculum';
+import { isNameItemId, itemTier } from '../engine/curriculum';
 import { isStudied, type ItemProgress } from '../engine/srs';
 import type { AnswerRow } from './db';
 import { isPlacementKey } from './placementKeys';
@@ -103,6 +103,20 @@ function checkProgress(row: unknown, index: number) {
     throw new Error(`${where}.introducedAt is not an epoch-ms number or null`);
   }
   if (row.ladder !== undefined) checkLadder(row.ladder, `${where}.ladder`);
+  if (isNameItemId(row.itemId)) checkNameRow(row, where);
+}
+
+/** A name card (CUR-C09) has one rung and one card, and never climbs, lapses or relearns (GRD-30). */
+function checkNameRow(row: Obj, where: string) {
+  if (row.rung !== 1) throw new Error(`${where}.rung is not 1, for a name card`);
+  if (row.highestRung !== 1) throw new Error(`${where}.highestRung is not 1, for a name card`);
+  if (Object.keys(row.cards as Obj).some((key) => key !== '1')) {
+    throw new Error(`${where}.cards has a card other than "1", for a name card`);
+  }
+  if ((row.l3PassDays as unknown[]).length > 0) throw new Error(`${where}.l3PassDays is not empty, for a name card`);
+  if (row.inL3Lapse) throw new Error(`${where}.inL3Lapse is not false, for a name card`);
+  if (row.ladder !== undefined) throw new Error(`${where}.ladder is set, for a name card`);
+  if (row.l3Relearn !== undefined) throw new Error(`${where}.l3Relearn is set, for a name card`);
 }
 
 /** A run as `applyAnswer` leaves it: below the counts that would have moved the item, and never passes and misses at once. */
@@ -127,6 +141,7 @@ function checkAnswer(row: unknown, index: number) {
   }
   if (typeof row.itemId !== 'string') throw new Error(`${where}.itemId is not a string`);
   if (!isRung(row.rung)) throw new Error(`${where}.rung is not 1-3`);
+  if (isNameItemId(row.itemId) && row.rung !== 1) throw new Error(`${where}.rung is not 1, for a name card`);
   if (!isRating(row.rating)) throw new Error(`${where}.rating is not 1-4`);
   if (typeof row.correct !== 'boolean') throw new Error(`${where}.correct is not a boolean`);
   if (!isNum(row.timeMs)) throw new Error(`${where}.timeMs is not a number`);
