@@ -248,7 +248,8 @@ window.__globe: {
   layerIds(): string[];                            // our gt- layers, bottom to top
   instanceId(): number;                            // one number per map created
   markers(): { kind: 'name' | 'reveal'; text: string; lngLat: LngLat }[];  // in the order added
-  progress(): { fills: Record<string, string>; dots: ProgressDot[] } | null;      // null outside progress mode
+  progress(): { fills: Record<string, string>; dots: ProgressDot[]; features: string[];   // null outside progress mode
+                fillOpacity: number | undefined; emphasis: string | undefined } | null;     // features: their ids
 }
 ```
 
