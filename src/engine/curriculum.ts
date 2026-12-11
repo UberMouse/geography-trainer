@@ -350,10 +350,13 @@ function unlockContext(curriculum: Curriculum, progress: ProgressMap, masteredCo
   };
 }
 
-/** A country is unlocked; so is an item that is itself `isIntroduced`, whatever its parent; a name
- * item also once its country is mastered, with no gate; else a region's child once the region is mastered; a country's child once the country is mastered, the
- * country's gate is open and, for a region with no children, every sibling region with children is
- * mastered. */
+/**
+ * A country is unlocked; so is an item that is itself `isIntroduced`, whatever its parent. A name
+ * item is also unlocked once its country is mastered, with no gate. Else a region's child is
+ * unlocked once the region is mastered, and a country's child once the country is mastered, the
+ * country's gate is open and, for a region with no children, every sibling region with children
+ * is mastered.
+ */
 function isUnlocked(
   curriculum: Curriculum,
   progress: ProgressMap,
