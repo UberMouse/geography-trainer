@@ -160,10 +160,23 @@ describe('[STO-24, STO-C01, STO-C02, STO-C04, STO-C08] flags', () => {
 
   it('[STO-24] a file with no flags imports as before', async () => {
     await seed();
-    const file = await repo.exportProgress(NOW);
-    expect(file.progress.some((row) => 'flaggedAt' in row)).toBe(false);
-    expect(file.answers.some((row) => 'flag' in row)).toBe(false);
-    await expect(repo.importProgress(JSON.parse(JSON.stringify(file)))).resolves.toBeUndefined();
+    // A file as an older build wrote it: the flag keys are deleted from every row, not just unset.
+    const file = JSON.parse(JSON.stringify(await repo.exportProgress(NOW)));
+    for (const row of file.progress) delete row.flaggedAt;
+    for (const row of file.answers) delete row.flag;
+    expect(file.version).toBe(3);
+    expect(file.progress.length).toBeGreaterThan(0);
+    expect(file.answers.length).toBeGreaterThan(0);
+    const before = await repo.loadProgress();
+    repo.close();
+    repo = createRepo(`test-noflags-${counter}`);
+    await repo.importProgress(file);
+    const after = await repo.loadProgress();
+    expect(after).toEqual(before);
+    for (const row of Object.values(after)) expect('flaggedAt' in row).toBe(false);
+    const answers = (await repo.exportProgress(NOW)).answers;
+    expect(answers).toEqual(file.answers);
+    for (const row of answers) expect('flag' in row).toBe(false);
   });
 });
 

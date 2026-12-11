@@ -9,7 +9,7 @@ const TONE_COLOUR = { right: 'green', near: 'yellow', wrong: 'red' } as const;
 /**
  * The reveal after an answer: the verdict in plain words (`verdictText`), a tap's distance and
  * maptap score, and Next (Space and Enter too, see `isNextKey`). Before the answer (`result` null) only its empty status region is there, so a screen
- * reader announces the verdict when it fills in.
+ * reader announces the verdict when it fills in. With `verdict` false the status region holds the distance and score line instead.
  */
 export default function Reveal({
   item,
@@ -39,6 +39,19 @@ export default function Reveal({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [answered, onNext]);
 
+  const distanceLine = result?.km !== undefined && (
+    <>
+      <span data-testid="reveal-km">{distanceText(item.tier, result.km)}</span>
+      {result.maptapScore !== undefined && (
+        <>
+          {' '}
+          · maptap score <span data-testid="reveal-score">{result.maptapScore}</span>
+        </>
+      )}
+    </>
+  );
+
+  // Without the verdict line the distance and score line is what the status region announces.
   return (
     <Stack gap="xs">
       <Text role="status">
@@ -50,18 +63,9 @@ export default function Reveal({
             {!result.correct && <> · it is {item.label}</>}
           </>
         )}
+        {!verdict && distanceLine}
       </Text>
-      {result?.km !== undefined && (
-        <Text>
-          <span data-testid="reveal-km">{distanceText(item.tier, result.km)}</span>
-          {result.maptapScore !== undefined && (
-            <>
-              {' '}
-              · maptap score <span data-testid="reveal-score">{result.maptapScore}</span>
-            </>
-          )}
-        </Text>
-      )}
+      {verdict && distanceLine && <Text>{distanceLine}</Text>}
       {result && note}
       {result && (
         <Button

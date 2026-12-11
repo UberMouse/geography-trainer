@@ -111,7 +111,8 @@ test('[GAM-03, GAM-04, GAM-C04, EXR-C05, EXR-C07] a round starts from the whole 
   await expect(page.getByTestId('reveal-km')).toBeVisible();
   await expect(page.getByTestId('reveal-score')).toBeVisible();
   await expect(question(page)).not.toContainText(/Correct|Incorrect/);
-  await expect(status).toHaveText('');
+  await expect(status).not.toContainText(/Correct|Incorrect/);
+  await expect(status).toContainText('maptap score');
   await expect(page.getByTestId('game-points')).toHaveText(`${points} × 1 = ${points} points`);
   await expect(page.getByTestId('game-total')).toHaveText(String(points));
 

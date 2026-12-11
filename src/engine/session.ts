@@ -37,7 +37,7 @@ export interface SessionInput {
 
 /**
  * Due reviews first (`dueQuestions`). Then new items (`newItems`: no
- * progress, or progress never answered, such as a placement seed) in curriculum order, at most
+ * progress, or progress never answered, such as a placement seed) in `newItems`' order (flagged items first), at most
  * `dailyCap - introducedToday`; each is asked at `dueRung` when it has progress (a seed at L2) and
  * at L1 otherwise. No item appears twice. The result is then interleaved so no `SESSION_MAX_RUN + 1`
  * questions in a row are of one type (a rung, or a name card) whenever some ordering avoids that; otherwise its longest run is

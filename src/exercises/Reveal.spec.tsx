@@ -28,4 +28,17 @@ describe('[EXR-C05, GAM-04] the reveal verdict', () => {
     expect(out).toContain('>81<');
     expect(out).toContain('Next');
   });
+
+  it('with verdict false the status region announces the distance and score', () => {
+    const out = html(false);
+    const status = /<p[^>]*role="status"[^>]*>(.*?)<\/p>/.exec(out)?.[1] ?? '';
+    expect(status).toContain('420 km away');
+    expect(status).toContain('>81<');
+  });
+
+  it('with the verdict the status region holds the verdict, not the distance', () => {
+    const status = /<p[^>]*role="status"[^>]*>(.*?)<\/p>/.exec(html())?.[1] ?? '';
+    expect(status).toMatch(/it is (<!-- -->)?Oslo/);
+    expect(status).not.toContain('420 km');
+  });
 });
