@@ -4,6 +4,8 @@ import { PAST_HOLD_MS, pointer } from './press';
 import {
   answer,
   current,
+  didYouMean,
+  nameField,
   startWithProgress,
   next,
   question,
@@ -16,6 +18,7 @@ import {
   writeOneDueAtEachRung,
   writeTenDueAtL1,
   writeBayernOnePassFromMastery,
+  writeDueNameCards,
   writeGermanyThenGateOpener,
   writeUnitedStatesOnePassFromMastery,
 } from './sessionHelpers';
@@ -600,7 +603,7 @@ test('[SES-21] a session whose data fails to load offers Retry, which starts it'
   await expect(question(page)).toBeVisible(WAIT);
 });
 
-test('[SES-25, SES-C05] a reload on the last summary of the day keeps its unlock line and Test out link, reload after reload', async ({
+test('[SES-25, SES-31, SES-C05] a reload on the last summary of the day keeps its unlock and name lines and Test out link, reload after reload', async ({
   page,
   isMobile,
 }, testInfo) => {
@@ -612,14 +615,17 @@ test('[SES-25, SES-C05] a reload on the last summary of the day keeps its unlock
   await answer(page, isMobile, await current(page));
   await next(page);
   const unlocked = page.getByText(/^Unlocked: United States's regions/);
+  const named = page.getByText('United States can now be named from the globe.', { exact: true });
   await expect(summary(page)).toHaveText('Session done: 1 of 1 right', WAIT);
   await expect(unlocked).toBeVisible();
+  await expect(named).toBeVisible();
   await expect(page.getByRole('link', { name: 'Test out' })).toBeVisible();
   await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
 
   await page.reload();
   await expect(summary(page)).toHaveText('Session done: 1 of 1 right', WAIT);
   await expect(unlocked).toBeVisible();
+  await expect(named).toBeVisible();
   await expect(page.getByRole('link', { name: 'Test out' })).toBeVisible();
   await expect(page.getByText(/everything for today/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Keep going' })).toHaveCount(0);
@@ -629,6 +635,7 @@ test('[SES-25, SES-C05] a reload on the last summary of the day keeps its unlock
   await page.reload();
   await expect(summary(page)).toHaveText('Session done: 1 of 1 right', WAIT);
   await expect(unlocked).toBeVisible();
+  await expect(named).toBeVisible();
   await expect(page.getByRole('link', { name: 'Test out' })).toBeVisible();
   await expect(page.getByText(/everything for today/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Keep going' })).toHaveCount(0);
@@ -657,4 +664,146 @@ test('[SES-25, SES-C05, SES-C07] a reload mid-session keeps what the session has
   await next(page);
   await expect(summary(page)).toHaveText('Session done: 2 of 2 right', WAIT);
   await expect(page.getByText("Unlocked: Bayern's places (Germany)")).toBeVisible();
+});
+
+test.describe('name questions', () => {
+  const globeMode = (page: Page) => page.locator('[data-mode]');
+  const verdict = (page: Page) => page.getByRole('status').filter({ hasText: /Correct|Incorrect/ });
+
+  test('[EXR-27, EXR-28, EXR-29, SES-18, SES-C06] a name card is typed: exactly, via "did you mean", or given up', async ({
+    page,
+  }, testInfo) => {
+    const file = testInfo.outputPath('name-cards.json');
+    await writeDueNameCards(file, ['namibia', 'togo', 'portugal']);
+    await startWithProgress(page, file);
+    await page.getByRole('link', { name: /^Start/ }).click();
+
+    // 1. Namibia: shaded on the globe, no options, the field focused; empty and unmatched are not taken.
+    const first = await current(page);
+    expect(first).toMatchObject({ itemId: 'name:namibia', name: 'Namibia', rung: 1 });
+    await expect(globeMode(page)).toHaveAttribute('data-mode', 'highlight');
+    await expect(page.getByRole('group', { name: 'Options' })).toHaveCount(0);
+    await expect(nameField(page)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(verdict(page)).toHaveCount(0);
+    await expect(didYouMean(page)).toHaveCount(0);
+    await nameField(page).fill('Atlantis');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('No country is called that')).toBeVisible();
+    await expect(verdict(page)).toHaveCount(0);
+    // A near miss is offered back, not taken; typing again clears it.
+    await nameField(page).fill('nambia');
+    await page.keyboard.press('Enter');
+    await expect(didYouMean(page)).toHaveText(['Gambia', 'Namibia', 'Zambia']);
+    await expect(verdict(page)).toHaveCount(0);
+    await nameField(page).fill('nambi');
+    await expect(didYouMean(page)).toHaveCount(0);
+    await nameField(page).fill('nambia');
+    await page.keyboard.press('Enter');
+    await didYouMean(page).getByText('Namibia', { exact: true }).click();
+    await expect(verdict(page)).toHaveText(/^Correct/);
+    await expect(nameField(page)).toBeDisabled();
+    await expect(nameField(page)).toHaveValue('nambia');
+    await expect(page.getByRole('button', { name: 'Next' })).toBeFocused();
+    await next(page);
+
+    // 2. Togo, typed exactly and in another case: graded at once. The next question's field has focus.
+    expect((await current(page)).itemId).toBe('name:togo');
+    await expect(nameField(page)).toBeFocused();
+    await nameField(page).fill('  TOGO ');
+    await page.keyboard.press('Enter');
+    await expect(verdict(page)).toHaveText(/^Correct/);
+    await next(page);
+
+    // 3. Portugal, given up: incorrect, and the reveal names it.
+    expect((await current(page)).itemId).toBe('name:portugal');
+    await nameField(page).fill('Spain');
+    await page.getByRole('button', { name: "I don't know" }).click();
+    await expect(verdict(page)).toHaveText('Incorrect · it is Portugal');
+    await expect(page.getByText(/You named/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: "I don't know" })).toBeDisabled();
+    await next(page);
+    await expect(summary(page)).toHaveText('Session done: 2 of 3 right', WAIT);
+  });
+
+  test('[EXR-29] a wrong pick names the country asked and the one the learner named', async ({ page }, testInfo) => {
+    const file = testInfo.outputPath('name-card.json');
+    await writeDueNameCards(file, ['namibia']);
+    await startWithProgress(page, file);
+    await page.getByRole('link', { name: /^Start/ }).click();
+    await current(page);
+    await nameField(page).fill('nambia');
+    await page.keyboard.press('Enter');
+    await didYouMean(page).getByText('Zambia', { exact: true }).click();
+    await expect(verdict(page)).toHaveText('Incorrect · it is Namibia');
+    await expect(page.getByText('You named Zambia.')).toBeVisible();
+    // The suggestions stay, disabled: another pick changes nothing.
+    await expect(didYouMean(page).first()).toBeDisabled();
+  });
+
+  test('[EXR-30] an Enter held past the answer does not press Next; a fresh Enter does', async ({ page }, testInfo) => {
+    const file = testInfo.outputPath('name-cards-two.json');
+    await writeDueNameCards(file, ['namibia', 'togo']);
+    await startWithProgress(page, file);
+    await page.getByRole('link', { name: /^Start/ }).click();
+    await current(page);
+    await nameField(page).fill('namibia');
+    // Held: the first keydown submits, and the repeats that follow land on Next.
+    await page.keyboard.down('Enter');
+    await expect(verdict(page)).toHaveText(/^Correct/);
+    await expect(page.getByRole('button', { name: 'Next' })).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(verdict(page)).toHaveText(/^Correct/);
+    expect((await current(page)).itemId).toBe('name:namibia');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await current(page)).itemId).toBe('name:togo');
+  });
+
+  test('[SES-32] a reload with a name question next asks the same one', async ({ page }, testInfo) => {
+    const file = testInfo.outputPath('name-cards-reload.json');
+    await writeDueNameCards(file, ['namibia', 'togo']);
+    await startWithProgress(page, file);
+    await page.getByRole('link', { name: /^Start/ }).click();
+    await nameField(page).fill('namibia');
+    await page.keyboard.press('Enter');
+    await next(page);
+    expect((await current(page)).itemId).toBe('name:togo');
+    await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
+    await page.reload();
+    expect(await current(page)).toMatchObject({ itemId: 'name:togo', name: 'Togo', rung: 1 });
+    await expect(nameField(page)).toBeVisible();
+    await expect(globeMode(page)).toHaveAttribute('data-mode', 'highlight');
+  });
+
+  test('[EXR-32] at phone width a name question and three suggestions fit the panel', { tag: '@mobile' }, async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    test.skip(!isMobile, 'phone width only');
+    const file = testInfo.outputPath('name-card-phone.json');
+    await writeDueNameCards(file, ['namibia']);
+    await startWithProgress(page, file);
+    await page.getByRole('link', { name: /^Start/ }).click();
+    await current(page);
+    await nameField(page).fill('nambia');
+    await nameField(page).press('Enter');
+    await expect(didYouMean(page)).toHaveCount(3);
+    const vp = await viewport(page);
+    expect(vp.scrollWidth).toBeLessThanOrEqual(vp.width);
+    const panel = (await page.getByTestId('session-question').boundingBox())!;
+    const parts = [
+      nameField(page),
+      page.getByRole('button', { name: 'Submit' }),
+      page.getByRole('button', { name: "I don't know" }),
+      ...(await didYouMean(page).all()),
+    ];
+    for (const part of parts) {
+      const box = (await part.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(panel.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width);
+      expect(box.x + box.width).toBeLessThanOrEqual(vp.width - 16);
+    }
+  });
 });

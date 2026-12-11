@@ -33,6 +33,24 @@ test('[SCR-30, SCR-C13] a rung other than 1, 2 or 3 falls back to L1', async ({ 
   }
 });
 
+test('[SCR-30, SCR-C13, EXR-27] rung=name asks a country its name question, and rung 1 for any other item', async ({
+  page,
+}) => {
+  await openExercises(page, '?item=country:france&rung=name');
+  await expect(page.getByRole('combobox', { name: 'Rung' })).toHaveValue('name');
+  await expect(page.getByRole('textbox', { name: 'Country name' })).toBeFocused();
+  await expect(page.getByRole('group', { name: 'Options' })).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Country name' }).fill('france');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('last-correct')).toHaveText('true');
+  await expect(page.getByTestId('last-km')).toHaveText('–');
+
+  await openExercises(page, '?item=region:france.bretagne&rung=name');
+  await expect(page.getByRole('combobox', { name: 'Rung' })).toHaveValue('1');
+  await expect(page.getByRole('group', { name: 'Options' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Country name' })).toHaveCount(0);
+});
+
 test('[SCR-30, SCR-C13] an unknown item is named, with a way back to France', async ({ page }) => {
   await page.goto('/playground?item=country:atlantis');
   await expect(page.getByRole('alert')).toContainText('country:atlantis', { timeout: 30_000 });

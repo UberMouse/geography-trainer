@@ -225,6 +225,29 @@ function gateOpeningRows(n: number) {
     .map((id) => masteredRow(`country:${id}`));
 }
 
+/**
+ * A progress file whose session's first questions are the name cards of `countryIds`, in this
+ * order (most overdue first): each country is mastered and not due, its name card due, and every
+ * other country is introduced and not due. Use countries whose own gate stays shut (CUR-21), so
+ * nothing but the name cards is due or new.
+ */
+export async function writeDueNameCards(path: string, countryIds: readonly string[]) {
+  const old = Date.now() - 60 * DAY;
+  const mastered = countryIds.map((id) => `country:${id}`);
+  await writeProgressFile(path, [
+    ...mastered.map(masteredRow),
+    ...introducedRows(COUNTRIES_BY_PLACES, new Set(mastered)),
+    ...countryIds.map((id, i) =>
+      progressRow(`name:${id}`, 1, { dueInDays: i - countryIds.length, introducedAt: old }),
+    ),
+  ]);
+}
+
+/** The name question's text field, and the countries "did you mean" offers back. */
+export const nameField = (page: Page) => page.getByRole('textbox', { name: 'Country name' });
+export const didYouMean = (page: Page) =>
+  page.getByRole('group', { name: 'Did you mean' }).getByRole('button');
+
 /** Rows introduced long ago and not due, at L1, for every country not in `skip`. */
 const introducedRows = (countryIds: readonly string[], skip: ReadonlySet<string>) =>
   countryIds
