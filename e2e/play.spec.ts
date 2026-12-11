@@ -1,5 +1,15 @@
 import { globeHooked, hook } from './globeHook';
-import { holdGlobe, antipode, current, next, startWithProgress, WAIT, writeMasteredUnitedStates } from './sessionHelpers';
+import {
+  holdGlobe,
+  antipode,
+  current,
+  next,
+  progressRow,
+  startWithProgress,
+  WAIT,
+  writeMasteredUnitedStates,
+  writeProgressFile,
+} from './sessionHelpers';
 import { appBar, expect, test, type Page } from './test';
 
 // The Play page and Five Taps (GAM-01, GAM-03 to GAM-07). `?seed=` fixes the first game in dev builds.
@@ -35,6 +45,41 @@ async function expectWorldView(page: Page) {
       return Math.abs(lng) < 0.01 && Math.abs(lat - 20) < 0.01 && Math.abs((await hook.zoom(page)) - fit) < 0.02;
     })
     .toBe(true);
+}
+
+/** Every row of the progress and answers stores of the app's database. */
+async function stored(page: Page) {
+  return page.evaluate(async () => {
+    const g = globalThis as unknown as {
+      indexedDB: {
+        databases(): Promise<{ name: string }[]>;
+        open(name: string): {
+          result: {
+            transaction(stores: string[]): {
+              objectStore(name: string): { getAll(): { result: unknown; onsuccess: () => void } };
+            };
+            close(): void;
+          };
+          onsuccess: () => void;
+        };
+      };
+    };
+    const name = (await g.indexedDB.databases())[0]!.name;
+    const open = g.indexedDB.open(name);
+    const db = await new Promise<typeof open.result>((done) => {
+      open.onsuccess = () => done(open.result);
+    });
+    const all = async (store: string) => {
+      const request = db.transaction([store]).objectStore(store).getAll();
+      await new Promise<void>((done) => {
+        request.onsuccess = () => done();
+      });
+      return request.result;
+    };
+    const rows = { progress: await all('progress'), answers: await all('answers') };
+    db.close();
+    return JSON.stringify(rows);
+  });
 }
 
 test('[GAM-01] Play lists Five Taps with a line on how it plays, and its button starts the game', async ({ page }) => {
@@ -176,40 +221,7 @@ test('[GAM-07, GAM-06] a game without flags leaves progress and the answer log a
   const file = testInfo.outputPath('mastered-us.json');
   await writeMasteredUnitedStates(file);
   await startWithProgress(page, file);
-  /** Every row of the progress and answers stores of the app's database. */
-  const stored = () =>
-    page.evaluate(async () => {
-      const g = globalThis as unknown as {
-        indexedDB: {
-          databases(): Promise<{ name: string }[]>;
-          open(name: string): {
-            result: {
-              transaction(stores: string[]): {
-                objectStore(name: string): { getAll(): { result: unknown; onsuccess: () => void } };
-              };
-              close(): void;
-            };
-            onsuccess: () => void;
-          };
-        };
-      };
-      const name = (await g.indexedDB.databases())[0]!.name;
-      const open = g.indexedDB.open(name);
-      const db = await new Promise<typeof open.result>((done) => {
-        open.onsuccess = () => done(open.result);
-      });
-      const all = async (store: string) => {
-        const request = db.transaction([store]).objectStore(store).getAll();
-        await new Promise<void>((done) => {
-          request.onsuccess = () => done();
-        });
-        return request.result;
-      };
-      const rows = { progress: await all('progress'), answers: await all('answers') };
-      db.close();
-      return JSON.stringify(rows);
-    });
-  const before = await stored();
+  const before = await stored(page);
   expect(JSON.parse(before).progress.length).toBeGreaterThan(0);
   const numbers = await page.getByTestId('today-new').innerText();
 
@@ -219,8 +231,131 @@ test('[GAM-07, GAM-06] a game without flags leaves progress and the answer log a
     await next(page);
   }
   await expect(page.getByTestId('game-round')).toHaveCount(5);
-  expect(await stored()).toBe(before);
+  expect(await stored(page)).toBe(before);
 
   await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
   await expect(page.getByTestId('today-new')).toHaveText(numbers, WAIT);
+});
+
+// Seed 7's round 1 is Adelaide, in South Australia (a region of Australia).
+const ADELAIDE = 'place:adelaide';
+const DAY = 24 * 60 * 60 * 1000;
+const flagControl = (page: Page) => page.getByTestId('flag-control');
+const flagButton = (page: Page, name: string | RegExp = "I didn't know it") => page.getByRole('button', { name });
+
+/** The country and region of Adelaide mastered, so it is unlocked, and Adelaide itself as `adelaide`. */
+async function writeAdelaideUnlocked(path: string, adelaide: 'introduced' | 'new') {
+  const mastered = (itemId: string) =>
+    progressRow(itemId, 3, { dueInDays: 30, l3PassDays: ['2026-01-10', '2026-01-20'], introducedAt: Date.now() - 60 * DAY });
+  await writeProgressFile(path, [
+    mastered('country:australia'),
+    mastered('region:australia.south-australia'),
+    ...(adelaide === 'introduced'
+      ? [progressRow(ADELAIDE, 1, { dueInDays: 30, introducedAt: Date.now() - 10 * DAY })]
+      : []),
+  ]);
+}
+
+test('[GAM-08] a locked place has its flag button disabled, with what unlocks it beside it', async ({ page, isMobile }) => {
+  await openGame(page);
+  await expect(question(page)).toHaveAttribute('data-item-id', ADELAIDE);
+  await playRound(page, isMobile);
+  await expect(flagControl(page)).toContainText(/Locked: .+/);
+  await expect(flagButton(page)).toBeDisabled();
+  expect(JSON.parse(await stored(page)).answers).toEqual([]);
+});
+
+test('[GAM-08, GRD-31, GAM-C03] flagging a started place records a miss with flag, and reads flagged on the reveal and the breakdown', async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  const file = testInfo.outputPath('adelaide-started.json');
+  await writeAdelaideUnlocked(file, 'introduced');
+  await startWithProgress(page, file, GAME);
+  await expect(question(page)).toBeVisible(WAIT);
+  await globeHooked(page);
+  await expect(question(page)).toHaveAttribute('data-item-id', ADELAIDE);
+  await playRound(page, isMobile);
+  await expect(flagButton(page)).toBeEnabled();
+  await flagButton(page).click();
+  await expect(flagControl(page)).toContainText('Flagged for study');
+  await expect(flagControl(page)).toContainText('It comes back for review in 2 hours.');
+  await expect(flagButton(page, 'Flagged for study')).toBeDisabled();
+
+  await expect
+    .poll(async () => JSON.parse(await stored(page)).answers.filter((a: { flag?: boolean }) => a.flag))
+    .toMatchObject([{ itemId: ADELAIDE, rung: 1, rating: 1, correct: false, flag: true }]);
+  const rows = JSON.parse(await stored(page));
+  expect(rows.answers).toHaveLength(1);
+  const row = rows.progress.find((r: { itemId: string }) => r.itemId === ADELAIDE);
+  expect(row.cards[1].due - row.cards[1].last_review).toBeLessThan(DAY);
+
+  await next(page);
+  for (let round = 2; round <= 5; round++) {
+    await playRound(page, isMobile);
+    await next(page);
+  }
+  const rounds = page.getByTestId('game-round');
+  await expect(rounds).toHaveCount(5);
+  await expect(rounds.nth(0).getByRole('button', { name: 'Flagged for study' })).toBeDisabled();
+  await expect(rounds.nth(0)).toContainText('It comes back for review in 2 hours.');
+  // Every row of the breakdown has its own flag control.
+  await expect(page.getByTestId('flag-control')).toHaveCount(5);
+  await expect(rounds.nth(1).getByRole('button', { name: "I didn't know it" })).toBeVisible();
+});
+
+test('[GAM-08, CUR-27, SES-33] flagging an unlocked new place saves no answer and puts it first among the new items', async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  const file = testInfo.outputPath('adelaide-new.json');
+  await writeAdelaideUnlocked(file, 'new');
+  await startWithProgress(page, file, GAME);
+  await expect(question(page)).toBeVisible(WAIT);
+  await globeHooked(page);
+  await expect(question(page)).toHaveAttribute('data-item-id', ADELAIDE);
+  await playRound(page, isMobile);
+  await flagButton(page).click();
+  await expect(flagControl(page)).toContainText('Flagged for study');
+  await expect(flagControl(page)).toContainText("It's next among your new items.");
+
+  await expect
+    .poll(async () => JSON.parse(await stored(page)).progress.find((r: { itemId: string }) => r.itemId === ADELAIDE)?.flaggedAt)
+    .toBeGreaterThan(0);
+  const rows = JSON.parse(await stored(page));
+  expect(rows.answers).toEqual([]);
+  expect(rows.progress.find((r: { itemId: string }) => r.itemId === ADELAIDE).introducedAt).toBeNull();
+
+  await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
+  await page.getByRole('link', { name: /^Start \(/ }).click(WAIT);
+  await expect(page.getByTestId('session-question')).toBeVisible(WAIT);
+  await expect(page.getByTestId('session-question')).toHaveAttribute('data-item-id', ADELAIDE);
+});
+
+test.describe('[GAM-09] the flag fits a phone', { tag: '@mobile' }, () => {
+  test.use({ viewport: { width: 360, height: 780 } });
+
+  test('a reveal with a locked place and the breakdown stay within the column and do not scroll sideways', async ({
+    page,
+    isMobile,
+  }) => {
+    await openGame(page);
+    const within = async (label: string) => {
+      const column = (await page.getByTestId('column').boundingBox())!;
+      for (const control of await flagControl(page).all()) {
+        const box = (await control.boundingBox())!;
+        expect(box.x, label).toBeGreaterThanOrEqual(column.x - 0.5);
+        expect(box.x + box.width, label).toBeLessThanOrEqual(column.x + column.width - 16 + 0.5);
+      }
+      expect(await page.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth), label).toBe(true);
+    };
+    for (let round = 1; round <= 5; round++) {
+      await playRound(page, isMobile);
+      await expect(flagControl(page)).toBeVisible();
+      await within(`reveal ${round}`);
+      await next(page);
+    }
+    await expect(page.getByTestId('game-round')).toHaveCount(5);
+    await within('breakdown');
+  });
 });
