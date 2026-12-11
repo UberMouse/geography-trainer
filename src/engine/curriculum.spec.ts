@@ -267,6 +267,12 @@ describe('unlockedItems', () => {
     p = lapse(p);
     expect(p.inL3Lapse).toBe(true);
     expect(ids(unlockedItems(gated(), opened({ 'country:tuvalu': p })))).toContain('place:funafuti');
+    expect(itemState(gated(), opened({ 'country:tuvalu': p }), 'country:tuvalu')).toBe('learning');
+    for (const day of [60, 61]) p = applyAnswer(p, p.rung, Rating.Good, new Date(T0.getTime() + day * DAY), 'later');
+    expect(p.rung).toBe(3);
+    expect(itemState(gated(), opened({ 'country:tuvalu': p }), 'country:tuvalu')).toBe('learning');
+    p = applyAnswer(p, 3, Rating.Good, new Date(T0.getTime() + 62 * DAY), 'later');
+    expect(itemState(gated(), opened({ 'country:tuvalu': p }), 'country:tuvalu')).toBe('mastered');
   });
 
   it('[CUR-12] filters places by type but never countries or regions', () => {

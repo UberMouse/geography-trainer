@@ -458,6 +458,21 @@ describe('[GRD-28, GRD-C08] relearning', () => {
     return twice(lapsed(), Rating.Good, 21);
   }
 
+  it('[GRD-28] two counted Easy answers skip an L3 lapse from L1 straight to L3, still relearning', () => {
+    const p = twice(twice(lapsed(), Rating.Again, 21), Rating.Easy, 22);
+    expect(p).toMatchObject({ rung: 3, inL3Lapse: false, l3Relearn: true });
+    expect(isRelearning(p)).toBe(true);
+  });
+
+  it('[GRD-C07, GRD-28] l3Relearn is present from the climb back to L3 and absent once passed there', () => {
+    const p = climbedBack();
+    expect(Object.keys(p)).toContain('l3Relearn');
+    expect(p.l3Relearn).toBe(true);
+    const q = answer(p, 3, Rating.Good, 22);
+    expect('l3Relearn' in q).toBe(false);
+    expect(Object.keys(q)).not.toContain('l3Relearn');
+  });
+
   it('[GRD-28] a mastered item is relearning from its lapse, through the climb back, until it is passed at L3', () => {
     let p = lapsed();
     expect(p).toMatchObject({ rung: 2, inL3Lapse: true });
