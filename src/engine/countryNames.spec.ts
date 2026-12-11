@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import realCountries from '../../public/data/countries.topo.json';
 import { countryDisplayName, type CountryProps } from '../data/loaders';
 import { countryItemId } from './curriculum';
-import { COUNTRY_ALIASES, MATCH_MAX_SUGGESTIONS, matchCountryName, normalizeName } from './countryNames';
+import { COUNTRY_ALIASES, MATCH_MAX_SUGGESTIONS, matchCountryName, normalizeName, SHARED_NAMES } from './countryNames';
 
 // The committed countries, named as `loadCountries` names them (STO-C10), under their item ids.
 const COUNTRIES = (
@@ -29,6 +29,11 @@ describe('[EXR-26] what typed text matches', () => {
     ['St Lucia', exact('saint-lucia')],
     ['Trinidad & Tobago', exact('trinidad-and-tobago')],
     ['The Gambia', exact('gambia')],
+    ['Congo', suggest('democratic-republic-of-the-congo', 'republic-of-the-congo')],
+    ['  KOREA ', suggest('north-korea', 'south-korea')],
+    ['Virgin Islands', suggest('british-virgin-islands', 'us-virgin-islands')],
+    ['Congo-Brazzaville', exact('republic-of-the-congo')],
+    ['Republic of Korea', exact('south-korea')],
     ['Frnace', suggest('france')],
     ['Phillipines', suggest('philippines')],
     ['Malt', suggest('mali', 'malta')],
@@ -67,6 +72,19 @@ describe('[EXR-C10] matchCountryName', () => {
   it('keys every alias to a country in the committed data', () => {
     const ids = new Set<string>(COUNTRIES.map((c) => c.id));
     for (const key of Object.keys(COUNTRY_ALIASES)) expect(ids.has(key), key).toBe(true);
+  });
+
+  it('lists only countries in the committed data under keys that are no country form', () => {
+    const ids = new Set<string>(COUNTRIES.map((c) => c.id));
+    const forms = new Set(
+      COUNTRIES.flatMap((c) => [c.name, c.name.replace(/\s*\([^()]*\)\s*$/, ''), ...(COUNTRY_ALIASES[c.id] ?? [])]).map(
+        normalizeName,
+      ),
+    );
+    for (const [key, listed] of Object.entries(SHARED_NAMES)) {
+      expect(forms.has(normalizeName(key)), key).toBe(false);
+      for (const id of listed) expect(ids.has(id), id).toBe(true);
+    }
   });
 
   it('is exact for every country by its own display name', () => {

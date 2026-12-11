@@ -21,14 +21,14 @@ export const COUNTRY_ALIASES: Readonly<Record<string, readonly string[]>> = {
   'country:myanmar': ['Burma'],
   'country:naoero': ['Nauru'],
   'country:democratic-republic-of-the-congo': ['DRC', 'DR Congo', 'Congo-Kinshasa'],
-  'country:republic-of-the-congo': ['Congo', 'Congo-Brazzaville'],
+  'country:republic-of-the-congo': ['Congo-Brazzaville'],
   'country:cape-verde': ['Cabo Verde'],
   'country:north-macedonia': ['Macedonia'],
   'country:federated-states-of-micronesia': ['Micronesia'],
   'country:vatican-city': ['Vatican', 'Holy See'],
   'country:united-arab-emirates': ['UAE'],
   'country:bosnia-and-herzegovina': ['Bosnia'],
-  'country:south-korea': ['Korea', 'Republic of Korea'],
+  'country:south-korea': ['Republic of Korea'],
   'country:north-korea': ['DPRK'],
   'country:netherlands': ['Holland'],
   'country:turks-and-caicos': ['Turks and Caicos Islands'],
@@ -43,6 +43,13 @@ export const COUNTRY_ALIASES: Readonly<Record<string, readonly string[]>> = {
   'country:laos': ['Lao'],
   'country:palestine': ['State of Palestine'],
   'country:sao-tome-and-principe': ['Sao Tome'],
+};
+
+/** Names two countries share, which are never taken as either: their countries are offered back (EXR-C10). */
+export const SHARED_NAMES: Readonly<Record<string, readonly string[]>> = {
+  Congo: ['country:democratic-republic-of-the-congo', 'country:republic-of-the-congo'],
+  Korea: ['country:north-korea', 'country:south-korea'],
+  'Virgin Islands': ['country:british-virgin-islands', 'country:us-virgin-islands'],
 };
 
 /** Lower case, no accents or punctuation, "&" as "and", "St" as "Saint", no leading "the". */
@@ -87,8 +94,8 @@ function formsOf(id: string, name: string): Set<string> {
 }
 
 /**
- * What a typed name means: nothing, one country exactly, up to `MATCH_MAX_SUGGESTIONS` nearby
- * countries to offer back, or nothing. Throws when two countries share an exact form.
+ * What a typed name means: nothing, one country exactly, the countries a shared name (`SHARED_NAMES`)
+ * names, up to `MATCH_MAX_SUGGESTIONS` nearby countries to offer back, or nothing. Throws when two countries share an exact form.
  */
 export function matchCountryName(text: string, countries: readonly { id: string; name: string }[]): NameMatch {
   const owner = new Map<string, string>();
@@ -106,6 +113,13 @@ export function matchCountryName(text: string, countries: readonly { id: string;
 
   if (text.trim() === '') return { kind: 'empty' };
   const typed = normalizeName(text);
+  for (const [name, ids] of Object.entries(SHARED_NAMES)) {
+    if (normalizeName(name) !== typed) continue;
+    const named = countries
+      .filter((c) => ids.includes(c.id))
+      .sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0));
+    if (named.length > 0) return { kind: 'suggest', countryIds: named.map((c) => c.id) };
+  }
   const exact = owner.get(typed);
   if (exact !== undefined) return { kind: 'exact', countryId: exact };
 
