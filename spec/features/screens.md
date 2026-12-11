@@ -142,14 +142,14 @@ Scenario Outline: the legend on each page
     | the Progress page | locked, new, learning, mastered     |
 ```
 
-### SCR-08 Home reaches Progress and Settings through the app bar
+### SCR-08 Home reaches Play, Progress and Settings through the app bar
 Up: PRD-07, PRD-11, PRD-17
 
 ```gherkin
 Scenario: the links
   When the learner opens Home
-  Then the app bar links to the Progress page and to Settings, with Home marked as the current page
-    And Home's own column has no second link to either
+  Then the app bar links to Play, to the Progress page and to Settings, with Home marked as the current page
+    And Home's own column has no second link to any of them
 ```
 
 ## Progress: the world

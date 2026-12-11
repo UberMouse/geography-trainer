@@ -457,6 +457,29 @@ Scenario: an early country's band-1 region sorts among band-1 countries
   Then the order is the United States region, the band-1 country, the band-2 country, the place
 ```
 
+### CUR-27 A place flagged for study comes first among new items
+Up: PRD-20, PRD-06
+
+```gherkin
+Scenario: flagged new items lead the order
+  Given new items: a band-1 country, and a level-8 place flagged for study from a game (GAM-08)
+  Then the order is the place, then the country
+
+Scenario: the latest flag first
+  Given two new places flagged at 10:00 and at 11:00
+  Then the one flagged at 11:00 comes first
+  When the 10:00 one is flagged again at 12:00
+  Then it comes first
+
+Scenario: a flag neither unlocks nor introduces
+  Given a flagged place that has never been answered
+  Then it is new while it is unlocked (CUR-14), and not introduced or studied
+    And when it is locked again (CUR-24), it is no new item until it is unlocked again
+    And a test-out of its region or country leaves it out (it has progress, PLC-C07)
+  When it is answered
+  Then it is introduced, and its flag orders nothing any more
+```
+
 ## Difficulty
 
 ### CUR-20 Countries and regions are banded by how much maptap asks and how hard its places are

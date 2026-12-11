@@ -103,10 +103,10 @@ A development-only playground shows the globe's layer modes and each exercise ty
 data, for checking changes by eye.
 
 ## PRD-17 The learner can always find their way
-Every page offers Home, Progress and Settings in one step, from the same place, including while a
-session or a test is running and when a page fails to load. Leaving an activity goes back to where
-it began: a session and the placement test to Home, a test-out to the page of the country or region
-it tests.
+Every page offers Home, Play, Progress and Settings in one step, from the same place, including
+while a session, a test or a game is running and when a page fails to load. Leaving an activity
+goes back to where it began: a session and the placement test to Home, a test-out to the page of
+the country or region it tests, a game to Play.
 
 ## PRD-18 A mastered country is also named from the globe
 Once a country is mastered, the learner also learns to name it: the country is shaded on the globe
@@ -115,3 +115,16 @@ a country's name, or another name it is known by, letter case, accents and punct
 near miss is offered back as "did you mean", never accepted on its own. Naming a country has its
 own spaced-repetition schedule and joins the daily session like any other item; it never moves the
 country's own rungs or its mastery.
+
+## PRD-19 Games on the same globe
+A Play page holds games played on the same globe with the same press-and-hold tap. The first is
+Five Taps: five places, from easy to hard, each tap scored as maptap scores it, the later rounds
+counting double and triple, for a total out of 1000. Games are for fun and practice: the learner
+plays as many as they like, nothing about a game is kept, and a game never changes what the
+learner is studying, except through PRD-20.
+
+## PRD-20 A game can send a place to study
+After a round, the learner can say they didn't really know the place. If they have already
+started it, that counts as a miss in their study, so it comes back soon by the same rules as any
+miss. If it is unlocked but not yet started, it goes to the front of the new items, still within
+the daily limit. A place that is still locked cannot be sent, and the game says what unlocks it.

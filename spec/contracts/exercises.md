@@ -79,7 +79,7 @@ them with the item using `multipleChoice`, both from `rng`. The exercise seeds `
 `mulberry32(seed)`, so one seed gives one set of options in one order.
 
 ### EXR-C05 The reveal's wording
-Up: EXR-13, EXR-14
+Up: EXR-13, EXR-14, GAM-04
 
 In `src/exercises/result.ts`.
 
@@ -93,7 +93,9 @@ In `src/exercises/result.ts`.
 | false | Hard | incorrect, near miss | `near` |
 | false | Again | incorrect | `wrong` |
 
-`Reveal.tsx` colours the tones green (`right`), yellow (`near`) and red (`wrong`).
+`Reveal.tsx` colours the tones green (`right`), yellow (`near`) and red (`wrong`). It takes
+`verdict?: boolean`, default true; false leaves out the verdict line (GAM-04), and the distance,
+maptap's score and the rest of the reveal stay.
 
 `formatKm(km)` rounds to one decimal first; under 10 it shows that one decimal, else whole km
 with `en` thousands separators. `distanceText(tier, km)` is `<formatKm> km away` for a place, and
@@ -124,7 +126,7 @@ minimum (GLB-C14). Both reveal limits compare `distanceKm(tap, answer point)` wi
 limit is the nearer case.
 
 ### EXR-C07 The `Exercise` component
-Up: EXR-06, EXR-07, EXR-10, EXR-17, EXR-18
+Up: EXR-06, EXR-07, EXR-10, EXR-17, EXR-18, GAM-03, GAM-04
 
 `src/exercises/Exercise.tsx` (default export) takes `ExerciseProps` (`src/exercises/types.ts`) plus
 `note?: ReactNode`:
@@ -136,7 +138,8 @@ Up: EXR-06, EXR-07, EXR-10, EXR-17, EXR-18
 | `seed: number` | seeds the options (`mulberry32(seed)`); a number, so React's double-run initialiser picks the same options |
 | `onAnswer(result)` | called exactly once per question, when it is answered |
 | `onNext()` | called when the learner presses Next after the reveal, or Space or Enter (below) |
-| `opening?: boolean` | the page's first question: an L3 country or place then starts from the whole world (an L3 region makes its own move, EXR-10) |
+| `opening?: boolean` | an L3 country or place then starts from the whole world (an L3 region makes its own move, EXR-10): a page's first question, and every Five Taps round (GAM-03) |
+| `verdict?: boolean` | passed to the reveal (EXR-C05): default true; false leaves out its verdict line, as in a game round (GAM-04) |
 | `note?` | a line shown above Next once answered |
 
 It remounts (a fresh timer, no pin, no reveal, the question's camera move) when `item.id` or

@@ -209,6 +209,33 @@ Scenario: a reload with a name question next
   Then the same name question is asked
 ```
 
+### SES-33 A place flagged for study is the first new item a session takes
+Up: PRD-20, PRD-06, PRD-11
+
+```gherkin
+Scenario: room in the daily limit
+  Given a new place flagged for study, 20 other new items, and a daily limit of 15 with 14 introduced today
+  When a session is built
+  Then its one new item is the flagged place
+
+Scenario: the limit is used up
+  Given today's new items are used up, and a new place is flagged
+  When a session is built
+  Then the flagged place is not asked
+  When a session is built the next day
+  Then the flagged place is among its new items, taken ahead of every other new item
+
+Scenario: a session already kept for the day
+  Given this tab kept a session with questions left (SES-27)
+  When a place is flagged and the session is continued
+  Then the session asks what it held, and the flagged place waits for the next session built
+
+Scenario: a flagged review
+  Given a studied place flagged at 10:00
+  When a session is built at 12:00
+  Then it is asked among the due reviews, at its current rung
+```
+
 ## Today
 
 ### SES-08 "Today" is the learner's local day
@@ -264,6 +291,10 @@ Scenario: an item answered under 2 hours ago is not due
   Given an item answered an hour ago, whose card is due again
   Then it does not count as due
     And it is not in the session length
+
+Scenario: a country and its name card both due count once
+  Given a country and its name card are both due, and neither was answered in the last 2 hours
+  Then one review is due, as a session built now asks only one of them (SES-30)
 
 Scenario: the limit is shared by every tier
   Given a mastered country and one of its regions introduced today

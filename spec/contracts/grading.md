@@ -128,7 +128,7 @@ Up: GRD-09, GRD-15, GRD-19, GRD-27
 | `PLACEMENT_SEED_STABILITY_DAYS` | 2 days | `src/engine/config.ts` | a review seed's minimum (and default) days until due |
 
 ### GRD-C07 Item progress format
-Up: GRD-08, GRD-11, GRD-17, GRD-21, GRD-27, GRD-28
+Up: GRD-08, GRD-11, GRD-17, GRD-21, GRD-27, GRD-28, CUR-27, GRD-31
 
 Progress is plain JSON: no `Date`s, no class instances. Every srs function returns new data and
 never mutates its argument. Storage stores it as is and the export file carries it.
@@ -143,6 +143,7 @@ interface ItemProgress {
   inL3Lapse: boolean;                       // from a drop from L3 until the item is back at L3
   l3Relearn?: boolean;                      // true from a climb back to L3 out of a lapse until the next pass at L3; absent otherwise
   introducedAt: number | null;              // epoch ms of the first answer as a new item
+  flaggedAt?: number;                       // epoch ms of the latest flag for study while not introduced (CUR-27); absent otherwise. Kept, and ignored, once the item is introduced
   ladder?: LadderCount;                     // absent until the first counted answer: an empty run
 }
 interface LadderCount {                     // the run at the current rung (GRD-09, GRD-27)
@@ -165,7 +166,7 @@ interface StoredCard {                      // a ts-fsrs Card with its dates as 
 ```
 
 ### GRD-C08 The srs functions
-Up: GRD-08, GRD-09, GRD-10, GRD-12, GRD-13, GRD-14, GRD-15, GRD-16, GRD-17, GRD-18, GRD-19, GRD-27, GRD-28, STO-21, CUR-24
+Up: GRD-08, GRD-09, GRD-10, GRD-12, GRD-13, GRD-14, GRD-15, GRD-16, GRD-17, GRD-18, GRD-19, GRD-27, GRD-28, STO-21, CUR-24, CUR-27, GRD-31
 
 | Function | Contract |
 |---|---|
@@ -175,6 +176,7 @@ Up: GRD-08, GRD-09, GRD-10, GRD-12, GRD-13, GRD-14, GRD-15, GRD-16, GRD-17, GRD-
 | `isIntroduced(p)` | some card has `reps > 0` |
 | `isStudied(p)` | `introducedAt !== null`, or some card has `reps > 1` |
 | `applyNameAnswer(progress, rating, now)` | a name card's answer (GRD-30): schedules `cards[1]` with FSRS at `now` and sets `introducedAt` as `applyAnswer` does; never changes `rung` (1), `highestRung` (1), `ladder`, `l3PassDays`, `inL3Lapse` or `l3Relearn`. Throws when `cards[1]` is missing |
+| `flagNew(progress, now)` | a copy of `progress` with `flaggedAt: now.getTime()` (CUR-27); nothing else changes. Throws when `isIntroduced(progress)`: a flag on an introduced item is `applyAnswer` with Again at `progress.rung` (GRD-31, GAM-C03) |
 | `isRelearning(p)` | `p.inL3Lapse`, or `p.l3Relearn === true` (GRD-28) |
 | `isLearned(p)` | `isMastered(p)` and not `isRelearning(p)`: mastered as the learner sees it (CUR-14) |
 | `isUnconfirmedSeed(p)` | a placement review seed never answered: `isIntroduced(p)` and not `isStudied(p)` |

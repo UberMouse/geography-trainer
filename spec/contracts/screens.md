@@ -62,7 +62,7 @@ Up: SCR-15, SCR-17
 to `{ kind: 'world' }` once their data has loaded.
 
 ### SCR-C05 Routes
-Up: SCR-13, SCR-27, SCR-29
+Up: SCR-13, SCR-27, SCR-29, GAM-01
 
 | Path | Page |
 |---|---|
@@ -71,6 +71,8 @@ Up: SCR-13, SCR-27, SCR-29
 | `/progress/:country` | a country's drill-down page |
 | `/progress/:country/:region` | a region's page; `:region` is the full `<country>.<region>` id |
 | `/settings` | Settings |
+| `/play` | Play, the list of games (GAM-C04) |
+| `/play/five-taps` | a new game of Five Taps (GAM-C04) |
 | `/credits` | Credits |
 | `/playground` | the playground, only when `import.meta.env.DEV` |
 | any other path | redirects to `/` |

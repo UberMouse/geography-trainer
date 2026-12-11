@@ -87,7 +87,7 @@ A `Country` gains `regions: readonly string[]` (`[]` without a regions tier), re
 countries file.
 
 ### CUR-C06 Unlocked and new items
-Up: CUR-01, CUR-08, CUR-09, CUR-10, CUR-11, CUR-12, CUR-18, CUR-19, CUR-22, CUR-24
+Up: CUR-01, CUR-08, CUR-09, CUR-10, CUR-11, CUR-12, CUR-18, CUR-19, CUR-22, CUR-24, CUR-27
 
 ```ts
 interface UnlockOptions { placeTypes?: ReadonlySet<string> } // undefined: every type
@@ -105,7 +105,8 @@ newItems(curriculum, progress, opts?): CurriculumItem[]
   siblings are checked. With `placeTypes`, places of other types and regions with no child of
   those types (so every region with no children) are dropped; countries are always kept.
 - `newItems`: `unlockedItems` without the ones that are `isIntroduced` (some card has
-  `reps > 0`), sorted by `difficulty` ascending (plus `DEEPER_TIER_ORDER_OFFSET` for a place or a name item, and
+  `reps > 0`), sorted first by flag: the items whose progress has a `flaggedAt` (GRD-C07) come
+  first, latest `flaggedAt` first, ties by id; then the rest by `difficulty` ascending (plus `DEEPER_TIER_ORDER_OFFSET` for a place or a name item, and
   for a region whose country is not `isEarlyCountry`; the item's own `difficulty` is
   unchanged), then `countryPlaceCount` of the owning country descending, then id ascending.
 

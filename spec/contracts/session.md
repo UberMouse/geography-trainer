@@ -14,7 +14,7 @@ Up: SES-03, SES-07
 All live in `src/engine/config.ts`.
 
 ### SES-C02 Building the queue
-Up: SES-01, SES-02, SES-03, SES-04, SES-05, SES-06, SES-07, SES-11, SES-30
+Up: SES-01, SES-02, SES-03, SES-04, SES-05, SES-06, SES-07, SES-11, SES-30, SES-33
 
 ```ts
 interface SessionQuestion { itemId: string; rung: 1 | 2 | 3 }
@@ -34,8 +34,8 @@ dueQuestions(input: Pick<SessionInput, 'curriculum' | 'progress' | 'now' | 'plac
 - `dueQuestions`: unlocked items with an answered card (`isIntroduced`) whose `nextDue` (GRD-C08:
   the current card's due time, held back until `ANSWER_GAP_MS` after the last counted answer) is
   at or before `now`, at `dueRung` (the current rung), ordered by `nextDue` then item id.
-- `buildSession`: `dueQuestions`, then `newItems` (no progress, or never answered) in curriculum
-  order, the first `max(0, dailyCap - introducedToday)`, each at its progress's rung or L1 without
+- `buildSession`: `dueQuestions`, then `newItems` (no progress, or never answered) in `newItems`'
+  order (CUR-C06: flagged items first), the first `max(0, dailyCap - introducedToday)`, each at its progress's rung or L1 without
   progress. Then interleaved:
   - the target longest run is `max(SESSION_MAX_RUN, ceil(cMax / (n - cMax + 1)))`, where `n` is the
     queue length and `cMax` the count of the commonest rung;
@@ -51,12 +51,12 @@ dueQuestions(input: Pick<SessionInput, 'curriculum' | 'progress' | 'now' | 'plac
 - Pure and deterministic: no clock, no randomness, inputs not mutated.
 
 ### SES-C03 Today's numbers
-Up: SES-08, SES-09
+Up: SES-08, SES-09, SES-30
 
 ```ts
 introducedToday(curriculum, progress, now: Date, tzOffsetMinutes: number): number
 todayNumbers(curriculum, progress, now: Date, tzOffsetMinutes: number, dailyCap = DAILY_NEW_CAP): {
-  due: number;            // dueQuestions(...).length
+  due: number;            // dueQuestions(...) after the partner rule keeps the first of each pair (SES-C02), so it matches the reviews a session asks
   newToday: number;       // introducedToday(...)
   dailyCap: number;
   learning: number;       // studied (isStudied) and not learned; name items skipped

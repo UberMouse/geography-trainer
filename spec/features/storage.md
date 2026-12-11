@@ -173,6 +173,30 @@ Scenario: reset
   Then name cards go with all other progress
 ```
 
+### STO-24 Flags are saved, exported, imported and reset like any progress
+Up: PRD-10, PRD-20
+
+```gherkin
+Scenario: a flag on a new place is saved in turn
+  When the learner flags a new place from a game
+  Then its progress is saved, with no answer logged, in turn with the answers (STO-01)
+
+Scenario: a round trip
+  Given a new place flagged for study, and a studied place flagged with its miss logged
+  When the learner exports and imports the file elsewhere
+  Then the flagged new place still comes first among new items
+    And the miss is in the answer log, marked as a flag
+    And the file's version is unchanged
+
+Scenario: a file from before flags
+  Given an export with no flags
+  Then it imports as before
+
+Scenario: reset
+  When the learner resets
+  Then flags go with all other progress
+```
+
 ## Import
 
 ### STO-09 Import replaces all progress and leaves device settings alone
@@ -223,6 +247,8 @@ Scenario Outline: malformed files are rejected
       | a name card not at rung 1, or with pass days, a lapse or a ladder | the field          |
       | an introduction time that is neither a date nor empty         | introducedAt          |
       | a ladder count that is not a time with whole counts in range  | ladder                |
+      | a flag time that is present and not a date                    | flaggedAt             |
+      | an answer's flag mark that is present and not true            | the answer's flag     |
       | an answer id that is not a whole number in range              | the answer id         |
       | an answer rung outside 1–3 or rating outside 1–4              | rung / rating         |
       | an answer with a wrong-typed time, distance, score or day     | the answer's field    |

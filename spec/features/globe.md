@@ -552,7 +552,7 @@ Scenario: a page without the globe on a phone
 ```
 
 ### GLB-32 The pages and their paths
-Up: PRD-07, PRD-05, PRD-06, PRD-10, PRD-16
+Up: PRD-07, PRD-05, PRD-06, PRD-10, PRD-16, PRD-19
 
 ```gherkin
 Scenario Outline: each path shows its page in the column
@@ -568,6 +568,8 @@ Scenario Outline: each path shows its page in the column
     | /placement/<country>             | the country's test-out             |
     | /placement/<country>/<region>    | the region's test-out              |
     | /session                         | a session                          |
+    | /play                            | Play, the list of games            |
+    | /play/five-taps                  | a new game of Five Taps            |
     | /settings                        | Settings                           |
     | /credits                         | Credits                            |
     | /playground                      | the playground, in development builds only |
@@ -592,22 +594,22 @@ Scenario: the footer
 ```
 
 ### GLB-36 Every page's column starts with the app bar
-Up: PRD-17, PRD-09
+Up: PRD-17, PRD-09, PRD-19
 
 *Why:* each page made its own way out, and some had none back to Home: Progress, its drill-down
-pages and every failed load. The bar gives every page the same three ways on.
+pages and every failed load. The bar gives every page the same ways on.
 
 ```gherkin
 Scenario: the bar
-  When any page is shown, while it loads, after its load fails, and during a session or a test
-  Then the top of its column shows the app's name, linking to Home, and links to Progress and to Settings
-    And the link to the page shown is marked as the current page, Progress's also on its drill-down pages
+  When any page is shown, while it loads, after its load fails, and during a session, a test or a game
+  Then the top of its column shows the app's name, linking to Home, and links to Play, to Progress and to Settings
+    And the link to the page shown is marked as the current page, Progress's also on its drill-down pages and Play's on a game
     And the bar stays in view at the top of the column while the column scrolls
 
 Scenario: pages do not repeat the bar
   When a page is shown
-  Then it has no links of its own to Home, Progress or Settings
-    But a session or a test keeps its own way out, which says where it leads: its link out
+  Then it has no links of its own to Home, Play, Progress or Settings
+    But a session, a test or a game keeps its own way out, which says where it leads: its link out
       while it runs, and a link back on its summary, its result or its nothing-to-ask message
     And a page keeps its link back up a level: a drill-down page's, a not-found address's and
       an unavailable test-out's link back to the world or to the country (SCR-13, SCR-14, PLC-23)
@@ -617,11 +619,12 @@ Scenario: phone width
   When any page is shown
   Then the bar fits on one line inside the 16px gutters, and nothing scrolls sideways
 
-Scenario: leaving a session or a test by the bar
-  Given a session or a test is in progress
+Scenario: leaving a session, a test or a game by the bar
+  Given a session, a test or a game is in progress
   When the learner follows a link in the bar
-  Then it is the same as leaving by its own link: a session is kept for the day (SES-27), and a
-    test keeps the answers already saved and stores no finished-test marker (PLC-19)
+  Then it is the same as leaving by its own link: a session is kept for the day (SES-27), a
+    test keeps the answers already saved and stores no finished-test marker (PLC-19), and a game
+    is dropped (GAM-06)
     And no hold ring or reveal is left on the globe
 ```
 
@@ -654,6 +657,8 @@ Scenario Outline: the browser tab's title
     | page                         | title                                     |
     | Home                         | the app's name alone                      |
     | Progress                     | Progress, then the app's name             |
+    | Play                         | Play, then the app's name                 |
+    | a game                       | the game's name (Five Taps), then the app's name |
     | a country's or region's page | its name, then the app's name             |
     | a session                    | Study, then the app's name                |
     | the placement test           | Placement test, then the app's name       |

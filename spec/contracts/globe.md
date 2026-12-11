@@ -273,11 +273,13 @@ in `src/main.tsx`.
 Up: GLB-36, GLB-37
 
 `src/components/AppBar.tsx`, rendered by `src/App.tsx` at the top of the column, above `<main>`
-and outside `<Routes>`, so every route gets it and it never remounts.
+and outside `<Routes>`, so every route gets it and it never remounts. The bar: the app's name
+(Home), Play, Progress and Settings.
 
 | Link | Text | Path | Current (`aria-current="page"`) when the path is |
 |---|---|---|---|
 | Home | `Geography Trainer` | `/` | `/` |
+| Play | `Play` | `/play` | `/play`, or anything under `/play/` |
 | Progress | `Progress` | `/progress` | `/progress`, or anything under `/progress/` |
 | Settings | `Settings` | `/settings` | `/settings` |
 
@@ -310,6 +312,8 @@ set title still in place, whichever order the pages go in, and `APP_NAME` once n
 | a session | `Study` |
 | the placement test | `Placement test` |
 | a test-out | its heading (PLC-18); `Test out` while it loads, after its load fails, or while unavailable |
+| Play | `Play` |
+| Five Taps | `Five Taps` |
 | Settings | `Settings` |
 | Credits | `Credits` |
 | the playground | `Playground` |

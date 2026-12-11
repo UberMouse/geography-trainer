@@ -4,7 +4,7 @@ The IndexedDB schema, the export file, the device settings, and the modules othe
 to save and read progress. Only `src/storage/` imports Dexie.
 
 ### STO-C01 The IndexedDB schema
-Up: STO-01, STO-16, STO-21, STO-22
+Up: STO-01, STO-16, STO-21, STO-22, STO-24
 
 Database `geography-trainer` (`DB_NAME`, `src/storage/db.ts`), opened by `GeographyDb`.
 
@@ -18,13 +18,15 @@ The current version is **3**. A schema change adds a version with a migration (C
 
 - `progress` rows are the engine's `ItemProgress` (GRD-C07), stored as is. A row saved before
   ladder counts has no `ladder` and is read as an empty run; no upgrade function adds one.
+  A `progress` row may carry `flaggedAt` (GRD-C07). It is not indexed, so the version stays 3,
+  with no upgrade function.
 - `answers` rows are `AnswerRow` (STO-C02).
 - `meta` rows are `{ key: string, value: unknown }`: a finished-placement marker (key
   `placement:…`, value `true`; key shapes are the placement area's `isPlacementKey`) or a setting
   (key `setting:…`, STO-C05).
 
 ### STO-C02 An answer row
-Up: STO-01, STO-08
+Up: STO-01, STO-08, STO-24
 
 ```ts
 interface AnswerRow {
@@ -36,6 +38,7 @@ interface AnswerRow {
   timeMs: number;      // answer time
   km?: number;         // tap distance; absent for a choice answer
   maptapScore?: number;
+  flag?: true;         // the miss a game's flag recorded (GRD-31); absent on every other answer
   at: number;          // epoch ms
   dayKey: string;      // the learner's local day, YYYY-MM-DD
 }
@@ -71,7 +74,7 @@ The file is JSON (`ProgressFile`, `src/storage/progressFile.ts`):
 No `setting:` row is ever written to the file. Versions 1 and 2 are the four-rung ladder's files.
 
 ### STO-C04 Import validation
-Up: STO-10, STO-11, STO-13, STO-22, STO-23
+Up: STO-10, STO-11, STO-13, STO-22, STO-23, STO-24
 
 `validateProgressFile(parsed: unknown): ProgressFile` (`src/storage/progressFile.ts`) returns the
 same object typed, or throws an `Error` naming the first problem (`progress[0].rung is not 1-3`).
@@ -81,7 +84,7 @@ older-version message, anything else not 3 throws `Unsupported version: <v>`); `
 
 | Value | Rule |
 |---|---|
-| epoch-ms field (`due`, `last_review`, `introducedAt`, `ladder.at`, `at`, `Date.parse(exportedAt)`) | a safe integer from 0 to `MAX_EPOCH_MS` = `Date.UTC(9999, 11, 31)` |
+| epoch-ms field (`due`, `last_review`, `introducedAt`, `flaggedAt`, `ladder.at`, `at`, `Date.parse(exportedAt)`) | a safe integer from 0 to `MAX_EPOCH_MS` = `Date.UTC(9999, 11, 31)` |
 | `rung`, `highestRung`, answer `rung`, card key | an integer 1–3; card keys written exactly (`"1"`, not `"01"`) |
 | `rung` | ≤ `highestRung`, and `cards` has a card for it |
 | answer `rating` | an integer 1–4 |
@@ -94,7 +97,9 @@ older-version message, anything else not 3 throws `Unsupported version: <v>`); `
 | `inL3Lapse`, `correct` | booleans |
 | `l3Relearn` | absent, or a boolean |
 | `introducedAt` | epoch ms or `null` |
+| `flaggedAt` | absent, or epoch ms |
 | `timeMs`, `km`, `maptapScore` | finite numbers (`km`, `maptapScore` may be absent) |
+| answer `flag` | absent, or `true` |
 | `dayKey` | a real calendar day `YYYY-MM-DD` |
 | `placementsDone` | an array of distinct `isPlacementKey` strings |
 | `progress[].itemId`, `answers[].id` | unique within the file |
@@ -154,7 +159,7 @@ uses the singleton `progressStore` on the app repo. It is the pages' only door t
 A failed tracked write never makes a later read reject.
 
 ### STO-C08 The progress repo
-Up: STO-01, STO-06, STO-08, STO-09, STO-14, STO-16, STO-21
+Up: STO-01, STO-06, STO-08, STO-09, STO-14, STO-16, STO-21, STO-24
 
 `createRepo(name = DB_NAME): ProgressRepo` (`src/storage/repo.ts`), the only module that reads
 and writes IndexedDB; `repo` is the app's.
@@ -162,7 +167,7 @@ and writes IndexedDB; `repo` is the app's.
 | Member | Transaction | Contract |
 |---|---|---|
 | `loadProgress()` | – | every progress row by item id; `{}` when empty |
-| `recordAnswer({progress, answer})` | rw progress, answers | puts the progress row, adds the answer row |
+| `recordAnswer({progress, answer?})` | rw progress, answers | puts the progress row, and adds the answer row when the entry has one (a flag on a new item has none, GAM-C03) |
 | `seedProgress(rows)` | rw progress | adds the rows whose item has no stored row |
 | `loadSettings()` | – | `{ dailyNewCap: dailyNewCapOrDefault(stored) }` |
 | `saveDailyNewCap(v)` | – | throws without writing unless `isValidDailyNewCap(v)` |
@@ -173,7 +178,7 @@ and writes IndexedDB; `repo` is the app's.
 | `importProgress(parsed)` | rw progress, answers, meta | validates (STO-C04) first; then clears as reset does and bulk-adds the file's rows, each progress row through `creditSeedTestDay` (STO-C13), and markers |
 | `close()` | – | closes the database |
 
-`AnswerEntry` is `{ progress: ItemProgress; answer: NewAnswer }`.
+`AnswerEntry` is `{ progress: ItemProgress; answer?: NewAnswer }`.
 
 ### STO-C09 Started items per tier
 Up: STO-09

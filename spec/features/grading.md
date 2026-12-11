@@ -645,6 +645,54 @@ Scenario: a name card is never mastered
   Then it counts as learning once answered, and never as mastered
 ```
 
+### GRD-31 A flag for study is a miss at the item's current rung
+Up: PRD-20, PRD-04, PRD-03
+
+*Why:* "I didn't really know that one" is what a miss means, so a flag is scheduled exactly as a
+miss in study: no rule of its own.
+
+```gherkin
+Scenario Outline: a flag on an introduced item
+  Given an introduced place at L<rung> whose run is <run>, last answered yesterday
+  When the learner flags it from a game
+  Then it is rated Again at L<rung>, counted, and it is at L<to>
+  Examples:
+    | rung | run   | to |
+    | 1    | Good  | 1  |
+    | 2    | empty | 2  |
+    | 2    | Again | 1  |
+    | 3    | empty | 3  |
+    | 3    | Again | 2  |
+
+Scenario: it comes back 2 hours after the flag
+  Given an introduced place flagged at 10:00
+  Then it is next due at 12:00, at its current rung (GRD-14)
+
+Scenario: a flag within 2 hours of a counted answer
+  Given a place answered in a session at 09:30, and counted
+  When it is flagged at 10:00
+  Then the flag is not counted (GRD-27): its card is rescheduled, its run is unchanged
+    And it is next due at 12:00
+
+Scenario: a mastered place
+  Given a place mastered by L3 passes on two days, at L3 with an empty run
+  When it is flagged
+  Then it is still mastered and not relearning, with one miss counted
+  When it is flagged, or missed at L3, again at least 2 hours later
+  Then it drops to L2 and is relearning (GRD-28)
+
+Scenario: a placement review seed never answered
+  Given a place a test-out passed, never answered
+  When it is flagged
+  Then it is no longer mastered, as for an Again confirmation (GRD-15)
+
+Scenario: a flag introduces nothing
+  Given an introduced place
+  When it is flagged
+  Then its introduction time is unchanged, so it counts toward no day's new items
+    And the miss is logged as an answer marked as a flag (STO-24)
+```
+
 ## Multiple-choice options
 
 ### GRD-22 A question offers the answer and three wrong options, shuffled
