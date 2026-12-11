@@ -156,8 +156,11 @@ describe('[EXR-C05, GAM-04] tapCountryText on the committed country data', () =>
   beforeAll(async () => {
     clearDataCache();
     vi.stubGlobal('fetch', async () => Response.json(realCountries));
-    countries = (await loadCountries()).features;
-    vi.unstubAllGlobals();
+    try {
+      countries = (await loadCountries()).features;
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('names the country holding the point', () => {

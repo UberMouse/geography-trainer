@@ -67,10 +67,9 @@ export default function Reveal({
           </>
         )}
         {!verdict && distanceLine}
-        {!verdict && tapCountry && <span style={{ display: 'block' }}>{tapCountry}</span>}
+        {tapCountry && <span style={{ display: 'block' }}>{tapCountry}</span>}
       </Text>
       {verdict && distanceLine && <Text>{distanceLine}</Text>}
-      {verdict && distanceLine && tapCountry && <Text>{tapCountry}</Text>}
       {result && note}
       {result && (
         <Button

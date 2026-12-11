@@ -41,6 +41,11 @@ describe('[EXR-C05, GAM-04] the reveal verdict', () => {
     expect(status).toMatch(/it is (<!-- -->)?Oslo/);
     expect(status).not.toContain('420 km');
   });
+
+  it('[EXR-C05] with the verdict the tap country line is inside the status region', () => {
+    const status = /<p[^>]*role="status"[^>]*>(.*?)<\/p>/.exec(html(true, 'Your tap: Poland'))?.[1] ?? '';
+    expect(status).toContain('Your tap: Poland');
+  });
 });
 
 describe('[EXR-C05, GAM-04] the reveal tap country line', () => {

@@ -33,7 +33,7 @@ export function answeredMode(
   revealCountries?: CountryFeature[],
 ): GlobeMode {
   if (!answered || !revealCountries) return questionMode(item, rung);
-  // One object per array, so the globe keeps the borders it drew while the game goes on.
+  // One stable object per array, so `useGlobe`'s settings effect (it depends on `mode`) does not re-run on each render of an answered round.
   let mode = revealModes.get(revealCountries);
   if (!mode) {
     mode = { kind: 'countryBorders', countries: revealCountries };

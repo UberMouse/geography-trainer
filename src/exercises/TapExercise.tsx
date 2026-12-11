@@ -1,5 +1,5 @@
 import { Stack, Text } from '@mantine/core';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { LngLat } from '../maps/geo';
 import { HOLD_HINT } from './holdHint';
 import { tapCountryText, tapResult } from './result';
@@ -26,6 +26,10 @@ export default function TapExercise({
   const [held, setHeld] = useState<LngLat | null>(null);
   const [hinted, setHinted] = useState(false);
   const { result, answer } = useQuestion(onAnswer);
+  const tapCountry = useMemo(
+    () => (revealCountries && held ? tapCountryText(revealCountries, held) : undefined),
+    [revealCountries, held],
+  );
   useQuestionGlobe({
     item,
     rung,
@@ -35,8 +39,7 @@ export default function TapExercise({
     revealCountries,
     onTap: () => setHinted(true),
     onHold: (at) => {
-      setHeld(at);
-      answer((timeMs) => tapResult(item, at, timeMs));
+      if (answer((timeMs) => tapResult(item, at, timeMs))) setHeld(at);
     },
   });
 
@@ -46,9 +49,13 @@ export default function TapExercise({
         Tap <strong>{item.label}</strong>
       </Text>
       {hinted && !result && <Text c="dimmed">{HOLD_HINT}</Text>}
-      <Reveal item={item} result={result} onNext={onNext} note={note}
+      <Reveal
+        item={item}
+        result={result}
+        onNext={onNext}
+        note={note}
         verdict={verdict}
-        tapCountry={revealCountries && held ? tapCountryText(revealCountries, held) : undefined}
+        tapCountry={tapCountry}
       />
     </Stack>
   );
