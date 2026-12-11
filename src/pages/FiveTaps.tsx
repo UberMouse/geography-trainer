@@ -1,5 +1,5 @@
 import { Anchor, Button, Group, Stack, Text, Title } from '@mantine/core';
-import { useReducer, useState } from 'react';
+import { useEffect, useId, useReducer, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { loadRegions, type RegionsData } from '../data/loaders';
 import { countryItemId, itemKey, placeItemId, regionItemId, type Curriculum } from '../engine/curriculum';
@@ -22,9 +22,10 @@ import {
   fiveTapsReducer,
   flagEntry,
   flagStatus,
+  type FlagKind,
   type FlagStatus,
   initialFiveTaps,
-  parseSeed,
+  gameSeed,
   pointsSoFar,
   roundHeader,
   roundsPoints,
@@ -46,14 +47,11 @@ interface GameData {
   names: ReadonlyMap<string, string>;
 }
 
-/** A game's seed: uniform in [0, 2^32), or in dev builds the first game's `?seed=` (e2e). */
-const seedFor = (game: number): number =>
-  (import.meta.env.DEV && game === 1 ? parseSeed(window.location.search) : null) ??
-  Math.floor(Math.random() * 2 ** 32);
-
-const loadGame = async (game: number): Promise<GameData> => {
+/** `fresh`: the game's first load attempt, the only one a dev build's `?seed=` fixes. */
+const loadGame = async (game: number, fresh: boolean): Promise<GameData> => {
+  const seed = gameSeed(window.location.search, import.meta.env.DEV && game === 1 && fresh, Math.random);
   const { countries, places, curriculum, progress } = await loadWorldData();
-  const rounds = pickFiveTaps(curriculum, mulberry32(seedFor(game)));
+  const rounds = pickFiveTaps(curriculum, mulberry32(seed));
   const needed = countriesNeedingRegions(
     curriculum,
     rounds.map((round) => round.itemId),
@@ -79,42 +77,59 @@ const loadGame = async (game: number): Promise<GameData> => {
 export default function FiveTaps() {
   usePageTitle('Five Taps');
   const [game, setGame] = useState(1);
-  const [data, retry] = useLoaded(`five-taps#${game}`, () => loadGame(game));
+  const retried = useRef(false);
+  const [data, load] = useLoaded(`five-taps#${game}`, () => loadGame(game, !retried.current));
+  const retry = () => {
+    retried.current = true;
+    load();
+  };
   return (
     <Stack gap="sm">
       <Title order={1} size="h3">
         Five Taps
       </Title>
       <Status state={data} retry={retry} failure={WORLD_LOAD_FAILURE}>
-        {(loaded) => <Runner key={game} data={loaded} onPlayAgain={() => setGame(game + 1)} />}
+        {(loaded) => <Runner key={game} data={loaded} focusFirst={game > 1} onPlayAgain={() => setGame(game + 1)} />}
       </Status>
     </Stack>
   );
 }
 
-function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void }) {
+function Runner({
+  data,
+  focusFirst,
+  onPlayAgain,
+}: {
+  data: GameData;
+  /** A game started by Play again: its button unmounted, so focus moves to round 1 (GAM-04). */
+  focusFirst: boolean;
+  onPlayAgain: () => void;
+}) {
   const { items, curriculum, names } = data;
   const [state, dispatch] = useReducer(fiveTapsReducer, data.state);
   const [progress, setProgress] = useState(data.progress);
-  // The places flagged in this game, by what the flag did: kept for both the reveal and the breakdown (GAM-08).
-  const [flagged, setFlagged] = useState<ReadonlyMap<string, 'review' | 'new'>>(new Map());
-  const flag = (itemId: string, result: ExerciseResult, kind: 'review' | 'new') => {
+  const flag = (itemId: string, result: ExerciseResult, kind: FlagKind) => {
     const now = new Date();
     const { after, entry } = flagEntry(progress[itemId], itemId, result, now, -now.getTimezoneOffset());
     progressStore.answers.push(entry);
     setProgress({ ...progress, [itemId]: after });
-    setFlagged(new Map(flagged).set(itemId, kind));
+    dispatch({ type: 'flagged', itemId, kind });
   };
   const flagControl = (itemId: string, result: ExerciseResult) => (
     <FlagControl
       status={flagStatus(curriculum, progress, itemId, names)}
-      flagged={flagged.get(itemId)}
+      flagged={state.flagged[itemId]}
       onFlag={(kind) => flag(itemId, result, kind)}
     />
   );
   const { rounds, results, current } = state;
   const over = current >= rounds.length;
   const { questionRef, endRef } = useFocusOnChange(current, over);
+  useEffect(() => {
+    if (focusFirst) questionRef.current?.focus();
+    // On mount only: later moves are `useFocusOnChange`'s.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (over) {
     const points = roundsPoints(state);
@@ -193,7 +208,7 @@ function PointsLine({ result, multiplier, total }: { result: ExerciseResult; mul
 }
 
 /**
- * The button that sends a round's place to study (GAM-08), disabled with what unlocks the place
+ * The button that sends a round's place to study (GAM-08), aria-disabled with what unlocks the place
  * when it is locked, and once pressed a line of what the flag did. A flagged place is no longer
  * locked or new, so `flagged` (what its press did) decides before `status`.
  */
@@ -203,30 +218,40 @@ function FlagControl({
   onFlag,
 }: {
   status: FlagStatus;
-  flagged: 'review' | 'new' | undefined;
-  onFlag: (kind: 'review' | 'new') => void;
+  flagged: FlagKind | undefined;
+  onFlag: (kind: FlagKind) => void;
 }) {
+  const reasonId = useId();
   if (flagged) {
     return (
       <Group gap="xs" data-testid="flag-control">
-        <Button size="xs" variant="default" disabled>
+        {/* aria-disabled, not disabled: the pressed button keeps focus. */}
+        <Button size="xs" variant="default" aria-disabled="true" data-disabled onClick={(event) => event.preventDefault()}>
           {FLAGGED_LABEL}
         </Button>
-        <Text size="sm">{flagged === 'review' ? FLAG_REVIEW_TEXT : FLAG_NEW_TEXT}</Text>
+        <Text size="sm" role="status">
+          {flagged === 'review' ? FLAG_REVIEW_TEXT : FLAG_NEW_TEXT}
+        </Text>
       </Group>
     );
   }
+  const locked = status.kind === 'locked';
   return (
     <Group gap="xs" data-testid="flag-control">
+      {/* aria-disabled, not disabled, so a locked button stays focusable and its reason is heard. */}
       <Button
         size="xs"
         variant="default"
-        disabled={status.kind === 'locked'}
+        {...(locked && { 'aria-disabled': true, 'aria-describedby': reasonId, 'data-disabled': true })}
         onClick={() => status.kind !== 'locked' && onFlag(status.kind)}
       >
         {FLAG_LABEL}
       </Button>
-      {status.kind === 'locked' && <Text size="sm">Locked: {status.reason}</Text>}
+      {status.kind === 'locked' && (
+        <Text size="sm" id={reasonId}>
+          Locked: {status.reason}
+        </Text>
+      )}
     </Group>
   );
 }

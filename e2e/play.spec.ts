@@ -168,6 +168,7 @@ test('[GAM-05, GAM-04] five rounds end in a breakdown with the total out of 1000
   await page.getByRole('button', { name: 'Play again' }).click();
   await expect(question(page)).toBeVisible(WAIT);
   await expect(header(page, 1)).toBeVisible();
+  await expect(question(page)).toBeFocused();
   await expect(page.getByTestId('game-round')).toHaveCount(0);
   await expect(page.getByText('Points so far: 0')).toBeVisible();
   await expect(page.getByTestId('reveal-km')).toHaveCount(0);
@@ -257,12 +258,13 @@ async function writeAdelaideUnlocked(path: string, adelaide: 'introduced' | 'new
   ]);
 }
 
-test('[GAM-08] a locked place has its flag button disabled, with what unlocks it beside it', async ({ page, isMobile }) => {
+test('[GAM-08] a locked place has its flag button aria-disabled, with what unlocks it beside it', async ({ page, isMobile }) => {
   await openGame(page);
   await expect(question(page)).toHaveAttribute('data-item-id', ADELAIDE);
   await playRound(page, isMobile);
   await expect(flagControl(page)).toContainText(/Locked: .+/);
-  await expect(flagButton(page)).toBeDisabled();
+  await expect(flagButton(page)).toHaveAttribute('aria-disabled', 'true');
+  await expect(flagButton(page)).toHaveAccessibleDescription(/^Locked: .+/);
   expect(JSON.parse(await stored(page)).answers).toEqual([]);
 });
 
@@ -278,10 +280,17 @@ test('[GAM-08, GRD-31, GAM-C03] flagging a started place records a miss with fla
   await expect(question(page)).toHaveAttribute('data-item-id', ADELAIDE);
   await playRound(page, isMobile);
   await expect(flagButton(page)).toBeEnabled();
-  await flagButton(page).click();
+  await flagButton(page).focus();
+  await page.keyboard.press('Enter');
   await expect(flagControl(page)).toContainText('Flagged for study');
   await expect(flagControl(page)).toContainText('It comes back for review in 2 hours.');
-  await expect(flagButton(page, 'Flagged for study')).toBeDisabled();
+  // The pressed button keeps focus, and Enter on it neither flags again nor moves to the next round.
+  await expect(flagButton(page, 'Flagged for study')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(flagButton(page, 'Flagged for study')).toBeFocused();
+  await expect(header(page, 1)).toBeVisible();
+  await expect(flagButton(page, 'Flagged for study')).toHaveAttribute('aria-disabled', 'true');
+  await expect(flagControl(page).getByRole('status')).toHaveText('It comes back for review in 2 hours.');
 
   await expect
     .poll(async () => JSON.parse(await stored(page)).answers.filter((a: { flag?: boolean }) => a.flag))
@@ -298,7 +307,7 @@ test('[GAM-08, GRD-31, GAM-C03] flagging a started place records a miss with fla
   }
   const rounds = page.getByTestId('game-round');
   await expect(rounds).toHaveCount(5);
-  await expect(rounds.nth(0).getByRole('button', { name: 'Flagged for study' })).toBeDisabled();
+  await expect(rounds.nth(0).getByRole('button', { name: 'Flagged for study' })).toHaveAttribute('aria-disabled', 'true');
   await expect(rounds.nth(0)).toContainText('It comes back for review in 2 hours.');
   // Every row of the breakdown has its own flag control.
   await expect(page.getByTestId('flag-control')).toHaveCount(5);

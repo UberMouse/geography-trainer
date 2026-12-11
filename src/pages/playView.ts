@@ -20,22 +20,33 @@ export const GAMES = [
   },
 ] as const;
 
-/** A game of Five Taps: its rounds, each answered round's result, and the round shown (5: the breakdown). */
+/** What flagging a place did: a miss logged for review, or a move to the front of the new items. */
+export type FlagKind = 'review' | 'new';
+
+/**
+ * A game of Five Taps: its rounds, each answered round's result, the round shown (5: the
+ * breakdown), and the places flagged in the game, by what the flag did.
+ */
 export interface FiveTapsState {
   rounds: readonly FiveTapsRound[];
   results: readonly ExerciseResult[];
   current: number;
+  flagged: Readonly<Record<string, FlagKind>>;
 }
 
-export type FiveTapsAction = { type: 'answered'; result: ExerciseResult } | { type: 'next' };
+export type FiveTapsAction =
+  | { type: 'answered'; result: ExerciseResult }
+  | { type: 'next' }
+  | { type: 'flagged'; itemId: string; kind: FlagKind };
 
 export const initialFiveTaps = (rounds: readonly FiveTapsRound[]): FiveTapsState => ({
   rounds,
   results: [],
   current: 0,
+  flagged: {},
 });
 
-/** An answer is kept once per round, and Next moves on only after it. */
+/** An answer is kept once per round, Next moves on only after it, and a place is flagged once. */
 export function fiveTapsReducer(state: FiveTapsState, action: FiveTapsAction): FiveTapsState {
   switch (action.type) {
     case 'answered':
@@ -44,6 +55,9 @@ export function fiveTapsReducer(state: FiveTapsState, action: FiveTapsAction): F
     case 'next':
       if (state.results.length <= state.current) return state;
       return { ...state, current: state.current + 1 };
+    case 'flagged':
+      if (action.itemId in state.flagged) return state;
+      return { ...state, flagged: { ...state.flagged, [action.itemId]: action.kind } };
   }
 }
 
@@ -72,13 +86,20 @@ export function parseSeed(search: string): number | null {
   return n < 2 ** 32 ? n : null;
 }
 
+/**
+ * A game's seed: uniform in [0, 2^32) from `random`, or the query string's `?seed=` when `useQuery`
+ * (dev builds, a game's first load, for e2e). A retry or a new game draws afresh.
+ */
+export const gameSeed = (search: string, useQuery: boolean, random: () => number): number =>
+  (useQuery ? parseSeed(search) : null) ?? Math.floor(random() * 2 ** 32);
+
 export const FLAG_LABEL = "I didn't know it";
 export const FLAGGED_LABEL = 'Flagged for study';
 export const FLAG_REVIEW_TEXT = 'It comes back for review in 2 hours.';
 export const FLAG_NEW_TEXT = "It's next among your new items.";
 
 /** What flagging a round's place does (GAM-08): nothing while it is locked, else a miss or a move to the front of the new items. */
-export type FlagStatus = { kind: 'locked'; reason: string } | { kind: 'review' } | { kind: 'new' };
+export type FlagStatus = { kind: 'locked'; reason: string } | { kind: FlagKind };
 
 /**
  * A locked place gives what unlocks it, as its row on Progress says (SCR-C09); an introduced one is

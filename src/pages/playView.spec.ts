@@ -20,6 +20,7 @@ import type { ExerciseResult } from '../exercises/types';
 import {
   fiveTapsReducer,
   flagEntry,
+  gameSeed,
   flagStatus,
   GAMES,
   initialFiveTaps,
@@ -75,6 +76,33 @@ describe('[GAM-C04, GAM-04, GAM-05] the game reducer', () => {
     expect(fiveTapsReducer(start, { type: 'next' })).toBe(start);
     const answered = fiveTapsReducer(start, { type: 'answered', result: tap(50) });
     expect(fiveTapsReducer(answered, { type: 'answered', result: tap(99) })).toBe(answered);
+  });
+});
+
+describe('[GAM-C04, GAM-08] the game reducer keeps the flags given', () => {
+  it('records what a flag did, and a second flag of the same place changes nothing', () => {
+    const start = initialFiveTaps(rounds);
+    expect(start.flagged).toEqual({});
+    const once = fiveTapsReducer(start, { type: 'flagged', itemId: 'place:p0', kind: 'review' });
+    expect(once.flagged).toEqual({ 'place:p0': 'review' });
+    expect(fiveTapsReducer(once, { type: 'flagged', itemId: 'place:p0', kind: 'new' })).toBe(once);
+    const twice = fiveTapsReducer(once, { type: 'flagged', itemId: 'place:p1', kind: 'new' });
+    expect(twice.flagged).toEqual({ 'place:p0': 'review', 'place:p1': 'new' });
+  });
+
+  it('keeps the flags through answers and Next', () => {
+    let state = fiveTapsReducer(initialFiveTaps(rounds), { type: 'answered', result: tap(10) });
+    state = fiveTapsReducer(state, { type: 'flagged', itemId: 'place:p0', kind: 'new' });
+    state = fiveTapsReducer(state, { type: 'next' });
+    expect(state.flagged).toEqual({ 'place:p0': 'new' });
+  });
+});
+
+describe('[GAM-C04] the game seed', () => {
+  it('is the query seed only when asked to use it, else drawn afresh', () => {
+    expect(gameSeed('?seed=42', true, () => 0.5)).toBe(42);
+    expect(gameSeed('?seed=42', false, () => 0.5)).toBe(2 ** 31);
+    expect(gameSeed('', true, () => 0.25)).toBe(2 ** 30);
   });
 });
 
