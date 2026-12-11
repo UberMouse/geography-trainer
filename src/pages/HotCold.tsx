@@ -114,7 +114,9 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
   const [text, setText] = useState('');
   const [suggested, setSuggested] = useState<string[]>([]);
   const [message, setMessage] = useState<Message | null>(null);
-  const [hovered, setHovered] = useState<string | null>(null);
+  // Two sources of hover: a list row (rowHover) and the globe (its last `onHover` report).
+  const [rowHovered, setRowHovered] = useState<string | null>(null);
+  const [globeHovered, setGlobeHovered] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const { guesses, over } = state;
@@ -132,6 +134,7 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
   // A hovered or selected id counts only when it is a guess or, once over, the hidden country (GAM-C08).
   const counts = (id: string | null): id is string =>
     id !== null && (guesses.some((g) => g.id === id) || (over !== null && id === targetId));
+  const hovered = counts(rowHovered) ? rowHovered : globeHovered;
   const shown = counts(hovered) ? hovered : counts(selected) ? selected : null;
   const emphasis = shown === null ? undefined : feature(shown).id;
   const mode = useMemo<GlobeMode>(
@@ -148,7 +151,7 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
   const camera = useGlobe({
     mode,
     markers,
-    onHover: (id) => setHovered(id === null ? null : itemIdOf(id)),
+    onHover: (id) => setGlobeHovered(id === null ? null : itemIdOf(id)),
     onSelect: (id) => setSelected(id !== null && counts(itemIdOf(id)) ? itemIdOf(id) : null),
   });
   useEffect(() => {
@@ -172,7 +175,8 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
     const km = guessKm(targetId, feature(targetId), id, feature(id));
     dispatch({ type: 'guessed', id, km });
     // The end removes the rows, and an unmounting row fires no mouseleave or blur to clear its hover.
-    if (id === targetId) setHovered(null);
+    // The globe's own hover stays as it last reported: it drops a repeat of that report.
+    if (id === targetId) setRowHovered(null);
     setMessage(null);
     setText('');
     select(id);
@@ -194,7 +198,7 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
   const giveUp = () => {
     if (over) return;
     dispatch({ type: 'gaveUp' });
-    setHovered(null);
+    setRowHovered(null);
     setSuggested([]);
     setMessage(null);
     select(targetId);
@@ -235,7 +239,7 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
         section: { marginInlineStart: 8 },
       }}
       onClick={() => select(id)}
-      {...rowHover(id, setHovered)}
+      {...rowHover(id, setRowHovered)}
       {...extra}
     >
       {nameOf(id)}

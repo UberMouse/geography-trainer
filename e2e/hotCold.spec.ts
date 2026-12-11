@@ -301,6 +301,24 @@ test('[GAM-15] a counted guess is selected, pointing shows another guess in its 
   await expect.poll(() => markerTexts(page)).toEqual(['Germany · the hidden country']);
 });
 
+test('[GAM-15] a guessed country under the mouse on the globe still shows after a win from the keyboard', async ({
+  page,
+}) => {
+  const POLAND: LngLat = [19.4, 52];
+  await openGame(page);
+  await guessAll(page, ['Poland']);
+  await hook.jumpTo(page, [12, 51], 4);
+  await still(page);
+  await pointAt(page, POLAND);
+  await expect.poll(() => markerTexts(page)).toEqual(['Poland · touching']);
+  // The win from the keyboard removes the rows and shows the hidden country; the mouse has not left Poland.
+  await guess(page, 'Germany');
+  await expect(page.getByRole('heading', { level: 2, name: 'Found in 2 guesses' })).toBeVisible();
+  await still(page);
+  await pointAt(page, [19.8, 52.2]);
+  await expect.poll(() => markerTexts(page)).toEqual(['Poland · touching']);
+});
+
 test('[GAM-15] tapping a guessed country shows its name and distance, tapping the sea clears it', { tag: '@mobile' }, async ({
   page,
   isMobile,

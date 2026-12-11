@@ -28,8 +28,9 @@ export const HOT_COLD_VIEW_KM = 4000;
 /** A drawn country that is `pointOnly` or narrower than this many km also has a dot. */
 export const HOT_COLD_DOT_SPAN_KM = 100;
 
-/** The legend's labels, at the band boundaries, and its caption and target swatch's text (GAM-C05). */
-export const HOT_COLD_LEGEND_LABELS = ['0', '250', '1,000', '2,500', '5,000', '10,000 km'] as const;
+/** The legend's label under its touching segment, its other labels, at the band boundaries, and its caption and target swatch's text (GAM-C05). */
+export const HOT_COLD_LEGEND_TOUCHING = 'touching';
+export const HOT_COLD_LEGEND_LABELS = ['250', '1,000', '2,500', '5,000', '10,000 km'] as const;
 export const HOT_COLD_LEGEND_CAPTION = 'Border to border, from the hidden country';
 export const HOT_COLD_LEGEND_TARGET = 'The hidden country';
 
@@ -105,7 +106,8 @@ export function guessKm(targetId: string, target: AreaFeature, id: string, guess
 
 /**
  * The line after the latest guess (GAM-14): `<name>: <dist>.`, and from the second guess on,
- * whether it was closer than every guess before or, if not, the closest of them.
+ * whether it was closer than every guess before or, if not, the closest of them (as close as it,
+ * when both read the same, or not as close).
  */
 export function afterGuessText(guesses: readonly HotColdGuess[], nameOf: (id: string) => string): string {
   const latest = guesses[guesses.length - 1];
@@ -113,9 +115,9 @@ export function afterGuessText(guesses: readonly HotColdGuess[], nameOf: (id: st
   const line = `${nameOf(latest.id)}: ${hotColdKmText(latest.km)}.`;
   const best = byDistance({ guesses: guesses.slice(0, -1) })[0];
   if (!best) return line;
-  return latest.km < best.km
-    ? `${line} Closer than any guess before.`
-    : `${line} Not as close as ${nameOf(best.id)} (${hotColdKmText(best.km)}).`;
+  const bestText = `${nameOf(best.id)} (${hotColdKmText(best.km)})`;
+  if (hotColdKmText(latest.km) === hotColdKmText(best.km)) return `${line} As close as ${bestText}.`;
+  return latest.km < best.km ? `${line} Closer than any guess before.` : `${line} Not as close as ${bestText}.`;
 }
 
 /** Where the camera goes for a country: about `HOT_COLD_VIEW_KM` across, or all of it when bigger. */

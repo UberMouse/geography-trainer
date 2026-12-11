@@ -15,6 +15,7 @@ import {
   HOT_COLD_FILL_OPACITY,
   HOT_COLD_LEGEND_CAPTION,
   HOT_COLD_LEGEND_LABELS,
+  HOT_COLD_LEGEND_TOUCHING,
   HOT_COLD_LEGEND_TARGET,
   HOT_COLD_TARGET,
   HOT_COLD_TOUCH_KM,
@@ -54,7 +55,8 @@ describe('[GAM-C05, GAM-13] the constants', () => {
   });
 
   it('words the legend as the spec does', () => {
-    expect(HOT_COLD_LEGEND_LABELS).toEqual(['0', '250', '1,000', '2,500', '5,000', '10,000 km']);
+    expect(HOT_COLD_LEGEND_TOUCHING).toBe('touching');
+    expect(HOT_COLD_LEGEND_LABELS).toEqual(['250', '1,000', '2,500', '5,000', '10,000 km']);
     expect(HOT_COLD_LEGEND_CAPTION).toBe('Border to border, from the hidden country');
     expect(HOT_COLD_LEGEND_TARGET).toBe('The hidden country');
   });
@@ -168,10 +170,15 @@ describe('[GAM-14, GAM-C08] afterGuessText', () => {
     expect(line(['a', 1500], ['b', 900], ['c', 0])).toBe('C: touching. Closer than any guess before.');
   });
 
-  it('names the closest guess so far when it is not closer, a tie included', () => {
+  it('names the closest guess so far when the guess is farther', () => {
     expect(line(['a', 900], ['b', 1500])).toBe('B: 1,500 km. Not as close as A (900 km).');
-    expect(line(['a', 900], ['b', 900])).toBe('B: 900 km. Not as close as A (900 km).');
     expect(line(['a', 1500], ['b', 100], ['c', 100], ['d', 700])).toBe('D: 700 km. Not as close as B (100 km).');
+  });
+
+  it('says a guess shown at the same distance as the closest so far is as close as it', () => {
+    expect(line(['p', 0], ['a', 0])).toBe('A: touching. As close as P (touching).');
+    expect(line(['a', 669.6], ['b', 670.4])).toBe('B: 670 km. As close as A (670 km).');
+    expect(line(['a', 1500], ['b', 900], ['c', 900])).toBe('C: 900 km. As close as B (900 km).');
   });
 });
 
