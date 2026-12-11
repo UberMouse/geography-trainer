@@ -71,7 +71,8 @@ Scenario: a round
 Up: PRD-19, PRD-01
 
 *Why:* the score is the verdict: a game round has no correct or incorrect, so its reveal leaves
-out the study reveal's verdict line.
+out the study reveal's verdict line. The borders and the tap's country show where a miss went;
+the question itself stays bare (GAM-03).
 
 ```gherkin
 Scenario: the reveal
@@ -80,6 +81,16 @@ Scenario: the reveal
     the place marked and named, the tap and the line between them, and the camera's framing (EXR-14 to EXR-16)
     And it says neither correct nor incorrect
     And it also shows the round's points, which are maptap's score times the round's multiplier, and the game's total so far
+    And the globe draws every country's border, as at L2 for a country (EXR-02), with the reveal on top
+    And the next round's question is bare again
+
+Scenario Outline: where the tap landed
+  Given a round answered by a hold <where>
+  Then under the distance and score the reveal says <says>
+  Examples:
+    | where                                  | says                  |
+    | in Poland                              | `Your tap: Poland`    |
+    | in the sea, in no country or territory | `Your tap: in the sea` |
 
 Scenario Outline: a round's points
   Given round <round>

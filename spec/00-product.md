@@ -119,7 +119,8 @@ country's own rungs or its mastery.
 ## PRD-19 Games on the same globe
 A Play page holds games played on the same globe. Five Taps: five places, from easy to hard, each
 answered with the press-and-hold tap and scored as maptap scores it, the later rounds counting
-double and triple, for a total out of 1000. Hot & Cold (PRD-21): find a hidden country by typing
+double and triple, for a total out of 1000; each reveal draws the countries' borders and names the
+country the tap landed in, so a miss shows where it went. Hot & Cold (PRD-21): find a hidden country by typing
 guesses. Games are for fun and practice: the learner plays as many as they like, nothing about a
 game is kept, and a game never changes what the learner is studying, except through PRD-20.
 

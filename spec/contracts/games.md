@@ -98,7 +98,9 @@ Up: GAM-01, GAM-03, GAM-04, GAM-05, GAM-06, GAM-09
   The breakdown's heading names the total out of `FIVE_TAPS_MAX_POINTS`. Its rows are
   `data-testid="game-round"`, and a Play again button follows them.
 - `QuestionFrame` (`src/pages/QuestionFrame.tsx`) takes `opening?: boolean`, defaulting to `position === 0`,
-  and `verdict?: boolean`, defaulting to true, which it passes through to `Exercise` (EXR-C07).
+  `verdict?: boolean`, defaulting to true, and `revealCountries?: CountryFeature[]`, which it passes through
+  to `Exercise` (EXR-C07). Five Taps passes `revealCountries` = the loaded `countries.features`, the same
+  array for every round of a game (GAM-04); study and placement pass none.
 
 ### GAM-C05 Hot & Cold constants
 Up: GAM-12, GAM-13, GAM-15

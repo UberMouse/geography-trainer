@@ -48,7 +48,7 @@ What an answered question reports to the page, which hands it to the scheduler. 
 - `tapResult(item, tap: LngLat, timeMs)`: `rating` is `gradeTap({ tier, ...measureTap(item.target, tap) })`.
 
 ### EXR-C03 The question's globe, as data
-Up: EXR-01, EXR-02, EXR-08, EXR-09, EXR-10, EXR-15, EXR-16, EXR-24
+Up: EXR-01, EXR-02, EXR-08, EXR-09, EXR-10, EXR-15, EXR-16, EXR-24, GAM-04
 
 Pure functions in `src/exercises/questionGlobe.ts`; `useQuestionGlobe` hands their output to the
 shared globe (`useGlobe`, `moveCamera` in `src/maps/globeContext.ts`).
@@ -67,7 +67,10 @@ or at once when none is down) and the globe is not being moved by the learner (a
 hold has ended, glide included, counting one the globe has yet to draw); a press or drag that comes
 while it waits makes it wait again. A flight started under a held pointer or a drag is cut short. A choice reveals
 no tap, so it moves nothing. `useQuestionGlobe` hands the globe
-the page's `onTap` and `onHold` only while the question is unanswered.
+the page's `onTap` and `onHold` only while the question is unanswered. With `revealCountries`
+(EXR-C07), once answered the globe's mode is `{ kind: 'countryBorders', countries: revealCountries }`,
+the same object for the same array, instead of `questionMode(item, rung)`; until then, and without it,
+the mode is `questionMode`'s.
 
 ### EXR-C04 `buildChoices`
 Up: EXR-04
@@ -95,7 +98,11 @@ In `src/exercises/result.ts`.
 
 `Reveal.tsx` colours the tones green (`right`), yellow (`near`) and red (`wrong`). It takes
 `verdict?: boolean`, default true; false leaves out the verdict line (GAM-04), and the distance,
-maptap's score and the rest of the reveal stay.
+maptap's score and the rest of the reveal stay. Given `revealCountries` (EXR-C07), a tap's reveal
+adds, in its status region on its own line after the distance and score, `tapCountryText(revealCountries, at)`:
+`Your tap: <name>`, the `properties.name` of `featureAt(revealCountries, at)` (the first feature whose
+polygons hold the held point, GLB-C11), or `Your tap: in the sea` when none does. `tapCountryText` lives in
+`src/exercises/result.ts`.
 
 `formatKm(km)` rounds to one decimal first; under 10 it shows that one decimal, else whole km
 with `en` thousands separators. `distanceText(tier, km)` is `<formatKm> km away` for a place, and
@@ -140,6 +147,7 @@ Up: EXR-06, EXR-07, EXR-10, EXR-17, EXR-18, GAM-03, GAM-04
 | `onNext()` | called when the learner presses Next after the reveal, or Space or Enter (below) |
 | `opening?: boolean` | an L3 country or place then starts from the whole world (an L3 region makes its own move, EXR-10): a page's first question, and every Five Taps round (GAM-03) |
 | `verdict?: boolean` | passed to the reveal (EXR-C05): default true; false leaves out its verdict line, as in a game round (GAM-04) |
+| `revealCountries?: CountryFeature[]` | L2 and L3 only: once a tap is answered, the globe draws every one of their borders (EXR-C03) and the reveal names the tap's country (EXR-C05), as in a game round (GAM-04); without it the reveal is as before |
 | `note?` | a line shown above Next once answered |
 
 It remounts (a fresh timer, no pin, no reveal, the question's camera move) when `item.id` or
