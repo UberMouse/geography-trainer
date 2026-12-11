@@ -420,9 +420,9 @@ export interface SubtreeProgress {
 
 export interface TierCount {
   total: number;
-  /** Studied (answered in a session, see `isStudied`) and not mastered. */
+  /** Studied and not learned (see `isLearned`). */
   learning: number;
-  /** Mastered. */
+  /** Mastered and not relearning (GRD-28). */
   learned: number;
 }
 

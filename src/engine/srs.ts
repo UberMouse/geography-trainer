@@ -51,7 +51,7 @@ export interface ItemProgress {
   cards: Partial<Record<Rung, StoredCard>>;
   /** Sorted, distinct local days (`YYYY-MM-DD`) on which the item passed L3. */
   l3PassDays: string[];
-  /** True from a drop from L3 until the item climbs back to L3. */
+  /** True from a drop from L3 until the item climbs back to L3 (the climb sets `l3Relearn`). */
   inL3Lapse: boolean;
   /** True from a climb back to L3 out of a lapse until the next pass at L3; absent otherwise. */
   l3Relearn?: boolean;
@@ -144,7 +144,8 @@ export function applyAnswer(
 
   const introducedAt = isIntroduced(progress) ? progress.introducedAt : now.getTime();
   const answered = { ...progress, cards, l3PassDays, introducedAt };
-  if (rung === 3 && progress.rung === 3 && isPass(rating)) delete answered.l3Relearn;
+  // `l3Relearn` is written only when true: an imported `false` is dropped, a pass at L3 clears it.
+  if (answered.l3Relearn !== true || (rung === 3 && progress.rung === 3 && isPass(rating))) delete answered.l3Relearn;
   if (!isCounted(progress, rung, now)) return answered;
 
   let { rung: current, highestRung, inL3Lapse } = progress;

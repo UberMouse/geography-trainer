@@ -118,8 +118,10 @@ describe('today', () => {
 
   it('[SES-09, GRD-28] counts a relearning item as learning, not learned', () => {
     const later = new Date(NOW.getTime() + 2 * DAY);
-    const m = mastered(cid(1), new Date(NOW.getTime() - 30 * DAY));
-    const progress = { [cid(0)]: m, [cid(1)]: { ...m, itemId: cid(1), l3Relearn: true } };
+    const progress = {
+      [cid(0)]: mastered(cid(0), new Date(NOW.getTime() - 30 * DAY)),
+      [cid(1)]: { ...mastered(cid(1), new Date(NOW.getTime() - 30 * DAY)), l3Relearn: true },
+    };
     const t = todayNumbers(cur, progress, later, 0, 5);
     expect(t.learned).toBe(1);
     expect(t.learning).toBe(1);

@@ -473,6 +473,12 @@ describe('[GRD-28, GRD-C08] relearning', () => {
     expect(Object.keys(q)).not.toContain('l3Relearn');
   });
 
+  it('[GRD-C07] an imported l3Relearn: false is not carried forward', () => {
+    const p = { ...atRung3(), l3Relearn: false };
+    const q = answer(p, 3, Rating.Again, 1);
+    expect('l3Relearn' in q).toBe(false);
+  });
+
   it('[GRD-28] a mastered item is relearning from its lapse, through the climb back, until it is passed at L3', () => {
     let p = lapsed();
     expect(p).toMatchObject({ rung: 2, inL3Lapse: true });
