@@ -52,7 +52,8 @@ export default function QuestionFrame({
       className="question-frame"
       data-testid={testId}
       data-item-id={questionId}
-      data-item-name={item.name}
+      // Dev builds: what e2e reads (a name question's answer must stay out of production DOM).
+      data-item-name={import.meta.env.DEV ? item.name : undefined}
       // Dev builds: where e2e aims a tap.
       data-answer={import.meta.env.DEV ? targetPoint(item.target).join(',') : undefined}
       data-rung={rung}
