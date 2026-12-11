@@ -294,7 +294,7 @@ Scenario Outline: distances
     | Brazil      | France         | touching, by French Guiana                |
     | Morocco     | Spain          | touching, by Ceuta and Melilla            |
     | France      | England        | about 33 km, across the Channel           |
-    | Türkiye     | Cyprus         | about 68 km                               |
+    | Türkiye     | Cyprus         | about 63 km                               |
     | Russia      | Canada         | about 1,230 km                            |
     | Spain       | New Zealand    | about 17,170 km                           |
 

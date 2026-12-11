@@ -110,5 +110,5 @@ Each feature's prepared edges are cached per feature object.
 A test checks it against a brute-force reference on committed pairs, checks each 'about' distance in
 GAM-12 within 5% of its value, and checks: touching
 neighbours give 0; Germany–Poland 0; England–France within 2 km of 33 km; Cyprus–Türkiye within
-5 km of 68 km; Fiji–Tuvalu and Russia–United States across the antimeridian; Bonaire's disc to its
+2 km of 63 km; Fiji–Tuvalu and Russia–United States across the antimeridian; Bonaire's disc to its
 neighbours.
