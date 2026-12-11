@@ -361,7 +361,8 @@ Scenario Outline: the line after a guess
     | when                                | says                                                        |
     | as the first guess                  | nothing more                                                |
     | closer than every guess before it   | that it is closer than any guess before                     |
-    | not closer than the closest so far  | that it is not as close as the closest, naming it with its distance |
+    | as close as the closest so far      | that it is as close as the closest, naming it with its distance |
+    | farther than the closest so far     | that it is not as close as the closest, naming it with its distance |
 ```
 
 ### GAM-15 A guessed country can be named on the globe

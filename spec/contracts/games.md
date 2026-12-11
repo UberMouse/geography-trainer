@@ -114,7 +114,7 @@ Up: GAM-12, GAM-13, GAM-15
 | `HOT_COLD_DOT_SPAN_KM` | 100 km: a drawn country that is `pointOnly` or whose `featureSpanKm` is below it also has a dot at its `answerPoint` | `src/pages/hotColdView.ts` |
 
 `hotColdColour(km)` is `HOT_COLD_TOUCHING` at 0, else the first band whose `below` is above `km`.
-The legend's labels are `0`, `250`, `1,000`, `2,500`, `5,000`, `10,000 km` at the band boundaries,
+The legend's `HOT_COLD_TOUCHING` segment is labelled `touching` under it, and the others' labels are `250`, `1,000`, `2,500`, `5,000`, `10,000 km` at the band boundaries,
 captioned `Border to border, from the hidden country`, and a `HOT_COLD_TARGET` swatch reads
 `The hidden country`. A test pins each band's edges, both sides.
 
@@ -171,8 +171,8 @@ filled country that GAM-C05 says gets one, its `id` the country's item id and it
 
 The page keeps two ids, each kept only when it is a guess or, once over, the target (any other id
 counts as none):
-- `hovered`: from `onHover`, or the list row the pointer rests on or that has focus; it clears
-  when the pointer leaves the row or the row loses focus.
+- `hovered`: the list row the pointer rests on or that has focus, which clears when the pointer
+  leaves the row or the row loses focus (or the rows go, at the end); else the last `onHover` id.
 - `selected`: set by a counted guess (that guess), `onSelect` (`null` or an unguessed id clears
   it), a pressed row, and the end (the target).
 
@@ -196,6 +196,6 @@ has a `FlagControl`; `Play again` follows.
 | no match | `No country or territory is called that.` |
 | repeat | `You already guessed <name>.` |
 | did you mean | `Did you mean:` and a button per country |
-| after a guess | `<name>: <dist>.`; from the second, followed by ` Closer than any guess before.` or ` Not as close as <best name> (<dist>).` |
+| after a guess | `<name>: <dist>.`; from the second, followed by ` As close as <best name> (<dist>).` when its `hotColdKmText` is the closest earlier guess's, else ` Closer than any guess before.` or ` Not as close as <best name> (<dist>).` |
 | win heading | `Found in <n> guesses` (`1 guess`) |
 | give-up heading | `It was <name>` |

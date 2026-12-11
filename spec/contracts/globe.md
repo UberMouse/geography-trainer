@@ -108,8 +108,10 @@ Line layers draw `borderLines(features)`: each ring split at its cut edges, an e
 at longitude ±180 or both at latitude −90, which the data holds exactly. Fill layers keep the
 polygons. `borderLines` and each source are memoised per array, so the same features give the
 same data object and the globe skips `setData`. A mode's set replaces the previous one's in place,
-below the reveal's first layer. The fill source's data is memoised per `features` and `fills` objects,
-so a change of `emphasis` alone sends no fill data.
+below the reveal's first layer: a layer whose definition is the same in both sets stays on the map
+untouched, and only the layers that are new or changed are removed and added, in the set's order. The
+fill source's data is memoised per `features` and `fills` objects, and the dots source's per `dots`
+array, so a change of `emphasis` alone sends no fill or dot data and re-adds no layer but the emphasis.
 
 ### GLB-C10 The reveal and markers
 Up: GLB-12
@@ -150,7 +152,9 @@ The globe listens to MapLibre's `click` (which a drag or pinch does not fire):
 4. In progress mode with `onHover`, MapLibre's `mousemove`, at most once per frame and not while the
    camera moves, hit-tests the same way (dot within `DOT_DRAWN_PX`, else `featureAt`; off the sphere is
    nothing) and calls `onHover(id | null)` only when the result changes; `mouseout` calls
-   `onHover(null)`. The canvas cursor is `pointer` over a hit.
+   `onHover(null)`, unless the pointer went to something on the globe itself (a name marker).
+   The canvas cursor is `pointer` over a hit. What was last reported is forgotten, without a call,
+   when the settings shown stop listening for hover or another caller's settings replace them.
 
 | Constant (`src/maps/globeOptions.ts`) | Value |
 |---|---|
