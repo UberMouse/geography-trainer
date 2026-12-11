@@ -536,7 +536,6 @@ function tightCap(vs: Vec[]): { centre: Vec; radius: number } {
   return { centre, radius: Math.max(...vs.map((v) => angle(centre, v))) };
 }
 
-
 const preparedShapes = new WeakMap<AreaFeature, PreparedShape>();
 
 function prepareShape(feature: AreaFeature): PreparedShape {
@@ -666,7 +665,7 @@ export function borderDistanceKm(a: AreaFeature, b: AreaFeature): number {
   };
   measure(seed); // the closest pair of caps sets a best that prunes most of the rest
   const rest: number[] = [];
-  for (let k = 0; k < bounds.length; k++) if (bounds[k]! < best) rest.push(k);
+  for (let k = 0; k < bounds.length; k++) if (k !== seed && bounds[k]! < best) rest.push(k);
   // Nearest caps first, so the best falls fast and the later pairs are skipped.
   rest.sort((p, q) => bounds[p]! - bounds[q]!);
   for (const k of rest) {

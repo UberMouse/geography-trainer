@@ -43,10 +43,10 @@ const DEMO_PALETTE = ['#40c057', '#fab005', '#fa5252', '#228be6'];
 type HighlightKind = Tier;
 type ProgressTier = 'countries' | 'regions';
 
-/** Demo fills for a tier: by id, every third feature left out, the rest in the palette's colours in turn. */
 /** A dot in the Atlantic, in no feature: something to hover and tap that is not a country. */
 const DEMO_DOTS: ProgressDot[] = [{ id: 'demo-dot', at: [-40, 20], colour: '#e64980' }];
 
+/** Demo fills for a tier: by id, every third feature left out, the rest in the palette's colours in turn. */
 function demoFills(features: IdentifiedFeature[]): Record<string, string> {
   const fills: Record<string, string> = {};
   let k = 0;

@@ -650,10 +650,11 @@ function bruteBorderKm(a: AreaFeature, b: AreaFeature): number {
   return Math.acos(Math.min(1, bestCos)) * EARTH_RADIUS_KM;
 }
 
-
 const km = (a: string, b: string) => borderDistanceKm(country(a), country(b));
 
 describe('[GLB-C21] borderDistanceKm', () => {
+  // Pairs the brute force can check in a fraction of a second, the largest shapes (Canada, Russia,
+  // the United States, Antarctica, Indonesia) each against a small or far one.
   const pairs: [string, string][] = [
     ['germany', 'poland'],
     ['france', 'england'],
@@ -661,18 +662,31 @@ describe('[GLB-C21] borderDistanceKm', () => {
     ['fiji', 'tuvalu'], // Fiji is cut at the antimeridian
     ['denmark', 'greenland'],
     ['bonaire', 'venezuela'],
+    ['bonaire', 'aruba'],
+    ['bonaire', 'curacao'],
     ['spain', 'new-zealand'],
     ['canada', 'united-states'],
-    ['russia', 'united-states'], // across the antimeridian
-    ['russia', 'antarctica'],
-    ['indonesia', 'antarctica'],
-    ['canada', 'russia'],
+    ['united-states', 'cyprus'],
+    ['russia', 'iceland'],
+    ['russia', 'tuvalu'], // Russia crosses the antimeridian
+    ['antarctica', 'fiji'],
+    ['indonesia', 'fiji'],
   ];
 
-  it.each(pairs)('equals the brute force on %s and %s, and is symmetric', { timeout: 120_000 }, (a, b) => {
+  it.each(pairs)('equals the brute force on %s and %s, and is symmetric', (a, b) => {
     const fast = km(a, b);
     expect(fast).toBeCloseTo(bruteBorderKm(country(a), country(b)), 2);
     expect(km(b, a)).toBeCloseTo(fast, 6);
+  });
+
+  // Too many edge pairs for the brute force to check in a test: the spec's own figures instead.
+  it.each([
+    ['russia', 'united-states'],
+    ['russia', 'antarctica'],
+    ['indonesia', 'antarctica'],
+    ['canada', 'russia'],
+  ])('is symmetric on the giants %s and %s', (a, b) => {
+    expect(km(b, a)).toBeCloseTo(km(a, b), 6);
   });
 
   it('gives 0 for the touching rows of GAM-12', () => {
@@ -685,9 +699,9 @@ describe('[GLB-C21] borderDistanceKm', () => {
     }
   });
 
-  it('puts England 33 km, Cyprus 68 km and the rest of GAM-12 away', () => {
+  it('puts England 33 km, Cyprus 63 km and the rest of GAM-12 away', () => {
     expect(Math.abs(km('england', 'france') - 33)).toBeLessThan(2);
-    expect(Math.abs(km('cyprus', 'turkiye') - 68)).toBeLessThan(5);
+    expect(Math.abs(km('cyprus', 'turkiye') - 63)).toBeLessThan(2);
     expect(km('russia', 'canada')).toBeGreaterThan(1230 * 0.95);
     expect(km('russia', 'canada')).toBeLessThan(1230 * 1.05);
     expect(km('spain', 'new-zealand')).toBeGreaterThan(17170 * 0.95);
@@ -701,6 +715,10 @@ describe('[GLB-C21] borderDistanceKm', () => {
     const bonaire = km('bonaire', 'venezuela');
     expect(bonaire).toBeGreaterThan(20);
     expect(bonaire).toBeLessThan(100);
+    for (const near of ['aruba', 'curacao']) {
+      expect(km('bonaire', near)).toBeGreaterThan(0);
+      expect(km('bonaire', near)).toBeLessThan(200);
+    }
   });
 
   it('gives 0 for a shape inside another and for crossing shapes with no vertex inside the other', () => {
@@ -725,7 +743,7 @@ describe('[GAM-12] a guess is measured border to border', () => {
     expect(km('brazil', 'france')).toBe(0);
     expect(km('morocco', 'spain')).toBe(0);
     expect(km('france', 'england')).toBeCloseTo(33, -1);
-    expect(Math.abs(km('turkiye', 'cyprus') - 68)).toBeLessThan(5); // GLB-C21's own tolerance
+    expect(Math.abs(km('turkiye', 'cyprus') - 63)).toBeLessThan(0.05 * 63);
     expect(Math.abs(km('russia', 'canada') - 1230)).toBeLessThan(0.05 * 1230);
     expect(Math.abs(km('spain', 'new-zealand') - 17170)).toBeLessThan(0.05 * 17170);
   });

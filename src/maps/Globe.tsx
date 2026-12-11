@@ -295,9 +295,11 @@ function attachTap(map: maplibregl.Map, latest: Latest, heldClick: RefObject<boo
 /**
  * What the mouse is over in progress mode (GLB-C11 step 4): `onHover` with the dot or feature
  * under it, when that changes. At most one hit test per animation frame, none while the camera
- * moves; the first one after it stops is on the next `mousemove`. Returns the detach.
+ * moves; the first one after it stops is on the next `mousemove`. Returns the detach, and a reset
+ * that forgets what is shown and the pointer cursor without calling `onHover` (for when the page
+ * or the mode that was listening changes).
  */
-function attachHover(map: maplibregl.Map, latest: Latest): () => void {
+function attachHover(map: maplibregl.Map, latest: Latest): { detach: () => void; reset: () => void } {
   const canvas = map.getCanvas();
   let frame = 0;
   let shown: string | null = null;
@@ -335,11 +337,19 @@ function attachHover(map: maplibregl.Map, latest: Latest): () => void {
   };
   map.on('mousemove', onMove);
   map.on('mouseout', onOut);
-  return () => {
+  const reset = () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    moved = null;
+    shown = null;
+    canvas.style.cursor = '';
+  };
+  const detach = () => {
     cancelAnimationFrame(frame);
     map.off('mousemove', onMove);
     map.off('mouseout', onOut);
   };
+  return { detach, reset };
 }
 
 /** Where the hold ring is drawn, in the globe's own CSS px; `id` is the press, so each press mounts a fresh ring. */
@@ -632,6 +642,7 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHover,
   // The hold ring's centre while a hold is live, and the live hold, for the settings to cancel.
   const [ring, setRing] = useState<RingAt | null>(null);
   const holdRef = useRef<Hold | null>(null);
+  const resetHover = useRef<(() => void) | null>(null);
   // A page that stops listening for holds, or another page's mode, ends a hold under way.
   const heldSettings = useRef<HoldSettings>({ mode, onHold });
   useEffect(() => {
@@ -676,7 +687,8 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHover,
     const holding = attachHold(map, container, latest, setRing, heldClick);
     holdRef.current = holding.hold;
     attachTap(map, latest, heldClick);
-    const detachHover = attachHover(map, latest);
+    const hover = attachHover(map, latest);
+    resetHover.current = hover.reset;
     const fitState: FitState = { fitted: mountZoom, beforeMove: null };
     attachFit(map, container, camera, fitState);
     const detachOpening = attachOpening(map, {
@@ -691,7 +703,8 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHover,
 
     return () => {
       holding.detach();
-      detachHover();
+      hover.detach();
+      resetHover.current = null;
       holdRef.current = null;
       detachPixelRatio();
       detachAttribution();
@@ -703,6 +716,12 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHover,
       setReadyMap(null);
     };
   }, []);
+
+  // Hover reporting is for progress mode with a listener: once either goes, what was shown is stale.
+  const hovering = mode.kind === 'progress' && !!onHover;
+  useEffect(() => {
+    if (!hovering) resetHover.current?.();
+  }, [hovering]);
 
   useEffect(() => {
     const map = readyMap;
