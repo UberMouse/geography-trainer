@@ -1,4 +1,5 @@
-// Five Taps: drawing a game's places and scoring it (GAM-C01, GAM-C02). Pure: randomness comes in as an Rng.
+// The games: Five Taps' places and scoring (GAM-C01, GAM-C02) and Hot & Cold's hidden country
+// (GAM-C06). Pure: randomness comes in as an Rng.
 
 import type { Curriculum } from './curriculum';
 import type { Rng } from './rng';
@@ -55,4 +56,10 @@ export function roundPoints(score: number, multiplier: number): number {
 /** A game's total: the sum of its rounds' points. */
 export function gameTotal(points: readonly number[]): number {
   return points.reduce((sum, p) => sum + p, 0);
+}
+
+/** Hot & Cold's hidden country: one of `ids`, each as likely as any, from a single `rng()` call. Throws when `ids` is empty. */
+export function pickHotColdTarget(ids: readonly string[], rng: Rng): string {
+  if (ids.length === 0) throw new Error('No country to hide');
+  return ids[Math.floor(rng() * ids.length)]!;
 }

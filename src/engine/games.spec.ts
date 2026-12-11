@@ -6,6 +6,7 @@ import {
   GAME_DIFFICULTY_LEVELS,
   gameTotal,
   pickFiveTaps,
+  pickHotColdTarget,
   roundPoints,
 } from './games';
 import { mulberry32 } from './rng';
@@ -157,5 +158,35 @@ describe('[GAM-05, GAM-C02] gameTotal', () => {
   ])('rounds scoring %j total %i', (scores, total) => {
     const points = scores.map((s, i) => roundPoints(s, FIVE_TAPS_ROUNDS[i]!.multiplier));
     expect(gameTotal(points)).toBe(total);
+  });
+});
+
+describe('[GAM-10, GAM-C06] pickHotColdTarget', () => {
+  const ids = ['country:a', 'country:b', 'country:c', 'country:d'];
+
+  it('is ids[floor(rng() * length)], from one rng() call', () => {
+    let calls = 0;
+    const rng = () => {
+      calls++;
+      return 0.6;
+    };
+    expect(pickHotColdTarget(ids, rng)).toBe('country:c');
+    expect(calls).toBe(1);
+  });
+
+  it('can pick the first and the last', () => {
+    expect(pickHotColdTarget(ids, () => 0)).toBe('country:a');
+    expect(pickHotColdTarget(ids, () => 0.999999)).toBe('country:d');
+  });
+
+  it('hides the same country for the same seed, and every one is reachable', () => {
+    expect(pickHotColdTarget(ids, mulberry32(5))).toBe(pickHotColdTarget(ids, mulberry32(5)));
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 100; seed++) seen.add(pickHotColdTarget(ids, mulberry32(seed)));
+    expect([...seen].sort()).toEqual(ids);
+  });
+
+  it('throws when there is nothing to hide', () => {
+    expect(() => pickHotColdTarget([], () => 0)).toThrow(Error);
   });
 });
