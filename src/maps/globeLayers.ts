@@ -17,7 +17,7 @@ import type {
 } from 'maplibre-gl';
 import type { CountryFeature, RegionFeature } from '../data/loaders';
 import type { Place } from '../engine/types';
-import type { AreaFeature, IdentifiedFeature, LngLat } from './geo';
+import { isCut, type AreaFeature, type IdentifiedFeature, type LngLat } from './geo';
 
 export type GlobeStyle = Exclude<MapOptions['style'], string | undefined>;
 export type GlobeLayer = Exclude<AddLayerObject, CustomLayerInterface>;
@@ -157,14 +157,6 @@ function collection(features: Feature[]): GeoJsonSource {
   }
   return source;
 }
-
-/**
- * Whether a ring's edge from `a` to `b` is a cut in the data, not a coast or border: both ends on
- * the antimeridian (the data splits Chukotka, Fiji and Antarctica there) or both on the south pole
- * (where Antarctica's ring closes). The data holds these coordinates exactly.
- */
-const isCut = (a: Position, b: Position) =>
-  (Math.abs(a[0]!) === 180 && Math.abs(b[0]!) === 180) || (a[1] === -90 && b[1] === -90);
 
 /** A ring as the lines between its cut edges. */
 function ringLines(ring: Position[]): Position[][] {

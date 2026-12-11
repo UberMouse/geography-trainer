@@ -8,7 +8,7 @@ import {
   geoDistance,
   geoInterpolate,
 } from 'd3-geo';
-import type { Feature, Geometry, MultiPoint, MultiPolygon, Point, Polygon } from 'geojson';
+import type { Feature, Geometry, MultiPoint, MultiPolygon, Point, Polygon, Position } from 'geojson';
 import type { TapInput } from '../engine/grading';
 
 /** [longitude, latitude] in degrees. */
@@ -19,6 +19,14 @@ export type AreaFeature = Feature<Polygon | MultiPolygon>;
 export type IdentifiedFeature = AreaFeature & { id: string };
 
 export const EARTH_RADIUS_KM = 6371;
+
+/**
+ * Whether a ring's edge from `a` to `b` is a cut in the data, not a coast or border: both ends on
+ * the antimeridian (the data splits Chukotka, Fiji and Antarctica there) or both on the south pole
+ * (where Antarctica's ring closes). The data holds these coordinates exactly.
+ */
+export const isCut = (a: Position, b: Position) =>
+  (Math.abs(a[0]!) === 180 && Math.abs(b[0]!) === 180) || (a[1] === -90 && b[1] === -90);
 
 export type TapTarget =
   | {

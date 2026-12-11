@@ -1,5 +1,5 @@
 import { Anchor, Button, Group, Stack, Text, Title } from '@mantine/core';
-import { useEffect, useId, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { loadRegions, type RegionsData } from '../data/loaders';
 import { countryItemId, itemKey, placeItemId, regionItemId, type Curriculum } from '../engine/curriculum';
@@ -15,15 +15,10 @@ import { usePageTitle } from '../components/usePageTitle';
 import Status from './LoadStatus';
 import { WORLD_LOAD_FAILURE } from './messages';
 import {
-  FLAG_LABEL,
-  FLAG_NEW_TEXT,
-  FLAG_REVIEW_TEXT,
-  FLAGGED_LABEL,
   fiveTapsReducer,
   flagEntry,
   flagStatus,
   type FlagKind,
-  type FlagStatus,
   initialFiveTaps,
   gameSeed,
   pointsSoFar,
@@ -31,6 +26,7 @@ import {
   roundsPoints,
   type FiveTapsState,
 } from './playView';
+import FlagControl from './FlagControl';
 import QuestionFrame from './QuestionFrame';
 import { countriesNeedingRegions } from './sessionView';
 import { useLoaded } from './useLoaded';
@@ -204,54 +200,5 @@ function PointsLine({ result, multiplier, total }: { result: ExerciseResult; mul
       </span>{' '}
       · total so far <span data-testid="game-total">{total}</span>
     </Text>
-  );
-}
-
-/**
- * The button that sends a round's place to study (GAM-08), aria-disabled with what unlocks the place
- * when it is locked, and once pressed a line of what the flag did. A flagged place is no longer
- * locked or new, so `flagged` (what its press did) decides before `status`.
- */
-function FlagControl({
-  status,
-  flagged,
-  onFlag,
-}: {
-  status: FlagStatus;
-  flagged: FlagKind | undefined;
-  onFlag: (kind: FlagKind) => void;
-}) {
-  const reasonId = useId();
-  if (flagged) {
-    return (
-      <Group gap="xs" data-testid="flag-control">
-        {/* aria-disabled, not disabled: the pressed button keeps focus. */}
-        <Button size="xs" variant="default" aria-disabled="true" data-disabled onClick={(event) => event.preventDefault()}>
-          {FLAGGED_LABEL}
-        </Button>
-        <Text size="sm" role="status">
-          {flagged === 'review' ? FLAG_REVIEW_TEXT : FLAG_NEW_TEXT}
-        </Text>
-      </Group>
-    );
-  }
-  const locked = status.kind === 'locked';
-  return (
-    <Group gap="xs" data-testid="flag-control">
-      {/* aria-disabled, not disabled, so a locked button stays focusable and its reason is heard. */}
-      <Button
-        size="xs"
-        variant="default"
-        {...(locked && { 'aria-disabled': true, 'aria-describedby': reasonId, 'data-disabled': true })}
-        onClick={() => status.kind !== 'locked' && onFlag(status.kind)}
-      >
-        {FLAG_LABEL}
-      </Button>
-      {status.kind === 'locked' && (
-        <Text size="sm" id={reasonId}>
-          Locked: {status.reason}
-        </Text>
-      )}
-    </Group>
   );
 }

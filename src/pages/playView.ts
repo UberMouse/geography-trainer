@@ -127,7 +127,7 @@ export function flagStatus(
 export function flagEntry(
   before: ItemProgress | undefined,
   itemId: string,
-  round: ExerciseResult,
+  round: Pick<ExerciseResult, 'timeMs' | 'km' | 'maptapScore'>,
   now: Date,
   tzOffsetMinutes: number,
 ): { after: ItemProgress; entry: AnswerEntry } {
