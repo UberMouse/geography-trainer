@@ -192,8 +192,9 @@ type NameMatch =
   | { kind: 'none' };
 ```
 
-`normalizeName(s)`: NFD, combining marks removed, lower case; `&` becomes ` and `; every character
-that is not a letter, a digit or a space becomes a space; spaces collapsed and trimmed; a leading
+`normalizeName(s)`: NFD, combining marks removed, lower case; `&` becomes ` and `; apostrophes
+(`'`, `’`, `ʼ`) are removed, so "Côte d'Ivoire" and "cote divoire" are one form; every other
+character that is not a letter, a digit or a space becomes a space; spaces collapsed and trimmed; a leading
 `the ` dropped; a word `st` becomes `saint`.
 
 A country's *forms* are the normalized `name`; the normalized `name` with a trailing bracketed part
