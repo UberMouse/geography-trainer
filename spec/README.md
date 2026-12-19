@@ -33,7 +33,7 @@ Areas and their ID prefixes:
 | `storage.md` | `STO` | IndexedDB, saving, export and import, reset, the loaded data files |
 | `data-pipeline.md` | `DAT` | `npm run build:data`: fetching maptap's list, matching, regions, emitting `public/data/` |
 | `facts.md` | `FCT` | the fact card on the reveal and the Progress pages, and `npm run build:facts`: matching to Wikidata, flags, the Factbook, emitting `public/facts/` |
-| `tooling.md` | `TLG` | the spec checker itself, and `npm run verify` around it |
+| `tooling.md` | `TLG` | the spec checker itself, `npm run verify` around it, and the e2e runner |
 
 A contract file can be split further (`contracts/engine-srs.md`) but keeps its area's prefix.
 

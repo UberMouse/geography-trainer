@@ -1,7 +1,7 @@
 # Tooling (TLG)
 
-The spec checker, `npm run spec:check`, and the gate around it, `npm run verify`. The checker's
-rules are listed in `spec/README.md`.
+The spec checker, `npm run spec:check`, the gate around it, `npm run verify`, and the e2e runner.
+The checker's rules are listed in `spec/README.md`.
 
 ### TLG-01 The checker reads the spec's tiers
 Up: PRD-15
@@ -193,4 +193,69 @@ Scenario: only tests that never look at the globe are tagged @nogl
     And none answers a question with the helper that can tap the globe
     And none checks the layout: sideways scrolling, a size or a position
     And none is tagged @smoke
+```
+
+### TLG-12 Each checkout's e2e run serves on its own port
+Up: PRD-15
+
+*Why:* worktrees verify side by side, and a fixed port let the second run die at once on "port
+already used".
+
+```gherkin
+Scenario: the port follows the checkout
+  Given E2E_PORT is not set
+  When the e2e suite runs in a checkout
+  Then its server listens on a port worked out from the checkout's root folder
+    And the same checkout always gets the same port
+    And two checkouts at different folders get different ports, except by a rare collision
+
+Scenario: E2E_PORT wins
+  Given E2E_PORT is set
+  When the e2e suite runs
+  Then its server listens on that port
+```
+
+### TLG-13 verify waits for a quieter machine before its e2e step
+Up: PRD-15
+
+*Why:* other builds on the machine slow the software-WebGL globe until e2e waits time out, so a
+loaded machine fails tests that pass on a quiet one.
+
+```gherkin
+Scenario: a busy machine holds the e2e step back
+  Given the machine's one-minute load average is at or above the limit
+  When npm run verify reaches its e2e step
+  Then it logs a [verify] line saying it is waiting for the load, and the load it read
+    And it starts the e2e step once the load is below the limit
+
+Scenario: the wait is bounded
+  Given the load stays at or above the limit
+  When verify has waited the longest wait
+  Then it logs that it is going ahead anyway and runs the e2e step
+
+Scenario: no load reading, no wait
+  Given the load average cannot be read (no /proc/loadavg)
+  When npm run verify reaches its e2e step
+  Then it runs the e2e step at once
+```
+
+### TLG-14 The e2e run stops early when its browser is missing
+Up: PRD-15
+
+*Why:* the browsers come from Nix (PLAYWRIGHT_BROWSERS_PATH), and a Playwright version that
+expects another browser build failed every test only after the bundle had built.
+
+```gherkin
+Scenario: a missing browser build is named before anything builds
+  Given PLAYWRIGHT_BROWSERS_PATH names a folder
+    And it holds no Chromium headless shell of the build the installed Playwright expects
+  When an e2e script runs
+  Then it stops before the bundle builds
+    And it says which build it expected, which builds the folder has, and that the Playwright
+      version and the Nix browsers must match
+
+Scenario: no browsers path, no check
+  Given PLAYWRIGHT_BROWSERS_PATH is not set
+  When an e2e script runs
+  Then Playwright finds its own browsers, as without the check
 ```
