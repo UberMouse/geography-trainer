@@ -121,7 +121,7 @@ Up: GRD-09, GRD-15, GRD-19, GRD-27
 | `LADDER_CLIMB_PASSES` | 2 counted answers | `src/engine/config.ts` | counted passes in a row at the current rung that climb it, 1 rung, at L1 and L2 |
 | `LADDER_DROP_MISSES` | 2 counted answers | `src/engine/config.ts` | counted misses (Again) in a row at the current rung that drop it, 1 rung, at L2 and L3 |
 | Easy skip | 2 rungs | `applyAnswer` | a climb from L1 whose run is `LADDER_CLIMB_PASSES` Easy answers goes to L3 |
-| a ladder pass | Good or Easy; Hard too at L1 only | `applyAnswer` | what adds to `passes`. Hard at L2 and L3 is neither a ladder pass nor a miss: it ends both runs |
+| a ladder pass | Good or Easy; Hard too at L1 only | `applyAnswer` | what the run counts as a pass: it adds to `passes` at L1 and L2, and at L3 only ends the misses. Hard at L2 and L3 is neither a ladder pass nor a miss: it ends both runs |
 | `ANSWER_GAP_MS` | 7,200,000 ms (2 hours) | `src/engine/config.ts` | the answer gap: the least time after an item's last counted answer before another answer counts. `nextDue` holds the item back for it too, after its last counted answer or its last answer at its rung, whichever is later |
 | a counted answer | at `progress.rung`, with no `ladder` or `now − ladder.at >= ANSWER_GAP_MS` | `applyAnswer` | an answer off the rung is never counted |
 | `MASTERY_DISTINCT_DAYS` | 2 days | `src/engine/config.ts` | distinct local days with an L3 pass to master |

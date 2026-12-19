@@ -233,11 +233,17 @@ Scenario: the hidden country
     And it can be any of them, whatever the learner's progress, a territory or a tiny island included
     And the same random draw hides the same country
 
-Scenario: each game draws afresh
+Scenario: games are unlimited and never kept
   Given the learner has played any number of games
-  When they start another
-  Then it hides a country drawn afresh
-    And GAM-06 holds for it as for every game: unlimited, never kept, dropped on leaving
+  Then they can start another, and each hides a country drawn afresh
+    And no game, guess or result is stored, and the export holds none
+  When the learner reloads mid-game or on its end
+  Then a new game starts with no guesses, and flags already given stay saved
+
+Scenario: leaving
+  Given a game in progress
+  When the learner follows the link back to Play, or a link in the bar
+  Then the game is dropped and nothing of it is left on the globe
 
 Scenario: no study progress changes without a flag
   When the learner plays a game through, won or given up, flagging nothing

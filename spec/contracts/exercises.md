@@ -217,9 +217,9 @@ A country's *forms* are the normalized `name`; the normalized `name` with a trai
 (` (…)`) removed; and the normalized entries of `COUNTRY_ALIASES[id]`. The text is matched in this
 order, the first step that applies deciding the result:
 
-1. If its normalized form equals one form of exactly one country, the result is `exact`.
-2. If its normalized form is a key of `SHARED_NAMES` (normalized), it is never exact: its
+1. If its normalized form is a key of `SHARED_NAMES` (normalized), it is never exact: its
    countries are `suggest`ed, by `name`.
+2. Otherwise, if its normalized form equals one form of exactly one country, the result is `exact`.
 3. Otherwise, with `n` the normalized text's length, the allowed edits are 0 when `n < 4`, 1 when
    `4 ≤ n < 8`, else 2. Each country's distance is the least optimal-string-alignment distance
    (insertions, deletions, substitutions, adjacent transpositions) from the text to its forms. The
