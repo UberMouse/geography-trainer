@@ -475,6 +475,38 @@ Scenario: the data cannot be loaded
   Then the session starts
 ```
 
+### SES-28 A running session has a link to Home
+Up: PRD-06, PRD-17
+
+*Why:* a learner mid-question should not have to look for the way out: it sits beside the
+counter, and the session is kept for later (SES-27).
+
+```gherkin
+Scenario: the Quit link
+  Given a session is showing a question, or the reveal of an answer
+  Then beside the counter a link says it leaves for Home
+  When the learner follows it
+  Then Home opens, offering to continue the session (SCR-03)
+    And no pin or reveal is left on the globe, and taps on Home's globe drop no pin
+    And the session is kept (SES-27)
+```
+
+### SES-29 The session page is headed Study
+Up: PRD-06, PRD-17
+
+*Why:* without a main heading, following a link to the page puts focus on the column (GLB-37) and
+nothing names the page.
+
+```gherkin
+Scenario: the page's heading
+  When the learner opens the session
+  Then its main heading says Study, from while it loads
+    And it stays when the load fails, when there is nothing to study, and through every question,
+      reveal and summary
+  When the learner got there by following a link
+  Then focus is on that heading (GLB-37)
+```
+
 ## The summary
 
 ### SES-22 A session ends in a summary
@@ -660,38 +692,6 @@ Scenario: a kept session that cannot carry on
   Given a kept session that SES-26 would drop, such as one from another local day
   When the learner opens the session
   Then a fresh session is built
-```
-
-### SES-28 A running session has a link to Home
-Up: PRD-06, PRD-17
-
-*Why:* a learner mid-question should not have to look for the way out: it sits beside the
-counter, and the session is kept for later (SES-27).
-
-```gherkin
-Scenario: the Quit link
-  Given a session is showing a question, or the reveal of an answer
-  Then beside the counter a link says it leaves for Home
-  When the learner follows it
-  Then Home opens, offering to continue the session (SCR-03)
-    And no pin or reveal is left on the globe, and taps on Home's globe drop no pin
-    And the session is kept (SES-27)
-```
-
-### SES-29 The session page is headed Study
-Up: PRD-06, PRD-17
-
-*Why:* without a main heading, following a link to the page puts focus on the column (GLB-37) and
-nothing names the page.
-
-```gherkin
-Scenario: the page's heading
-  When the learner opens the session
-  Then its main heading says Study, from while it loads
-    And it stays when the load fails, when there is nothing to study, and through every question,
-      reveal and summary
-  When the learner got there by following a link
-  Then focus is on that heading (GLB-37)
 ```
 
 ### SES-32 A saved session with a name question carries on

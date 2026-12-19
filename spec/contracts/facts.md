@@ -66,23 +66,23 @@ checked by hand against its item's territory, and its *Why* is one of:
 | Why | Meaning |
 |---|---|
 | mixed levels | its rows mix levels: the region's own row beside its parts, a county beside a unitary authority, or a stray row of a neighbouring country |
-| label outside | the rows' label points fall outside the region |
-| shares an item | its rows lead only to a country's item, or to an item another region also has (a city beside the county around it) |
-| former division | a division split off or merged after Natural Earth's row ids were set, so a row carries the old id; or the region is one of Natural Earth's pre-2015 Moroccan regions or the Philippines' ARMM, which take the former division's item |
+| mixed levels or label outside | the rows mix levels, or the rows' label points fall outside the region; the commit that added the row does not say which |
+| shares an item | its rows lead only to a country's item, or to an item another region also has (a division split off after Natural Earth's row ids were set, a city beside the county around it); where a row's own reason is not recorded, this is the reason the commit that added it gave for its batch |
+| former division | Natural Earth draws the region's former division (Morocco's pre-2015 regions, the Philippines' ARMM), so it takes the former division's item |
 | none | Wikidata has no item for it and its rows lead to a wider one (an Irish county area without its city, whose row carries the whole traditional county's id) |
 
 `REGION_WIKIDATA` (`scripts/build-facts/tables.ts`):
 
 | Region id | Item | Why |
 |---|---|---|
-| `afghanistan.daykundi` | `Q181220` | former division |
-| `afghanistan.panjshir` | `Q181235` | former division |
-| `afghanistan.parwan` | `Q188157` | former division |
-| `afghanistan.uruzgan` | `Q183028` | former division |
-| `angola.cuanza-norte` | `Q216834` | label outside |
-| `angola.cuanza-sul` | `Q216998` | label outside |
-| `australia.lord-howe-island` | `Q104784` | label outside |
-| `austria.vorarlberg` | `Q38981` | label outside |
+| `afghanistan.daykundi` | `Q181220` | shares an item |
+| `afghanistan.panjshir` | `Q181235` | shares an item |
+| `afghanistan.parwan` | `Q188157` | shares an item |
+| `afghanistan.uruzgan` | `Q183028` | shares an item |
+| `angola.cuanza-norte` | `Q216834` | mixed levels or label outside |
+| `angola.cuanza-sul` | `Q216998` | shares an item (its rows' only common parent is Angola) |
+| `australia.lord-howe-island` | `Q104784` | mixed levels or label outside |
+| `austria.vorarlberg` | `Q38981` | mixed levels or label outside |
 | `england.east` | `Q48006` | mixed levels |
 | `england.east-midlands` | `Q47994` | mixed levels |
 | `england.greater-london` | `Q23939248` | mixed levels |
@@ -92,25 +92,25 @@ checked by hand against its item's territory, and its *Why* is one of:
 | `england.south-west` | `Q48026` | mixed levels |
 | `england.west-midlands` | `Q48038` | mixed levels |
 | `england.yorkshire-and-the-humber` | `Q48063` | mixed levels |
-| `finland.brando` | `Q179706` | shares an item |
-| `finland.kumlinge` | `Q179726` | shares an item |
-| `finland.mariehamn` | `Q48329` | shares an item |
+| `finland.brando` | `Q179706` | mixed levels or label outside |
+| `finland.kumlinge` | `Q179726` | mixed levels or label outside |
+| `finland.mariehamn` | `Q48329` | mixed levels or label outside |
 | `france.ile-de-france` | `Q13917` | mixed levels |
-| `hungary.zala` | `Q185374` | label outside |
-| `india.andhra-pradesh` | `Q1159` | former division |
-| `india.jammu-and-kashmir` | `Q66278313` | former division |
-| `india.ladakh` | `Q200667` | former division |
-| `india.telangana` | `Q677037` | former division |
-| `iraq.al-muthannia` | `Q212761` | label outside |
-| `iraq.al-qadisiyyah` | `Q62987` | label outside |
+| `hungary.zala` | `Q185374` | mixed levels or label outside |
+| `india.andhra-pradesh` | `Q1159` | mixed levels or label outside |
+| `india.jammu-and-kashmir` | `Q66278313` | mixed levels or label outside |
+| `india.ladakh` | `Q200667` | shares an item |
+| `india.telangana` | `Q677037` | shares an item |
+| `iraq.al-muthannia` | `Q212761` | shares an item |
+| `iraq.al-qadisiyyah` | `Q62987` | mixed levels or label outside |
 | `ireland.cork-city` | `Q36647` | shares an item |
 | `ireland.cork-county` | `none` | none |
 | `ireland.galway-city` | `Q133862337` | shares an item |
 | `ireland.galway-county` | `none` | none |
 | `ireland.limerick-city` | `Q133315` | shares an item |
 | `ireland.limerick-county` | `none` | none |
-| `ireland.north-tipperary` | `Q1076424` | former division |
-| `ireland.south-tipperary` | `Q1076415` | former division |
+| `ireland.north-tipperary` | `Q1076424` | shares an item |
+| `ireland.south-tipperary` | `Q1076415` | shares an item |
 | `ireland.waterford-city` | `Q183551` | shares an item |
 | `ireland.waterford-county` | `none` | none |
 | `italy.friuli-venezia-giulia` | `Q1250` | mixed levels |
@@ -118,23 +118,23 @@ checked by hand against its item's territory, and its *Why* is one of:
 | `italy.trentino-alto-adige` | `Q1237` | mixed levels |
 | `morocco.laayoune-boujdour-sakia-el-hamra` | `Q818739` | former division |
 | `morocco.oriental` | `Q648160` | former division |
-| `papua-new-guinea.milne-bay` | `Q874962` | label outside |
+| `papua-new-guinea.milne-bay` | `Q874962` | mixed levels or label outside |
 | `peru.lima` | `Q211795` | shares an item |
 | `peru.lima-province` | `Q579240` | shares an item |
 | `philippines.autonomous-region-in-muslim-mindanao-armm` | `Q13708` | former division |
 | `philippines.central-visayas-region-vii` | `Q13669` | mixed levels |
 | `philippines.davao-region-xi` | `Q13694` | mixed levels |
-| `philippines.national-capital-region` | `Q13580` | mixed levels |
+| `philippines.national-capital-region` | `Q13580` | shares an item |
 | `philippines.western-visayas-region-vi` | `Q13665` | mixed levels |
 | `philippines.zamboanga-peninsula-region-ix` | `Q13682` | mixed levels |
-| `portugal.castelo-branco` | `Q273529` | label outside |
-| `portugal.guarda` | `Q273533` | label outside |
+| `portugal.castelo-branco` | `Q273529` | shares an item |
+| `portugal.guarda` | `Q273533` | mixed levels or label outside |
 | `russia.altay` | `Q5942` | shares an item |
 | `russia.gorno-altay` | `Q5971` | shares an item |
-| `uganda.kiruhura` | `Q1318865` | former division |
-| `uganda.mbarara` | `Q1091595` | former division |
-| `ukraine.crimea` | `Q756294` | the Autonomous Republic of Crimea (a former division) |
-| `ukraine.kiev` | `Q170036` | shares an item |
+| `uganda.kiruhura` | `Q1318865` | shares an item |
+| `uganda.mbarara` | `Q1091595` | shares an item |
+| `ukraine.crimea` | `Q756294` | takes the Autonomous Republic of Crimea |
+| `ukraine.kiev` | `Q170036` | shares an item (Kyiv city's) |
 | `ukraine.kiev-city` | `Q1899` | shares an item |
 | `yemen.amanat-al-asimah` | `Q32130189` | shares an item |
 | `yemen.sana-a` | `Q388291` | shares an item |
