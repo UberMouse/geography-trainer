@@ -115,6 +115,18 @@ Past sessions lost the most time here, so these are rules, not tips:
 - The layout works at phone width (a 16px side gutter, no horizontal scroll) and with touch:
   drag to rotate, pinch to zoom.
 
+## Architecture: functional core, imperative shell
+
+Pure logic has no side effects; I/O, state, timers and external APIs live in the shell. The core
+never calls the shell: the shell drives the core.
+
+- **Core:** `src/engine/` (lint-enforced), each page's `*View.ts`, the map maths (`geo.ts`,
+  `camera.ts`, `hold.ts`, `hover.ts`), the data scripts' build stages (`build-data/build.ts`,
+  `build-facts/build.ts`).
+- **Shell:** the `.tsx` pages and components, `src/storage/`, `Globe.tsx`, the script entry points.
+- **For new work:** logic a test should pin goes in the engine or a `*View.ts` with a unit spec; a
+  `.tsx` file only wires state, effects and events to it.
+
 ## How work gets done here
 
 Each change is one `/sdd-loop` run (`.claude/skills/sdd-loop/`), and it starts from the spec.

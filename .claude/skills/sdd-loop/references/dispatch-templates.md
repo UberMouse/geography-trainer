@@ -215,6 +215,9 @@ Agent(general-purpose, model=reviewModel):   # haiku only for a trivial task; ne
     - Engine purity: `src/engine/` imports nothing from React, the DOM, `src/storage` or
       `src/maps`; its functions take time (`now`) and randomness as arguments, so specs are
       deterministic.
+    - Functional core / imperative shell: I/O, timers, storage, the clock or randomness mixed
+      into logic that could be a pure function; pure logic added inline in a `.tsx` instead of a
+      `*View.ts` or the engine.
     - Correctness at the edges: empty collections, a place with no region, a country with no
       polygon, antimeridian and polar coordinates (lng ±180, lat ±90), distances near 0 and
       near half the earth.
