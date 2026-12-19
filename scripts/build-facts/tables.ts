@@ -37,10 +37,16 @@ export const COUNTRY_WIKIDATA: Readonly<Record<string, string>> = {
 
 /**
  * Wikidata items that settle a region's item, whatever its admin-1 rows say: regions whose rows mix
- * levels or whose label points fall outside them, each checked by hand.
+ * levels, whose label points fall outside them, or whose rows lead only to a country's item or to
+ * one another region also has, each checked by hand.
  */
 export const REGION_WIKIDATA: Readonly<Record<string, string>> = {
+  'afghanistan.daykundi': 'Q181220',
+  'afghanistan.panjshir': 'Q181235',
+  'afghanistan.parwan': 'Q188157',
+  'afghanistan.uruzgan': 'Q183028',
   'angola.cuanza-norte': 'Q216834',
+  'angola.cuanza-sul': 'Q216998',
   'australia.lord-howe-island': 'Q104784',
   'austria.vorarlberg': 'Q38981',
   'england.east': 'Q48006',
@@ -59,20 +65,41 @@ export const REGION_WIKIDATA: Readonly<Record<string, string>> = {
   'hungary.zala': 'Q185374',
   'india.andhra-pradesh': 'Q1159',
   'india.jammu-and-kashmir': 'Q66278313',
+  'india.ladakh': 'Q200667',
+  'india.telangana': 'Q677037',
+  'iraq.al-muthannia': 'Q212761',
   'iraq.al-qadisiyyah': 'Q62987',
+  'ireland.cork-city': 'Q36647',
+  'ireland.galway-city': 'Q133862337',
+  'ireland.limerick-city': 'Q133315',
+  'ireland.north-tipperary': 'Q1076424',
+  'ireland.south-tipperary': 'Q1076415',
+  'ireland.waterford-city': 'Q183551',
   'italy.friuli-venezia-giulia': 'Q1250',
   'italy.liguria': 'Q1256',
   'italy.trentino-alto-adige': 'Q1237',
   'morocco.laayoune-boujdour-sakia-el-hamra': 'Q818739',
   'morocco.oriental': 'Q648160',
   'papua-new-guinea.milne-bay': 'Q874962',
+  'peru.lima': 'Q211795',
+  'peru.lima-province': 'Q579240',
   'philippines.autonomous-region-in-muslim-mindanao-armm': 'Q13708',
   'philippines.central-visayas-region-vii': 'Q13669',
   'philippines.davao-region-xi': 'Q13694',
+  'philippines.national-capital-region': 'Q13580',
   'philippines.western-visayas-region-vi': 'Q13665',
   'philippines.zamboanga-peninsula-region-ix': 'Q13682',
+  'portugal.castelo-branco': 'Q273529',
   'portugal.guarda': 'Q273533',
+  'russia.altay': 'Q5942',
+  'russia.gorno-altay': 'Q5971',
+  'uganda.kiruhura': 'Q1318865',
+  'uganda.mbarara': 'Q1091595',
   'ukraine.crimea': 'Q756294',
+  'ukraine.kiev': 'Q170036',
+  'ukraine.kiev-city': 'Q1899',
+  'yemen.amanat-al-asimah': 'Q32130189',
+  'yemen.sana-a': 'Q388291',
 };
 
 /** A country's Factbook file code where its item's FIPS 10-4 code does not name it. */
