@@ -34,6 +34,10 @@ export const HOT_COLD_LEGEND_LABELS = ['250', '1,000', '2,500', '5,000', '10,000
 export const HOT_COLD_LEGEND_CAPTION = 'Border to border, from the hidden country';
 export const HOT_COLD_LEGEND_TARGET = 'The hidden country';
 
+/** What names the hidden country in a row and on the globe's marker, and what a submission that matched nothing says (GAM-C08). */
+export const HOT_COLD_HIDDEN_TEXT = 'the hidden country';
+export const HOT_COLD_NO_MATCH = 'No country or territory is called that.';
+
 /** `HOT_COLD_TOUCHING` at 0, else the colour of the first band whose `below` is above `km`. */
 export function hotColdColour(km: number): string {
   if (km === 0) return HOT_COLD_TOUCHING;
@@ -141,7 +145,7 @@ export function hotColdFills(
   return fills;
 }
 
-/** A dot, in its fill's colour, for each filled country that is point-only or narrower than `HOT_COLD_DOT_SPAN_KM`. */
+/** A dot, in its fill's colour and with its feature's id, for each filled country that is point-only or narrower than `HOT_COLD_DOT_SPAN_KM`. */
 export function hotColdDots(
   state: Pick<HotColdState, 'targetId' | 'guesses' | 'over'>,
   fills: Record<string, string>,
@@ -153,8 +157,36 @@ export function hotColdDots(
   for (const id of filled) {
     const f = featureOf(id);
     if (f.properties.pointOnly || featureSpanKm(f) < HOT_COLD_DOT_SPAN_KM) {
-      dots.push({ id, at: answerPoint(f), colour: fills[f.id]! });
+      dots.push({ id: f.id, at: answerPoint(f), colour: fills[f.id]! });
     }
   }
   return dots;
+}
+
+/** What a state needs to say what the globe shows: the hidden country, the guesses so far, whether it is over. */
+type Drawn = Pick<HotColdState, 'targetId' | 'guesses' | 'over'>;
+
+/** Whether `id` is a country the page may show: a guess or, once over, the hidden one (GAM-C08). */
+export const countsAs = (state: Drawn, id: string | null): id is string =>
+  id !== null && (state.guesses.some((g) => g.id === id) || (state.over !== null && id === state.targetId));
+
+/**
+ * The country the globe names (GAM-C08): the hovered one, else the selected one, each only when
+ * it counts. The hovered one is the list row's when that counts, else the globe's.
+ */
+export function shownCountry(
+  state: Drawn,
+  rowHovered: string | null,
+  globeHovered: string | null,
+  selected: string | null,
+): string | null {
+  const hovered = countsAs(state, rowHovered) ? rowHovered : globeHovered;
+  return countsAs(state, hovered) ? hovered : countsAs(state, selected) ? selected : null;
+}
+
+/** The name marker's text for a shown country: `<name> · <km text>`, or `<name> · the hidden country` for the target once over. */
+export function hotColdMarkerText(state: Drawn, id: string, nameOf: (id: string) => string): string {
+  const km = state.guesses.find((g) => g.id === id)?.km ?? 0;
+  const detail = state.over !== null && id === state.targetId ? HOT_COLD_HIDDEN_TEXT : hotColdKmText(km);
+  return `${nameOf(id)} · ${detail}`;
 }

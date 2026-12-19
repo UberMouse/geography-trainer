@@ -3,7 +3,7 @@ import { usePageTitle } from '../components/usePageTitle';
 import { loadFlagCredits } from '../facts/loaders';
 import { creditedFlags, DEPENDENCY_CREDITS, FACTS_LINKS } from './credits';
 import Status from './LoadStatus';
-import { useLoaded } from './useLoaded';
+import { useLoaded } from '../components/useLoaded';
 
 /** Who the place list, the boundaries, the imagery, the facts, the flags and the libraries come from. */
 export default function Credits() {

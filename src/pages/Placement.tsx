@@ -6,7 +6,7 @@ import { usePageTitle } from '../components/usePageTitle';
 import Status from './LoadStatus';
 import { WORLD_LOAD_FAILURE } from './messages';
 import PlacementRun from './PlacementRun';
-import { useLoaded } from './useLoaded';
+import { useLoaded } from '../components/useLoaded';
 import { loadWorldData, type WorldData } from './worldData';
 
 interface PlacementData extends WorldData {

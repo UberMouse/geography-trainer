@@ -1,39 +1,40 @@
-import { Anchor, Button, ColorSwatch, Group, Stack, Text, TextInput, Title } from '@mantine/core';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type FormEvent } from 'react';
+import { Anchor, Button, ColorSwatch, Group, Stack, Text } from '@mantine/core';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import EndHeading from '../components/EndHeading';
 import { useFocusOnChange } from '../components/useFocusOnChange';
-import { usePageTitle } from '../components/usePageTitle';
 import type { CountryFeature } from '../data/loaders';
-import { matchCountryName } from '../engine/countryNames';
 import { countryItemId, type Curriculum } from '../engine/curriculum';
 import { pickHotColdTarget } from '../engine/games';
 import { mulberry32 } from '../engine/rng';
 import type { ItemProgress } from '../engine/srs';
+import CountryNameForm from '../exercises/CountryNameForm';
 import { matchableCountries } from '../exercises/item';
-import { answerPoint, borderDistanceKm } from '../maps/geo';
+import { answerPoint, prepareBorders } from '../maps/geo';
 import { moveCamera, useGlobe } from '../maps/globeContext';
 import type { GlobeMarker, GlobeMode } from '../maps/globeLayers';
-import { progressStore } from '../storage/progressStore';
+import GamePage from './GamePage';
 import {
   afterGuessText,
   byDistance,
+  countsAs,
   guessKm,
   HOT_COLD_FILL_OPACITY,
+  HOT_COLD_HIDDEN_TEXT,
+  HOT_COLD_NO_MATCH,
   HOT_COLD_TARGET,
   hotColdCamera,
   hotColdColour,
   hotColdDots,
   hotColdFills,
   hotColdKmText,
+  hotColdMarkerText,
   hotColdReducer,
   initialHotCold,
+  shownCountry,
 } from './hotColdView';
 import HotColdLegend from './HotColdLegend';
-import FlagControl from './FlagControl';
-import Status from './LoadStatus';
-import { WORLD_LOAD_FAILURE } from './messages';
-import { flagEntry, flagStatus, gameSeed, type FlagKind } from './playView';
-import { useLoaded } from './useLoaded';
+import { useGameFlags } from './useGameFlags';
 import { loadWorldData } from './worldData';
 
 interface GameData {
@@ -49,9 +50,7 @@ interface GameData {
   progress: Record<string, ItemProgress>;
 }
 
-/** `fresh`: the game's first load attempt, the only one a dev build's `?seed=` fixes. */
-const loadGame = async (game: number, fresh: boolean): Promise<GameData> => {
-  const seed = gameSeed(window.location.search, import.meta.env.DEV && game === 1 && fresh, Math.random);
+const loadGame = async (seed: number): Promise<GameData> => {
   const { countries, curriculum, progress } = await loadWorldData();
   const matchable = matchableCountries(countries);
   const targetId = pickHotColdTarget(
@@ -61,10 +60,8 @@ const loadGame = async (game: number, fresh: boolean): Promise<GameData> => {
   const featureOf = new Map<string, CountryFeature>(countries.features.map((f) => [countryItemId(f.id), f]));
   const target = featureOf.get(targetId);
   if (!target) throw new Error(`No shape for ${targetId}`);
-  // Measuring prepares the hidden country's edges (cached per feature), once, here, so no guess
-  // pays for it. A point-only country is a disc, so the measure itself costs little.
-  const others = countries.features.filter((f) => f !== target);
-  borderDistanceKm(target, others.find((f) => f.properties.pointOnly) ?? others[0]!);
+  // The hidden country's edges are built once, here, so no guess pays for it.
+  prepareBorders(target);
   return { targetId, features: countries.features, featureOf, matchable, curriculum, progress };
 };
 
@@ -73,28 +70,12 @@ type Message = { kind: 'noMatch' } | { kind: 'repeat'; id: string };
 
 /** Hot & Cold: find a hidden country by typing guesses, each drawn by its border distance. A game is kept nowhere. */
 export default function HotCold() {
-  usePageTitle('Hot & Cold');
-  const [game, setGame] = useState(1);
-  const retried = useRef(false);
-  const [data, load] = useLoaded(`hot-and-cold#${game}`, () => loadGame(game, !retried.current));
-  const retry = () => {
-    retried.current = true;
-    load();
-  };
   return (
-    <Stack gap="sm">
-      <Title order={1} size="h3">
-        Hot & Cold
-      </Title>
-      <Status state={data} retry={retry} failure={WORLD_LOAD_FAILURE}>
-        {(loaded) => <Runner key={game} data={loaded} onPlayAgain={() => setGame(game + 1)} />}
-      </Status>
-    </Stack>
+    <GamePage title="Hot & Cold" slug="hot-and-cold" load={loadGame}>
+      {(data, { onPlayAgain }) => <Runner data={data} onPlayAgain={onPlayAgain} />}
+    </GamePage>
   );
 }
-
-/** A feature or dot id, as an item id: the globe reports a feature's own id and a dot's item id. */
-const itemIdOf = (id: string): string => (id.startsWith('country:') ? id : countryItemId(id));
 
 /**
  * A row's mouse and focus handlers: resting on it or focusing it shows its country on the globe
@@ -110,7 +91,6 @@ function rowHover(id: string, set: (update: (hovered: string | null) => string |
 function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void }) {
   const { targetId, features, featureOf, matchable, curriculum } = data;
   const [state, dispatch] = useReducer(hotColdReducer, targetId, initialHotCold);
-  const [progress, setProgress] = useState(data.progress);
   const [text, setText] = useState('');
   const [suggested, setSuggested] = useState<string[]>([]);
   const [message, setMessage] = useState<Message | null>(null);
@@ -131,28 +111,23 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
   const fills = useMemo(() => hotColdFills(drawn, feature), [drawn, feature]);
   const dots = useMemo(() => hotColdDots(drawn, fills, feature), [drawn, fills, feature]);
 
-  // A hovered or selected id counts only when it is a guess or, once over, the hidden country (GAM-C08).
-  const counts = (id: string | null): id is string =>
-    id !== null && (guesses.some((g) => g.id === id) || (over !== null && id === targetId));
-  const hovered = counts(rowHovered) ? rowHovered : globeHovered;
-  const shown = counts(hovered) ? hovered : counts(selected) ? selected : null;
+  const shown = shownCountry(drawn, rowHovered, globeHovered, selected);
   const emphasis = shown === null ? undefined : feature(shown).id;
   const mode = useMemo<GlobeMode>(
     () => ({ kind: 'progress', features, fills, dots, fillOpacity: HOT_COLD_FILL_OPACITY, emphasis }),
     [features, fills, dots, emphasis],
   );
-  const markers = useMemo<GlobeMarker[]>(() => {
-    if (shown === null) return [];
-    const km = guesses.find((g) => g.id === shown)?.km ?? 0;
-    const detail = over !== null && shown === targetId ? 'the hidden country' : hotColdKmText(km);
-    return [{ kind: 'name', at: answerPoint(feature(shown)), text: `${nameOf(shown)} · ${detail}` }];
-  }, [shown, guesses, over, targetId, feature, nameOf]);
+  const markers = useMemo<GlobeMarker[]>(
+    () => (shown === null ? [] : [{ kind: 'name', at: answerPoint(feature(shown)), text: hotColdMarkerText(drawn, shown, nameOf) }]),
+    [shown, drawn, feature, nameOf],
+  );
 
   const camera = useGlobe({
     mode,
     markers,
-    onHover: (id) => setGlobeHovered(id === null ? null : itemIdOf(id)),
-    onSelect: (id) => setSelected(id !== null && counts(itemIdOf(id)) ? itemIdOf(id) : null),
+    // The globe reports a dot and a feature alike by feature id.
+    onHover: (id) => setGlobeHovered(id === null ? null : countryItemId(id)),
+    onSelect: (id) => setSelected(id !== null && countsAs(drawn, countryItemId(id)) ? countryItemId(id) : null),
   });
   useEffect(() => {
     moveCamera(camera, { kind: 'world' });
@@ -182,19 +157,6 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
     select(id);
     field.current?.focus();
   };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (over) return;
-    const match = matchCountryName(text, matchable);
-    if (match.kind === 'exact') guess(match.countryId);
-    else if (match.kind === 'suggest') {
-      setMessage(null);
-      setSuggested(match.countryIds);
-    } else if (match.kind === 'none') {
-      setSuggested([]);
-      setMessage({ kind: 'noMatch' });
-    }
-  };
   const giveUp = () => {
     if (over) return;
     dispatch({ type: 'gaveUp' });
@@ -209,20 +171,13 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
     setMessage(null);
   };
 
-  const flag = (itemId: string, kind: FlagKind) => {
-    const now = new Date();
-    const { after, entry } = flagEntry(progress[itemId], itemId, { timeMs: 0 }, now, -now.getTimezoneOffset());
-    progressStore.answers.push(entry);
-    setProgress({ ...progress, [itemId]: after });
-    dispatch({ type: 'flagged', itemId, kind });
-  };
-  const flagControl = (itemId: string) => (
-    <FlagControl
-      status={flagStatus(curriculum, progress, itemId, names)}
-      flagged={state.flagged[itemId]}
-      onFlag={(kind) => flag(itemId, kind)}
-    />
-  );
+  const flagControl = useGameFlags({
+    progress: data.progress,
+    curriculum,
+    names,
+    flagged: state.flagged,
+    dispatch,
+  });
   const row = (id: string, colour: string, detail: string, extra: Record<string, unknown> = {}) => (
     <Button
       variant="default"
@@ -252,7 +207,7 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
       : `It was ${nameOf(targetId)}`;
   const line =
     message?.kind === 'noMatch'
-      ? 'No country or territory is called that.'
+      ? HOT_COLD_NO_MATCH
       : message?.kind === 'repeat'
         ? `You already guessed ${nameOf(message.id)}.`
         : over
@@ -261,7 +216,7 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
   const latest = guesses[guesses.length - 1]?.id;
   const ordered = byDistance(state);
   const hiddenFirst = [
-    { id: targetId, colour: HOT_COLD_TARGET, detail: 'the hidden country' },
+    { id: targetId, colour: HOT_COLD_TARGET, detail: HOT_COLD_HIDDEN_TEXT },
     ...ordered
       .filter((g) => g.id !== targetId)
       .map((g) => ({ id: g.id, colour: hotColdColour(g.km), detail: hotColdKmText(g.km) })),
@@ -276,56 +231,28 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
         </Anchor>
       </Group>
       {over && (
-        <Title order={2} size="h4" ref={endRef} tabIndex={-1}>
-          {heading}
-        </Title>
+        <EndHeading endRef={endRef}>{heading}</EndHeading>
       )}
-      <form onSubmit={submit}>
-        <Stack gap="xs">
-          <TextInput
-            ref={field}
-            label="Country or territory"
-            value={text}
-            onChange={(event) => change(event.currentTarget.value)}
-            disabled={over !== null}
-            autoFocus
-            onFocus={(event) => event.currentTarget.scrollIntoView({ block: 'nearest' })}
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="words"
-            spellCheck={false}
-            enterKeyHint="go"
-          />
-          <Group gap="xs" grow>
-            <Button type="submit" disabled={over !== null} mih={44}>
-              Guess
-            </Button>
-            <Button type="button" variant="default" disabled={over !== null} onClick={giveUp} mih={44}>
-              Give up
-            </Button>
-          </Group>
-        </Stack>
-      </form>
-      {suggested.length > 0 && (
-        <Stack gap="xs" role="group" aria-label="Did you mean">
-          <Text>Did you mean:</Text>
-          <Group gap="xs">
-            {suggested.map((id) => (
-              <Button
-                key={id}
-                variant="light"
-                mih={44}
-                h="auto"
-                py={6}
-                styles={{ label: { whiteSpace: 'normal', textAlign: 'center' } }}
-                onClick={() => guess(id)}
-              >
-                {nameOf(id)}
-              </Button>
-            ))}
-          </Group>
-        </Stack>
-      )}
+      <CountryNameForm
+        countries={matchable}
+        text={text}
+        onText={change}
+        suggested={suggested}
+        onSuggest={(ids) => {
+          setMessage(null);
+          setSuggested(ids);
+        }}
+        onNone={() => {
+          setSuggested([]);
+          setMessage({ kind: 'noMatch' });
+        }}
+        onChoose={guess}
+        disabled={over !== null}
+        field={{ label: 'Country or territory' }}
+        submitLabel="Guess"
+        secondary={{ label: 'Give up', onClick: giveUp }}
+        inputRef={field}
+      />
       <Text role="status" data-testid="hot-cold-line" mih={20}>
         {line}
       </Text>

@@ -1,0 +1,32 @@
+.bar {
+  display: flex;
+  height: 12px;
+}
+
+.segment {
+  flex: 1;
+}
+
+/* One label under each boundary, placed by its `left` from the component. */
+.labels {
+  position: relative;
+  height: 18px;
+}
+
+.label {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.first {
+  left: 0;
+}
+
+/* The last label, with its unit, would run into the one before it, so it ends at the bar's end. */
+.last {
+  right: 0;
+}
+
+.between {
+  transform: translateX(-50%);
+}

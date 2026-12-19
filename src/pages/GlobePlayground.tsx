@@ -24,10 +24,10 @@ import type { Tier } from '../engine/curriculum';
 import { maptapScore } from '../engine/grading';
 import type { Place } from '../engine/types';
 import { answerPoint, measureTap, type IdentifiedFeature, type LngLat } from '../maps/geo';
-import { useGlobe } from '../maps/globeContext';
+import { moveCamera, useGlobe } from '../maps/globeContext';
 import type { GlobeMarker, GlobeMode, GlobeModeKind, ProgressDot, Reveal } from '../maps/globeLayers';
 import Status from './LoadStatus';
-import { useLoaded } from './useLoaded';
+import { useLoaded } from '../components/useLoaded';
 
 const DEMO_CHOICES = ['Choice A', 'Choice B', 'Choice C', 'Choice D'];
 const DEFAULT_COUNTRY = 'france';
@@ -273,7 +273,7 @@ function GlobeTab({
         </Status>
       ) : null}
       <Group>
-        <Button variant="default" onClick={() => globe.fitFeature(country)}>
+        <Button variant="default" onClick={() => moveCamera(globe, { kind: 'fit', feature: country })}>
           Fit country
         </Button>
         <Switch

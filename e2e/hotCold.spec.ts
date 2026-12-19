@@ -174,7 +174,7 @@ test('[GAM-12, GAM-13] each guess is filled by its border distance, small ones a
   expect(shown.fillOpacity).toBe(0.8);
   expect(await markerTexts(page)).not.toContain('Germany · the hidden country');
   // Luxembourg is under 100 km across: it is also a dot in its colour.
-  expect(shown.dots.map((d) => [d.id, d.colour])).toEqual([['country:luxembourg', '#b10026']]);
+  expect(shown.dots.map((d) => [d.id, d.colour])).toEqual([['luxembourg', '#b10026']]);
 
   // The camera flew to the latest guess.
   const [marker] = await hook.markers(page);

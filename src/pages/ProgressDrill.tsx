@@ -27,7 +27,7 @@ import { NOT_FOUND_TEXT, WORLD_LOAD_FAILURE } from './messages';
 import { drillCamera, drillMode } from './progressGlobe';
 import { PROGRESS_COLOURS, STATE_LABELS, itemLook } from './progressView';
 import { showsTestOutLink, testOutLabel, testOutPath } from './testOutView';
-import { useLoaded } from './useLoaded';
+import { useLoaded } from '../components/useLoaded';
 import { loadWorldData, type WorldData } from './worldData';
 
 /** `/progress/:country` and `/progress/:country/:region` (a full `<country>.<region>` id). */

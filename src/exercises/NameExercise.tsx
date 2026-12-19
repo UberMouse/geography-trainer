@@ -1,6 +1,6 @@
-import { Button, Group, Stack, Text, TextInput } from '@mantine/core';
-import { useMemo, useState, type FormEvent } from 'react';
-import { matchCountryName } from '../engine/countryNames';
+import { Stack, Text } from '@mantine/core';
+import { useMemo, useState } from 'react';
+import CountryNameForm from './CountryNameForm';
 import Reveal from './Reveal';
 import type { ExerciseViewProps } from './Exercise';
 import { nameResult } from './result';
@@ -35,14 +35,6 @@ export default function NameExercise({
   const give = (chosenId: string | null) => {
     if (answer((timeMs) => nameResult(item, chosenId, timeMs))) setNamed(chosenId);
   };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (result) return;
-    const match = matchCountryName(text, countries);
-    if (match.kind === 'exact') give(match.countryId);
-    else if (match.kind === 'suggest') setSuggested(match.countryIds);
-    else if (match.kind === 'none') setNoMatch(true);
-  };
   const change = (value: string) => {
     setText(value);
     setSuggested([]);
@@ -55,52 +47,19 @@ export default function NameExercise({
   return (
     <Stack gap="sm">
       <Text size="lg">Which country is highlighted?</Text>
-      <form onSubmit={submit}>
-        <Stack gap="xs">
-          <TextInput
-            aria-label="Country name"
-            value={text}
-            onChange={(event) => change(event.currentTarget.value)}
-            disabled={answered}
-            autoFocus
-            onFocus={(event) => event.currentTarget.scrollIntoView({ block: 'nearest' })}
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="words"
-            spellCheck={false}
-            enterKeyHint="go"
-          />
-          <Group gap="xs" grow>
-            <Button type="submit" disabled={answered} mih={44}>
-              Submit
-            </Button>
-            <Button type="button" variant="default" disabled={answered} onClick={() => give(null)} mih={44}>
-              I don't know
-            </Button>
-          </Group>
-        </Stack>
-      </form>
-      {suggested.length > 0 && (
-        <Stack gap="xs" role="group" aria-label="Did you mean">
-          <Text>Did you mean:</Text>
-          <Group gap="xs">
-            {suggested.map((id) => (
-              <Button
-                key={id}
-                variant="light"
-                disabled={answered}
-                mih={44}
-                h="auto"
-                py={6}
-                styles={{ label: { whiteSpace: 'normal', textAlign: 'center' } }}
-                onClick={() => give(id)}
-              >
-                {nameOf.get(id) ?? id}
-              </Button>
-            ))}
-          </Group>
-        </Stack>
-      )}
+      <CountryNameForm
+        countries={countries}
+        text={text}
+        onText={change}
+        suggested={suggested}
+        onSuggest={setSuggested}
+        onNone={() => setNoMatch(true)}
+        onChoose={give}
+        disabled={answered}
+        field={{ 'aria-label': 'Country name' }}
+        submitLabel="Submit"
+        secondary={{ label: "I don't know", onClick: () => give(null) }}
+      />
       {noMatch && !answered && <Text role="status">{NO_MATCH}</Text>}
       <Reveal
         item={item}

@@ -27,7 +27,7 @@ import {
   RESET_WORD,
   type ImportSummary,
 } from './settingsView';
-import { useLoaded } from './useLoaded';
+import { useLoaded } from '../components/useLoaded';
 
 const tzOffset = (now: Date) => -now.getTimezoneOffset();
 

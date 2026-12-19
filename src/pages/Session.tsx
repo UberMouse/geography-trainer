@@ -34,11 +34,12 @@ import {
   type SessionPageState,
 } from './sessionView';
 import QuestionFrame from './QuestionFrame';
+import EndHeading from '../components/EndHeading';
 import { useFocusOnChange } from '../components/useFocusOnChange';
 import { usePageTitle } from '../components/usePageTitle';
 import { useSaveQueueState } from '../components/useSaveQueueState';
 import { showsTestOutLink, testOutPath } from './testOutView';
-import { useLoaded } from './useLoaded';
+import { useLoaded } from '../components/useLoaded';
 import { loadWorldData } from './worldData';
 
 interface SessionData {
@@ -284,9 +285,7 @@ function SessionSummary({ curriculum, progress, mastery, run, unsaved, endRef, n
   const names = nameLines(mastery.mastered, nameOf);
   return (
     <Stack data-unsaved={unsaved} align="flex-start">
-      <Title order={2} size="h4" ref={endRef} tabIndex={-1} className="session-summary">
-        {sessionDoneText(run.correct, run.graded)}
-      </Title>
+      <EndHeading endRef={endRef}>{sessionDoneText(run.correct, run.graded)}</EndHeading>
       {unlocks.map((line) => (
         <Text key={line.id}>
           {line.text}

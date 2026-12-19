@@ -1,6 +1,8 @@
-import { Anchor, Button, Group, Stack, Text, Title } from '@mantine/core';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { Anchor, Button, Group, Stack, Text } from '@mantine/core';
+import { useEffect, useReducer } from 'react';
 import { Link } from 'react-router';
+import EndHeading from '../components/EndHeading';
+import { useFocusOnChange } from '../components/useFocusOnChange';
 import { loadRegions, type CountryFeature, type RegionsData } from '../data/loaders';
 import { countryItemId, itemKey, placeItemId, regionItemId, type Curriculum } from '../engine/curriculum';
 import { FIVE_TAPS_MAX_POINTS, pickFiveTaps, roundPoints } from '../engine/games';
@@ -9,27 +11,18 @@ import type { ItemProgress } from '../engine/srs';
 import { buildExerciseItem, exerciseItemIdOf } from '../exercises/item';
 import { distanceText } from '../exercises/result';
 import type { ExerciseItem, ExerciseResult } from '../exercises/types';
-import { progressStore } from '../storage/progressStore';
-import { useFocusOnChange } from '../components/useFocusOnChange';
-import { usePageTitle } from '../components/usePageTitle';
-import Status from './LoadStatus';
-import { WORLD_LOAD_FAILURE } from './messages';
+import GamePage from './GamePage';
 import {
   fiveTapsReducer,
-  flagEntry,
-  flagStatus,
-  type FlagKind,
   initialFiveTaps,
-  gameSeed,
   pointsSoFar,
   roundHeader,
   roundsPoints,
   type FiveTapsState,
 } from './playView';
-import FlagControl from './FlagControl';
 import QuestionFrame from './QuestionFrame';
 import { countriesNeedingRegions } from './sessionView';
-import { useLoaded } from './useLoaded';
+import { useGameFlags } from './useGameFlags';
 import { loadWorldData } from './worldData';
 
 interface GameData {
@@ -45,9 +38,7 @@ interface GameData {
   names: ReadonlyMap<string, string>;
 }
 
-/** `fresh`: the game's first load attempt, the only one a dev build's `?seed=` fixes. */
-const loadGame = async (game: number, fresh: boolean): Promise<GameData> => {
-  const seed = gameSeed(window.location.search, import.meta.env.DEV && game === 1 && fresh, Math.random);
+const loadGame = async (seed: number): Promise<GameData> => {
   const { countries, places, curriculum, progress } = await loadWorldData();
   const rounds = pickFiveTaps(curriculum, mulberry32(seed));
   const needed = countriesNeedingRegions(
@@ -73,23 +64,10 @@ const loadGame = async (game: number, fresh: boolean): Promise<GameData> => {
 
 /** Five Taps: five bare-globe taps scored as maptap scores them. A game is kept nowhere. */
 export default function FiveTaps() {
-  usePageTitle('Five Taps');
-  const [game, setGame] = useState(1);
-  const retried = useRef(false);
-  const [data, load] = useLoaded(`five-taps#${game}`, () => loadGame(game, !retried.current));
-  const retry = () => {
-    retried.current = true;
-    load();
-  };
   return (
-    <Stack gap="sm">
-      <Title order={1} size="h3">
-        Five Taps
-      </Title>
-      <Status state={data} retry={retry} failure={WORLD_LOAD_FAILURE}>
-        {(loaded) => <Runner key={game} data={loaded} focusFirst={game > 1} onPlayAgain={() => setGame(game + 1)} />}
-      </Status>
-    </Stack>
+    <GamePage title="Five Taps" slug="five-taps" load={loadGame}>
+      {(data, { number, onPlayAgain }) => <Runner data={data} focusFirst={number > 1} onPlayAgain={onPlayAgain} />}
+    </GamePage>
   );
 }
 
@@ -105,21 +83,13 @@ function Runner({
 }) {
   const { items, countries, curriculum, names } = data;
   const [state, dispatch] = useReducer(fiveTapsReducer, data.state);
-  const [progress, setProgress] = useState(data.progress);
-  const flag = (itemId: string, result: ExerciseResult, kind: FlagKind) => {
-    const now = new Date();
-    const { after, entry } = flagEntry(progress[itemId], itemId, result, now, -now.getTimezoneOffset());
-    progressStore.answers.push(entry);
-    setProgress({ ...progress, [itemId]: after });
-    dispatch({ type: 'flagged', itemId, kind });
-  };
-  const flagControl = (itemId: string, result: ExerciseResult) => (
-    <FlagControl
-      status={flagStatus(curriculum, progress, itemId, names)}
-      flagged={state.flagged[itemId]}
-      onFlag={(kind) => flag(itemId, result, kind)}
-    />
-  );
+  const flagControl = useGameFlags({
+    progress: data.progress,
+    curriculum,
+    names,
+    flagged: state.flagged,
+    dispatch,
+  });
   const { rounds, results, current } = state;
   const over = current >= rounds.length;
   const { questionRef, endRef } = useFocusOnChange(current, over);
@@ -133,9 +103,9 @@ function Runner({
     const points = roundsPoints(state);
     return (
       <Stack align="flex-start" gap="sm">
-        <Title order={2} size="h4" ref={endRef} tabIndex={-1}>
+        <EndHeading endRef={endRef}>
           Total: {pointsSoFar(state)} of {FIVE_TAPS_MAX_POINTS}
-        </Title>
+        </EndHeading>
         {rounds.map((round, i) => {
           const item = items[i]!;
           const result = results[i]!;

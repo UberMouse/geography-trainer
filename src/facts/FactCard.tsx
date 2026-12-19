@@ -1,6 +1,6 @@
 import { Card, Group, Stack, Text } from '@mantine/core';
 import { Fragment, useState } from 'react';
-import { useLoaded } from '../pages/useLoaded';
+import { useLoaded } from '../components/useLoaded';
 import classes from './FactCard.module.css';
 import type { FactCardView } from './factCardView';
 import { loadFactCard } from './loadFactCard';

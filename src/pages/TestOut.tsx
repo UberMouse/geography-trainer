@@ -10,7 +10,7 @@ import Status from './LoadStatus';
 import { WORLD_LOAD_FAILURE } from './messages';
 import PlacementRun from './PlacementRun';
 import { resolveTestOutRoute, testOutLabel, type TestOutRoute } from './testOutView';
-import { useLoaded } from './useLoaded';
+import { useLoaded } from '../components/useLoaded';
 import { loadWorldData, type WorldData } from './worldData';
 
 /** `/placement/:country` and `/placement/:country/:region` (a full `<country>.<region>` id). */

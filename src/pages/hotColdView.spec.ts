@@ -9,14 +9,17 @@ import { answerPoint, type LngLat } from '../maps/geo';
 import {
   afterGuessText,
   byDistance,
+  countsAs,
   guessKm,
   HOT_COLD_BANDS,
   HOT_COLD_DOT_SPAN_KM,
   HOT_COLD_FILL_OPACITY,
+  HOT_COLD_HIDDEN_TEXT,
   HOT_COLD_LEGEND_CAPTION,
   HOT_COLD_LEGEND_LABELS,
   HOT_COLD_LEGEND_TOUCHING,
   HOT_COLD_LEGEND_TARGET,
+  HOT_COLD_NO_MATCH,
   HOT_COLD_TARGET,
   HOT_COLD_TOUCH_KM,
   HOT_COLD_TOUCHING,
@@ -26,8 +29,10 @@ import {
   hotColdDots,
   hotColdFills,
   hotColdKmText,
+  hotColdMarkerText,
   hotColdReducer,
   initialHotCold,
+  shownCountry,
   type HotColdAction,
   type HotColdState,
 } from './hotColdView';
@@ -254,12 +259,12 @@ describe('[GAM-C08, GAM-13, GAM-16] what is drawn', () => {
     expect(hotColdFills(state('won', ['big', 0], ['t', 0]), featureOf)).toEqual({ big: HOT_COLD_TOUCHING, t: HOT_COLD_TARGET });
   });
 
-  it('adds a dot, in the fill colour at the answer point, for point-only and narrow countries only', () => {
+  it('adds a dot, in the fill colour at the answer point with its feature id, for point-only and narrow countries only', () => {
     const drawn = state(null, ['big', 0], ['narrow', 300], ['disc', 12000]);
     const fills = hotColdFills(drawn, featureOf);
     expect(hotColdDots(drawn, fills, featureOf)).toEqual([
-      { id: 'country:narrow', at: answerPoint(featureOf('country:narrow')), colour: '#fc4e2a' },
-      { id: 'country:disc', at: answerPoint(featureOf('country:disc')), colour: '#ffffb2' },
+      { id: 'narrow', at: answerPoint(featureOf('country:narrow')), colour: '#fc4e2a' },
+      { id: 'disc', at: answerPoint(featureOf('country:disc')), colour: '#ffffb2' },
     ]);
   });
 
@@ -268,7 +273,7 @@ describe('[GAM-C08, GAM-13, GAM-16] what is drawn', () => {
     const of = (id: string) => (id === 'country:s' ? small : featureOf(id));
     const gaveUp = { targetId: 'country:s', guesses: [], over: 'gaveUp' as const };
     expect(hotColdDots(gaveUp, hotColdFills(gaveUp, of), of)).toEqual([
-      { id: 'country:s', at: answerPoint(small), colour: HOT_COLD_TARGET },
+      { id: 's', at: answerPoint(small), colour: HOT_COLD_TARGET },
     ]);
     const won = { targetId: 'country:s', guesses: [{ id: 'country:s', km: 0 }], over: 'won' as const };
     expect(hotColdDots(won, hotColdFills(won, of), of)).toHaveLength(1);
@@ -303,5 +308,44 @@ describe('[GAM-10, GAM-C06] the hidden country drawn from the committed data', (
 
   it('hides Germany for seed 24', () => {
     expect(pickHotColdTarget(ids, mulberry32(24))).toBe('country:germany');
+  });
+});
+
+describe('[GAM-C08, GAM-15] which country the globe names', () => {
+  const nameOf = (id: string) => id.toUpperCase();
+  const running = { targetId: 'T', guesses: [{ id: 'A', km: 1500 }, { id: 'B', km: 300 }], over: null };
+  const over = { ...running, over: 'gaveUp' as const };
+
+  it('counts a guess, and the hidden country only once over; nothing else, nor null', () => {
+    expect(countsAs(running, 'A')).toBe(true);
+    expect(countsAs(running, 'T')).toBe(false);
+    expect(countsAs(over, 'T')).toBe(true);
+    expect(countsAs(over, 'Z')).toBe(false);
+    expect(countsAs(over, null)).toBe(false);
+  });
+
+  it('shows the hovered row, else the globe hover, else the selection, each only when it counts', () => {
+    expect(shownCountry(running, 'A', 'B', 'B')).toBe('A');
+    expect(shownCountry(running, null, 'B', 'A')).toBe('B');
+    expect(shownCountry(running, 'T', 'B', null)).toBe('B');
+    expect(shownCountry(running, null, null, 'A')).toBe('A');
+    expect(shownCountry(running, null, 'Z', 'A')).toBe('A');
+    expect(shownCountry(running, null, 'Z', 'Y')).toBeNull();
+    expect(shownCountry(running, null, null, 'T')).toBeNull();
+    expect(shownCountry(over, null, null, 'T')).toBe('T');
+  });
+
+  it('words the marker with the guess distance, or the hidden country once over', () => {
+    expect(hotColdMarkerText(running, 'A', nameOf)).toBe('A · 1,500 km');
+    expect(hotColdMarkerText(running, 'B', nameOf)).toBe('B · 300 km');
+    expect(hotColdMarkerText(over, 'T', nameOf)).toBe(`T · ${HOT_COLD_HIDDEN_TEXT}`);
+    expect(hotColdMarkerText({ ...over, guesses: [{ id: 'T', km: 0 }], over: 'won' }, 'T', nameOf)).toBe(
+      'T · the hidden country',
+    );
+  });
+
+  it('has the spec wording for the hidden country and for no match', () => {
+    expect(HOT_COLD_HIDDEN_TEXT).toBe('the hidden country');
+    expect(HOT_COLD_NO_MATCH).toBe('No country or territory is called that.');
   });
 });

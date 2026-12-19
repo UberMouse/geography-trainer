@@ -22,7 +22,7 @@ import {
   tierCountText,
 } from './progressView';
 import { useCountriesGlobe } from './useCountriesGlobe';
-import { useLoaded } from './useLoaded';
+import { useLoaded } from '../components/useLoaded';
 import { usePageTitle } from '../components/usePageTitle';
 import { loadWorldData, type WorldData } from './worldData';
 

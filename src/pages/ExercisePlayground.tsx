@@ -13,7 +13,7 @@ import type { ExerciseResult } from '../exercises/types';
 import { targetPoint } from '../maps/geo';
 import Status from './LoadStatus';
 import { errorMessage } from './messages';
-import { useLoaded } from './useLoaded';
+import { useLoaded } from '../components/useLoaded';
 
 const DEFAULT_ITEM = 'country:france';
 const RUNGS: Rung[] = [1, 2, 3];

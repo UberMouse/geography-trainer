@@ -4,7 +4,7 @@ import { usePageTitle } from '../components/usePageTitle';
 import ExercisePlayground from './ExercisePlayground';
 import GlobePlayground from './GlobePlayground';
 import Status from './LoadStatus';
-import { useLoaded } from './useLoaded';
+import { useLoaded } from '../components/useLoaded';
 
 /**
  * Dev-only, two tabs on the shared globe: the Exercises tab (the default) runs one exercise, and

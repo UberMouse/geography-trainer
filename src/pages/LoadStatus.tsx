@@ -1,6 +1,6 @@
 import { Alert, Button, Group, Loader, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
-import type { Loaded } from './useLoaded';
+import type { Loaded } from '../components/useLoaded';
 
 /** Loading, an error with Retry, or `children` with the loaded data. */
 export default function Status<T>({

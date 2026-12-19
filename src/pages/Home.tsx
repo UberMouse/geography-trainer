@@ -13,7 +13,7 @@ import { WORLD_LOAD_FAILURE } from './messages';
 import ProgressLegend from './ProgressLegend';
 import { countryLooks } from './progressView';
 import { useCountriesGlobe } from './useCountriesGlobe';
-import { useLoaded } from './useLoaded';
+import { useLoaded } from '../components/useLoaded';
 import { loadWorldData, type WorldData } from './worldData';
 
 const tzOffset = (now: Date) => -now.getTimezoneOffset();

@@ -12,6 +12,7 @@ import {
   type PlacementResult,
   type PlacementState,
 } from '../engine/placement';
+import EndHeading from '../components/EndHeading';
 import { useFocusOnChange } from '../components/useFocusOnChange';
 import { usePageTitle } from '../components/usePageTitle';
 import { localDayKey, seedFromPlacement, type ProgressMap } from '../engine/srs';
@@ -220,9 +221,7 @@ function PlacementDone({ heading, result, saving, tier, back, endRef, onRetry }:
       <Title order={1} size="h3">
         {heading}
       </Title>
-      <Title order={2} size="h4" ref={endRef} tabIndex={-1} className="session-summary">
-        Placement done
-      </Title>
+      <EndHeading endRef={endRef}>Placement done</EndHeading>
       {resultLines(result, tier).map((line) => (
         <Text key={line}>{line}</Text>
       ))}
