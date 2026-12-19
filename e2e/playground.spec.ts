@@ -1,4 +1,4 @@
-import { globeHooked, hook, viewport } from './globeHook';
+import { globeHooked, hook } from './globeHook';
 import { expect, test, type Page } from './test';
 
 // Each test loads the world's map data and draws on the globe: slow on a loaded machine.
@@ -51,9 +51,9 @@ test('[SCR-30, SCR-C13, EXR-27] rung=name asks a country its name question, and 
   await expect(page.getByRole('textbox', { name: 'Country name' })).toHaveCount(0);
 });
 
-test('[SCR-30, SCR-C13] an unknown item is named, with a way back to France', async ({ page }) => {
+test('[SCR-30, SCR-C13] an unknown item is named, with a way back to France', { tag: '@nogl' }, async ({ page }) => {
   await page.goto('/playground?item=country:atlantis');
-  await expect(page.getByRole('alert')).toContainText('country:atlantis', { timeout: 30_000 });
+  await expect(page.getByTestId('column').getByRole('alert')).toContainText('country:atlantis', { timeout: 30_000 });
   await page.getByRole('button', { name: 'Show country:france' }).click();
   await expect(page.getByTestId('item-id')).toHaveText('country:france', { timeout: 30_000 });
 });
@@ -94,20 +94,13 @@ test('[SCR-31, SCR-C13] the Globe tab puts the globe in each mode it picks', asy
   await expect(page.getByTestId('item-id')).toBeVisible({ timeout: 30_000 });
 });
 
-test('[SCR-26] the Exercises tab has no horizontal scroll at phone width', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  await openExercises(page, '?item=place:honolulu_hawaii&rung=2');
-  const vp = await viewport(page);
-  expect(vp.scrollWidth).toBeLessThanOrEqual(vp.width);
-});
-
-test('[SCR-25, SCR-C11] a failed load shows an error whose Retry loads again', async ({ page }) => {
+test('[SCR-25, SCR-C11] a failed load shows an error whose Retry loads again', { tag: '@nogl' }, async ({ page }) => {
   let fail = true;
   await page.route('**/data/countries.topo.json', (route) =>
     fail ? route.fulfill({ status: 500, body: '' }) : route.continue(),
   );
   await page.goto('/playground');
-  await expect(page.getByRole('alert')).toContainText('HTTP 500');
+  await expect(page.getByTestId('column').getByRole('alert')).toContainText('HTTP 500');
   fail = false;
   await page.getByRole('button', { name: 'Retry' }).click();
   await expect(page.getByTestId('item-id')).toBeVisible({ timeout: 30_000 });

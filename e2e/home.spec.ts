@@ -89,14 +89,14 @@ test('[SCR-01, SCR-20, SCR-21] a session shows up in Home after a reload, and it
   }
 });
 
-test('[SCR-21] a file that is not JSON shows an alert and changes nothing', async ({ page }, testInfo) => {
+test('[SCR-21] a file that is not JSON shows an alert and changes nothing', { tag: '@nogl' }, async ({ page }, testInfo) => {
   await page.goto('/');
   const before = await numbers(page);
   await page.getByRole('link', { name: 'Settings' }).click();
   const bad = testInfo.outputPath('bad.json');
   await writeFile(bad, 'this is not json');
   await page.getByLabel('Import progress').setInputFiles(bad);
-  await expect(page.getByRole('alert')).toContainText('not valid JSON');
+  await expect(page.getByTestId('column').getByRole('alert')).toContainText('not valid JSON');
   await expect(page.getByRole('button', { name: 'Replace' })).toHaveCount(0);
   await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
   expect(await numbers(page)).toEqual(before);
@@ -196,22 +196,15 @@ test("[SCR-04, SCR-C03] Home's numbers refresh within a minute", { tag: '@nogl' 
   await expect(due).toHaveText('1', WAIT);
 });
 
-test('[SCR-25, SCR-C11] a Home that fails to load offers Retry', async ({ page }) => {
+test('[SCR-25, SCR-C11] a Home that fails to load offers Retry', { tag: '@nogl' }, async ({ page }) => {
   let fail = true;
   await page.route('**/data/countries.topo.json', (route) =>
     fail ? route.fulfill({ status: 500, body: '' }) : route.continue(),
   );
   await page.goto('/');
-  await expect(page.getByRole('alert')).toContainText('HTTP 500', WAIT);
+  await expect(page.getByTestId('column').getByRole('alert')).toContainText('HTTP 500', WAIT);
   fail = false;
   await page.getByRole('button', { name: 'Retry' }).click();
   await expect(newToday(page)).toHaveText('0 of 15 new today', WAIT);
 });
 
-test('[SCR-26] Home does not scroll horizontally on a phone', { tag: '@mobile' }, async ({ page, isMobile }) => {
-  test.skip(!isMobile, 'phone width only');
-  await page.goto('/');
-  await numbers(page);
-  const fits = await page.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth);
-  expect(fits).toBe(true);
-});

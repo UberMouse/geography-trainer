@@ -25,7 +25,6 @@ const MASTERED = '#4d8f63';
 const NEUTRAL_DOT = '#3b3a35';
 
 const GERMANY: LngLat = [10.4, 51.1];
-const BAYERN: LngLat = [11.4, 48.9];
 
 /** The globe's progress mode once it fills or dots `id`: the page showing it has mounted. */
 async function progressShowing(page: Page, id: string) {
@@ -108,15 +107,15 @@ test('[SCR-09, SCR-10, SCR-12] the Progress page shows the mastered country and 
   await expect(page.getByRole('heading', { level: 1 })).toContainText('United States', WAIT);
 });
 
-for (const path of ['/', '/progress']) {
-  test(`[SCR-06] tapping a country on the globe on ${path} goes to its page`, { tag: '@mobile' }, async ({ page, isMobile }) => {
-    await page.goto(path);
-    await progressShowing(page, 'germany');
-    await tapGlobe(page, isMobile, GERMANY);
-    await expect(page).toHaveURL(/\/progress\/germany$/);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Germany', WAIT);
-  });
-}
+// Home's tap is [SCR-06] in progress.spec; Progress's own globe is the one tapped here, on a phone.
+test('[SCR-06] tapping a country on the globe on /progress goes to its page', { tag: '@mobile' }, async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a touch tap');
+  await page.goto('/progress');
+  await progressShowing(page, 'germany');
+  await tapGlobe(page, isMobile, GERMANY);
+  await expect(page).toHaveURL(/\/progress\/germany$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Germany', WAIT);
+});
 
 /** Two frames, so the globe has drawn its dots where the camera now is (taps are hit-tested on them). */
 const twoFrames = (page: Page) =>
@@ -269,43 +268,6 @@ test('[SCR-14] a country whose parent is not mastered lists its regions as locke
   }
 });
 
-test('[SCR-14, SCR-15, SCR-17] the drill-down goes from the world to a country to a region and back', async ({
-  page,
-  isMobile,
-}) => {
-  await page.goto('/progress');
-  await progressShowing(page, 'germany');
-  await tapGlobe(page, isMobile, GERMANY);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Germany', WAIT);
-
-  // The globe shows Germany's regions: tapping one opens its page.
-  await progressShowing(page, 'germany.bayern');
-  await tapGlobe(page, isMobile, BAYERN);
-  await expect(page).toHaveURL(/\/progress\/germany\/germany\.bayern$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Bayern', WAIT);
-  const places = page.getByTestId('drill-list').locator('li');
-  await expect(places.first()).toContainText('Master Bayern to unlock', WAIT);
-  // Bayern alone, with its places as dots.
-  const placeCount = await places.count();
-  await expect
-    .poll(async () => {
-      const shown = await hook.progress(page);
-      return shown && { fills: Object.keys(shown.fills), dots: shown.dots.length };
-    }, WAIT)
-    .toEqual({ fills: ['germany.bayern'], dots: placeCount });
-  await expect.poll(() => hook.layerIds(page)).toContain('gt-progress-dots');
-
-  await page.getByRole('link', { name: 'Back to Germany' }).click();
-  await expect(page).toHaveURL(/\/progress\/germany$/);
-  // The list links to a region too.
-  await page.getByTestId('drill-list').getByRole('link', { name: 'Bayern' }).click();
-  await expect(page).toHaveURL(/\/progress\/germany\/germany\.bayern$/);
-  await page.getByRole('link', { name: 'Back to Germany' }).click();
-  await page.getByRole('link', { name: 'Back to the world' }).click();
-  await expect(page).toHaveURL(/\/progress$/);
-  await expect(page.getByRole('heading', { name: 'Progress', level: 1 })).toBeVisible(WAIT);
-});
-
 test('[SCR-15] a country without regions draws its places as dots', async ({ page }) => {
   await page.goto('/progress/singapore');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Singapore', WAIT);
@@ -351,15 +313,6 @@ test('[SCR-13] an unknown country or region shows not found with a link back', {
   await expect(page).toHaveURL(/\/progress\/germany$/);
 });
 
-test('[SCR-26] the drill-down pages do not scroll sideways', async ({ page }) => {
-  for (const path of ['/progress/united-states', '/progress/united-states/united-states.texas']) {
-    await page.goto(path);
-    await expect(page.getByTestId('drill-list')).toBeVisible(WAIT);
-    const fits = await page.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth);
-    expect(fits, `${path} has no horizontal scroll`).toBe(true);
-  }
-});
-
 test("[SCR-06, SCR-08] Home's globe shows progress by country, and Home links to Progress", async ({ page }) => {
   await page.goto('/');
   const { fills } = await progressShowing(page, 'germany');
@@ -392,15 +345,6 @@ test('[GLB-04, GLB-C15, SCR-06] a world view whose globe shrinks mid-flight land
       return still && Math.abs((await hook.zoom(page)) - fit) < 0.005;
     }, WAIT)
     .toBe(true);
-});
-
-test('[SCR-26] Home and Progress do not scroll sideways', async ({ page }) => {
-  for (const path of ['/', '/progress']) {
-    await page.goto(path);
-    await progressShowing(page, 'germany');
-    const fits = await page.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth);
-    expect(fits, `${path} has no horizontal scroll`).toBe(true);
-  }
 });
 
 test("[PLC-03, EXR-02, EXR-24] a test-out of the United States's regions asks each region with its country, over the country's outline alone", async ({

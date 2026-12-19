@@ -1,22 +1,32 @@
 import { globeHooked, globeReady, hook, viewport } from './globeHook';
-import { answer, current, WAIT } from './sessionHelpers';
-import { appBar, disableWebgl, expect, test, type Page } from './test';
+import { WAIT } from './sessionHelpers';
+import { appBar, disableWebgl, expect, test, type Locator, type Page } from './test';
 
 // The app shell: one globe for every page, beside (or below) the page's column.
 
 const column = (page: Page) => page.getByTestId('column');
 const globeSlot = (page: Page) => page.getByTestId('globe-slot');
+const options = (page: Page) => page.getByRole('group', { name: 'Options' }).getByRole('button');
+const tapPrompt = (page: Page) => page.getByText(/^Tap /);
 
-/** Every page, with something on it that shows it has rendered. */
-const PAGES = [
+/** Every page, with something on it that shows it has rendered (`ready`, where the heading shows up before the content). */
+const PAGES: { path: string; heading: string; ready?: (page: Page) => Locator }[] = [
   { path: '/', heading: 'Geography Trainer' },
   { path: '/play', heading: 'Play' },
+  { path: '/play/five-taps', heading: 'Five Taps' },
+  { path: '/play/hot-and-cold', heading: 'Hot & Cold' },
   { path: '/progress', heading: 'Progress' },
   { path: '/progress/france', heading: 'France' },
+  { path: '/progress/united-states/united-states.texas', heading: 'Texas' },
   { path: '/placement', heading: 'Placement test' },
   { path: '/session', heading: 'Study' },
   { path: '/settings', heading: 'Settings' },
   { path: '/credits', heading: 'Credits' },
+  { path: '/playground?mode=globe', heading: 'Globe playground' },
+  // A country, a region and a place, one at each rung (EXR-23).
+  { path: '/playground?item=country:france&rung=1', heading: 'Map playground', ready: (page) => options(page).first() },
+  { path: '/playground?item=region:france.bretagne&rung=2', heading: 'Map playground', ready: tapPrompt },
+  { path: '/playground?item=place:honolulu_hawaii&rung=3', heading: 'Map playground', ready: tapPrompt },
 ];
 
 /** Pages whose globe is hidden at phone width. */
@@ -41,14 +51,17 @@ test('[GLB-01] client-side links between pages keep the same globe', { tag: '@sm
   await expect(page.locator('canvas.maplibregl-canvas')).toHaveCount(1);
 });
 
-for (const { path, heading } of PAGES) {
-  test(`[GLB-29, GLB-30, GLB-31, GLB-C16] ${path}: the column sits beside the globe, or below it at phone width, and nothing scrolls sideways`, { tag: '@mobile' }, async ({
+for (const { path, heading, ready } of PAGES) {
+  test(`[GLB-29, GLB-30, GLB-31, GLB-C16, SCR-26, EXR-23] ${path}: the column sits beside the globe, or below it at phone width, and nothing scrolls sideways`, { tag: '@mobile' }, async ({
     page,
     isMobile,
   }) => {
+    // The phone's narrowest width the spec names (EXR-23).
+    if (isMobile) await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(path);
     // A world-data page (the placement test, a drill-down) can take over 5 s to show its heading under a full-suite load.
     if (heading) await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible(WAIT);
+    if (ready) await expect(ready(page).first()).toBeVisible(WAIT);
     const vp = await viewport(page);
     const columnBox = (await column(page).boundingBox())!;
     expect(vp.scrollWidth).toBeLessThanOrEqual(vp.width);
@@ -60,6 +73,7 @@ for (const { path, heading } of PAGES) {
       expect(columnBox.height).toBeCloseTo(vp.height, 0);
       expect(slotBox.x).toBeGreaterThanOrEqual(columnBox.x + columnBox.width);
       expect(slotBox.x + slotBox.width).toBeCloseTo(vp.width, 0);
+      expect(slotBox.height).toBeCloseTo(vp.height, 0);
     } else if (NO_PHONE_GLOBE.includes(path)) {
       await expect(globeSlot(page)).toBeHidden();
       expect(columnBox.y).toBe(0);
@@ -70,6 +84,16 @@ for (const { path, heading } of PAGES) {
       expect(slotBox.height).toBeGreaterThanOrEqual(vp.height / 2 - 1);
       expect(slotBox.y + slotBox.height).toBeLessThanOrEqual(columnBox.y);
       expect(columnBox.y + columnBox.height).toBeCloseTo(vp.height, 0);
+    }
+    if (isMobile) {
+      // The column's 16 px gutter: nothing the page shows touches its sides (GLB-C16).
+      const shown = column(page).locator('main').locator('h1, button, a, input, select');
+      for (const el of await shown.all()) {
+        const box = await el.boundingBox();
+        if (!box) continue;
+        expect(box.x, `${path}: ${await el.innerText()}`).toBeGreaterThanOrEqual(16);
+        expect(box.x + box.width, `${path}: ${await el.innerText()}`).toBeLessThanOrEqual(vp.width - 16);
+      }
     }
   });
 }
@@ -254,50 +278,4 @@ test('[GLB-18, GLB-C11] on Home a tap on a dot, or a fingertip from it at sea, s
   // A tap on nothing opens nothing: no signal marks that, so elapsed time is what this checks.
   await page.waitForTimeout(300);
   await expect(page).toHaveURL(/\/$/);
-});
-
-test('[STO-03, STO-04] a failed save shows on every page with Retry, and leaving asks first until it is saved', async ({
-  page,
-  isMobile,
-}) => {
-  // Answers fail to save while the flag is up: their table's add throws.
-  await page.addInitScript(() => {
-    const g = globalThis as unknown as {
-      __failAnswers?: boolean;
-      IDBObjectStore: { prototype: { add(...args: unknown[]): unknown; name: string } };
-    };
-    g.__failAnswers = true;
-    const store = g.IDBObjectStore.prototype;
-    const add = store.add;
-    store.add = function (this: { name: string }, ...args: unknown[]) {
-      if (g.__failAnswers && this.name === 'answers') {
-        throw new Error('Writes are failing');
-      }
-      return add.apply(this, args);
-    };
-  });
-  /** Whether leaving now would make the browser ask: a beforeunload listener cancelled it. */
-  const asksBeforeLeaving = () =>
-    page.evaluate(() => {
-      const g = globalThis as unknown as {
-        dispatchEvent(e: unknown): boolean;
-        Event: new (type: string, init: { cancelable: boolean }) => unknown;
-      };
-      return !g.dispatchEvent(new g.Event('beforeunload', { cancelable: true }));
-    });
-  await page.goto('/session');
-  expect(await asksBeforeLeaving()).toBe(false);
-  await answer(page, isMobile, await current(page));
-  const banner = page.getByRole('alert').filter({ hasText: 'could not be saved' });
-  await expect(banner).toBeVisible();
-  expect(await asksBeforeLeaving()).toBe(true);
-  await page.getByRole('link', { name: 'Back to Home' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Geography Trainer' })).toBeVisible();
-  await expect(banner).toBeVisible();
-  await page.evaluate(() => {
-    (globalThis as unknown as { __failAnswers: boolean }).__failAnswers = false;
-  });
-  await banner.getByRole('button', { name: 'Retry' }).click();
-  await expect(banner).toHaveCount(0);
-  expect(await asksBeforeLeaving()).toBe(false);
 });

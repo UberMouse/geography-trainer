@@ -58,7 +58,7 @@ test('[SCR-07, SCR-09, SCR-11, SCR-12] a fresh Progress page: counts, legend, th
   await expect(page).toHaveURL(/\/progress\/germany$/);
 });
 
-test('[SCR-06, SCR-15, SCR-17] a tap on Home opens a country, a tap there its region, and a region page takes no tap', async ({
+test('[SCR-06, SCR-14, SCR-15, SCR-17] a tap on Home opens a country, a tap there its region, and the drill-down links lead back to the world; a region page takes no tap', async ({
   page,
   isMobile,
 }) => {
@@ -74,15 +74,33 @@ test('[SCR-06, SCR-15, SCR-17] a tap on Home opens a country, a tap there its re
   await expect(page).toHaveURL(/\/progress\/germany\/germany\.bayern$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Bayern', WAIT);
 
-  // Bayern alone. A tap on it opens nothing.
+  // Bayern alone, with its places as dots, listed beside the map.
+  const places = page.getByTestId('drill-list').locator('li');
+  await expect(places.first()).toContainText('Master Bayern to unlock', WAIT);
+  const placeCount = await places.count();
   await expect
-    .poll(async () => Object.keys((await hook.progress(page))?.fills ?? {}), WAIT)
-    .toEqual(['germany.bayern']);
+    .poll(async () => {
+      const shown = await hook.progress(page);
+      return shown && { fills: Object.keys(shown.fills), dots: shown.dots.length };
+    }, WAIT)
+    .toEqual({ fills: ['germany.bayern'], dots: placeCount });
+  await expect.poll(() => hook.layerIds(page)).toContain('gt-progress-dots');
+  // A tap on it opens nothing.
   await tapGlobe(page, isMobile, BAYERN);
   // Give a wrong selection time to navigate before checking it did not: no signal marks that
   // nothing happened, so elapsed time is what this checks.
   await page.waitForTimeout(1_000);
   await expect(page).toHaveURL(/\/progress\/germany\/germany\.bayern$/);
+
+  // The links lead back: to the country, to the region from the country's list, and to the world.
+  await page.getByRole('link', { name: 'Back to Germany' }).click();
+  await expect(page).toHaveURL(/\/progress\/germany$/);
+  await page.getByTestId('drill-list').getByRole('link', { name: 'Bayern' }).click();
+  await expect(page).toHaveURL(/\/progress\/germany\/germany\.bayern$/);
+  await page.getByRole('link', { name: 'Back to Germany' }).click();
+  await page.getByRole('link', { name: 'Back to the world' }).click();
+  await expect(page).toHaveURL(/\/progress$/);
+  await expect(page.getByRole('heading', { name: 'Progress', level: 1 })).toBeVisible(WAIT);
 });
 
 test('[GLB-C12, GLB-42] a tap on the sea opens nothing on Home or on a country page', async ({ page, isMobile }) => {

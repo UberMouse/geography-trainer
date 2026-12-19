@@ -16,19 +16,19 @@ test('[SCR-19] the daily limit is saved and Home uses it', { tag: '@nogl' }, asy
   await expect(page.getByLabel('New items per day')).toHaveValue('5', WAIT);
 });
 
-test('[SCR-19] an out-of-range limit shows an alert and saves nothing', async ({ page }) => {
+test('[SCR-19] an out-of-range limit shows an alert and saves nothing', { tag: '@nogl' }, async ({ page }) => {
   await page.goto('/settings');
   const input = page.getByLabel('New items per day');
   await expect(input).toHaveValue('15', WAIT);
   await input.fill('51');
   await input.press('Enter');
-  await expect(page.getByRole('alert')).toHaveText('Enter a whole number from 5 to 50.');
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('Enter a whole number from 5 to 50.');
   await expect(page.getByRole('status')).toHaveCount(0);
   await input.fill('');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
   await input.fill('20');
-  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
   await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
   await expect(page.getByTestId('today-new')).toHaveText('0 of 15 new today', WAIT);
 });
@@ -77,10 +77,74 @@ test('[SCR-21, SCR-23] import and reset each ask in a dialog; reset needs "reset
   await expect(page.getByRole('link', { name: 'Take the placement test' })).toBeVisible();
 });
 
-test('[SCR-26] Settings does not scroll horizontally on a phone', { tag: '@mobile' }, async ({ page, isMobile }) => {
-  test.skip(!isMobile, 'phone width only');
+
+/** The page's globals this spec touches (the e2e tsconfig has no DOM types). */
+interface HoldGlobals {
+  /** While set, a read-write transaction's `complete` handler waits for it. */
+  __hold?: Promise<void> | null;
+  __release?: () => void;
+  /** How many writes are being held. */
+  __held?: number;
+  IDBTransaction: { prototype: object };
+}
+
+test('[SCR-24] a running write disables the other write buttons and keeps its dialog open until it finishes', { tag: '@nogl' }, async ({
+  page,
+}) => {
+  // A write finishes when its transaction completes: hold that handler until the test releases it.
+  await page.addInitScript(() => {
+    const g = globalThis as unknown as HoldGlobals;
+    const proto = g.IDBTransaction.prototype;
+    const own = Object.getOwnPropertyDescriptor(proto, 'oncomplete')!;
+    Object.defineProperty(proto, 'oncomplete', {
+      configurable: true,
+      get(this: unknown) {
+        return own.get!.call(this) as unknown;
+      },
+      set(this: { mode: string }, handler: ((this: unknown, ev: unknown) => void) | null) {
+        const wrapped = handler
+          ? function (this: unknown, ev: unknown) {
+              const hold = g.__hold;
+              if (!hold || (ev as { target: { mode: string } }).target.mode !== 'readwrite') return handler.call(this, ev);
+              g.__held = (g.__held ?? 0) + 1;
+              void hold.then(() => handler.call(this, ev));
+            }
+          : handler;
+        own.set!.call(this, wrapped);
+      },
+    });
+  });
   await page.goto('/settings');
-  await expect(page.getByLabel('New items per day')).toBeVisible(WAIT);
-  const fits = await page.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth);
-  expect(fits).toBe(true);
+  await expect(page.getByLabel('New items per day')).toHaveValue('15', WAIT);
+
+  const dialog = page.getByRole('dialog', { name: 'Reset all progress' });
+  await page.getByRole('button', { name: 'Reset all progress' }).click();
+  await dialog.getByLabel('Type reset to confirm').fill('reset');
+  await page.evaluate(() => {
+    const g = globalThis as unknown as HoldGlobals;
+    g.__hold = new Promise<void>((done) => {
+      g.__release = done;
+    });
+  });
+  await dialog.getByRole('button', { name: 'Reset all progress' }).click();
+  await expect.poll(() => page.evaluate(() => (globalThis as unknown as HoldGlobals).__held ?? 0)).toBeGreaterThan(0);
+
+  // The write is running: the page's other write buttons (behind the dialog, so found by text
+  // rather than by role) and the dialog's own buttons are disabled.
+  const button = (name: string) => page.locator('button', { hasText: name });
+  for (const name of ['Save', 'Export progress', 'Import progress']) await expect(button(name)).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Reset all progress' })).toBeDisabled();
+  // It cannot be dismissed by Escape or by a click outside it.
+  await page.keyboard.press('Escape');
+  await page.locator('.mantine-Modal-overlay').click({ position: { x: 2, y: 2 } });
+  await expect(dialog).toBeVisible();
+
+  // Released, the write finishes: the dialog closes and every button is enabled again.
+  await page.evaluate(() => (globalThis as unknown as HoldGlobals).__release!());
+  await expect(page.getByRole('status')).toHaveText('All progress was reset.', WAIT);
+  await expect(dialog).toBeHidden();
+  for (const name of ['Save', 'Export progress', 'Import progress', 'Reset all progress']) {
+    await expect(button(name)).toBeEnabled();
+  }
 });

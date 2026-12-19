@@ -32,7 +32,7 @@ const allowSaves = (page: Page) =>
 
 const banner = (page: Page) => page.getByRole('alert').filter({ hasText: 'could not be saved' });
 
-test('[STO-03, STO-04] a failed save shows the banner and prompts on close until Retry saves it', async ({
+test('[STO-03, STO-04] a failed save shows the banner on every page and prompts on close until Retry saves it', async ({
   page,
   isMobile,
 }) => {
@@ -52,6 +52,11 @@ test('[STO-03, STO-04] a failed save shows the banner and prompts on close until
   await answer(page, isMobile, await current(page));
   await expect(banner(page)).toContainText(/last 2 answers could not be saved/);
 
+  // The banner follows the learner to another page.
+  await page.getByRole('link', { name: 'Back to Home' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Geography Trainer' })).toBeVisible();
+  await expect(banner(page)).toContainText(/last 2 answers could not be saved/);
+
   // Closing now would lose them: the browser asks first.
   const asked = page.waitForEvent('dialog');
   await page.close({ runBeforeUnload: true });
@@ -63,10 +68,19 @@ test('[STO-03, STO-04] a failed save shows the banner and prompts on close until
   await allowSaves(page);
   await banner(page).getByRole('button', { name: 'Retry' }).click();
   await expect(banner(page)).toHaveCount(0);
-  // The banner goes once the failed answer saves; the one behind it may still be saving.
-  await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0');
-
-  // Everything saved: the tab closes without a prompt.
+  // Everything saved (the answer behind the failed one may still be saving): the tab closes
+  // without a prompt.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const g = globalThis as unknown as {
+          dispatchEvent(e: unknown): boolean;
+          Event: new (type: string, init: { cancelable: boolean }) => unknown;
+        };
+        return !g.dispatchEvent(new g.Event('beforeunload', { cancelable: true }));
+      }),
+    )
+    .toBe(false);
   const dialogs: string[] = [];
   page.on('dialog', (d) => {
     dialogs.push(d.type());

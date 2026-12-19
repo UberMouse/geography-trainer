@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import type { Route } from '@playwright/test';
-import { globeReady, hook, viewport } from './globeHook';
+import { globeReady, hook } from './globeHook';
 import { HOLD_RING_DELAY_MS } from '../src/maps/globeOptions';
 import { pointer, PAST_HOLD_MS, touchSession } from './press';
 import { EOX_ROUTE, expect, FIXTURE_TILE, test, type Page } from './test';
@@ -15,49 +15,6 @@ async function globeTab(page: Page) {
   await expect(page.getByRole('heading', { name: 'Globe playground' })).toBeVisible();
   return { slot, panel: page.getByTestId('column') };
 }
-
-test('[GLB-29, GLB-C16] wide screens put a 320px panel left of the globe, and the page does not scroll', async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(isMobile, 'wide screens only');
-  const { slot, panel } = await globeTab(page);
-  const panelBox = (await panel.boundingBox())!;
-  const slotBox = (await slot.boundingBox())!;
-  const vp = await viewport(page);
-  expect(panelBox.x).toBe(0);
-  expect(Math.abs(panelBox.width - 320)).toBeLessThanOrEqual(2);
-  expect(panelBox.height).toBeCloseTo(vp.height, 0);
-  expect(slotBox.x).toBeGreaterThanOrEqual(panelBox.x + panelBox.width);
-  expect(slotBox.x + slotBox.width).toBeCloseTo(vp.width, 0);
-  expect(slotBox.height).toBeCloseTo(vp.height, 0);
-  expect(vp.scrollHeight).toBeLessThanOrEqual(vp.height);
-  expect(vp.scrollWidth).toBeLessThanOrEqual(vp.width);
-});
-
-test('[GLB-30, GLB-C16] phone width puts the globe above the panel, all inside the viewport', { tag: '@mobile' }, async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(!isMobile, 'phone width only');
-  const { slot, panel } = await globeTab(page);
-  const panelBox = (await panel.boundingBox())!;
-  const slotBox = (await slot.boundingBox())!;
-  const vp = await viewport(page);
-  expect(slotBox.y).toBeCloseTo(0, 0);
-  expect(slotBox.y + slotBox.height).toBeLessThanOrEqual(panelBox.y);
-  expect(slotBox.height).toBeGreaterThanOrEqual(vp.height / 2);
-  expect(vp.scrollWidth).toBeLessThanOrEqual(vp.width);
-  const choices = page.getByTestId('demo-choice');
-  await expect(choices).toHaveCount(4);
-  for (const choice of await choices.all()) {
-    const box = (await choice.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(16);
-    expect(box.x + box.width).toBeLessThanOrEqual(vp.width - 16);
-    expect(box.y).toBeGreaterThanOrEqual(0);
-    expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
-  }
-});
 
 /** A tab's link in the playground's own nav, which the Exercises tab shows. */
 const playgroundTab = (page: Page, name: string) =>

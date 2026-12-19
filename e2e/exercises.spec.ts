@@ -2,7 +2,7 @@ import { HOLD_HINT } from '../src/exercises/holdHint';
 import { CONTINENT_VIEW_KM } from '../src/exercises/questionGlobe';
 import { spanZoom } from '../src/maps/camera';
 import { latAllowance, REVEAL_PADDING } from '../src/maps/globeOptions';
-import { globeHooked, hook, viewport, type LngLat } from './globeHook';
+import { globeHooked, hook, type LngLat } from './globeHook';
 import { PAST_HOLD_MS, pointer } from './press';
 import { AIM_ZOOM, antipode, holdGlobe, tap, tapGlobe } from './sessionHelpers';
 import { advanceClock, expect, test, type Locator, type Page } from './test';
@@ -755,20 +755,4 @@ test.describe('L2 and L3 name → tap', () => {
     await expect(mode(page)).toHaveAttribute('data-mode', 'bare');
     expect(await settled(page)).toEqual(before);
   });
-});
-
-test.describe('phone width', () => {
-  for (const rung of [1, 2, 3]) {
-    test(`[EXR-23] L${rung}: no horizontal scroll for a country, a region and a place`, async ({ page }) => {
-      await page.setViewportSize({ width: 360, height: 800 });
-      for (const item of ['country:france', 'region:france.bretagne', 'place:honolulu_hawaii']) {
-        await openExercise(page, `item=${item}&rung=${rung}`);
-        await expect(
-          rung === 1 ? options(page).first() : page.getByText(/^Tap /),
-        ).toBeVisible();
-        const vp = await viewport(page);
-        expect(vp.scrollWidth, item).toBeLessThanOrEqual(vp.width);
-      }
-    });
-  }
 });
