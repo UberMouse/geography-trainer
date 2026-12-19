@@ -12,7 +12,7 @@ interface PlaceRegion {
   geometry: Geometry | null;
 }
 
-interface PlaceCountry {
+export interface PlaceCountry {
   id: string;
   /** The display name (STO-C10). */
   name: string;

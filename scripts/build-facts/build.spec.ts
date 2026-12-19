@@ -9,7 +9,7 @@ import type { CountryFacts, FlagCredit, RegionFacts } from './emit';
 import { FACTBOOK_TREE_URL, factbookFileUrl } from './factbook';
 import { type FixtureCountry, writeDataDir } from './fixtures/place-data';
 import type { FactsHttp } from './http';
-import { COUNTRY_WIKIDATA } from './tables';
+import { COUNTRY_WIKIDATA, FACTBOOK_CODE } from './tables';
 import { WIKIDATA_SPARQL_URL } from './wikidata';
 
 const fixture = (name: string): unknown =>
@@ -147,9 +147,14 @@ const options = (http: FactsHttp): BuildOptions => ({
   stagingParent: join(root, 'cache'),
   http,
   ne: NE,
-  regionTable: {},
+  tables: { countries: COUNTRY_WIKIDATA, regions: {}, factbook: FACTBOOK_CODE },
   now: new Date('2026-12-19T10:00:00Z'),
 });
+/** `base` with its region table replaced. */
+const withRegionTable = (
+  base: BuildOptions,
+  regions: BuildOptions['tables']['regions'],
+): BuildOptions => ({ ...base, tables: { ...base.tables, regions } });
 const readJson = async <T>(path: string): Promise<T> =>
   JSON.parse(await readFile(join(factsDir, path), 'utf8')) as T;
 
@@ -383,7 +388,7 @@ describe('[FCT-10, FCT-11, FCT-12] the facts of each item', () => {
   it('[FCT-C02] takes a listed region’s item from the region table, whatever its rows say, with no P131 lookup', async () => {
     const http = fakeHttp();
     const regionTable = { 'germany.elsass': 'Q999', 'germany.bayern': 'Q1980' };
-    const result = await buildFacts({ ...options(http), regionTable });
+    const result = await buildFacts(withRegionTable(options(http), regionTable));
     expect(result.problems).toEqual([]);
     expect(result.regionsByTable).toEqual(['germany.bayern', 'germany.elsass']);
     expect(
@@ -407,9 +412,8 @@ describe('[FCT-10, FCT-11, FCT-12] the facts of each item', () => {
       row.wikidata ? row : { ...row, wikidata: 'Q980' },
     );
     const result = await buildFacts({
-      ...options(fakeHttp()),
+      ...withRegionTable(options(fakeHttp()), { 'germany.bayern': null }),
       ne: { ...NE, admin1 },
-      regionTable: { 'germany.bayern': null },
     });
     expect(result.problems).toEqual([]);
     expect(result.regionsByTable).toEqual([]);
@@ -432,7 +436,7 @@ describe('[FCT-10, FCT-11, FCT-12] the facts of each item', () => {
     await writeFile(join(factsDir, 'SOURCE.md'), 'committed');
     const http = fakeHttp();
     await expect(
-      buildFacts({ ...options(http), regionTable: { 'germany.gone': 'Q1' } }),
+      buildFacts(withRegionTable(options(http), { 'germany.gone': 'Q1' })),
     ).rejects.toThrow('REGION_WIKIDATA names no such region: germany.gone');
     expect(await readdir(factsDir)).toEqual(['SOURCE.md']);
     expect(http.requests).toEqual([]);

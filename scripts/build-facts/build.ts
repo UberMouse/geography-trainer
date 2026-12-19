@@ -21,10 +21,22 @@ import {
   regionRows,
   regionTableItems,
 } from './match';
-import { readPlaceData } from './place-data';
-import { COUNTRY_WIKIDATA, FACTBOOK_CODE } from './tables';
+import { type PlaceCountry, readPlaceData } from './place-data';
 import { validateFactsDir } from './validate';
-import { P, fetchStatements, labelsOf, valuesOf } from './wikidata';
+import { P, type Statements, fetchStatements, labelsOf, valuesOf } from './wikidata';
+
+/** The hand-kept tables the build reads (FCT-C02): `tables.ts` has the real ones. */
+export interface FactsTables {
+  /** `COUNTRY_WIKIDATA`: the item of each country that is not exactly one map unit with an id. */
+  countries: Readonly<Record<string, string>>;
+  /**
+   * `REGION_WIKIDATA` (FCT-C02): a region it lists takes its item, whatever its rows say; one it
+   * gives `null` has no item.
+   */
+  regions: Readonly<Record<string, string | null>>;
+  /** `FACTBOOK_CODE`: a country's Factbook code, where its FIPS code is not it. */
+  factbook: Readonly<Record<string, string>>;
+}
 
 export interface BuildOptions {
   /** The committed place data, read only. */
@@ -35,11 +47,7 @@ export interface BuildOptions {
   stagingParent: string;
   http: FactsHttp;
   ne: { mapUnits: readonly NeUnit[]; admin1: readonly NeAdmin1[] };
-  /**
-   * `REGION_WIKIDATA` (FCT-C02): a region it lists takes its item, whatever its rows say; one it
-   * gives `null` has no item.
-   */
-  regionTable: Readonly<Record<string, string | null>>;
+  tables: FactsTables;
   now: Date;
 }
 
@@ -59,21 +67,37 @@ export interface BuildResult {
 
 const byId = <T extends { id: string }>(a: T, b: T) => compareStrings(a.id, b.id);
 
-export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
-  const { http } = options;
-  const countries = await readPlaceData(options.dataDir);
-  const { items, byTable } = countryItems(countries, options.ne.mapUnits, COUNTRY_WIKIDATA);
+type Country = PlaceCountry;
+type Region = NonNullable<Country['regions']>[number] & { country: Country };
 
-  const regions = countries.flatMap((c) => (c.regions ?? []).map((r) => ({ ...r, country: c })));
+/** The Wikidata item of every country and region, by id. */
+function matchItems(countries: readonly Country[], options: BuildOptions) {
+  const { ne, tables } = options;
+  const { items, byTable } = countryItems(countries, ne.mapUnits, tables.countries);
+  const regions: Region[] = countries.flatMap((c) =>
+    (c.regions ?? []).map((r) => ({ ...r, country: c })),
+  );
   const fromTable = regionTableItems(
     regions.map((r) => r.id),
-    options.regionTable,
+    tables.regions,
   );
   const rowsOf = new Map(
     regions
       .filter((r) => !fromTable.has(r.id))
-      .map((r) => [r.id, regionRows(r.geometry, options.ne.admin1)]),
+      .map((r) => [r.id, regionRows(r.geometry, ne.admin1)]),
   );
+  const malformedRowIds = [...new Set([...rowsOf.values()].flatMap((rows) => rows.malformed))].sort(
+    compareStrings,
+  );
+  return { items, byTable, regions, fromTable, rowsOf, malformedRowIds };
+}
+
+/** Each region's item: the table's, else matched by its rows (needs Wikidata's `locatedIn`). */
+async function matchRegions(
+  http: FactsHttp,
+  matched: ReturnType<typeof matchItems>,
+): Promise<Map<string, RegionMatch>> {
+  const { items, regions, fromTable, rowsOf } = matched;
   const severalRows = [...rowsOf.values()].filter((rows) => rows.count > 1);
   const locatedIn = await fetchStatements(
     http,
@@ -87,51 +111,47 @@ export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
     ),
     fromTable,
   );
-  const regionMatches = new Map<string, RegionMatch>(
+  return new Map<string, RegionMatch>(
     regions.map((r) => {
       if (!fromTable.has(r.id)) return [r.id, byRows.get(r.id)!];
       const item = fromTable.get(r.id)!;
       return [r.id, item ? { item } : { item: null, reason: 'the region table gives none' }];
     }),
   );
-  const malformedRowIds = [...new Set([...rowsOf.values()].flatMap((rows) => rows.malformed))].sort(
-    compareStrings,
-  );
-  const regionItem = (id: string) => regionMatches.get(id)!.item;
+}
 
-  const allItems = [...items.values(), ...regions.flatMap((r) => regionItem(r.id) ?? [])];
-  const statements = await fetchStatements(http, allItems, [
-    P.capital,
-    P.currency,
-    P.language,
-    P.flag,
-    P.fips,
-  ]);
-
-  // A country's Factbook code: the table's, else its FIPS 10-4 codes, the first the archive has.
-  const factbookCandidates = new Map(
+/** Each country's Factbook facts: by the table's code, else by its FIPS 10-4 codes, the first the archive has. */
+async function factbookFactsOf(
+  http: FactsHttp,
+  countries: readonly Country[],
+  items: ReadonlyMap<string, string>,
+  statements: Statements,
+  factbookCodes: FactsTables['factbook'],
+): Promise<(id: string) => FactbookFacts | undefined> {
+  const candidates = new Map(
     countries.map((c) => {
-      const fromTable = FACTBOOK_CODE[c.id];
+      const fromTable = factbookCodes[c.id];
       const fips = valuesOf(statements, items.get(c.id)!, P.fips).map((code) => code.toLowerCase());
       return [c.id, fromTable ? [fromTable] : fips];
     }),
   );
-  const factbook = await fetchFactbook(http, [...factbookCandidates.values()].flat());
-  const factbookOf = (id: string): FactbookFacts | undefined =>
-    factbookCandidates
+  const factbook = await fetchFactbook(http, [...candidates.values()].flat());
+  return (id) =>
+    candidates
       .get(id)!
       .map((code) => factbook.get(code))
       .find((f) => f !== undefined);
+}
 
-  // Flags: the first best-ranked image by file name, kept when it is an SVG or a PNG, Commons'
-  // licence allows it and Commons gives a thumbnail to fetch.
-  const named = [
-    ...countries.map((c) => ({ id: c.id, item: items.get(c.id)!, name: c.name })),
-    ...regions.flatMap((r) => {
-      const item = regionItem(r.id);
-      return item ? [{ id: r.id, item, name: `${r.name}, ${r.country.name}` }] : [];
-    }),
-  ];
+/**
+ * Flags: the first best-ranked image by file name, kept when it is an SVG or a PNG, Commons'
+ * licence allows it and Commons gives a thumbnail to fetch.
+ */
+async function fetchFlags(
+  http: FactsHttp,
+  named: ReadonlyArray<{ id: string; item: string; name: string }>,
+  statements: Statements,
+) {
   const flagFile = new Map(
     named.flatMap(({ id, item }) => {
       const file = valuesOf(statements, item, P.flag)[0];
@@ -161,6 +181,43 @@ export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
     flagImages.set(flagPath(id), await fetchFlag(http, thumbUrl));
     flags.push({ file: flagPath(id), name, commons, licence: licence!, artist });
   }
+  return { flagImages, flags, flagsLeftOut, flagReasons };
+}
+
+export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
+  const { http } = options;
+  const countries = await readPlaceData(options.dataDir);
+  const matched = matchItems(countries, options);
+  const { items, regions } = matched;
+  const regionMatches = await matchRegions(http, matched);
+  const regionItem = (id: string) => regionMatches.get(id)!.item;
+
+  const allItems = [...items.values(), ...regions.flatMap((r) => regionItem(r.id) ?? [])];
+  const statements = await fetchStatements(http, allItems, [
+    P.capital,
+    P.currency,
+    P.language,
+    P.flag,
+    P.fips,
+  ]);
+  const factbookOf = await factbookFactsOf(
+    http,
+    countries,
+    items,
+    statements,
+    options.tables.factbook,
+  );
+  const { flagImages, flags, flagsLeftOut, flagReasons } = await fetchFlags(
+    http,
+    [
+      ...countries.map((c) => ({ id: c.id, item: items.get(c.id)!, name: c.name })),
+      ...regions.flatMap((r) => {
+        const item = regionItem(r.id);
+        return item ? [{ id: r.id, item, name: `${r.name}, ${r.country.name}` }] : [];
+      }),
+    ],
+    statements,
+  );
   const flagOf = (id: string) => (flagImages.has(flagPath(id)) ? flagPath(id) : null);
 
   const countryEntries: CountryFacts[] = countries.map((c) => {
@@ -232,9 +289,9 @@ export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
   );
   return {
     manifest,
-    byTable,
-    regionsByTable: [...fromTable].flatMap(([id, item]) => (item ? [id] : [])),
-    malformedRowIds,
+    byTable: matched.byTable,
+    regionsByTable: [...matched.fromTable].flatMap(([id, item]) => (item ? [id] : [])),
+    malformedRowIds: matched.malformedRowIds,
     flagReasons,
     problems,
   };
