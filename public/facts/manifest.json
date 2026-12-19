@@ -1,11 +1,11 @@
 {
-  "builtAt": "2026-12-19T05:19:20.798Z",
+  "builtAt": "2026-12-19T06:07:23.524Z",
   "factbookCommit": "144d6977b2b01ac1cbd220de754c0a005616760b",
   "counts": {
     "countries": 242,
     "regions": 2233,
-    "regionsWithoutItem": 58,
-    "flags": 1263,
+    "regionsWithoutItem": 63,
+    "flags": 1258,
     "withFactbook": 231
   },
   "regionsWithoutItem": [
@@ -142,12 +142,28 @@
       "reason": "its one admin-1 row has no Wikidata id"
     },
     {
+      "id": "ireland.cork-county",
+      "reason": "the region table gives none"
+    },
+    {
       "id": "ireland.dun-laoghaire-rathdown",
       "reason": "its one admin-1 row has no Wikidata id"
     },
     {
+      "id": "ireland.galway-county",
+      "reason": "the region table gives none"
+    },
+    {
+      "id": "ireland.limerick-county",
+      "reason": "the region table gives none"
+    },
+    {
       "id": "ireland.south-dublin",
       "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "ireland.waterford-county",
+      "reason": "the region table gives none"
     },
     {
       "id": "libya.al-qubbah",
@@ -200,6 +216,10 @@
     {
       "id": "scotland.eastern",
       "reason": "rows Q123709, Q201149, Q202177, Q204940, Q206934, Q207257, Q207268, Q207679, Q211113, Q216802, Q217838, Q23436 are located in no common item"
+    },
+    {
+      "id": "scotland.highlands-and-islands",
+      "reason": "rows Q100166, Q202174, Q208279, Q211106, Q47134, Q80967 are located in no common item but a country's: Q22"
     },
     {
       "id": "scotland.north-eastern",
