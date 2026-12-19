@@ -260,3 +260,33 @@ describe('[TLG-16] spec:check keeps an entry’s prose before its scenarios', ()
     expect(check(e, []).errors.join('\n')).not.toMatch(/text after/);
   });
 });
+
+describe('[TLG-16, TLG-C05] spec:check tracks fences the same way in every parser', () => {
+  it('ignores a retired-looking list inside a fenced example that holds a nested fence', () => {
+    const readme =
+      '## Retired IDs\n\n````markdown\n```gherkin\nScenario: x\n```\n- `GLB-99` — inside the example\n````\n\n- `GLB-12` — real\n';
+    expect(parseRetiredIds('spec/README.md', readme).map((r) => r.id)).toEqual(['GLB-12']);
+  });
+
+  it('skips a # heading inside a fence that holds a nested fence', () => {
+    const text = '````md\n```\n```\n# Inside (XXX)\n````\n# Real (SES)\n';
+    expect(parseFileTitle('f.md', text)).toMatchObject({ prefix: 'SES', line: 6 });
+  });
+});
+
+describe('[TLG-16] spec:check flags only text outside the gherkin block', () => {
+  const l1 = (body: string) => parseSpecFile('spec/features/s.md', body, 1);
+
+  it('flags a Verified: or Up: line after the block', () => {
+    const [a, b] = l1(`### SES-01 A\n${SCENARIO}Verified: manual — by hand\n### SES-02 B\n${SCENARIO}Up: PRD-01\n`);
+    expect(a!.proseAfterScenarios).toBe(6);
+    expect(b!.proseAfterScenarios).toBe(12);
+  });
+
+  it('does not flag an Examples: table inside the block', () => {
+    const [a] = l1(
+      '### SES-01 A\nUp: PRD-01\n```gherkin\nScenario Outline: o\n  Given <x>\n  Examples:\n    | x |\n    | 1 |\n```\n',
+    );
+    expect(a!.proseAfterScenarios).toBeUndefined();
+  });
+});

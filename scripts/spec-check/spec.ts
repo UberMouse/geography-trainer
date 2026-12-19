@@ -66,19 +66,43 @@ export function tierOfFile(file: string): Tier | null {
   return null;
 }
 
+/** An open code fence: its marker (``` or ~~~, at its length) and info string. */
+export interface Fence {
+  marker: string;
+  lang: string;
+}
+
+/**
+ * One line of fence tracking, shared by every parser here. Outside a fence, a run of three or more
+ * backticks or tildes opens one. Inside, only a bare run of the same character, at least as long,
+ * closes it; any other line (a nested fence included) is the fence's content.
+ */
+export function stepFence(
+  fence: Fence | null,
+  line: string,
+): { fence: Fence | null; opened?: Fence; closed?: Fence } {
+  if (fence) {
+    const close = /^\s*(`{3,}|~{3,})$/.exec(line);
+    if (close && close[1]![0] === fence.marker[0] && close[1]!.length >= fence.marker.length)
+      return { fence: null, closed: fence };
+    return { fence };
+  }
+  const open = /^\s*(`{3,}|~{3,})\s*(\S*)/.exec(line);
+  if (!open) return { fence: null };
+  const opened = { marker: open[1]!, lang: open[2] ?? '' };
+  return { fence: opened, opened };
+}
+
 /** The prefix a spec file's first `# ` heading names: `SES` in `# Session (SES)` (TLG-C05). */
 export function parseFileTitle(file: string, text: string): SpecFileTitle {
-  let fence: string | null = null;
+  let fence: Fence | null = null;
   const lines = text.split('\n');
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!.trimEnd();
-    const mark = /^\s*(`{3,}|~{3,})/.exec(line);
-    if (mark) {
-      if (!fence) fence = mark[1]!;
-      else if (mark[1]![0] === fence[0] && mark[1]!.length >= fence.length && /^\s*[`~]+$/.test(line)) fence = null;
-      continue;
-    }
-    if (fence || !/^#\s/.test(line)) continue;
+    const step = stepFence(fence, line);
+    const inside = fence !== null || step.opened !== undefined;
+    fence = step.fence;
+    if (inside || !/^#\s/.test(line)) continue;
     const word = /\(\s*([^\s)]+)/.exec(line);
     return { file, line: i + 1, prefix: word ? word[1]! : null };
   }
@@ -89,11 +113,13 @@ export function parseFileTitle(file: string, text: string): SpecFileTitle {
 export function parseRetiredIds(file: string, text: string): RetiredId[] {
   const retired: RetiredId[] = [];
   let inSection = false;
-  let fence = false;
+  let fence: Fence | null = null;
   text.split('\n').forEach((raw, i) => {
     const line = raw.trimEnd();
-    if (/^\s*(`{3,}|~{3,})/.test(line)) fence = !fence;
-    if (fence) return;
+    const step = stepFence(fence, line);
+    const inside = fence !== null || step.opened !== undefined;
+    fence = step.fence;
+    if (inside) return;
     if (/^##\s/.test(line)) inSection = /^##\s+Retired IDs\s*$/.test(line);
     else if (inSection) {
       const m = new RegExp(`^\\s*[-*]\\s+\`(${ID_SOURCE})\``).exec(line);
@@ -109,8 +135,7 @@ export function parseSpecFile(file: string, text: string, tier: Tier): SpecEntry
   let current: SpecEntry | null = null;
   /** The heading level (number of #) of the current entry. */
   let currentLevel = 0;
-  /** The open fence: its marker (``` or ~~~, at its length) and info string. */
-  let fence: { marker: string; lang: string } | null = null;
+  let fence: Fence | null = null;
   let fenceHasScenario = false;
   /** Whether the current entry's first gherkin block has closed. */
   let blockDone = false;
@@ -120,20 +145,18 @@ export function parseSpecFile(file: string, text: string, tier: Tier): SpecEntry
 
   lines.forEach((raw, i) => {
     const line = raw.trimEnd();
-    if (fence) {
-      // Only a run of the same character, at least as long and with nothing after it, closes.
-      const close = /^\s*(`{3,}|~{3,})$/.exec(line);
-      if (close && close[1]![0] === fence.marker[0] && close[1]!.length >= fence.marker.length) {
-        if (current && fence.lang === 'gherkin' && fenceHasScenario) current.hasScenario = true;
-        if (current && fence.lang === 'gherkin') blockDone = true;
-        fence = null;
+    const inFence = fence;
+    const step = stepFence(fence, line);
+    fence = step.fence;
+    if (inFence) {
+      if (step.closed) {
+        if (current && inFence.lang === 'gherkin' && fenceHasScenario) current.hasScenario = true;
+        if (current && inFence.lang === 'gherkin') blockDone = true;
       } else if (/^\s*Scenario( Outline)?:/.test(line)) fenceHasScenario = true;
       return;
     }
-    const open = /^\s*(`{3,}|~{3,})\s*(\S*)/.exec(line);
-    if (open) {
-      fence = { marker: open[1]!, lang: open[2] ?? '' };
-      if (fence.lang !== 'gherkin') prose(i + 1);
+    if (step.opened) {
+      if (step.opened.lang !== 'gherkin') prose(i + 1);
       fenceHasScenario = false;
       return;
     }
