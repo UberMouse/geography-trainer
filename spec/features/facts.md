@@ -208,6 +208,10 @@ Scenario: a country with no item fails the build
   When the build runs
   Then it fails, naming the country
 
+Scenario: a region the table settles
+  Given a region in the region Wikidata table (FCT-C02)
+  Then its Wikidata item is the table's, whatever its admin-1 rows say
+
 Scenario: a region made of one admin-1 row
   Given a region whose area holds the label point of exactly one Natural Earth admin-1 row
   Then its Wikidata item is that row's Wikidata id
@@ -346,7 +350,7 @@ Verified: manual — console output of the network build (`npm run build:facts`)
 ```gherkin
 Scenario: a successful build prints what a reviewer should look at
   When npm run build:facts runs
-  Then it prints the countries matched by the table, the regions with no item, the items whose
+  Then it prints the countries and the regions matched by their tables, the regions with no item, the items whose
       flag was left out and why, and the countries with no Factbook entry
     And whether validation passed, or each problem it found, exiting non-zero on any problem
 ```

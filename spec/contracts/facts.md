@@ -32,7 +32,7 @@ Up: FCT-09, FCT-12, FCT-15
 A non-2xx answer fails with `fetching <url>: HTTP <status>`; the limit fails with
 `fetching <url>: no complete response within <s> s`.
 
-### FCT-C02 The country tables
+### FCT-C02 The country and region tables
 Up: FCT-10, FCT-11
 
 A country whose `ne` list holds exactly one Natural Earth map unit takes that unit's `WIKIDATAID`,
@@ -59,6 +59,54 @@ unless `COUNTRY_WIKIDATA` lists it. Every other country must be in `COUNTRY_WIKI
 
 A key that names no country in `countries.topo.json` fails the build.
 
+A region in `REGION_WIKIDATA` takes the table's item, whatever its admin-1 rows say; every other
+region is matched by its rows (FCT-C03). The table holds the regions whose rows mix levels (a
+region's own row beside its parts, a county beside a unitary authority, a stray row of a
+neighbouring country) or whose label points fall outside them, each checked by hand against its
+item's territory. A region of a former division takes the former division's item (Natural
+Earth draws Morocco's pre-2015 regions and the Philippines' ARMM); `ukraine.crimea` takes the
+Autonomous Republic of Crimea.
+
+`REGION_WIKIDATA` (`scripts/build-facts/tables.ts`):
+
+| Region id | Item |
+|---|---|
+| `angola.cuanza-norte` | `Q216834` |
+| `australia.lord-howe-island` | `Q104784` |
+| `austria.vorarlberg` | `Q38981` |
+| `england.east` | `Q48006` |
+| `england.east-midlands` | `Q47994` |
+| `england.greater-london` | `Q23939248` |
+| `england.north-east` | `Q47983` |
+| `england.north-west` | `Q47967` |
+| `england.south-east` | `Q48015` |
+| `england.south-west` | `Q48026` |
+| `england.west-midlands` | `Q48038` |
+| `england.yorkshire-and-the-humber` | `Q48063` |
+| `finland.brando` | `Q179706` |
+| `finland.kumlinge` | `Q179726` |
+| `finland.mariehamn` | `Q48329` |
+| `france.ile-de-france` | `Q13917` |
+| `hungary.zala` | `Q185374` |
+| `india.andhra-pradesh` | `Q1159` |
+| `india.jammu-and-kashmir` | `Q66278313` |
+| `iraq.al-qadisiyyah` | `Q62987` |
+| `italy.friuli-venezia-giulia` | `Q1250` |
+| `italy.liguria` | `Q1256` |
+| `italy.trentino-alto-adige` | `Q1237` |
+| `morocco.laayoune-boujdour-sakia-el-hamra` | `Q818739` |
+| `morocco.oriental` | `Q648160` |
+| `papua-new-guinea.milne-bay` | `Q874962` |
+| `philippines.autonomous-region-in-muslim-mindanao-armm` | `Q13708` |
+| `philippines.central-visayas-region-vii` | `Q13669` |
+| `philippines.davao-region-xi` | `Q13694` |
+| `philippines.western-visayas-region-vi` | `Q13665` |
+| `philippines.zamboanga-peninsula-region-ix` | `Q13682` |
+| `portugal.guarda` | `Q273533` |
+| `ukraine.crimea` | `Q756294` |
+
+A key that names no region in the committed region files fails the build.
+
 A country's Factbook entry is the archive file whose `<gec>` is its item's FIPS 10-4 code (P901)
 lower-cased, unless `FACTBOOK_CODE` lists it; a code with no file in the archive means no entry.
 
@@ -80,7 +128,7 @@ A value is taken from the item's truthy statements (`wdt:`, the best rank) that 
 end time qualifier, as the English label of the value (`rdfs:label`, language `en`). A value with
 no English label is dropped. Each list is de-duplicated and sorted by code unit.
 
-A region's rows are the Natural Earth admin-1 rows, of any country, whose label point
+A region not in `REGION_WIKIDATA` (FCT-C02) is matched by its rows. A region's rows are the Natural Earth admin-1 rows, of any country, whose label point
 (`longitude`, `latitude`) lies inside the region's geometry as its committed region file gives it
 (`areaContains`, DAT-C12), rows sharing a `wikidataid` counted once. One row: the region takes
 its item, or none when the row has no `wikidataid`. Several rows: it takes the item `X` such that
