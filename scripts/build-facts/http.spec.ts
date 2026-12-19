@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +14,7 @@ afterEach(async () => {
   await rm(cache, { recursive: true, force: true });
 });
 
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3];
 const png = (bytes: number[]) =>
   new Response(new Uint8Array(bytes), { headers: { 'Content-Type': 'image/png' } });
 
@@ -54,15 +55,26 @@ describe('[FCT-C01] requests', () => {
 
   it('keeps a download in the cache by its URL’s SHA-256 and reuses it on a rerun', async () => {
     const url = 'https://commons.test/flag.png';
-    const fetch = vi.fn(() => Promise.resolve(png([1, 2, 3])));
+    const fetch = vi.fn(() => Promise.resolve(png(PNG)));
     vi.stubGlobal('fetch', fetch);
-    expect([...(await createHttp(cache).getCached(url, 'image/png'))]).toEqual([1, 2, 3]);
+    expect([...(await createHttp(cache).getCached(url, 'image/png'))]).toEqual(PNG);
     const name = createHash('sha256').update(url).digest('hex');
     expect(await readdir(cache)).toEqual([name]);
-    expect([...(await readFile(join(cache, name)))]).toEqual([1, 2, 3]);
+    expect([...(await readFile(join(cache, name)))]).toEqual(PNG);
 
-    expect([...(await createHttp(cache).getCached(url, 'image/png'))]).toEqual([1, 2, 3]);
+    expect([...(await createHttp(cache).getCached(url, 'image/png'))]).toEqual(PNG);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('refetches a cached flag that does not start with the PNG signature', async () => {
+    const url = 'https://commons.test/flag.png';
+    const name = createHash('sha256').update(url).digest('hex');
+    await writeFile(join(cache, name), '<html>');
+    const fetch = vi.fn(() => Promise.resolve(png(PNG)));
+    vi.stubGlobal('fetch', fetch);
+    expect([...(await createHttp(cache).getCached(url, 'image/png'))]).toEqual(PNG);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect([...(await readFile(join(cache, name)))]).toEqual(PNG);
   });
 
   it('never caches a query', async () => {

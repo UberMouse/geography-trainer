@@ -13,11 +13,15 @@ export interface FactsHttp {
   /** GETs `url` and parses the JSON answer. Never cached. */
   getJson(url: string): Promise<unknown>;
   /**
-   * GETs `url`'s body, from `<cacheDir>/<SHA-256 of url>` when an earlier run saved it. With
-   * `contentType`, a fresh answer of another type fails as an HTTP error does.
+   * GETs `url`'s body, from `<cacheDir>/<SHA-256 of url>` when an earlier run saved it (for
+   * `image/png`, only a saved file that starts with the PNG signature). With `contentType`, a
+   * fresh answer of another type fails as an HTTP error does.
    */
   getCached(url: string, contentType?: string): Promise<Buffer>;
 }
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const isPng = (body: Buffer) => body.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE);
 
 /** A `FactsHttp` whose requests run one at a time, in the order they are made. */
 export function createHttp(cacheDir: string, timeoutMs = FACTS_FETCH_TIMEOUT_MS): FactsHttp {
@@ -48,7 +52,7 @@ export function createHttp(cacheDir: string, timeoutMs = FACTS_FETCH_TIMEOUT_MS)
       serial(async () => {
         const path = join(cacheDir, createHash('sha256').update(url).digest('hex'));
         const cached = await readFile(path).catch(() => null);
-        if (cached) return cached;
+        if (cached && (contentType !== 'image/png' || isPng(cached))) return cached;
         const body = await fetchWithin(
           url,
           timeoutMs,

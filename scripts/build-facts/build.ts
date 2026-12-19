@@ -13,7 +13,7 @@ import {
 import { FACTBOOK_COMMIT, type FactbookFacts, fetchFactbook } from './factbook';
 import { fetchFlag, fetchLicences, isAllowedLicence } from './flags';
 import type { FactsHttp } from './http';
-import { type RegionMatch, countryItems, matchRegion, regionRowItems } from './match';
+import { type RegionMatch, countryItems, matchRegion, regionRows } from './match';
 import { readPlaceData } from './place-data';
 import { COUNTRY_WIKIDATA, FACTBOOK_CODE } from './tables';
 import { validateFactsDir } from './validate';
@@ -35,6 +35,8 @@ export interface BuildResult {
   manifest: FactsManifest;
   /** The countries whose item came from `COUNTRY_WIKIDATA`. */
   byTable: string[];
+  /** The regions' admin-1 `wikidataid` values that are not item ids, taken as no id. */
+  malformedRowIds: string[];
   /** Validation problems; empty when the facts directory was replaced. */
   problems: string[];
 }
@@ -47,13 +49,18 @@ export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
   const { items, byTable } = countryItems(countries, options.ne.mapUnits, COUNTRY_WIKIDATA);
 
   const regions = countries.flatMap((c) => (c.regions ?? []).map((r) => ({ ...r, country: c })));
-  const rowItems = new Map(
-    regions.map((r) => [r.id, regionRowItems(r.geometry, options.ne.admin1)]),
+  const rowsOf = new Map(regions.map((r) => [r.id, regionRows(r.geometry, options.ne.admin1)]));
+  const severalRows = [...rowsOf.values()].filter((rows) => rows.count > 1);
+  const locatedIn = await fetchStatements(
+    http,
+    severalRows.flatMap((rows) => rows.items),
+    [P.locatedIn],
   );
-  const severalRows = [...rowItems.values()].filter((rows) => rows.length > 1).flat();
-  const locatedIn = await fetchStatements(http, severalRows, [P.locatedIn]);
   const regionMatches = new Map<string, RegionMatch>(
-    regions.map((r) => [r.id, matchRegion(rowItems.get(r.id)!, locatedIn)]),
+    regions.map((r) => [r.id, matchRegion(rowsOf.get(r.id)!, locatedIn)]),
+  );
+  const malformedRowIds = [...new Set([...rowsOf.values()].flatMap((rows) => rows.malformed))].sort(
+    compareStrings,
   );
   const regionItem = (id: string) => regionMatches.get(id)!.item;
 
@@ -179,17 +186,18 @@ export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
   const problems = await publishFacts(options.factsDir, options.stagingParent, files, (dir) =>
     validateFactsDir(dir, options.dataDir),
   );
-  return { manifest, byTable, problems };
+  return { manifest, byTable, malformedRowIds, problems };
 }
 
 /** What a reviewer reads after a build (FCT-17). */
 export function reportLines(result: BuildResult, factsDir: string): string[] {
-  const { manifest: m, byTable, problems } = result;
+  const { manifest: m, byTable, malformedRowIds, problems } = result;
   const c = m.counts;
   const list = (items: string[]) => (items.length > 0 ? `\n  ${items.join('\n  ')}` : '');
   return [
     `countries: ${c.countries}, regions: ${c.regions}, flags: ${c.flags}, with Factbook facts: ${c.withFactbook}`,
     `countries matched by COUNTRY_WIKIDATA (${byTable.length}): ${byTable.join(', ')}`,
+    `admin-1 Wikidata ids that are not item ids, taken as none (${malformedRowIds.length}): ${malformedRowIds.map((id) => JSON.stringify(id)).join(', ')}`,
     `regions with no item (${m.regionsWithoutItem.length}):${list(m.regionsWithoutItem.map((r) => `${r.id}: ${r.reason}`))}`,
     `flags left out (${m.flagsLeftOut.length}):${list(m.flagsLeftOut.map((f) => `${f.id}: ${f.commons}, licence ${f.licence ?? 'unknown'}`))}`,
     `countries with no Factbook entry (${m.withoutFactbook.length}): ${m.withoutFactbook.join(', ')}`,

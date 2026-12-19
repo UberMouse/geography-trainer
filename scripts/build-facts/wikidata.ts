@@ -30,11 +30,17 @@ export interface WikidataValue {
 /** Values by property by item. */
 export type Statements = Map<string, Map<string, WikidataValue[]>>;
 
+/** A Wikidata item id: `Q` and digits, nothing else. */
+export const isItemId = (id: string): boolean => /^Q\d+$/.test(id);
+
 /**
  * Asks for every value of `props` on `items` taken from a best-ranked statement (what `wdt:`
- * holds) that has no P582 end time, with each value's English label.
+ * holds) that has no P582 end time, with each value's English label. Throws on an item that is
+ * not an item id, so nothing else reaches the query text.
  */
 export function statementsQuery(items: readonly string[], props: readonly string[]): string {
+  const bad = items.find((q) => !isItemId(q));
+  if (bad !== undefined) throw new Error(`not a Wikidata item id: ${JSON.stringify(bad)}`);
   const branches = props.map(
     (p) =>
       `{ ?item p:${p} ?st . ?st ps:${p} ?value ; a wikibase:BestRank . FILTER NOT EXISTS { ?st pq:P582 ?end } BIND("${p}" AS ?prop) }`,

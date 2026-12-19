@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NeAdmin1, NeUnit } from '../build-data/natural-earth';
 import { square } from '../build-data/fixtures/geometry';
-import { countryItems, matchRegion, regionRowItems } from './match';
+import { type RegionRows, countryItems, matchRegion, regionRows } from './match';
 import { COUNTRY_WIKIDATA, FACTBOOK_CODE } from './tables';
 import { P, type Statements } from './wikidata';
 
@@ -87,6 +87,19 @@ describe('[FCT-10, FCT-C02] a country’s item', () => {
     expect(byTable).toEqual(['one', 'pair']);
   });
 
+  it('fails naming every country whose unit’s Wikidata id is not an item id', () => {
+    expect(() =>
+      countryItems(
+        [
+          { id: 'one', ne: ['ONE'] },
+          { id: 'odd', ne: ['ODD'] },
+        ],
+        [...units, unit('ODD', 'Q1 } #')],
+        {},
+      ),
+    ).toThrow('Natural Earth WIKIDATAID is not an item id for odd (ne: ODD): "Q1 } #"');
+  });
+
   it('fails naming every country with several units, none, or one with no Wikidata id', () => {
     expect(() =>
       countryItems(
@@ -107,33 +120,82 @@ describe('[FCT-10, FCT-C02] a country’s item', () => {
 
 describe('[FCT-10, FCT-C03] a region’s item', () => {
   const region = square(0, 0, 2);
-  const rows = [row([0.5, 0.5], 'Q11'), row([1.5, 1.5], 'Q12'), row([1, 1]), row([5, 5], 'Q99')];
+  const rows = [
+    row([0.5, 0.5], 'Q11'),
+    row([1.5, 1.5], 'Q12'),
+    row([1.2, 1.2], 'Q12'),
+    row([1, 1]),
+    row([0.8, 0.8], 'Q1 } #'),
+    row([5, 5], 'Q99'),
+  ];
+  const rowsOf = (count: number, items: string[]): RegionRows => ({ count, items, malformed: [] });
 
-  it('takes the rows, of any country, whose label points lie in the region, leaving out rows with no id', () => {
-    expect(regionRowItems(region, rows)).toEqual(['Q11', 'Q12']);
-    expect(regionRowItems(null, rows)).toEqual([]);
+  it('takes the rows, of any country, whose label points lie in the region, rows sharing an id counted once', () => {
+    expect(regionRows(region, rows)).toEqual({
+      count: 4,
+      items: ['Q11', 'Q12'],
+      malformed: ['Q1 } #'],
+    });
+    expect(regionRows(null, rows)).toEqual({ count: 0, items: [], malformed: [] });
   });
 
-  it('is the item of its one row', () => {
-    expect(matchRegion(['Q11'], new Map())).toEqual({ item: 'Q11' });
+  it('counts a row whose wikidataid is not an item id as a row with none, and names the id', () => {
+    expect(regionRows(region, [row([0.5, 0.5], 'Q11'), row([1, 1], 'Q1 } #')])).toEqual({
+      count: 2,
+      items: ['Q11'],
+      malformed: ['Q1 } #'],
+    });
+    expect(regionRows(region, [row([1, 1], 'Q1 } #')])).toEqual({
+      count: 1,
+      items: [],
+      malformed: ['Q1 } #'],
+    });
+  });
+
+  it('is the item of its one row, or none when that row has no id', () => {
+    expect(matchRegion(rowsOf(1, ['Q11']), new Map())).toEqual({ item: 'Q11' });
+    expect(matchRegion(rowsOf(1, []), new Map())).toEqual({
+      item: null,
+      reason: 'its one admin-1 row has no Wikidata id',
+    });
   });
 
   it('is the one item every row is located in (P131), for several rows', () => {
     const statements = locatedIn({ Q11: ['Q1', 'Q50'], Q12: ['Q50', 'Q2'] });
-    expect(matchRegion(['Q11', 'Q12'], statements)).toEqual({ item: 'Q50' });
+    expect(matchRegion(rowsOf(2, ['Q11', 'Q12']), statements)).toEqual({ item: 'Q50' });
   });
 
-  it('is none, with a reason, when no row, no common item or several match', () => {
-    expect(matchRegion([], new Map())).toEqual({
+  it('is never one row’s own item when only one of several rows has an id', () => {
+    const several = regionRows(region, [row([0.5, 0.5], 'Q11'), row([1, 1])]);
+    expect(several).toEqual(rowsOf(2, ['Q11']));
+    expect(matchRegion(several, locatedIn({ Q11: ['Q50'] }))).toEqual({ item: 'Q50' });
+    expect(matchRegion(several, locatedIn({ Q11: ['Q5', 'Q7'] }))).toEqual({
       item: null,
-      reason: 'no admin-1 row with a Wikidata id has its label point inside',
+      reason: 'rows Q11 are all located in several items: Q5, Q7',
     });
-    expect(matchRegion(['Q11', 'Q12'], locatedIn({ Q11: ['Q1'], Q12: ['Q2'] }))).toEqual({
+    expect(matchRegion(several, new Map())).toEqual({
       item: null,
-      reason: 'rows Q11, Q12 are located in no common item',
+      reason: 'rows Q11 are located in no common item',
     });
+  });
+
+  it('is none, with a reason, when no row, no row with an id, no common item or several match', () => {
+    expect(matchRegion(rowsOf(0, []), new Map())).toEqual({
+      item: null,
+      reason: 'no admin-1 row has its label point inside',
+    });
+    expect(matchRegion(rowsOf(3, []), new Map())).toEqual({
+      item: null,
+      reason: 'none of its 3 admin-1 rows has a Wikidata id',
+    });
+    expect(matchRegion(rowsOf(2, ['Q11', 'Q12']), locatedIn({ Q11: ['Q1'], Q12: ['Q2'] }))).toEqual(
+      {
+        item: null,
+        reason: 'rows Q11, Q12 are located in no common item',
+      },
+    );
     expect(
-      matchRegion(['Q11', 'Q12'], locatedIn({ Q11: ['Q7', 'Q5'], Q12: ['Q5', 'Q7'] })),
+      matchRegion(rowsOf(2, ['Q11', 'Q12']), locatedIn({ Q11: ['Q7', 'Q5'], Q12: ['Q5', 'Q7'] })),
     ).toEqual({ item: null, reason: 'rows Q11, Q12 are all located in several items: Q5, Q7' });
   });
 });

@@ -67,6 +67,21 @@ describe('[FCT-C03, FCT-11] the facts taken from Wikidata', () => {
     expect(query).toContain('OPTIONAL { ?value rdfs:label ?label . FILTER(LANG(?label) = "en") }');
   });
 
+  it('never puts anything but an item id in the query text, failing naming it', async () => {
+    expect(() => statementsQuery(['Q142', 'Q1 } #'], [P.capital])).toThrow(
+      'not a Wikidata item id: "Q1 } #"',
+    );
+    const queries: string[] = [];
+    const http = {
+      postForm: (_: string, form: Record<string, string>) => (
+        queries.push(form.query!),
+        Promise.resolve({ results: { bindings: [] } })
+      ),
+    } as unknown as FactsHttp;
+    await expect(fetchStatements(http, ['Q1 } #'], [P.capital])).rejects.toThrow('"Q1 } #"');
+    expect(queries).toEqual([]);
+  });
+
   it('reads the English labels of the values, de-duplicated and sorted by code unit', () => {
     const statements = facts();
     expect(labelsOf(statements, 'Q142', P.capital)).toEqual(['Paris']);

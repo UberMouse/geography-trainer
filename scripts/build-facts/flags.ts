@@ -22,7 +22,7 @@ export function flagUrl(file: string): string {
 
 /** The licence and author of each file, in one imageinfo request. */
 export function licenceUrl(files: readonly string[]): string {
-  const titles = files.map((f) => encodeURIComponent(`File:${f}`)).join('|');
+  const titles = files.map((f) => `File:${encodeURIComponent(f)}`).join('|');
   return `https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=LicenseShortName|Artist&titles=${titles}`;
 }
 
@@ -38,7 +38,11 @@ export function parseLicences(answer: unknown): Map<string, FlagLicence> {
   type Page = { title?: string; imageinfo?: Array<{ extmetadata?: Record<string, Meta> }> };
   const query = (
     answer as {
-      query?: { normalized?: Array<{ from: string; to: string }>; pages?: Record<string, Page> };
+      query?: {
+        normalized?: Array<{ from: string; to: string }>;
+        redirects?: Array<{ from: string; to: string }>;
+        pages?: Record<string, Page>;
+      };
     }
   ).query;
   if (!query?.pages) throw new Error('Commons answer has no query.pages');
@@ -49,7 +53,8 @@ export function parseLicences(answer: unknown): Map<string, FlagLicence> {
     const text = (m: Meta) => (typeof m?.value === 'string' ? plainText(m.value) || null : null);
     byTitle.set(page.title, { licence: text(meta?.LicenseShortName), artist: text(meta?.Artist) });
   }
-  for (const { from, to } of query.normalized ?? []) {
+  // A title asked for is normalized first, then redirected: map back through both, in reverse.
+  for (const { from, to } of [...(query.redirects ?? []), ...(query.normalized ?? [])]) {
     const licence = byTitle.get(to);
     if (licence) byTitle.set(from, licence);
   }

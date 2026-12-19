@@ -248,7 +248,7 @@ describe('[FCT-10, FCT-11, FCT-12] the facts of each item', () => {
       },
       {
         id: 'germany.empty',
-        reason: 'no admin-1 row with a Wikidata id has its label point inside',
+        reason: 'its one admin-1 row has no Wikidata id',
       },
     ]);
     expect(result.manifest.flagsLeftOut).toEqual([
@@ -266,6 +266,18 @@ describe('[FCT-10, FCT-11, FCT-12] the facts of each item', () => {
     expect(facts).toContain('wd:Q980 ');
     expect(facts).not.toContain('wd:Q90 ');
     expect(facts).not.toContain('wd:Q12717');
+  });
+
+  it('[FCT-C03] takes a region row whose wikidataid is not an item id as having none, and reports it', async () => {
+    const http = fakeHttp();
+    const admin1 = [...NE.admin1, { label: [20, 49], wikidata: 'Q1 } #' }] as NeAdmin1[];
+    const result = await buildFacts({ ...options(http), ne: { ...NE, admin1 } });
+    expect(result.malformedRowIds).toEqual(['Q1 } #']);
+    expect(result.manifest.regionsWithoutItem).toContainEqual({
+      id: 'germany.empty',
+      reason: 'none of its 2 admin-1 rows has a Wikidata id',
+    });
+    expect(http.queries.join('\n')).not.toContain('Q1 }');
   });
 
   it('takes the Factbook entry from FACTBOOK_CODE over the FIPS code', async () => {
@@ -336,6 +348,10 @@ describe('[FCT-17] the review report', () => {
     );
     expect(report).toMatch(/countries with no Factbook entry \(\d+\): .*england/);
     expect(report).toContain(`wrote ${factsDir}, validation passed`);
+    expect(report).toContain('admin-1 Wikidata ids that are not item ids, taken as none (0): \n');
+    expect(reportLines({ ...result, malformedRowIds: ['Q1 } #'] }, factsDir)).toContain(
+      'admin-1 Wikidata ids that are not item ids, taken as none (1): "Q1 } #"',
+    );
     expect(reportLines({ ...result, problems: ['p1'] }, factsDir).at(-1)).toBe(
       `validation failed (1), ${factsDir} left unchanged:\n  p1`,
     );
