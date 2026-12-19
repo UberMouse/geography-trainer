@@ -244,3 +244,20 @@ CC BY-SA pattern of `ALLOWED_LICENCE` (FCT-C05), in the file's order, each as `<
 "unknown author">, <licence>` with its link. While the list loads it shows nothing; a failed load
 shows its error with a `Retry` button (`LoadStatus`). Lives in `src/pages/Credits.tsx` and
 `src/pages/credits.ts`.
+
+### SCR-C15 Settings write state
+Up: SCR-24
+
+Settings tracks its one-write-at-a-time state with a pure reducer, `writeReducer(state, action)`
+(`src/pages/settingsView.ts`), over `WriteState` `{ busy: boolean, notice: Notice }`, where `Notice`
+is `'saved' | 'imported' | 'reset' | null`. It starts as `{ busy: false, notice: null }`.
+
+- Action `{ type: 'busy', busy }` sets `busy` to the given value. `runWrite` dispatches `busy: true` when a
+  write starts and `busy: false` when it ends, whether it succeeded or failed. While `busy` is true
+  every other write button is disabled and the import and reset dialogs cannot be dismissed
+  (SCR-24).
+- Action `{ type: 'notice', notice }` sets `notice`, the status line of the section that last wrote
+  (`null` shows none). It does not touch `busy`, and `busy` actions do not touch `notice`.
+- An action that would set a field to the value it already has returns the same state object, so it
+  causes no re-render. The reducer does not itself refuse a `busy: true` while `busy` is true: the
+  disabled buttons are what keep a second write from starting.
