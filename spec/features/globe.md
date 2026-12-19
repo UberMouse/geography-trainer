@@ -32,7 +32,7 @@ Scenario: the globe is satellite imagery and nothing else
 Up: PRD-08
 
 *Why:* MapLibre falls back only to a coarser tile it already has, and while a detailed tile is
-still loading it fetches none, so panning onto new ground showed the blue sphere until the
+still loading it fetches none, so panning onto new ground would show the blue sphere until the
 detail came in.
 
 ```gherkin
@@ -380,6 +380,32 @@ Scenario: dragging on a phone
   Then it turns with the finger without visible stutter
 ```
 
+### GLB-42 Progress mode reports what the pointer is over
+Up: PRD-08, PRD-09
+
+```gherkin
+Scenario Outline: a mouse over the globe in progress mode
+  Given the globe is in progress mode with features and dots, and the page listens for hovering
+  When the pointer rests <where>
+  Then <reported> is reported
+  Examples:
+    | where                                 | reported                        |
+    | on a dot as drawn                     | the dot's item                  |
+    | inside a feature, off any dot         | the feature                     |
+    | in no feature, or off the sphere      | nothing                         |
+  When the pointer leaves the globe
+  Then nothing is reported
+
+Scenario: only changes are reported
+  When the pointer moves within one feature
+  Then it is reported once
+
+Scenario: a tap on nothing
+  Given progress mode
+  When the learner taps the sphere in no feature and clear of every dot
+  Then the selection is reported as nothing
+```
+
 ## The camera
 
 ### GLB-20 Camera moves frame what a page asks for
@@ -597,8 +623,8 @@ Scenario: the footer
 ### GLB-36 Every page's column starts with the app bar
 Up: PRD-17, PRD-09, PRD-19
 
-*Why:* each page made its own way out, and some had none back to Home: Progress, its drill-down
-pages and every failed load. The bar gives every page the same ways on.
+*Why:* a page that makes its own way out can have none back to Home (Progress, its drill-down
+pages and a failed load are such pages). The bar gives every page the same ways on.
 
 ```gherkin
 Scenario: the bar
@@ -632,8 +658,8 @@ Scenario: leaving a session, a test or a game by the bar
 ### GLB-37 A new page starts at its top, with focus on it
 Up: PRD-17
 
-*Why:* the link that had focus unmounts with the old page, so focus fell back to the document
-and a screen reader announced nothing.
+*Why:* the link that had focus unmounts with the old page, so focus would fall back to the
+document and a screen reader would announce nothing.
 
 ```gherkin
 Scenario: following a link to another page
@@ -676,30 +702,4 @@ Scenario: deployed under a sub-path
   Given the site is built for a sub-path such as /geography-trainer/
   When the learner opens or reloads any page's link under it
   Then the page is shown, and links stay under the sub-path
-```
-
-### GLB-42 Progress mode reports what the pointer is over
-Up: PRD-08, PRD-09
-
-```gherkin
-Scenario Outline: a mouse over the globe in progress mode
-  Given the globe is in progress mode with features and dots, and the page listens for hovering
-  When the pointer rests <where>
-  Then <reported> is reported
-  Examples:
-    | where                                 | reported                        |
-    | on a dot as drawn                     | the dot's item                  |
-    | inside a feature, off any dot         | the feature                     |
-    | in no feature, or off the sphere      | nothing                         |
-  When the pointer leaves the globe
-  Then nothing is reported
-
-Scenario: only changes are reported
-  When the pointer moves within one feature
-  Then it is reported once
-
-Scenario: a tap on nothing
-  Given progress mode
-  When the learner taps the sphere in no feature and clear of every dot
-  Then the selection is reported as nothing
 ```

@@ -6,16 +6,22 @@ it is pure engine logic: the same inputs, clock and seed always give the same re
 
 The rungs: **L1** the item is highlighted and the learner picks its name from four choices; **L2**
 the learner taps it with borders drawn; **L3** the learner taps it on the bare globe (a region within its country's outline). The ratings
-are FSRS's four: Again, Hard, Good, Easy. A *pass* is Good or Easy.
+are FSRS's four: Again, Hard, Good, Easy. A *pass* is Good or Easy. On the ladder (GRD-09) a
+slow but correct L1 pick, Hard, also moves the learner forward; that is a *ladder pass*, and it
+is not a pass.
 
-A *counted answer* is an answer at the item's current rung given at least 2 hours after its
-last counted answer (GRD-27). Only counted answers move an item on the ladder; every answer,
-counted or not, is scheduled by FSRS.
+The *answer gap* is the least time between two counted answers of one item (`ANSWER_GAP_MS`,
+GRD-C06). A *counted answer* is an answer at the item's current rung given at least the answer
+gap after its last counted answer (GRD-27). Only counted answers move an item on the ladder;
+every answer, counted or not, is scheduled by FSRS.
 
 ## Ratings
 
 ### GRD-01 Good and Easy pass; Hard and Again do not
 Up: PRD-04
+
+*Why:* a pass is what mastery counts (GRD-15). Only the L1 ladder is kinder to Hard, as a ladder
+pass (GRD-09); it is not a pass anywhere else.
 
 ```gherkin
 Scenario Outline: which ratings pass
@@ -194,12 +200,12 @@ Up: PRD-03
 
 *Why:* one answer can be a lucky guess or a slip; two in a row, hours apart, show the learner
 does (or does not) know where the item is. A slow but correct pick at L1 is still correct,
-so it is a pass there; Hard at L2 and L3 is a near miss, which is neither a pass nor a miss and
-ends a run of either. Two fast picks at L1 skip a rung, so a country the learner plainly knows by
+so it is a ladder pass there; Hard at L2 and L3 is a near miss, which is neither a ladder pass nor
+a miss and ends a run of either. Two fast picks at L1 skip a rung, so a country the learner plainly knows by
 name goes straight to L3.
 
 The *run* is the item's counted answers at its current rung since it last moved, oldest first,
-each at least 2 hours after the one before (GRD-27). "In a row" means the latest answers of the
+each at least the answer gap after the one before (GRD-27). "In a row" means the latest answers of the
 run.
 
 ```gherkin
@@ -287,7 +293,7 @@ Scenario: a rung skipped by two Easy picks has no card until it is needed
   Then a new L2 card is made, due at the time of the answer
 ```
 
-### GRD-12 Stepping down asks the lower rung again once the 2 hours have passed
+### GRD-12 Stepping down asks the lower rung again once the answer gap has passed
 Up: PRD-03, PRD-04
 
 ```gherkin
@@ -296,7 +302,7 @@ Scenario: the lower rung's card keeps its history but comes due now
   When a second counted miss in a row steps the item down to that rung
   Then that card is due at the time of the answer
     And its stability, difficulty, reps and lapses are unchanged
-    And the item is next due 2 hours after the answer (GRD-14)
+    And the item is next due the answer gap after the answer (GRD-14)
 ```
 
 ### GRD-13 An answer off the current rung schedules only that rung
@@ -309,7 +315,7 @@ Scenario: answering a lower rung
   Then the L1 card is rescheduled
     And the item stays at L3, its run unchanged
 
-Scenario: an answer off the rung is never counted and does not restart the 2 hours
+Scenario: an answer off the rung is never counted and does not restart the answer gap
   Given an item at L2 with an empty run
   When it is answered at L1 and then, a minute later, passed at L2
   Then the L2 pass is counted: the run is that one pass
@@ -326,43 +332,43 @@ Scenario: a rung above the highest reached cannot be answered
   Then it fails with an error
 ```
 
-### GRD-14 An item is asked at its current rung, once that rung's card is due and 2 hours have passed
+### GRD-14 An item is asked at its current rung, once that rung's card is due and the answer gap has passed
 Up: PRD-03, PRD-06
 
 ```gherkin
 Scenario: the rung and due time asked
   Given an item at some rung, including L2 during an L3 lapse
   Then it is asked at that rung
-    And it is next due when that rung's card is due, or 2 hours after its last answer at that
+    And it is next due when that rung's card is due, or the answer gap after its last answer at that
       rung or its last counted answer, whichever is latest
 
-Scenario: a card due sooner waits out the 2 hours
+Scenario: a card due sooner waits out the answer gap
   Given an item missed at 10:00, whose card FSRS makes due at 10:01
   Then it is next due at 12:00
 
 Scenario: an answer that is not counted still holds the item back
   Given an item answered at its rung at 10:00, and counted
   When it is missed at 11:30, from another tab, and not counted
-  Then it is next due at 13:30, 2 hours after the miss
+  Then it is next due at 13:30, the answer gap after the miss
 ```
 
-### GRD-27 Only an answer at least 2 hours after the item's last counted answer is counted
+### GRD-27 Only an answer at least the answer gap after the item's last counted answer is counted
 Up: PRD-03, PRD-04
 
-*Why:* the app asks an item again only once 2 hours have passed (GRD-14, SES-11), so in the app
-every answer at the item's rung is counted. The engine still holds to the 2 hours, so an answer
+*Why:* the app asks an item again only once the answer gap has passed (GRD-14, SES-11), so in the
+app every answer at the item's rung is counted. The engine still holds to the gap, so an answer
 from another tab, or from a session kept from earlier, can never move an item twice within them: an
 answer given straight after a reveal showed where the item is shows short-term memory, not
 knowledge.
 
 ```gherkin
-Scenario: a second answer within 2 hours is not counted
+Scenario: a second answer within the answer gap is not counted
   Given an item at L2 whose run is one pass, made yesterday
   When it is answered Again at 10:00, and then Good at 11:00
   Then the Again is counted and the Good is not
     And it is at L2, its run that pass and that miss
 
-Scenario Outline: two passes climb only 2 hours apart
+Scenario Outline: two passes climb only the answer gap apart (2 hours, GRD-C06)
   Given a fresh item passed at L1 at 09:00
   When it is passed at L1 again at <time>
   Then it is at L<rung>
@@ -371,13 +377,13 @@ Scenario Outline: two passes climb only 2 hours apart
     | 10:59 | 1    |
     | 11:00 | 2    |
 
-Scenario: a move restarts the 2 hours
+Scenario: a move restarts the answer gap
   Given an item that climbed or dropped a rung at 09:00
   When it is answered at its new rung before 11:00, at any rating
   Then it does not move, and its run at the new rung stays empty
 
 Scenario: an answer that is not counted is still scheduled
-  Given an item whose last counted answer was under 2 hours ago
+  Given an item whose last counted answer was under the answer gap ago
   When it is answered again
   Then its rung's card is rescheduled by FSRS, as for any answer
 
@@ -664,11 +670,11 @@ Scenario Outline: a flag on an introduced item
     | 3    | empty | 3  |
     | 3    | Again | 2  |
 
-Scenario: it comes back 2 hours after the flag
+Scenario: it comes back the answer gap after the flag
   Given an introduced place flagged at 10:00
   Then it is next due at 12:00, at its current rung (GRD-14)
 
-Scenario: a flag within 2 hours of a counted answer
+Scenario: a flag within the answer gap of a counted answer
   Given a place answered in a session at 09:30, and counted
   When it is flagged at 10:00
   Then the flag is not counted (GRD-27): its card is rescheduled, its run is unchanged
@@ -678,7 +684,7 @@ Scenario: a mastered place
   Given a place mastered by L3 passes on two days, at L3 with an empty run
   When it is flagged
   Then it is still mastered and not relearning, with one miss counted
-  When it is flagged, or missed at L3, again at least 2 hours later
+  When it is flagged, or missed at L3, again at least the answer gap later
   Then it drops to L2 and is relearning (GRD-28)
 
 Scenario: a placement review seed never answered

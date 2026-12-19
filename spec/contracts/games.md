@@ -128,8 +128,8 @@ pickHotColdTarget(ids: readonly string[], rng: Rng): string   // ids[Math.floor(
 ```
 
 In `src/engine/games.ts`; one `rng()` call; throws an `Error` when `ids` is empty. The page passes the
-item ids of `matchableCountries(countries)` (EXR-C10), in the data's order: all 242. A test checks
-the committed data has 242 and that seed 24 hides `country:germany`.
+item ids of `matchableCountries(countries)` (EXR-C10), in the data's order: every country and territory (the count is DAT-C20's). A test checks
+the committed data has that many and that seed 24 hides `country:germany`.
 
 ### GAM-C07 A game of Hot & Cold
 Up: GAM-11, GAM-12, GAM-14, GAM-16, GAM-17
@@ -164,7 +164,7 @@ only). A failed load shows `WORLD_LOAD_FAILURE` with Retry, which draws again. T
 game number. In dev builds the game's container has `data-target` = the hidden item id.
 
 The globe: `useGlobe({ mode, markers, onHover, onSelect })` with a progress mode (GLB-C09) whose
-`features` are all 242 countries' features (as the Progress page's countries view passes them), so
+`features` are every country's and territory's features (as the Progress page's countries view passes them), so
 `gt-progress-borders` draws every border; `fills` hold the guesses' colours from `hotColdColour` and,
 once over, the target's `HOT_COLD_TARGET`. `onHover` and `onSelect` may report an unguessed country's
 id: the page shows nothing for it (GAM-15). Names are display names (`countryDisplayName`), as in the

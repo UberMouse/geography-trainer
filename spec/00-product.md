@@ -1,4 +1,4 @@
-# Geography Trainer: product (L0)
+# Geography Trainer: product (PRD)
 
 Geography Trainer is a public website that trains the skill maptap.gg tests: given a place name,
 tap it on a bare globe with no borders or labels. maptap scores a tap by its distance from the
@@ -18,25 +18,19 @@ learning on the raw distance, because maptap's curve is too flat to tell a near 
 Learning runs down a tree. Countries come first. Mastering a country unlocks its regions (for
 countries with enough places to need them), and mastering a region unlocks its cities and
 landmarks. Unlocking is per country, so a learner can go deep on one country while others stay
-at the country tier. Going deep waits until the learner knows the world well: nothing below a
-country opens until they have mastered many countries, and the countries maptap asks about most
-open first. Even then, new countries keep arriving alongside the deeper tiers, so the easiest
-regions do not crowd them out.
+at the country tier. Going deep waits until the learner knows the world well, and new countries
+keep arriving alongside the deeper tiers.
 
 ## PRD-03 Each item climbs from recognising to recalling
 An item is learned in rungs, all on the globe. First the learner picks its name from four
 choices while it is highlighted. Then they tap it with borders drawn. Finally they tap it on the
-bare globe, as in maptap. An item reviewed later is asked at the highest rung it has reached.
-One answer never moves an item: it climbs a rung only once it is passed twice in a row, and
-drops one only once it is missed twice in a row, each answer hours after the last. An item is
-never asked again within a couple of hours of its last answer, so the learner is not asked
-straight after being shown where it is, and every answer counts.
+bare globe, as in maptap. An item reviewed later is asked at the rung it is on. One answer never
+moves an item: it climbs only after repeated passes and drops only after repeated misses, and the
+app never asks an item again straight after showing where it is.
 
-A region is always asked within its country: its name comes with its country's, and at the top
-rung the camera goes to the country with only the country's outline drawn. The region tier
-teaches where in the country a region lies, as a step towards the places in it; maptap itself
-never asks a region. Places keep maptap's own top rung: maptap's name for them (which already
-names the country, and the region where maptap gives one), on the bare globe.
+A region is always asked within its country. The region tier teaches where in the country a region
+lies, as a step towards the places in it; maptap itself never asks a region. Places keep maptap's
+own top rung, on the bare globe.
 
 A mastered country is then also learned the other way round: shown, the learner names it
 (PRD-18).
@@ -112,19 +106,20 @@ the country or region it tests, a game to Play.
 
 ## PRD-18 A mastered country is also named from the globe
 Once a country is mastered, the learner also learns to name it: the country is shaded on the globe
-and they type its name, with no options to choose from. A typed name is taken only when it matches
-a country's name, or another name it is known by, letter case, accents and punctuation aside. A
-near miss is offered back as "did you mean", never accepted on its own. Naming a country has its
-own spaced-repetition schedule and joins the daily session like any other item; it never moves the
+and they type its name, with no options to choose from. A typed name is forgiving about how it is
+written, but a near miss is only ever offered back. Naming a country has its own
+spaced-repetition schedule and joins the daily session like any other item; it never moves the
 country's own rungs or its mastery.
+
+Scenarios: CUR-25, CUR-26 (the name card unlocks), GRD-29, GRD-30 (grading), SES-30 to SES-32 (the
+session), EXR-26 to EXR-32 (typing a name), GAM-11, STO-23.
 
 ## PRD-19 Games on the same globe
 A Play page holds games played on the same globe. Five Taps: five places, from easy to hard, each
-answered with the press-and-hold tap and scored as maptap scores it, the later rounds counting
-double and triple, for a total out of 1000; each reveal draws the countries' borders and names the
-country the tap landed in, so a miss shows where it went. Hot & Cold (PRD-21): find a hidden country by typing
-guesses. Games are for fun and practice: the learner plays as many as they like, nothing about a
-game is kept, and a game never changes what the learner is studying, except through PRD-20.
+answered with the press-and-hold tap and scored as maptap scores it, for a total out of 1000.
+Hot & Cold (PRD-21): find a hidden country by typing guesses. Games are for fun and practice: the
+learner plays as many as they like, nothing about a game is kept, and a game never changes what
+the learner is studying, except through PRD-20.
 
 ## PRD-20 A game can send a place or a country to study
 After a round, or at the end of a game, the learner can say they didn't really know a place or
@@ -132,6 +127,9 @@ country the game showed. If they have already started it, that counts as a miss 
 so it comes back soon by the same rules as any miss. If it is unlocked but not yet started, it goes
 to the front of the new items, still within the daily limit. A place that is still locked cannot
 be sent, and the game says what unlocks it. A country is never locked.
+
+Scenarios: GAM-07, GAM-08, GAM-17 (the games), GRD-31 (a miss), CUR-27, SES-33 (the front of
+the new items), STO-24 (the answer log).
 
 ## PRD-21 Hot & Cold: find a hidden country by distance
 One of the app's countries or territories is hidden. The learner types the names of countries; each

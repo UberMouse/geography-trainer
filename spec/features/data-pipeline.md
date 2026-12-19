@@ -62,6 +62,8 @@ Scenario Outline: a file the build can't trust stops it with a clear error
 ### DAT-04 A failed or stalled download fails the build
 Up: PRD-12
 
+maptap's list is fetched fresh on every run; it is never cached.
+
 ```gherkin
 Scenario Outline: the build never hangs on the network or carries on without the data
   Given a download of <file>
@@ -73,8 +75,6 @@ Scenario Outline: the build never hangs on the network or carries on without the
     | maptap's list         | with no complete response within 60 s     | the time limit        |
     | a Natural Earth file  | with no complete response within 120 s    | the time limit        |
 ```
-
-maptap's list is fetched fresh on every run; it is never cached.
 
 ## Natural Earth
 
@@ -444,8 +444,8 @@ Scenario: only regions-tier countries ship regions
 ### DAT-22 Geometry is simplified without losing any shape
 Up: PRD-08, PRD-12
 
-*Why:* simplifying at the global rate cut small countries' outlines to a few points each: an
-island nation's islets lost half their area or more. Most small countries are now drawn as their
+*Why:* simplifying at the global rate cuts small countries' outlines to a few points each: an
+island nation's islets lose half their area or more. Most small countries are drawn as their
 hit areas (DAT-33), and the rule keeps those shapes, and the enclaves (Monaco, San Marino), true
 to what the build made. Sparing the small countries costs little data; regions keep the global
 rate, since sparing every small county would grow the region files by a sixth.
@@ -566,6 +566,9 @@ Scenario: a first run creates public/data
 ### DAT-25 Validation checks the files against each other
 Up: PRD-12
 
+Validation reads only the data directory: it runs offline, and the committed data is checked by
+the same rules in the unit tests.
+
 ```gherkin
 Scenario Outline: a data directory with a problem fails validation
   Given a data directory where <problem>
@@ -592,9 +595,6 @@ Scenario: consistent data passes
   When it is validated
   Then validation reports nothing
 ```
-
-Validation reads only the data directory: it runs offline, and the committed data is checked by
-the same rules in the unit tests.
 
 ### DAT-26 SOURCE.md records the source and the credits
 Up: PRD-12, PRD-13
@@ -694,7 +694,7 @@ Up: PRD-02
 Scenario: the curriculum is built from the committed files
   Given the committed countries, region files and places
   When the curriculum is built
-  Then it holds every country, every place, and the regions that hold places
-    And every region item has children
+  Then it holds every country, every place, and every region in the region files, the ones with
+      no place among them (CUR-03)
     And the new-item order puts the United States before Tuvalu and London before Akron
 ```

@@ -97,18 +97,25 @@ newItems(curriculum, progress, opts?): CurriculumItem[]
 
 - `unlockedItems`, for a name item (CUR-C09): unlocked when it is `isIntroduced`, or its country
   `isMastered`, with no gate; kept by any `placeTypes`. The rules below are for the other tiers.
-- `unlockedItems`: in `items` order, the items whose parent is null; or that are themselves
-  `isIntroduced` (GRD-C08), whatever their parent; or whose parent is a region that `isMastered`
-  (GRD-C08); or whose parent is a country that `isMastered` and `gateOpen` holds for it
-  (CUR-C08) and, for a region with no children, every sibling region that has children
-  `isMastered`. `isMastered` counts a placement review seed never answered (`isUnconfirmedSeed`). Only the direct parent and the
-  siblings are checked. With `placeTypes`, places of other types and regions with no child of
-  those types (so every region with no children) are dropped; countries are always kept.
+- `unlockedItems`: in `items` order, the items for which one of these holds:
+  - its parent is null;
+  - it is itself `isIntroduced` (GRD-C08), whatever its parent;
+  - its parent is a region that `isMastered` (GRD-C08);
+  - its parent is a country that `isMastered` and `gateOpen` holds for it (CUR-C08) and, for a
+    region with no children, every sibling region that has children `isMastered`.
+
+  `isMastered` counts a placement review seed never answered (`isUnconfirmedSeed`). Only the direct
+  parent and the siblings are checked. With `placeTypes`, places of other types and regions with
+  no child of those types (so every region with no children) are dropped; countries are always
+  kept.
 - `newItems`: `unlockedItems` without the ones that are `isIntroduced` (some card has
-  `reps > 0`), sorted first by flag: the items whose progress has a `flaggedAt` (GRD-C07) come
-  first, latest `flaggedAt` first, ties by id; then the rest by `difficulty` ascending (plus `DEEPER_TIER_ORDER_OFFSET` for a place or a name item, and
-  for a region whose country is not `isEarlyCountry`; the item's own `difficulty` is
-  unchanged), then `countryPlaceCount` of the owning country descending, then id ascending.
+  `reps > 0`), in this order:
+  1. the items whose progress has a `flaggedAt` (GRD-C07), latest `flaggedAt` first, ties by id;
+  2. then the rest by `difficulty` ascending, plus `DEEPER_TIER_ORDER_OFFSET` for a place or a name
+     item, and for a region whose country is not `isEarlyCountry` (the item's own `difficulty` is
+     unchanged);
+  3. then `countryPlaceCount` of the owning country descending;
+  4. then id ascending.
 
 ### CUR-C07 States and counts
 Up: CUR-14, CUR-15, CUR-16, CUR-17

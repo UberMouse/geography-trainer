@@ -11,6 +11,9 @@ site never contacts those sources. The file formats and constants are in `contra
 ### FCT-01 The reveal shows the item's fact card
 Up: PRD-22
 
+*Why:* the card names the item and shows its flag, so it waits for the answer, as the name on the
+globe does (EXR-08).
+
 ```gherkin
 Scenario Outline: a card after the answer
   Given a <tier> question answered in <where>
@@ -38,9 +41,6 @@ Scenario: the next question
   When the learner presses Next
   Then the card goes with the reveal
 ```
-
-*Why:* the card names the item and shows its flag, so it waits for the answer, as the name on the
-globe does (EXR-08).
 
 ### FCT-02 What a country's card shows
 Up: PRD-22

@@ -37,11 +37,15 @@ Areas and their ID prefixes:
 
 A contract file can be split further (`contracts/engine-srs.md`) but keeps its area's prefix.
 
+Every spec file's first `# ` heading names its prefix as the first word inside brackets
+(`# Session (SES)`, and `# Geography Trainer: product (PRD)` for `00-product.md`): the checker
+reads the file's prefix from it (TLG-C05).
+
 ## An L1 scenario
 
 ````markdown
-### SES-03 Due reviews come before new items
-Up: PRD-06
+### SES-01 Due reviews come first, then new items
+Up: PRD-06, PRD-04
 
 ```gherkin
 Scenario: due reviews come first
@@ -53,10 +57,11 @@ Scenario: due reviews come first
 ````
 
 - The heading starts with the ID, then a short name. IDs are never reused or renumbered; a
-  removed scenario's ID is retired.
+  removed scenario's ID is retired and listed under *Retired IDs* below.
 - `Up:` names the parent ID(s), comma-separated.
 - The body is one ```` ```gherkin ```` block with one `Scenario:`, or several when they are
-  facets of one rule. Prose before the block is allowed for context (a *Why:* line is welcome).
+  facets of one rule. Prose goes before the block, for context (a *Why:* line is welcome); text
+  after it is an error.
 - **A table of cases is one `Scenario Outline:` with an `Examples:` table**, not one scenario per
   case:
 
@@ -75,21 +80,25 @@ Scenario: due reviews come first
   the spec only where it is a rule (the phone stacking, 16px gutters, no sideways scroll).
 - Scenarios describe what is observable (by a learner, through the engine's API, or in the
   output files), not how the code is arranged.
+- **A constant is named, not restated.** An L1 scenario refers to a value through its contract
+  entry ("the daily limit, SES-C01"; "the answer gap, GRD-C06"). It may use the number in an
+  Examples row where the number is the point of the example, and then names the contract. A
+  term is defined once, in the entry that owns it, and other entries use it by name.
+- **A *Why:* line gives the reason, not the history.** Git holds the history; the entry says
+  what is true now and why.
 
 ## An L2 contract entry
 
 ```markdown
-### GRD-C02 Place distance thresholds
-Up: GRD-04
+### GRD-C02 Multiple-choice speed thresholds
+Up: GRD-02
 
-| Rating | Distance from the answer point |
-|---|---|
-| Easy | < 25 km |
-| Good | < 75 km |
-| Hard | < 200 km |
-| Again | ≥ 200 km |
+| Constant | Value | Rule |
+|---|---|---|
+| `MC_FAST_MS` | 4,000 ms | a correct answer with `timeMs < MC_FAST_MS` is Easy |
+| `MC_SLOW_MS` | 12,000 ms | a correct answer with `timeMs > MC_SLOW_MS` is Hard |
 
-Lives in `src/engine/config.ts` (`PLACE_KM`).
+Live in `src/engine/config.ts`.
 ```
 
 Free-form: signatures, tables, JSON shapes. **The spec states the value; a test tagged with the
@@ -124,7 +133,10 @@ sparingly: if a test could check it, write the test.
 Fails when:
 
 - an ID is duplicated, or has the wrong shape for its file (`PRD-` only in `00-product.md`,
-  `-C` IDs only in `contracts/`);
+  `-C` IDs only in `contracts/`), or a prefix other than its file's (TLG-16, TLG-C05), or the
+  file's title names no prefix;
+- an ID listed under *Retired IDs* is an entry again, or a test cites it (TLG-16);
+- an L1 entry has text after its first gherkin block, outside another one (TLG-16);
 - an L1 or L2 entry has no `Up:`, or names a parent that doesn't exist or isn't one tier up;
 - an L0 item has no scenario under it;
 - an L1 entry has no ```` ```gherkin ```` block with a `Scenario`;
@@ -138,3 +150,26 @@ Fails when:
 1. Edit the spec: change a scenario or contract value, or add one with a new ID.
 2. Run `/sdd-loop`; the spec diff becomes the acceptance criteria.
 3. The change lands with its tests citing the new or changed IDs, and `spec:check` green.
+
+## Editorial change
+
+A change to the spec's wording, structure or tables that changes no behaviour (a tidy-up, a
+clearer sentence, a table instead of a long cell, a *Why:* rewritten) is not a behaviour change.
+It lands as `docs(spec): … No behaviour change.`, with no test or code changes, and `spec:check`
+green. It may move an entry within its file, or fold a contract file into another of the same
+prefix. It never changes a constant's value, and it never retires, renumbers or re-prefixes an ID:
+that is a behaviour change, or a structural change of its own that updates every test title citing
+the ID in the same commit, and lists a retired ID below.
+
+## Retired IDs
+
+An ID that once named an entry and no longer does is never used again, and no test cites it.
+Each item is the ID in backticks, then where its entry went.
+
+- `CUR-02` — merged into DAT-21 (the regions tier)
+- `CUR-13` — merged into GRD-15 (mastery)
+- `CUR-C02` — merged into GRD-C06 (mastery days)
+- `EXR-05` — merged into GRD-24 and GRD-25 (wrong-option pools)
+- `GLB-08` — merged into STO-18 (region-file loading)
+- `GLB-34` — merged into STO-03 and STO-04 (the save banner)
+- `SES-12` — retired with the per-session ask cap (SES-11 replaced it)

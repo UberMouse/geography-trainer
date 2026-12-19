@@ -352,11 +352,14 @@ Scenario: work started after a reset lands after it
 ### STO-15 The daily new-item limit
 Up: PRD-11
 
+*Why:* the range (STO-C05) keeps the pace between a trickle and a flood; the examples sit on its
+edges.
+
 ```gherkin
-Scenario: the limit defaults to 15
+Scenario: the limit defaults
   Given no limit is stored, or the stored one is not valid
   When the app reads the limit
-  Then it is 15
+  Then it is the default daily limit (SES-C01)
 
 Scenario Outline: saving the limit
   When the learner saves a limit of <value>
@@ -382,14 +385,14 @@ Scenario: a browser with the first database layout
   Given a browser holds progress and answers from before settings and markers were stored
   When the app opens it
   Then every progress record and answer is kept as it was
-    And there are no finished tests and the limit reads as 15
+    And there are no finished tests and the limit reads as the default (SES-C01)
 ```
 
 ### STO-21 A likely-known seed saved before it credited the test day gets it
 Up: PRD-10, PRD-05
 
-*Why:* placement used to seed a likely-known item with no L3 pass day, so its confirmation pass
-alone could not master it; it now starts with the test day, like a passed one (GRD-19).
+*Why:* a likely-known seed starts with the test day as an L3 pass day, like a passed one
+(GRD-19), so its confirmation pass alone masters it; progress saved without that day gets it.
 
 ```gherkin
 Scenario: opening a browser that holds one

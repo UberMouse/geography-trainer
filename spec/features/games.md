@@ -174,7 +174,7 @@ Scenario: a game without flags
   Then every item's progress, the answer log and Home's numbers are as they were
 ```
 
-## Flagging a place for study
+## Flagging for study
 
 ### GAM-08 Each round's place can be flagged for study
 Up: PRD-20
@@ -229,21 +229,15 @@ Up: PRD-21, PRD-19
 ```gherkin
 Scenario: the hidden country
   Given a new game of Hot & Cold
-  Then one of the app's 242 countries and territories is hidden, every one as likely as any other
+  Then one of the app's countries and territories is hidden, every one as likely as any other
     And it can be any of them, whatever the learner's progress, a territory or a tiny island included
     And the same random draw hides the same country
 
-Scenario: games are unlimited and never kept
+Scenario: each game draws afresh
   Given the learner has played any number of games
-  Then they can start another, and each hides a country drawn afresh
-    And no game, guess or result is stored, and the export holds none
-  When the learner reloads mid-game or on its end
-  Then a new game starts with no guesses, and flags already given stay saved
-
-Scenario: leaving
-  Given a game in progress
-  When the learner follows the link back to Play, or a link in the bar
-  Then the game is dropped and nothing of it is left on the globe
+  When they start another
+  Then it hides a country drawn afresh
+    And GAM-06 holds for it as for every game: unlimited, never kept, dropped on leaving
 
 Scenario: no study progress changes without a flag
   When the learner plays a game through, won or given up, flagging nothing
@@ -285,7 +279,7 @@ Scenario: typing again
   Then it goes
 
 Scenario: every country is a guess
-  Then any of the 242 countries and territories can be guessed, the hidden one included
+  Then any of the app's countries and territories can be guessed, the hidden one included
 ```
 
 ### GAM-12 A guess's distance is border to border

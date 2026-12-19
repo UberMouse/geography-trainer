@@ -1,4 +1,4 @@
-# Globe: spherical maths (GLB contracts)
+# Globe: spherical maths (GLB)
 
 `src/maps/geo.ts`: the d3-geo maths that grading, the camera and the drill-down rely on. Pure:
 no DOM, no MapLibre, deterministic for the same input. Coordinates are `LngLat`,

@@ -56,18 +56,22 @@ shared globe (`useGlobe`, `moveCamera` in `src/maps/globeContext.ts`).
 | Function | Returns |
 |---|---|
 | `questionMode(item, rung)` | `item.highlightMode` (L1), `item.bordersMode` (L2), or `item.bareMode` (L3), the same object every call so the globe does not redraw |
-| `questionCamera(item, rung, opening = false)` | a `CameraMove`: `fit` (a feature), `span` (the neighbourhood of a point, or an area in its surroundings, EXR-C06), `world` (optionally `at`), or `zoomOut` (`km` `CONTINENT_VIEW_KM`, for an open-view question, a country at L2 or L3 or a place at L3, that does not open a page; `world` with no `at` when it does), per EXR-09 and EXR-10; a region at L3 gets exactly its L2 move, `opening` or not |
+| `questionCamera(item, rung, opening = false)` | a `CameraMove`, per EXR-09 and EXR-10: `fit` (a feature), `span` (the neighbourhood of a point, or an area in its surroundings, EXR-C06), `world` (optionally `at`), or `zoomOut` (`km` `CONTINENT_VIEW_KM`). `zoomOut` is for an open-view question (a country at L2 or L3, or a place at L3) that does not open a page; one that does gets `world` with no `at`. A region at L3 gets exactly its L2 move, `opening` or not |
 | `questionReveal(item, tap?)` | `{ target: {kind:'area', feature} \| {kind:'point', at}, tap?: { at: tap, answer: targetPoint(target) } }` |
 | `revealCamera(item, tap)` | `pair` (`a: tap`, `b: answer`, `feature` for an area target), or `world` centred on the midpoint or the answer, per EXR-16 |
 | `questionMarkers(item, answered)` | unanswered: `[]`; answered: `[{kind:'name', at: targetPoint(target), text: item.name}]` (the name, not the label) |
 
-The question's camera move runs once as the question mounts; the reveal's runs once when a held
-tap is revealed, starting once, at the same moment, no pointer is down (the press that answered has been released,
-or at once when none is down) and the globe is not being moved by the learner (a drag made after the
-hold has ended, glide included, counting one the globe has yet to draw); a press or drag that comes
-while it waits makes it wait again. A flight started under a held pointer or a drag is cut short. A choice reveals
-no tap, so it moves nothing. `useQuestionGlobe` hands the globe
-the page's `onTap` and `onHold` only while the question is unanswered. With `revealCountries`
+- The question's camera move runs once, as the question mounts.
+- The reveal's camera move runs once, when a held tap is revealed, and starts at the first moment
+  when both hold:
+  - no pointer is down (the press that answered has been released, or none was down);
+  - the globe is not being moved by the learner: a drag made after the hold has ended counts,
+    glide included, even one the globe has yet to draw.
+- A press or drag that comes while the reveal waits makes it wait again. A flight started under a
+  held pointer or a drag is cut short.
+- A choice reveals no tap, so it moves nothing.
+
+`useQuestionGlobe` hands the globe the page's `onTap` and `onHold` only while the question is unanswered. With `revealCountries`
 (EXR-C07), once answered the globe's mode is `{ kind: 'countryBorders', countries: revealCountries }`,
 the same object for the same array, instead of `questionMode(item, rung)`; until then, and without it,
 the mode is `questionMode`'s.
@@ -210,14 +214,19 @@ character that is not a letter, a digit or a space becomes a space; spaces colla
 `the ` dropped; a word `st` becomes `saint`.
 
 A country's *forms* are the normalized `name`; the normalized `name` with a trailing bracketed part
-(` (…)`) removed; and the normalized entries of `COUNTRY_ALIASES[id]`. The text matches exactly when
-its normalized form equals one form of exactly one country. A text whose normalized form is a key
-of `SHARED_NAMES` (normalized) is never exact: its countries are suggested, by `name`. Otherwise, with `n` the normalized
-text's length, the allowed edits are 0 when `n < 4`, 1 when `4 ≤ n < 8`, else 2; each country's
-distance is the least optimal-string-alignment distance (insertions, deletions, substitutions,
-adjacent transpositions) from the text to its forms; the countries at the least distance, when it
-is within the allowed edits, are suggested (at most `MATCH_MAX_SUGGESTIONS`, by `name`), else
-`none`. Two countries sharing an exact form is a data error: the function throws naming the form.
+(` (…)`) removed; and the normalized entries of `COUNTRY_ALIASES[id]`. The text is matched in this
+order, the first step that applies deciding the result:
+
+1. If its normalized form equals one form of exactly one country, the result is `exact`.
+2. If its normalized form is a key of `SHARED_NAMES` (normalized), it is never exact: its
+   countries are `suggest`ed, by `name`.
+3. Otherwise, with `n` the normalized text's length, the allowed edits are 0 when `n < 4`, 1 when
+   `4 ≤ n < 8`, else 2. Each country's distance is the least optimal-string-alignment distance
+   (insertions, deletions, substitutions, adjacent transpositions) from the text to its forms. The
+   countries at the least distance, when it is within the allowed edits, are `suggest`ed (at most
+   `MATCH_MAX_SUGGESTIONS`, by `name`); else the result is `none`.
+
+Two countries sharing an exact form is a data error: the function throws naming the form.
 
 | Constant | Value | Lives in |
 |---|---|---|

@@ -121,8 +121,8 @@ Up: GRD-09, GRD-15, GRD-19, GRD-27
 | `LADDER_CLIMB_PASSES` | 2 counted answers | `src/engine/config.ts` | counted passes in a row at the current rung that climb it, 1 rung, at L1 and L2 |
 | `LADDER_DROP_MISSES` | 2 counted answers | `src/engine/config.ts` | counted misses (Again) in a row at the current rung that drop it, 1 rung, at L2 and L3 |
 | Easy skip | 2 rungs | `applyAnswer` | a climb from L1 whose run is `LADDER_CLIMB_PASSES` Easy answers goes to L3 |
-| a pass, for the run | Good or Easy; Hard too at L1 only | `applyAnswer` | Hard at L2 and L3 is neither: it ends both runs |
-| `ANSWER_GAP_MS` | 7,200,000 ms (2 hours) | `src/engine/config.ts` | the least time after an item's last counted answer before another answer counts; the item is due again no sooner than this after its last counted answer or its last answer at its rung, whichever is later (`nextDue`) |
+| a ladder pass | Good or Easy; Hard too at L1 only | `applyAnswer` | what adds to `passes`. Hard at L2 and L3 is neither a ladder pass nor a miss: it ends both runs |
+| `ANSWER_GAP_MS` | 7,200,000 ms (2 hours) | `src/engine/config.ts` | the answer gap: the least time after an item's last counted answer before another answer counts. `nextDue` holds the item back for it too, after its last counted answer or its last answer at its rung, whichever is later |
 | a counted answer | at `progress.rung`, with no `ladder` or `now − ladder.at >= ANSWER_GAP_MS` | `applyAnswer` | an answer off the rung is never counted |
 | `MASTERY_DISTINCT_DAYS` | 2 days | `src/engine/config.ts` | distinct local days with an L3 pass to master |
 | `PLACEMENT_SEED_STABILITY_DAYS` | 2 days | `src/engine/config.ts` | a review seed's minimum (and default) days until due |
@@ -172,7 +172,7 @@ Up: GRD-08, GRD-09, GRD-10, GRD-12, GRD-13, GRD-14, GRD-15, GRD-16, GRD-17, GRD-
 |---|---|
 | `localDayKey(now: Date, tzOffsetMinutes: number): string` | the local `YYYY-MM-DD`; the offset is minutes **east** of UTC (the negation of `Date.getTimezoneOffset()`) |
 | `createProgress(itemId, now)` | rung 1, one new L1 card due `now`, `introducedAt: null`, no `ladder` |
-| `applyAnswer(progress, rung, rating, now, dayKey)` | schedules `cards[rung]` with FSRS at `now`, counted or not, and sets `introducedAt` as before (GRD-17), counted or not. Adds `dayKey` to `l3PassDays` on a pass at rung 3 while the current rung is 3, counted or not. The answer is counted when `rung === progress.rung` and `ladder` is absent or `now − ladder.at >= ANSWER_GAP_MS`. Only a counted answer updates `ladder` or moves the ladder (GRD-C06). A counted answer sets `ladder.at = now` and updates the run: a pass (Good, Easy; Hard at L1) at L1 or L2 adds 1 to `passes`, adds 1 to `easy` when Easy and sets it to 0 otherwise, and sets `misses` to 0; a pass at L3 sets `misses` to 0 only; an Again at L2 or L3 adds 1 to `misses` and sets `passes` and `easy` to 0; an Again at L1 sets `passes` and `easy` to 0 only; a Hard at L2 or L3 sets all three to 0. When `passes` reaches `LADDER_CLIMB_PASSES` the item climbs (2 rungs from L1 when `easy` did too), and when `misses` reaches `LADDER_DROP_MISSES` it drops; a move leaves `ladder` as `{ at: now, passes: 0, easy: 0, misses: 0 }`. A drop from 3 sets `inL3Lapse`; a climb to 3 clears it, and when it was set, sets `l3Relearn: true`. A pass at rung 3 while the current rung is 3, counted or not, leaves the result without an `l3Relearn` key. A card first reached is new and due `now`; a card stepped down to keeps its state with `due = now`; a card climbed back to is left as it is. Throws when `rung > highestRung` or the rung has no card |
+| `applyAnswer(progress, rung, rating, now, dayKey)` | schedules, counts and moves the item as set out under *`applyAnswer`* below. Throws when `rung > highestRung` or the rung has no card |
 | `isIntroduced(p)` | some card has `reps > 0` |
 | `isStudied(p)` | `introducedAt !== null`, or some card has `reps > 1` |
 | `applyNameAnswer(progress, rating, now)` | a name card's answer (GRD-30): schedules `cards[1]` with FSRS at `now` and sets `introducedAt` as `applyAnswer` does; never changes `rung` (1), `highestRung` (1), `ladder`, `l3PassDays`, `inL3Lapse` or `l3Relearn`. Throws when `cards[1]` is missing |
@@ -185,6 +185,39 @@ Up: GRD-08, GRD-09, GRD-10, GRD-12, GRD-13, GRD-14, GRD-15, GRD-16, GRD-17, GRD-
 | `nextDue(p)` | the latest of the current card's `due`, its `last_review + ANSWER_GAP_MS` (when it has a `last_review`) and `p.ladder.at + ANSWER_GAP_MS` (when there is a `ladder`); throws if that card is missing |
 | `seedFromPlacement(itemId, outcome, now, dayKey, due?)` | fresh progress for a placement `outcome` (`'passed' \| 'close' \| 'failed' \| 'likelyKnown' \| 'aboveEstimate' \| 'untestedAtOrBelow'`); builds new data, so callers seed only items with no progress |
 | `creditSeedTestDay(progress, dayKeyOf)` | for progress saved before a `likelyKnown` seed credited its test day (STO-21): when `isUnconfirmedSeed(progress)`, `rung` and `highestRung` are 3, `cards[3]` exists with a `last_review`, and `l3PassDays` is empty, a copy with `l3PassDays: [dayKeyOf(cards[3].last_review)]`; any other progress is returned as it is, the same object. `dayKeyOf: (epochMs: number) => string` |
+
+#### `applyAnswer`
+
+Every answer, counted or not, does the first three rows. The rest apply only to a counted answer.
+
+| Step | Rule |
+|---|---|
+| Schedule | `cards[rung]` is scheduled with FSRS at `now`, and `introducedAt` is set as before (GRD-17) |
+| Pass day | on Good or Easy at rung 3 while `progress.rung` is 3, `dayKey` is added to `l3PassDays` |
+| `l3Relearn` | that pass at rung 3 leaves the result without an `l3Relearn` key; otherwise it is kept only when `true` |
+| Counted | as GRD-C06 defines a counted answer. Only a counted answer updates `ladder` or moves the item |
+| Counted, the run | `ladder.at = now`, and the run changes as in the table below |
+| A move | when `passes` reaches `LADDER_CLIMB_PASSES` the item climbs (2 rungs from L1 when `easy` reached it too, to at most L3); when `misses` reaches `LADDER_DROP_MISSES` it drops 1 rung |
+| After a move | `ladder` is `{ at: now, passes: 0, easy: 0, misses: 0 }` and `highestRung` is the greater of the old one and the new rung |
+| Lapse flags | a drop from 3 sets `inL3Lapse`; a climb to 3 clears it, and when it was set, sets `l3Relearn: true` |
+| Cards | a card first reached is new and due `now`; a card stepped down to keeps its state with `due = now`; a card climbed back to is left as it is |
+
+A counted answer's effect on the run, by rung and rating (a *ladder pass* is Good or Easy, and
+Hard too at L1: GRD-09):
+
+| Rung | Rating | `passes` | `easy` | `misses` |
+|---|---|---|---|---|
+| L1 | Good | +1 | 0 | 0 |
+| L1 | Easy | +1 | +1 | 0 |
+| L1 | Hard | +1 | 0 | 0 |
+| L1 | Again | 0 | 0 | unchanged |
+| L2 | Good | +1 | 0 | 0 |
+| L2 | Easy | +1 | +1 | 0 |
+| L2 | Hard | 0 | 0 | 0 |
+| L2 | Again | 0 | 0 | +1 |
+| L3 | Good, Easy | unchanged | unchanged | 0 |
+| L3 | Hard | 0 | 0 | 0 |
+| L3 | Again | 0 | 0 | +1 |
 
 A review seed (`passed`, `likelyKnown`) is one L3 card: `state: Review`, `reps: 1`, `lapses: 0`,
 `last_review: now`, `learning_steps: 0`, the difficulty ts-fsrs gives a first Good, and

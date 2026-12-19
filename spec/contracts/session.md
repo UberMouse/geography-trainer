@@ -120,50 +120,61 @@ parseSavedRun(text, dayKey, progress, isKnown): SavedSession | null
 loadSessionRun(dayKey, progress, isKnown): SavedSession | null
 ```
 
-- `mastered` is the ids of the items that passed from not mastered to mastered in the session,
-  in answer order; `testable` is those of them whose unlock line links to a test-out, as
-  judged when each was mastered. A country mastered while its gate (CUR-21) was shut is judged
-  again after each later answer in the session, and joins `testable` (after the ids already in it)
-  once its gate opens. They are what the summary's unlock lines and Test out links are drawn
-  from. When the Session page resumes a saved run, it keeps in `testable` only the ids for
-  which `showsTestOutLink(curriculum, progress, finishedTests, id)` still holds (PLC-C07), so a
-  test-out finished since is not offered again (SES-27).
-- Written after every answer or skip (as already answered, with that answer's mastery included);
-  written again, as resumed, when the
-  Session page mounts on a resumed run. Leaving the Session page does not remove it (SES-27), so
-  the run survives both a reload and a visit to another page, and reloading or reopening the same
-  summary twice shows it twice. A saved run that cannot carry on is not removed either: it is
-  ignored, and the fresh session's first write replaces it. Only a successful reset or import in
-  this tab removes it (`clearSessionRun`, called by the progress store, STO-C07; STO-09, STO-14),
-  following Home's Start (SCR-C06), and following the test result screen's Start studying when the
-  kept run's queue is empty (`clearFinishedSessionRun`, PLC-C10). A new session is written as soon as the page builds it,
-  before its first answer, so leaving at its first question keeps it too (SES-28).
-- `parseSavedRun(text, dayKey, progress, isKnown)` returns the saved session, or null when the
-  text is null or not JSON, `dayKey` differs, a field is missing or not a non-negative integer (so a
-  run saved with the old round fields, `answeredInRound`, `correctInRound` and `roundTotal`, in
-  place of `graded` and `correct`, is not valid, and a fresh session is built, SES-26), a
-  rung is not 1–3, the queue is empty and `run.answered` is 0, or a queued question is
-  unanswerable: `isKnown(itemId)` is false, or the item has progress without a card at that rung
-  or with the rung above `highestRung`, or has no progress and the rung is not 1.
+`mastered` is the ids of the items that passed from not mastered to mastered in the session, in
+answer order; `testable` is those of them whose unlock line links to a test-out, as judged when
+each was mastered. They are what the summary's unlock lines and Test out links are drawn from. A
+country mastered while its gate (CUR-21) was shut is judged again after each later answer in the
+session, and joins `testable` (after the ids already in it) once its gate opens. When the Session
+page resumes a saved run, it keeps in `testable` only the ids for which
+`showsTestOutLink(curriculum, progress, finishedTests, id)` still holds (PLC-C07), so a test-out
+finished since is not offered again (SES-27).
+
+**When it is written**
+
+- After every answer or skip, as already answered, with that answer's mastery included.
+- As soon as the page builds a new session, before its first answer, so leaving at its first
+  question keeps it too (SES-28).
+- Again, as resumed, when the Session page mounts on a resumed run.
+- Leaving the Session page does not remove it (SES-27): the run survives a reload and a visit to
+  another page, and reloading or reopening the same summary twice shows it twice. A saved run that
+  cannot carry on is not removed either: it is ignored, and the fresh session's first write
+  replaces it.
+
+**Who clears it** (`clearSessionRun`, or `clearFinishedSessionRun` where named)
+
+- A successful reset or import in this tab (the progress store, STO-C07; STO-09, STO-14).
+- Home's Start (SCR-C06).
+- The test result screen's Start studying, when the kept run's queue is empty
+  (`clearFinishedSessionRun`, PLC-C10).
+
+**`parseSavedRun(text, dayKey, progress, isKnown)` returns null when**
+
+| Condition | Null when |
+|---|---|
+| the text | it is null or not JSON |
+| the day | the saved `dayKey` differs from `dayKey` |
+| a count (`answered`, `graded`, `correct`, `itemTotal`, each value of `asks`) | it is missing or not a non-negative integer (so a file saved with the older `answeredInRound`, `correctInRound` and `roundTotal` is not valid, and a fresh session is built, SES-26) |
+| the queue | a question's rung is not 1, 2 or 3, or the queue is empty and `run.answered` is 0 |
+| a queued question | it is unanswerable: `isKnown(itemId)` is false; or the item has progress but no card at that rung, or the rung is above its `highestRung`; or it has no progress and the rung is not 1 |
+| `mastered` or `testable` | present but not an array of strings, or `mastered` holds an id `isKnown` rejects, or `testable` holds an id not in `mastered` (a missing one reads as `[]`) |
+| an empty queue | an id in `run.asks` has no progress |
+
+Otherwise it returns the run, with these rules:
+
 - An empty queue with `run.answered` above 0 is the last summary of the day: it is returned, and
   the page shows that summary rather than "nothing to study".
-- A missing `mastered` or `testable` reads as `[]` (a run saved before they existed). Either makes
-  the result null when present but not an array of strings, when it holds an id `isKnown` rejects, or,
-  for `testable`, an id not in `mastered`.
 - A `mastered` id whose progress is missing or not `isMastered` (its answer was not saved before
-  the reload) is left out of `mastered`, and out of `testable`; the rest of the session is
-  returned.
-- When the queue is empty, the result is also null when an id in `run.asks` has no progress, and
-  the page builds a fresh session instead of the resumed one when `dueQuestions` (curriculum,
-  progress, now) holds any question. With no queued question left to check against,
-  these notice that a new item's answer could not be recorded (SES-15), that a review has come due
-  since, including one for an item the session asked (it waits `ANSWER_GAP_MS` after its answer,
-  GRD-C08) or one whose answer was lost in a reload before it was saved, and most resets and
-  imports in another tab: the session is then rebuilt from the progress as it is. New items do not
-  count, including those the session unlocked, so the summary keeps its unlock lines. `dueQuestions`
-  is only consulted when the queue is empty.
-- `loadSessionRun`, `saveSessionRun` and `clearSessionRun` swallow storage errors: a load that
-  throws is null, a save or clear that throws does nothing.
+  the reload) is left out of `mastered` and of `testable`; the rest of the run is returned.
+- With an empty queue the page also builds a fresh session instead, when `dueQuestions`
+  (curriculum, progress, now) holds any question. With no queued question to check against, this
+  notices that a new item's answer could not be recorded (SES-15), that a review has come due
+  since (an item the session asked waits `ANSWER_GAP_MS` after its answer, GRD-C06, or its answer
+  was lost in a reload before it was saved), and most resets and imports in another tab. New
+  items do not count, including those the session unlocked, so the summary keeps its unlock
+  lines. `dueQuestions` is only consulted when the queue is empty.
+
+`loadSessionRun`, `saveSessionRun` and `clearSessionRun` swallow storage errors: a load that
+throws is null, a save or clear that throws does nothing.
 
 ### SES-C06 Recording an answer and seeding its exercise
 Up: SES-16, SES-17

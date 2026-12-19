@@ -39,7 +39,7 @@ Scenario Outline: only items due by now are reviewed
     | 1    | a millisecond from now       | not asked          |
     | 3    | two days from now            | not asked          |
 
-Scenario: an item answered under 2 hours ago waits, even when its card is due
+Scenario: an item answered within the answer gap waits, even when its card is due
   Given an item answered at 10:00, whose card FSRS made due at 10:01
   When a session is built at 11:59
   Then it is not asked (SES-11)
@@ -47,6 +47,9 @@ Scenario: an item answered under 2 hours ago waits, even when its card is due
 
 ### SES-03 New items fill the daily limit that is left
 Up: PRD-06, PRD-11
+
+*Why:* the daily limit (SES-C01) is a pace, not a quota on reviews. The examples use its default,
+15.
 
 ```gherkin
 Scenario Outline: new items are capped by what today has already introduced
@@ -176,7 +179,7 @@ Scenario: a country and its name card are never in one session
   When a session is built
   Then only the one that comes first in the session's priority is asked
 
-Scenario Outline: each waits 2 hours after the other
+Scenario Outline: each waits the answer gap after the other
   Given <first> was answered an hour ago
   When a session is built
   Then <second> is not asked, even when it is due or new
@@ -184,29 +187,6 @@ Scenario Outline: each waits 2 hours after the other
     | first         | second        |
     | the country   | its name card |
     | the name card | its country   |
-```
-
-### SES-31 The summary says which countries can now be named
-Up: PRD-18, PRD-06
-
-```gherkin
-Scenario: countries mastered in the session
-  Given France and Peru were mastered in the session
-  Then the summary has a line saying France and Peru can now be named from the globe
-
-Scenario: after a reload
-  Given that summary is reloaded
-  Then the line is the same
-```
-
-### SES-32 A saved session with a name question carries on
-Up: PRD-18, PRD-06
-
-```gherkin
-Scenario: a reload with a name question next
-  Given a session whose next question is a name card, new or due
-  When the learner reloads
-  Then the same name question is asked
 ```
 
 ### SES-33 A place flagged for study is the first new item a session takes
@@ -287,13 +267,13 @@ Scenario: a name card is neither learning nor learned
   Given a name card that has been answered
   Then it counts toward neither, but counts as introduced on the day of its first answer, and as due when it is due
 
-Scenario: an item answered under 2 hours ago is not due
+Scenario: an item answered within the answer gap is not due
   Given an item answered an hour ago, whose card is due again
   Then it does not count as due
     And it is not in the session length
 
 Scenario: a country and its name card both due count once
-  Given a country and its name card are both due, and neither was answered in the last 2 hours
+  Given a country and its name card are both due, and neither was answered within the answer gap
   Then one review is due, as a session built now asks only one of them (SES-30)
 
 Scenario: the limit is shared by every tier
@@ -335,7 +315,7 @@ Scenario: a miss is shown as incorrect
     And the reveal gives the distance and a low maptap score
 ```
 
-### SES-11 An item is asked again no sooner than 2 hours after its last answer
+### SES-11 An item is asked again no sooner than the answer gap after its last answer
 Up: PRD-03, PRD-06
 
 *Why:* every answer an item is asked must count on the ladder (GRD-27), and the learner should
@@ -358,7 +338,7 @@ Scenario Outline: nothing comes back in the session
     | 3    | Again  |
     | 3    | Good   |
 
-Scenario: a later session asks it once 2 hours have passed
+Scenario: a later session asks it once the answer gap has passed
   Given an item answered at 10:00, whose card FSRS made due at 10:01
   When a session is built at 11:59
   Then it is not in it
@@ -375,8 +355,7 @@ Scenario: in the browser
 Up: PRD-06
 
 *Why:* Home's Start says how many there are to study, and a session asks all of them in one go.
-It used to stop for a summary and a Keep going button every 20 answers, which felt like a random
-interruption. The learner can still leave at any point and carry on later the same day (SES-27).
+A stop for a summary part-way would be a random interruption. The learner can still leave at any point and carry on later the same day (SES-27).
 
 ```gherkin
 Scenario: a long session does not stop part-way
@@ -521,7 +500,12 @@ Scenario Outline: an item mastered this session
     | a country with a regions tier       | the country's regions                       |
     | a country without one               | the country's places                        |
     | a region                            | the region's places, naming its country     |
-    | the last of a country's regions that hold places to be mastered, in a country whose gate is open and with regions that hold none | the region's places, naming its country, and the country's regions with no places |
+
+Scenario: the last region that holds places, in a country with regions that hold none
+  Given a country whose gate is open (CUR-21) and which has regions that hold no place
+  When the last of its regions that hold places is mastered during the session
+  Then the summary says it unlocked the region's places, naming its country, and the country's
+    regions with no places
 
 Scenario: a country mastered while its gate is shut
   Given a country was mastered during the session
@@ -537,7 +521,8 @@ Scenario: a country mastered while its gate is shut, whose gate opens later in t
     And the line links to a test-out where PLC-24 shows one
 
 Scenario Outline: the session opens a gate
-  Given the session brought the mastered countries from below <gate> to <gate> or more
+  Given the session brought the mastered countries from below <gate> to <gate> or more, the gate
+    counts of CUR-C08
   Then a line says <gate> countries are mastered, and how many mastered countries' regions or
     places it opened
   Examples:
@@ -546,7 +531,7 @@ Scenario Outline: the session opens a gate
     | 150  |
 
 Scenario: a gate that opens nothing yet
-  Given the session brought the mastered countries to 60 or more
+  Given the session brought the mastered countries to the first wave's gate count (CUR-C08) or more
     And no mastered country of the first wave has regions or places to open
   Then the gate's line says the first wave's regions and places open as each of its countries is
     mastered
@@ -574,33 +559,48 @@ Scenario: a newly unlocked tier can be tested out of
   Then the test-out for that tier starts
 ```
 
-## Resuming after a reload
-
-### SES-25 A reload carries on where the session was
-Up: PRD-06
-
-The session in progress is kept per browser tab.
+### SES-31 The summary says which countries can now be named
+Up: PRD-18, PRD-06
 
 ```gherkin
-Scenario: a reload mid-session
+Scenario: countries mastered in the session
+  Given France and Peru were mastered in the session
+  Then the summary has a line saying France and Peru can now be named from the globe
+
+Scenario: after a reload
+  Given that summary is reloaded
+  Then the line is the same
+```
+
+## Resuming after a reload
+
+### SES-25 Coming back carries on where the session was
+Up: PRD-06
+
+*Why:* the session in progress is kept per browser tab. A learner *comes back* to it by reloading
+the page, or by leaving it for another page and opening it again the same day in the same tab
+(SES-27); each scenario here holds for both.
+
+```gherkin
+Scenario: coming back mid-session
   Given the learner has answered 3 questions of a session
-  When they reload the page
+  When they come back
   Then the same question is asked, with the same header counts
 
-Scenario: a reload after answering, before Next
+Scenario: coming back after answering, before Next
   Given the learner answered a question and its reveal is showing
-  When they reload the page
+  When they come back
   Then the session carries on at the next question, not the one just answered
 
-Scenario: a reload on the summary
+Scenario: coming back to the summary
   Given the session's summary is showing
-  When they reload the page
+  When they come back
   Then the same summary shows, with the same unlock lines and Test out links
     And it says that is everything for today
 
-Scenario: a reload mid-session keeps what the session has mastered
+Scenario: coming back keeps what the session has mastered
   Given an item was mastered earlier in the session
-  When the learner reloads the page and finishes the session
+  When the learner comes back and finishes the session
   Then the summary still says what that item unlocked, a region naming its country
 
 Scenario: an unlock the saved progress does not back is left out
@@ -608,9 +608,9 @@ Scenario: an unlock the saved progress does not back is left out
   When the page reloads
   Then the session carries on, and its summary does not list that item
 
-Scenario: reloading the same summary again
-  Given a summary was shown again after a reload
-  When they reload the page again
+Scenario: coming back to the same summary again
+  Given a summary was shown again after the learner came back
+  When they come back again
   Then the same summary still shows
 ```
 
@@ -640,25 +640,21 @@ Scenario Outline: a fresh session is built instead
 Up: PRD-06, PRD-17
 
 *Why:* with the app bar on every page, leaving a session to look at Progress is one tap; it
-should not cost the session's place or its counter. The session is kept
-where a reload keeps it, per browser tab (SES-25), so closing the tab still ends it.
+should not cost the session's place or its counter. The session is kept where a reload keeps it,
+per browser tab (SES-25), so closing the tab still ends it.
 
 ```gherkin
-Scenario: leaving mid-session and coming back
-  Given the learner answered 3 questions of a session and then left the session for another page
+Scenario: leaving is not the end of the session
+  Given the learner answered 3 questions of a session and then left it for another page
   When they open the session again, the same day, in the same tab
-  Then the same question is asked, with the same header counts
+  Then it carries on as after a reload (SES-25)
 
-Scenario: leaving after answering, before Next
-  Given the learner answered a question and left while its reveal showed
-  When they open the session again
-  Then the session carries on at the next question, not the one just answered
-
-Scenario: leaving on the summary
+Scenario: a test-out finished since the summary was shown
   Given the session's summary was showing when the learner left
+    And they finished a test-out of one of the mastered countries meanwhile
   When they open the session again
-  Then the same summary shows, with the same unlock lines and Test out links
-    But a test-out finished since is no longer offered: its unlock line stays, without the link
+  Then the same summary shows, but that test-out is no longer offered: its unlock line stays,
+    without the link
 
 Scenario: a kept session that cannot carry on
   Given a kept session that SES-26 would drop, such as one from another local day
@@ -669,7 +665,8 @@ Scenario: a kept session that cannot carry on
 ### SES-28 A running session has a link to Home
 Up: PRD-06, PRD-17
 
-*Why:* the link was built with the session, but no scenario promised a way out of one.
+*Why:* a learner mid-question should not have to look for the way out: it sits beside the
+counter, and the session is kept for later (SES-27).
 
 ```gherkin
 Scenario: the Quit link
@@ -684,8 +681,8 @@ Scenario: the Quit link
 ### SES-29 The session page is headed Study
 Up: PRD-06, PRD-17
 
-*Why:* the page had no main heading, so following a link to it put focus on the column (GLB-37)
-and nothing named the page.
+*Why:* without a main heading, following a link to the page puts focus on the column (GLB-37) and
+nothing names the page.
 
 ```gherkin
 Scenario: the page's heading
@@ -695,4 +692,14 @@ Scenario: the page's heading
       reveal and summary
   When the learner got there by following a link
   Then focus is on that heading (GLB-37)
+```
+
+### SES-32 A saved session with a name question carries on
+Up: PRD-18, PRD-06
+
+```gherkin
+Scenario: a reload with a name question next
+  Given a session whose next question is a name card, new or due
+  When the learner reloads
+  Then the same name question is asked
 ```

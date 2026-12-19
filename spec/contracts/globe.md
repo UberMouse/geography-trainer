@@ -1,4 +1,4 @@
-# Globe: the map, its layers, the camera and the shell (GLB contracts)
+# Globe: the map, its layers, the camera and the shell (GLB)
 
 `src/maps/` holds the MapLibre globe (`Globe.tsx`, `GlobeProvider.tsx`, `globeContext.ts`) and
 its pure parts (`globeLayers.ts`, `globeOptions.ts`, `camera.ts`), which only take types from
@@ -11,21 +11,21 @@ Up: GLB-02, GLB-03, GLB-39, GLB-40
 `imageryStyle()` in `src/maps/globeLayers.ts`: a MapLibre v8 style with no glyphs, no sprite
 and two sources of the same EOX imagery: the detailed imagery, and a coarse backdrop under it
 that never asks for a tile deeper than `BACKDROP_MAXZOOM`. One backdrop tile at that zoom
-covers about 2,500 km at the equator (256 cover the world), and the first visit keeps every
-backdrop tile in the browser (GLB-C19), so wherever the detailed tiles are still loading the
-backdrop is there, stretched. Until that preload is done, a backdrop tile the view needs is
-one of a few against the detailed view's dozens, and it asks first: MapLibre fetches every
-source's tiles through one queue (16 at a time, 8 new per frame while the map moves) and
-updates the sources in the style's order, so the backdrop is listed first and queues ahead of
-the detailed tiles of the same update. Both carry the same attribution, which the credit shows
-once.
+covers about 2,500 km at the equator (256 cover the world). The first visit keeps every backdrop
+tile in the browser (GLB-C19), so wherever the detailed tiles are still loading the backdrop is
+there, stretched.
 
-Where the two would ask for the same tiles (a covering tile zoom of `BACKDROP_MAXZOOM` or less:
-the opening view of any globe under about 1,430 px on its short side, or any globe zoomed out
-that far), only the backdrop draws: the `imagery`
-layer's `minzoom` hides it there, and MapLibre loads no tiles for a source whose layers are all
-hidden. A 256px raster source covers the view at `round(zoom + 1)`, so that is every zoom below
-`BACKDROP_MAXZOOM - 0.5`. *Why:* drawing and uploading every tile twice on a phone's opening
+Until that preload is done, a backdrop tile the view needs is one of a few against the detailed
+view's dozens, and it asks first. MapLibre fetches every source's tiles through one queue (16 at
+a time, 8 new per frame while the map moves) and updates the sources in the style's order, so
+the backdrop is listed first and queues ahead of the detailed tiles of the same update. Both
+carry the same attribution, which the credit shows once.
+
+Where the two would ask for the same tiles, only the backdrop draws. That is a covering tile zoom
+of `BACKDROP_MAXZOOM` or less: the opening view of any globe under about 1,430 px on its short
+side, or any globe zoomed out that far. The `imagery` layer's `minzoom` hides it there, and
+MapLibre loads no tiles for a source whose layers are all hidden. A 256px raster source covers
+the view at `round(zoom + 1)`, so that is every zoom below `BACKDROP_MAXZOOM - 0.5`. *Why:* drawing and uploading every tile twice on a phone's opening
 view cost half as much again of the page's work while it loaded.
 
 | Part | Value |
@@ -220,7 +220,7 @@ Up: GLB-04, GLB-31
 
 `fittedZoom(width, height)` in `src/maps/globeLayers.ts` is the zoom at the equator at which the
 sphere's outline, seen by MapLibre's perspective camera, fits the container with a 5% margin
-each side: with `v = 0.9 · min(w, h) / 2` and `d = h / 2 / tan(FOV_DEG / 2)`, the radius
+each side. With `v = 0.9 · min(w, h) / 2` and `d = h / 2 / tan(FOV_DEG / 2)`, the radius is
 `R = (v² + v · √(v² + d²)) / d` and the zoom `log2(2πR / 512)`, clamped to
 `[LOWEST_ZOOM, MAX_ZOOM]`. A container with no size, or a non-finite one, gets `LOWEST_ZOOM`.
 

@@ -25,6 +25,10 @@ Scenario Outline: a question's globe and answer by rung
 ### EXR-02 The borders drawn follow the item's tier
 Up: PRD-03, PRD-08
 
+*Why:* the region tier tests where in its country a region lies, not where on the globe. An
+overseas region's island shows in its country's outline; that give-away is accepted (L2 has it
+too).
+
 ```gherkin
 Scenario Outline: context borders at L1 and borders at L2
   Given a <tier> item
@@ -43,10 +47,6 @@ Scenario: a region at L3 is asked within its country's outline
   Then its country's outline is drawn, and no region borders and no other country's border
     And a country or a place at L3 still has no borders at all
 ```
-
-*Why:* the region tier tests where in its country a region lies, not where on the globe. An
-overseas region's island shows in its country's outline; that give-away is accepted (L2 has it
-too).
 
 ### EXR-03 The L1 prompt says what is shown
 Up: PRD-03
@@ -191,13 +191,13 @@ Scenario: an unanswered question
 Up: PRD-08
 
 A country's *main part* is its largest landmass; an item *outside it* is defined in EXR-12. The
-*neighbourhood* is a view about 600 km across; the *continent view* is about 7,500 km across,
-about South America from north to south; the *whole world* is the zoom the app opens on.
-An area *in its surroundings* is a view centred on its main part, wide enough that the main part
-takes up about two fifths of the globe area's shorter side, and never closer than the
-neighbourhood for a country or about 300 km across for a region, unless that would shrink the
-main part below about a tenth of the shorter side. A country too large for that fills the whole
-sphere, centred on it.
+*neighbourhood* is the small view around a place (`NEIGHBOURHOOD_VIEW_KM`, GLB-C13); the
+*continent view* is the larger view an open-view question opens to (`CONTINENT_VIEW_KM`,
+EXR-C06); the *whole world* is the zoom the app opens on. An area *in its surroundings* is a view
+centred on its main part, wide enough that the main part takes up a good share of the globe
+area's shorter side, never narrower than a floor (the neighbourhood for a country, a smaller one
+for a region) and never so wide that the main part shrinks to a speck. The scale, the floors and
+the limit are EXR-C06's. A country too large for that fills the whole sphere, centred on it.
 
 *Why:* an L1 learner recognises a highlighted shape by what is around it: the neighbours it
 borders and the coast it sits on. Fitted edge to edge, it is only an outline.
@@ -247,8 +247,8 @@ learner finds the answer on the globe from wherever it is looking.
 
 *Why:* in a maptap round the globe stays where the last question left it, and the camera never
 hints where to look. The reveal leaves it close up on the last answer, though, and from there the
-learner had to zoom out by hand before panning to the next guess; an L2 country question used to
-jump to the whole world around a fixed point instead, so every guess started from the same place.
+learner would have to zoom out by hand before panning to the next guess; jumping to a fixed view
+instead would start every guess from the same place.
 So an open-view question eases out to the continent view around the same centre, and never pans.
 maptap never asks a region, so an L3 region is framed on its country instead (EXR-09).
 
@@ -400,6 +400,9 @@ Scenario: after a choice
 ### EXR-17 Next starts a fresh question
 Up: PRD-03, PRD-06
 
+*Why:* the Next button has focus when the reveal shows, but a click on the panel or a Tab can take
+focus away from it, and the keys still move on. A key held down never skips a question unseen.
+
 ```gherkin
 Scenario: the next question starts clean
   Given an answered question
@@ -425,9 +428,6 @@ Scenario Outline: a key that is not Next
     | an answered question                                                | Space or Enter with Ctrl, Alt or Meta held |
     | an answered question just moved on from by Space, the key still held | Space, repeating while held down          |
 ```
-
-*Why:* the Next button has focus when the reveal shows, but a click on the panel or a Tab can take
-focus away from it, and the keys still move on. A key held down never skips a question unseen.
 
 ## The answer as a result
 

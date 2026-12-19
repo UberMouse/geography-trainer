@@ -99,6 +99,8 @@ Scenario: the extremes
 ### PLC-05 A close miss earns half credit
 Up: PRD-05, PRD-01
 
+Countries and regions measure the distance from the border, places from the point.
+
 ```gherkin
 Scenario Outline: the credit an answer earns
   Given a placement question about a <tier>
@@ -121,8 +123,6 @@ Scenario: close misses read as rough knowledge
     And no level-1 item is left to start from the beginning
 ```
 
-Countries and regions measure the distance from the border, places from the point.
-
 ### PLC-06 The reveal says when a miss was close
 Up: PRD-05
 
@@ -143,6 +143,8 @@ Scenario: no note otherwise
 ### PLC-07 Each question aims at the estimate
 Up: PRD-05
 
+The aim is the estimate clamped to levels 1 to 8.
+
 ```gherkin
 Scenario: the first question is at the start level
   Given a test that has asked nothing
@@ -160,8 +162,6 @@ Scenario: an empty level falls back to the nearest one
   When the next question is chosen
   Then it is drawn from the unasked items within half a level of the nearest unasked level
 ```
-
-The aim is the estimate clamped to levels 1 to 8.
 
 ### PLC-08 Questions spread across the world
 Up: PRD-05
@@ -310,6 +310,8 @@ Up: PRD-05, PRD-03
 What each placement makes of the item's progress (its rung, its card, its pass days) is
 `grading.md`'s (GRD-19).
 
+*Why:* nothing is skipped outright; a pass comes back within days to confirm.
+
 ```gherkin
 Scenario Outline: what an answer places
   Given a placement answer that earned <credit> credit
@@ -321,8 +323,6 @@ Scenario Outline: what an answer places
       | 0.5    | a close miss, and stored                                     |
       | 0      | failed, and nothing is stored, so it starts like any new item |
 ```
-
-*Why:* nothing is skipped outright; a pass comes back within days to confirm.
 
 ### PLC-14 Untested items are placed by how likely the learner knows them
 Up: PRD-05
@@ -551,6 +551,9 @@ Scenario: the page names what it tests
 ### PLC-24 The test-out link shows while there is something to test
 Up: PRD-05
 
+*Why:* a placement seed alone is not studying: only an answer in a study session is. Every page that
+offers the link (SCR-18, the session summary) follows this one rule.
+
 ```gherkin
 Scenario Outline: when the link shows
   Given <state>
@@ -574,4 +577,3 @@ Scenario: an item outside the curriculum
   Then the check fails
 ```
 
-A placement seed alone is not studying: only an answer in a study session is.

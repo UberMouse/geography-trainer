@@ -11,7 +11,7 @@ Up: FCT-09, FCT-12, FCT-15
 | Name | Value | Lives in |
 |---|---|---|
 | Script | `npm run build:facts` = `scripts/slot.sh build-facts tsx scripts/build-facts/index.ts` | `package.json` |
-| Place data read | `public/data/countries.topo.json` and `public/data/regions/<country id>.topo.json`, as committed | `scripts/build-facts/index.ts` |
+| Place data read | `public/data/countries.topo.json` and `public/data/regions/<country id>.topo.json`, as committed | `scripts/build-facts/place-data.ts` |
 | Natural Earth | the build-data cache and loader (DAT-C01): `loadNaturalEarth(<repo>/.cache/natural-earth)`, for the map units' `WIKIDATAID` and the admin-1 rows' `wikidataid` and label points | `scripts/build-facts/index.ts` |
 | Wikidata query URL | `https://query.wikidata.org/sparql`, `POST`, form field `query`, `Accept: application/sparql-results+json` | `scripts/build-facts/wikidata.ts` `WIKIDATA_SPARQL_URL` |
 | Items per query | 200 (`VALUES` lists are split into batches of this size) | `wikidata.ts` `WIKIDATA_BATCH` |
@@ -60,85 +60,84 @@ unless `COUNTRY_WIKIDATA` lists it. Every other country must be in `COUNTRY_WIKI
 A key that names no country in `countries.topo.json` fails the build.
 
 A region in `REGION_WIKIDATA` takes the table's item, whatever its admin-1 rows say; every other
-region is matched by its rows (FCT-C03). The table holds the regions whose rows mix levels (a
-region's own row beside its parts, a county beside a unitary authority, a stray row of a
-neighbouring country), whose label points fall outside them, or whose rows lead only to a
-country's item or to an item another region also has (a division split off after Natural Earth's
-row ids were set, whose row still carries its parent's id; a city beside the county around it),
-each checked by hand against its item's territory. A table value of `none` gives the region no
-item, whatever its rows say: a region that Wikidata has no item for and whose rows lead to a
-wider one (an Irish county area without its city, whose row carries the whole traditional
-county's id). A region of a former division takes the former division's item (Natural
-Earth draws Morocco's pre-2015 regions and the Philippines' ARMM); `ukraine.crimea` takes the
-Autonomous Republic of Crimea.
+region is matched by its rows (FCT-C03). A value of `none` gives the region no item. Each row was
+checked by hand against its item's territory, and its *Why* is one of:
+
+| Why | Meaning |
+|---|---|
+| mixed levels | its rows mix levels: the region's own row beside its parts, a county beside a unitary authority, or a stray row of a neighbouring country |
+| label outside | the rows' label points fall outside the region |
+| shares an item | its rows lead only to a country's item, or to an item another region also has (a city beside the county around it) |
+| former division | a division split off or merged after Natural Earth's row ids were set, so a row carries the old id; or the region is one of Natural Earth's pre-2015 Moroccan regions or the Philippines' ARMM, which take the former division's item |
+| none | Wikidata has no item for it and its rows lead to a wider one (an Irish county area without its city, whose row carries the whole traditional county's id) |
 
 `REGION_WIKIDATA` (`scripts/build-facts/tables.ts`):
 
-| Region id | Item |
-|---|---|
-| `afghanistan.daykundi` | `Q181220` |
-| `afghanistan.panjshir` | `Q181235` |
-| `afghanistan.parwan` | `Q188157` |
-| `afghanistan.uruzgan` | `Q183028` |
-| `angola.cuanza-norte` | `Q216834` |
-| `angola.cuanza-sul` | `Q216998` |
-| `australia.lord-howe-island` | `Q104784` |
-| `austria.vorarlberg` | `Q38981` |
-| `england.east` | `Q48006` |
-| `england.east-midlands` | `Q47994` |
-| `england.greater-london` | `Q23939248` |
-| `england.north-east` | `Q47983` |
-| `england.north-west` | `Q47967` |
-| `england.south-east` | `Q48015` |
-| `england.south-west` | `Q48026` |
-| `england.west-midlands` | `Q48038` |
-| `england.yorkshire-and-the-humber` | `Q48063` |
-| `finland.brando` | `Q179706` |
-| `finland.kumlinge` | `Q179726` |
-| `finland.mariehamn` | `Q48329` |
-| `france.ile-de-france` | `Q13917` |
-| `hungary.zala` | `Q185374` |
-| `india.andhra-pradesh` | `Q1159` |
-| `india.jammu-and-kashmir` | `Q66278313` |
-| `india.ladakh` | `Q200667` |
-| `india.telangana` | `Q677037` |
-| `iraq.al-muthannia` | `Q212761` |
-| `iraq.al-qadisiyyah` | `Q62987` |
-| `ireland.cork-city` | `Q36647` |
-| `ireland.cork-county` | `none` |
-| `ireland.galway-city` | `Q133862337` |
-| `ireland.galway-county` | `none` |
-| `ireland.limerick-city` | `Q133315` |
-| `ireland.limerick-county` | `none` |
-| `ireland.north-tipperary` | `Q1076424` |
-| `ireland.south-tipperary` | `Q1076415` |
-| `ireland.waterford-city` | `Q183551` |
-| `ireland.waterford-county` | `none` |
-| `italy.friuli-venezia-giulia` | `Q1250` |
-| `italy.liguria` | `Q1256` |
-| `italy.trentino-alto-adige` | `Q1237` |
-| `morocco.laayoune-boujdour-sakia-el-hamra` | `Q818739` |
-| `morocco.oriental` | `Q648160` |
-| `papua-new-guinea.milne-bay` | `Q874962` |
-| `peru.lima` | `Q211795` |
-| `peru.lima-province` | `Q579240` |
-| `philippines.autonomous-region-in-muslim-mindanao-armm` | `Q13708` |
-| `philippines.central-visayas-region-vii` | `Q13669` |
-| `philippines.davao-region-xi` | `Q13694` |
-| `philippines.national-capital-region` | `Q13580` |
-| `philippines.western-visayas-region-vi` | `Q13665` |
-| `philippines.zamboanga-peninsula-region-ix` | `Q13682` |
-| `portugal.castelo-branco` | `Q273529` |
-| `portugal.guarda` | `Q273533` |
-| `russia.altay` | `Q5942` |
-| `russia.gorno-altay` | `Q5971` |
-| `uganda.kiruhura` | `Q1318865` |
-| `uganda.mbarara` | `Q1091595` |
-| `ukraine.crimea` | `Q756294` |
-| `ukraine.kiev` | `Q170036` |
-| `ukraine.kiev-city` | `Q1899` |
-| `yemen.amanat-al-asimah` | `Q32130189` |
-| `yemen.sana-a` | `Q388291` |
+| Region id | Item | Why |
+|---|---|---|
+| `afghanistan.daykundi` | `Q181220` | former division |
+| `afghanistan.panjshir` | `Q181235` | former division |
+| `afghanistan.parwan` | `Q188157` | former division |
+| `afghanistan.uruzgan` | `Q183028` | former division |
+| `angola.cuanza-norte` | `Q216834` | label outside |
+| `angola.cuanza-sul` | `Q216998` | label outside |
+| `australia.lord-howe-island` | `Q104784` | label outside |
+| `austria.vorarlberg` | `Q38981` | label outside |
+| `england.east` | `Q48006` | mixed levels |
+| `england.east-midlands` | `Q47994` | mixed levels |
+| `england.greater-london` | `Q23939248` | mixed levels |
+| `england.north-east` | `Q47983` | mixed levels |
+| `england.north-west` | `Q47967` | mixed levels |
+| `england.south-east` | `Q48015` | mixed levels |
+| `england.south-west` | `Q48026` | mixed levels |
+| `england.west-midlands` | `Q48038` | mixed levels |
+| `england.yorkshire-and-the-humber` | `Q48063` | mixed levels |
+| `finland.brando` | `Q179706` | shares an item |
+| `finland.kumlinge` | `Q179726` | shares an item |
+| `finland.mariehamn` | `Q48329` | shares an item |
+| `france.ile-de-france` | `Q13917` | mixed levels |
+| `hungary.zala` | `Q185374` | label outside |
+| `india.andhra-pradesh` | `Q1159` | former division |
+| `india.jammu-and-kashmir` | `Q66278313` | former division |
+| `india.ladakh` | `Q200667` | former division |
+| `india.telangana` | `Q677037` | former division |
+| `iraq.al-muthannia` | `Q212761` | label outside |
+| `iraq.al-qadisiyyah` | `Q62987` | label outside |
+| `ireland.cork-city` | `Q36647` | shares an item |
+| `ireland.cork-county` | `none` | none |
+| `ireland.galway-city` | `Q133862337` | shares an item |
+| `ireland.galway-county` | `none` | none |
+| `ireland.limerick-city` | `Q133315` | shares an item |
+| `ireland.limerick-county` | `none` | none |
+| `ireland.north-tipperary` | `Q1076424` | former division |
+| `ireland.south-tipperary` | `Q1076415` | former division |
+| `ireland.waterford-city` | `Q183551` | shares an item |
+| `ireland.waterford-county` | `none` | none |
+| `italy.friuli-venezia-giulia` | `Q1250` | mixed levels |
+| `italy.liguria` | `Q1256` | mixed levels |
+| `italy.trentino-alto-adige` | `Q1237` | mixed levels |
+| `morocco.laayoune-boujdour-sakia-el-hamra` | `Q818739` | former division |
+| `morocco.oriental` | `Q648160` | former division |
+| `papua-new-guinea.milne-bay` | `Q874962` | label outside |
+| `peru.lima` | `Q211795` | shares an item |
+| `peru.lima-province` | `Q579240` | shares an item |
+| `philippines.autonomous-region-in-muslim-mindanao-armm` | `Q13708` | former division |
+| `philippines.central-visayas-region-vii` | `Q13669` | mixed levels |
+| `philippines.davao-region-xi` | `Q13694` | mixed levels |
+| `philippines.national-capital-region` | `Q13580` | mixed levels |
+| `philippines.western-visayas-region-vi` | `Q13665` | mixed levels |
+| `philippines.zamboanga-peninsula-region-ix` | `Q13682` | mixed levels |
+| `portugal.castelo-branco` | `Q273529` | label outside |
+| `portugal.guarda` | `Q273533` | label outside |
+| `russia.altay` | `Q5942` | shares an item |
+| `russia.gorno-altay` | `Q5971` | shares an item |
+| `uganda.kiruhura` | `Q1318865` | former division |
+| `uganda.mbarara` | `Q1091595` | former division |
+| `ukraine.crimea` | `Q756294` | the Autonomous Republic of Crimea (a former division) |
+| `ukraine.kiev` | `Q170036` | shares an item |
+| `ukraine.kiev-city` | `Q1899` | shares an item |
+| `yemen.amanat-al-asimah` | `Q32130189` | shares an item |
+| `yemen.sana-a` | `Q388291` | shares an item |
 
 A key that names no region in the committed region files fails the build.
 
@@ -201,9 +200,12 @@ Up: FCT-12, FCT-13
 
 A flag's file is `flags/<id>.png`, `<id>` the country or region id. A 2xx answer whose
 `Content-Type` is not `image/png` fails the build, as an HTTP error does (FCT-15). A file for which
-Commons gives no `imageinfo` or no `LicenseShortName` has an unknown licence (FCT-12); one with a licence but no `thumburl` is left out the same way, as having no flag to fetch, and so is one whose file name does not end in `.svg` or `.png` (any case), without fetching it: Commons renders a thumbnail in its source's own format, so a GIF or JPEG source gives no PNG. Its `artist` is Commons'
-`Artist` value through `plainText` (FCT-C04), or `null` when that is empty. A file at a limit
-passes; one byte over fails.
+Commons gives no `imageinfo` or no `LicenseShortName` has an unknown licence (FCT-12). A file is
+left out, as having no flag to fetch, when it has a licence but no `thumburl`, or when its file
+name does not end in `.svg` or `.png` (any case), the latter without fetching it: Commons renders a
+thumbnail in its source's own format, so a GIF or JPEG source gives no PNG. A flag's `artist` is
+Commons' `Artist` value through `plainText` (FCT-C04), or `null` when that is empty. A file at a
+limit passes; one byte over fails.
 
 ### FCT-C06 The facts directory
 Up: FCT-09, FCT-13, FCT-14, FCT-16
@@ -257,11 +259,15 @@ The keys appear in those orders, and no others.
 
 `manifest.json`: `{ "builtAt", "factbookCommit", "counts": { "countries", "regions", "regionsWithoutItem", "flags", "withFactbook" }, "regionsWithoutItem": [{ "id", "reason" }], "flagsLeftOut": [{ "id", "commons", "licence" }], "withoutFactbook": [ids] }`, lists sorted by id.
 
-`SOURCE.md`: `# Facts source`, a line saying it is generated by `npm run build:facts` and not
-edited by hand, then `Built:` and `Factbook archive:` lines, then the credit lines
-`Facts: Wikidata (CC0)`, `Flags: Wikimedia Commons (see flags.json for each file's licence and
-author)` and `Economy and resources: CIA World Factbook, final edition (public domain)`, then
-`## Counts` with the manifest's counts.
+`SOURCE.md`, in order:
+
+1. `# Facts source`;
+2. a line saying it is generated by `npm run build:facts` and not edited by hand;
+3. the `Built:` and `Factbook archive:` lines;
+4. the credit lines `Facts: Wikidata (CC0)`, `Flags: Wikimedia Commons (see flags.json for each
+   file's licence and author)` and `Economy and resources: CIA World Factbook, final edition
+   (public domain)`;
+5. `## Counts`, with the manifest's counts.
 
 ### FCT-C07 Validation
 Up: FCT-13, FCT-18

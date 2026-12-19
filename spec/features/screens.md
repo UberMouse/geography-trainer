@@ -356,17 +356,18 @@ Scenario: the region alone
 ### SCR-18 A drill-down page links to its test-out
 Up: PRD-05
 
+*Why:* when the link shows is PLC-24's rule; this entry is about the page showing it.
+
 ```gherkin
-Scenario Outline: the test-out link
-  Given a country or region that <condition>
+Scenario: the link shows where PLC-24 shows it
+  Given a country or region whose test-out link PLC-24 shows
   When the learner opens its page
-  Then a link to test out of its children is <shown>
-  Examples:
-    | condition                                          | shown  |
-    | is mastered, and none of its children is studied   | shown  |
-    | is mastered, but its test-out was already finished | hidden |
-    | is a mastered country whose gate is shut           | hidden |
-    | is not mastered                                    | hidden |
+  Then the page has a link to test out of its children
+
+Scenario: no link where PLC-24 hides it
+  Given a country or region whose test-out link PLC-24 hides
+  When the learner opens its page
+  Then the page has no such link
 
 Scenario: the link
   Given the link is shown
