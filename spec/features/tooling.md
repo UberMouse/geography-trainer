@@ -259,3 +259,28 @@ Scenario: no browsers path, no check
   When an e2e script runs
   Then Playwright finds its own browsers, as without the check
 ```
+
+### TLG-15 verify retries a failed e2e test once and names it
+Up: PRD-15
+
+*Why:* under load a single e2e timeout failed a whole verify, and rerunning it cost the full
+e2e step again; a retry keeps the gate cheap, and naming the test keeps the flake visible.
+
+```gherkin
+Scenario: a test that passes on its retry passes the gate, named as flaky
+  Given an e2e test fails during verify's e2e step
+    And it passes when run again
+  When the e2e step ends
+  Then the step passes
+    And verify logs a [verify] line naming each such test as flaky, by file, line and title
+
+Scenario: a test that fails twice fails the gate
+  Given an e2e test fails during verify's e2e step, and fails again when run again
+  When the e2e step ends
+  Then the step fails, as without the retry
+
+Scenario: no retry outside verify
+  Given an e2e script is run by itself (npm run test:e2e, test:e2e:smoke or test:e2e:changed)
+  When a test fails
+  Then it is not run again
+```
