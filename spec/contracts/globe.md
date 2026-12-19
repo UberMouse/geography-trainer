@@ -146,7 +146,7 @@ The globe listens to MapLibre's `click` (which a drag or pinch does not fire):
 2. A click whose point, unprojected and projected back, moves more than `OFF_GLOBE_PX` is off the
    sphere and ignored.
 3. The point is wrapped to [-180, 180]. In progress mode the selection is the nearest dot within
-   `DOT_DRAWN_PX` of the click, else `featureAt(features, point)` (the first feature
+   `DOT_DRAWN_PX` of the click, else `featureAt(features, point)` (in `src/maps/geo.ts`: the first feature
    `geoContains` holds it), else the nearest dot within `DOT_SLACK_PX`, and `onSelect(id)` gets it, or
    `onSelect(null)` when nothing is hit; `onTap` is never called. In every other mode `onTap(point)` gets it.
 4. In progress mode with `onHover`, MapLibre's `mousemove`, at most once per frame and not while the

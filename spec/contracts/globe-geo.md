@@ -105,7 +105,9 @@ least, over every pair of edges, of the four endpoint-to-arc distances (as `meas
 distance, GLB-C02). Edges are the rings' edges without their cut edges (`isCut`, now in `geo.ts`: both
 ends at longitude ±180, or both at latitude −90). The result is symmetric and exact for the
 polygons given. Pruning by caps around runs of `BORDER_CHUNK_EDGES` edges changes only its cost.
-Each feature's prepared edges are cached per feature object.
+Each feature's prepared edges are cached per feature object. `prepareBorders(feature): void` (also in
+`src/maps/geo.ts`) builds and caches them ahead of the first measure, so a page that will measure
+against a feature again and again pays for it once, early; it changes no result.
 
 A test checks it against a brute-force reference on committed pairs, checks each 'about' distance in
 GAM-12 within 5% of its value, and checks: touching
