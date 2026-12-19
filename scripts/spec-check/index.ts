@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from './check';
-import { parseSpecFile, tierOfFile, type SpecEntry } from './spec';
+import { parseFileTitle, parseRetiredIds, parseSpecFile, tierOfFile, type SpecEntry, type SpecFileTitle } from './spec';
 import { findTests, type TestCase } from './tests';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '../..');
@@ -20,10 +20,15 @@ function walk(dir: string): string[] {
 }
 
 const entries: SpecEntry[] = [];
+const titles: SpecFileTitle[] = [];
 for (const file of walk('spec')) {
   const tier = tierOfFile(file);
-  if (tier !== null) entries.push(...parseSpecFile(file, readFileSync(join(root, file), 'utf8'), tier));
+  if (tier === null) continue;
+  const text = readFileSync(join(root, file), 'utf8');
+  entries.push(...parseSpecFile(file, text, tier));
+  titles.push(parseFileTitle(file, text));
 }
+const retired = parseRetiredIds('spec/README.md', readFileSync(join(root, 'spec/README.md'), 'utf8'));
 
 const tests: TestCase[] = [];
 for (const dir of ['src', 'scripts', 'e2e'])
@@ -31,7 +36,7 @@ for (const dir of ['src', 'scripts', 'e2e'])
     if (/\.spec\.tsx?$/.test(file) && !file.includes('node_modules/'))
       tests.push(...findTests(file, readFileSync(join(root, file), 'utf8')));
 
-const { errors, stats } = check(entries, tests);
+const { errors, stats } = check(entries, tests, titles, retired);
 const quiet = process.argv.includes('--quiet');
 if (!quiet) for (const e of errors) console.log(`✗ ${e}`);
 const [l0, l1, l2] = stats.entries;

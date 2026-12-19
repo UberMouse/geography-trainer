@@ -24,6 +24,27 @@ export interface SpecEntry {
   verified?: { kind: string; reason: string };
   /** Whether the entry's body holds a ```gherkin block with a Scenario in it. */
   hasScenario: boolean;
+  /**
+   * The line of the first text after the entry's first gherkin block, outside any gherkin block
+   * (anything but blank lines, up to the entry's end); set only when there is such text.
+   */
+  proseAfterScenarios?: number;
+}
+
+/** A spec file's prefix, read from the first word inside the brackets of its first `# ` heading. */
+export interface SpecFileTitle {
+  file: string;
+  /** The line of the first `# ` heading (1 when there is none). */
+  line: number;
+  /** The prefix, or null when the heading has no brackets (or the file no heading). */
+  prefix: string | null;
+}
+
+/** The IDs `## Retired IDs` lists in a README, each with its line. */
+export interface RetiredId {
+  id: string;
+  file: string;
+  line: number;
 }
 
 /** An ID anywhere: an area of 2–4 capitals, a dash, an optional C (contract), 2–3 digits. */
@@ -45,6 +66,43 @@ export function tierOfFile(file: string): Tier | null {
   return null;
 }
 
+/** The prefix a spec file's first `# ` heading names: `SES` in `# Session (SES)` (TLG-C05). */
+export function parseFileTitle(file: string, text: string): SpecFileTitle {
+  let fence: string | null = null;
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trimEnd();
+    const mark = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (mark) {
+      if (!fence) fence = mark[1]!;
+      else if (mark[1]![0] === fence[0] && mark[1]!.length >= fence.length && /^\s*[`~]+$/.test(line)) fence = null;
+      continue;
+    }
+    if (fence || !/^#\s/.test(line)) continue;
+    const word = /\(\s*([^\s)]+)/.exec(line);
+    return { file, line: i + 1, prefix: word ? word[1]! : null };
+  }
+  return { file, line: 1, prefix: null };
+}
+
+/** The list items under the `## Retired IDs` heading of a README, each starting with an ID in backticks. */
+export function parseRetiredIds(file: string, text: string): RetiredId[] {
+  const retired: RetiredId[] = [];
+  let inSection = false;
+  let fence = false;
+  text.split('\n').forEach((raw, i) => {
+    const line = raw.trimEnd();
+    if (/^\s*(`{3,}|~{3,})/.test(line)) fence = !fence;
+    if (fence) return;
+    if (/^##\s/.test(line)) inSection = /^##\s+Retired IDs\s*$/.test(line);
+    else if (inSection) {
+      const m = new RegExp(`^\\s*[-*]\\s+\`(${ID_SOURCE})\``).exec(line);
+      if (m) retired.push({ id: m[1]!, file, line: i + 1 });
+    }
+  });
+  return retired;
+}
+
 export function parseSpecFile(file: string, text: string, tier: Tier): SpecEntry[] {
   const entries: SpecEntry[] = [];
   const lines = text.split('\n');
@@ -54,6 +112,11 @@ export function parseSpecFile(file: string, text: string, tier: Tier): SpecEntry
   /** The open fence: its marker (``` or ~~~, at its length) and info string. */
   let fence: { marker: string; lang: string } | null = null;
   let fenceHasScenario = false;
+  /** Whether the current entry's first gherkin block has closed. */
+  let blockDone = false;
+  const prose = (line: number) => {
+    if (current && blockDone && current.proseAfterScenarios === undefined) current.proseAfterScenarios = line;
+  };
 
   lines.forEach((raw, i) => {
     const line = raw.trimEnd();
@@ -62,6 +125,7 @@ export function parseSpecFile(file: string, text: string, tier: Tier): SpecEntry
       const close = /^\s*(`{3,}|~{3,})$/.exec(line);
       if (close && close[1]![0] === fence.marker[0] && close[1]!.length >= fence.marker.length) {
         if (current && fence.lang === 'gherkin' && fenceHasScenario) current.hasScenario = true;
+        if (current && fence.lang === 'gherkin') blockDone = true;
         fence = null;
       } else if (/^\s*Scenario( Outline)?:/.test(line)) fenceHasScenario = true;
       return;
@@ -69,6 +133,7 @@ export function parseSpecFile(file: string, text: string, tier: Tier): SpecEntry
     const open = /^\s*(`{3,}|~{3,})\s*(\S*)/.exec(line);
     if (open) {
       fence = { marker: open[1]!, lang: open[2] ?? '' };
+      if (fence.lang !== 'gherkin') prose(i + 1);
       fenceHasScenario = false;
       return;
     }
@@ -79,15 +144,17 @@ export function parseSpecFile(file: string, text: string, tier: Tier): SpecEntry
       if (m) {
         current = { id: m[1]!, tier, title: (m[2] ?? '').trim(), file, line: i + 1, up: [], hasScenario: false };
         currentLevel = level;
+        blockDone = false;
         entries.push(current);
       } else if (level <= currentLevel) {
         // A heading at the entry's level or above ends it; a deeper one (#### Notes) is inside it.
         current = null;
         currentLevel = 0;
-      }
+      } else prose(i + 1);
       return;
     }
     if (!current) return;
+    if (line.trim()) prose(i + 1);
     const up = /^\s*Up:\s*(.*)$/.exec(line);
     if (up) {
       current.up.push(...(up[1]!.match(ID_IN_TEXT) ?? []));

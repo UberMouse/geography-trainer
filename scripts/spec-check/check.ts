@@ -1,5 +1,5 @@
 /** The rules `npm run spec:check` enforces over the spec entries and the tests. */
-import { tierOfId, VERIFIED_KINDS, type SpecEntry } from './spec';
+import { tierOfId, VERIFIED_KINDS, type RetiredId, type SpecEntry, type SpecFileTitle } from './spec';
 import type { TestCase } from './tests';
 
 export interface CheckResult {
@@ -9,9 +9,23 @@ export interface CheckResult {
 
 const at = (e: { file: string; line: number }) => `${e.file}:${e.line}`;
 
-export function check(entries: SpecEntry[], tests: TestCase[]): CheckResult {
+export function check(
+  entries: SpecEntry[],
+  tests: TestCase[],
+  titles: SpecFileTitle[] = [],
+  retired: RetiredId[] = [],
+): CheckResult {
   const errors: string[] = [];
   const byId = new Map<string, SpecEntry>();
+  const retiredIds = new Map(retired.map((r) => [r.id, r]));
+
+  // TLG-C05: a file's prefix is the first word in the brackets of its first `# ` heading.
+  const prefixOf = new Map<string, string>();
+  for (const t of titles) {
+    if (t.prefix === null)
+      errors.push(`${at(t)} the file's title names no prefix in brackets: write it as "# Name (PFX)"`);
+    else prefixOf.set(t.file, t.prefix);
+  }
 
   for (const e of entries) {
     const prior = byId.get(e.id);
@@ -19,6 +33,13 @@ export function check(entries: SpecEntry[], tests: TestCase[]): CheckResult {
     else byId.set(e.id, e);
     if (tierOfId(e.id) !== e.tier)
       errors.push(`${at(e)} ${e.id} has the wrong shape for an L${e.tier} file`);
+    const filePrefix = prefixOf.get(e.file);
+    if (filePrefix !== undefined && e.id.split('-')[0] !== filePrefix)
+      errors.push(`${at(e)} ${e.id} has the wrong prefix for its file: ${e.id.split('-')[0]}, not ${filePrefix}`);
+    const gone = retiredIds.get(e.id);
+    if (gone) errors.push(`${at(e)} ${e.id} is a retired ID and cannot be an entry: listed at ${at(gone)}`);
+    if (e.tier === 1 && e.proseAfterScenarios !== undefined)
+      errors.push(`${at(e)} ${e.id} has text after its first gherkin block: line ${e.proseAfterScenarios}`);
   }
 
   const children = new Map<string, number>();
@@ -46,7 +67,8 @@ export function check(entries: SpecEntry[], tests: TestCase[]): CheckResult {
     }
     for (const id of new Set(t.ids)) {
       const e = byId.get(id);
-      if (!e) errors.push(`${t.file}:${t.line} test cites unknown ID ${id}`);
+      if (retiredIds.has(id)) errors.push(`${t.file}:${t.line} test cites a retired ID: ${id}`);
+      else if (!e) errors.push(`${t.file}:${t.line} test cites unknown ID ${id}`);
       else if (e.tier === 0) errors.push(`${t.file}:${t.line} test cites ${id}; tests cite L1 or L2 IDs, not L0`);
       else cited.set(id, (cited.get(id) ?? 0) + 1);
     }

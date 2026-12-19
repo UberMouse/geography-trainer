@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { check } from './check';
-import { parseSpecFile, tierOfFile, tierOfId } from './spec';
+import { parseFileTitle, parseRetiredIds, parseSpecFile, tierOfFile, tierOfId } from './spec';
 import { citedIds, findTests } from './tests';
 
 const PRODUCT = `# Product
@@ -168,5 +168,95 @@ describe('[TLG-03] spec:check fails on broken tracing', () => {
     const text = check([...parseSpecFile('spec/00-product.md', PRODUCT, 0), ...bad], []).errors.join('\n');
     expect(text).toMatch(/SES-01 Verified: kind must be one of/);
     expect(text).toMatch(/SES-02 Verified: needs a reason/);
+  });
+});
+
+const SCENARIO = '```gherkin\nScenario: a\n  Then b\n```\n';
+
+describe('[TLG-16, TLG-C05] spec:check keeps each ID under its file’s prefix', () => {
+  it('reads the prefix as the first word in the brackets of the first # heading', () => {
+    expect(parseFileTitle('f.md', '# Session (SES)\n').prefix).toBe('SES');
+    expect(parseFileTitle('f.md', '# Geography Trainer: product (PRD)\n').prefix).toBe('PRD');
+    expect(parseFileTitle('f.md', '# Globe (GLB contracts)\n').prefix).toBe('GLB');
+    expect(parseFileTitle('f.md', '# Session\n').prefix).toBeNull();
+    expect(parseFileTitle('f.md', 'text\n').prefix).toBeNull();
+    expect(parseFileTitle('f.md', '```\n# Fenced (XXX)\n```\n# Real (SES)\n')).toMatchObject({ prefix: 'SES', line: 4 });
+  });
+
+  it('passes entries with their file’s prefix', () => {
+    const e = parseSpecFile('spec/features/session.md', `# Session (SES)\n### SES-01 A\nUp: PRD-01\n${SCENARIO}`, 1);
+    const titles = [parseFileTitle('spec/features/session.md', '# Session (SES)\n')];
+    expect(check(e, [], titles).errors.join('\n')).not.toMatch(/prefix/);
+  });
+
+  it('reports an entry with another area’s prefix, and a title without a prefix, with file and line', () => {
+    const e = parseSpecFile('spec/features/session.md', `# Session (SES)\n### GLB-01 A\nUp: PRD-01\n${SCENARIO}`, 1);
+    const titles = [
+      parseFileTitle('spec/features/session.md', '# Session (SES)\n'),
+      parseFileTitle('spec/features/bare.md', 'intro\n# Bare\n'),
+    ];
+    const text = check(e, [], titles).errors.join('\n');
+    expect(text).toMatch(/spec\/features\/session\.md:2 GLB-01 has the wrong prefix for its file: GLB, not SES/);
+    expect(text).toMatch(/spec\/features\/bare\.md:2 the file's title names no prefix in brackets/);
+  });
+});
+
+describe('[TLG-16, TLG-C05] spec:check never reuses a retired ID', () => {
+  const README =
+    '# The spec\n\n## Retired IDs\n\nIntro.\n\n- `GLB-12` — merged into GLB-11\n- `SES-C04` — gone\n\n## Other\n\n- `SES-01` — not retired\n';
+
+  it('lists the items under the Retired IDs heading only', () => {
+    expect(parseRetiredIds('spec/README.md', README)).toEqual([
+      { id: 'GLB-12', file: 'spec/README.md', line: 7 },
+      { id: 'SES-C04', file: 'spec/README.md', line: 8 },
+    ]);
+  });
+
+  it('reports an entry with a retired ID and a test citing one, with file and line', () => {
+    const retired = parseRetiredIds('spec/README.md', README);
+    const e = parseSpecFile('spec/features/globe.md', `### GLB-12 Back again\nUp: PRD-01\n${SCENARIO}`, 1);
+    const tests = findTests('x.spec.ts', "it('[GLB-12] old', () => {});");
+    const text = check(e, tests, [], retired).errors.join('\n');
+    expect(text).toMatch(
+      /spec\/features\/globe\.md:1 GLB-12 is a retired ID and cannot be an entry: listed at spec\/README\.md:7/,
+    );
+    expect(text).toMatch(/x\.spec\.ts:1 test cites a retired ID: GLB-12/);
+    expect(text).not.toMatch(/unknown ID GLB-12/);
+  });
+
+  it('passes when no retired ID is used', () => {
+    const retired = parseRetiredIds('spec/README.md', README);
+    const text = check(entries(), findTests('x.spec.ts', TESTS), [], retired).errors.join('\n');
+    expect(text).toBe('');
+  });
+});
+
+describe('[TLG-16] spec:check keeps an entry’s prose before its scenarios', () => {
+  const l1 = (body: string) => parseSpecFile('spec/features/s.md', body, 1);
+
+  it('records the first text after the first gherkin block, ending at the next heading', () => {
+    const [a, b, c] = l1(
+      `### SES-01 A\nUp: PRD-01\n\n*Why:* before.\n\n${SCENARIO}\n\n### SES-02 B\n${SCENARIO}\nafter\n\n### SES-03 C\n${SCENARIO}\n## Section\nIntro prose.\n`,
+    );
+    expect(a!.proseAfterScenarios).toBeUndefined();
+    expect(b!.proseAfterScenarios).toBe(18);
+    expect(c!.proseAfterScenarios).toBeUndefined();
+  });
+
+  it('allows a second gherkin block, but not another kind of text after the first', () => {
+    const [a, b] = l1(`### SES-01 A\n${SCENARIO}\n${SCENARIO}### SES-02 B\n${SCENARIO}\n\`\`\`ts\ncode\n\`\`\`\n`);
+    expect(a!.proseAfterScenarios).toBeUndefined();
+    expect(b!.proseAfterScenarios).toBe(17);
+  });
+
+  it('reports an L1 entry with text after its scenarios, with file and line', () => {
+    const e = l1(`### SES-01 A\nUp: PRD-01\n${SCENARIO}\nA note.\n`);
+    const text = check([...parseSpecFile('spec/00-product.md', PRODUCT, 0), ...e], []).errors.join('\n');
+    expect(text).toMatch(/spec\/features\/s\.md:1 SES-01 has text after its first gherkin block: line 8/);
+  });
+
+  it('does not apply to contract entries', () => {
+    const e = parseSpecFile('spec/contracts/s.md', `### SES-C01 A\nUp: SES-01\n${SCENARIO}\nA note.\n`, 2);
+    expect(check(e, []).errors.join('\n')).not.toMatch(/text after/);
   });
 });
