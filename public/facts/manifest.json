@@ -1,0 +1,335 @@
+{
+  "builtAt": "2026-12-19T05:19:20.798Z",
+  "factbookCommit": "144d6977b2b01ac1cbd220de754c0a005616760b",
+  "counts": {
+    "countries": 242,
+    "regions": 2233,
+    "regionsWithoutItem": 58,
+    "flags": 1263,
+    "withFactbook": 231
+  },
+  "regionsWithoutItem": [
+    {
+      "id": "australia.heard-island-and-mcdonald-islands",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "australia.norfolk-island",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.central-and-western",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.eastern",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.islands",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.kowloon-city",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.kwai-tsing",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.kwun-tong",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.north",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.paracel-islands",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.sai-kung",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.sha-tin",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.sham-shui-po",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.southern",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.tai-po",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.tsuen-wan",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.tuen-mun",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.wan-chai",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.wong-tai-sin",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.yau-tsim-mong",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "china.yuen-long",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "finland.eckero",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "finland.foglo",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "finland.jomala",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "finland.kokar",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "finland.lemland",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "finland.lumparland",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "finland.sottunga",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "finland.vardo",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "france.archipel-des-crozet",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "france.archipel-des-kerguelen",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "france.iles-eparses-de-l-ocean-indien",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "france.iles-saint-paul-et-nouvelle-amsterdam",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "ireland.dun-laoghaire-rathdown",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "ireland.south-dublin",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "libya.al-qubbah",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "libya.ash-shati",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "libya.ghadamis",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "libya.mizdah",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "libya.tajura-wa-an-nawahi-al-arba",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "new-zealand.antipodes-islands",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "new-zealand.auckland-islands",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "new-zealand.campbell-islands",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "new-zealand.kermadec-islands",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "new-zealand.the-snares",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "new-zealand.three-kings-islands",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "norway.bouvet-island",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "scotland.eastern",
+      "reason": "rows Q123709, Q201149, Q202177, Q204940, Q206934, Q207257, Q207268, Q207679, Q211113, Q216802, Q217838, Q23436 are located in no common item"
+    },
+    {
+      "id": "scotland.north-eastern",
+      "reason": "rows Q189912, Q36405 are located in no common item"
+    },
+    {
+      "id": "scotland.south-western",
+      "reason": "rows Q126514, Q206926, Q207111, Q208121, Q208271, Q209131, Q209135, Q209142, Q211091, Q211889, Q211925, Q4093 are located in no common item"
+    },
+    {
+      "id": "serbia.pomoravski",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "somalia.somaliland",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "sri-lanka.mahanuvara",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "syria.undof",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "taiwan.taichung-city",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "vietnam.dong-bang-song-hong",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "vietnam.dong-nam-bo",
+      "reason": "its one admin-1 row has no Wikidata id"
+    },
+    {
+      "id": "yemen.sa-dah",
+      "reason": "its one admin-1 row has no Wikidata id"
+    }
+  ],
+  "flagsLeftOut": [
+    {
+      "id": "argentina.ciudad-de-buenos-aires",
+      "commons": "Bandera de la Ciudad de Buenos Aires.svg",
+      "licence": "CC BY 2.5 ar"
+    },
+    {
+      "id": "ghana.brong-ahafo",
+      "commons": "Flag of Brong-Ahafo Region.gif",
+      "licence": "Public domain"
+    },
+    {
+      "id": "ghana.eastern",
+      "commons": "Flag of Eastern Region (Ghana).gif",
+      "licence": "Public domain"
+    },
+    {
+      "id": "ghana.western",
+      "commons": "Flag of Western Region (Ghana).gif",
+      "licence": "Public domain"
+    },
+    {
+      "id": "greece.dytiki-ellada",
+      "commons": "Western Greece logo.png",
+      "licence": "CC BY-SA 3.0 gr"
+    },
+    {
+      "id": "guatemala.jalapa",
+      "commons": "Flag of Jalapa Department.gif",
+      "licence": "GFDL"
+    },
+    {
+      "id": "japan.hiroshima",
+      "commons": "Flag of Hiroshima Prefecture.svg",
+      "licence": null
+    },
+    {
+      "id": "kazakhstan.qyzylorda",
+      "commons": "Flag Kyzylorda Oblast.jpg",
+      "licence": "CC BY-SA 4.0"
+    },
+    {
+      "id": "nigeria.lagos",
+      "commons": "Lagos State Flag.gif",
+      "licence": "CC BY-SA 4.0"
+    },
+    {
+      "id": "oman",
+      "commons": "Flag of Oman.svg",
+      "licence": "OGL-om 1.0"
+    },
+    {
+      "id": "romania.alba",
+      "commons": "Flag of Alba County.jpg",
+      "licence": "Public domain"
+    },
+    {
+      "id": "romania.caras-severin",
+      "commons": "Flag of Caras-Severin County.gif",
+      "licence": "Public domain"
+    },
+    {
+      "id": "romania.harghita",
+      "commons": "Flag of Harghita County.gif",
+      "licence": "Public domain"
+    },
+    {
+      "id": "taiwan.nantou",
+      "commons": "Flag of Nantou County.svg",
+      "licence": "Attribution"
+    },
+    {
+      "id": "united-states.mississippi",
+      "commons": "Flag of Mississippi.svg",
+      "licence": "Copyrighted free use"
+    }
+  ],
+  "withoutFactbook": [
+    "ascension-island",
+    "bonaire",
+    "england",
+    "midway-atoll",
+    "northern-ireland",
+    "palestine",
+    "saba",
+    "scotland",
+    "sint-eustatius",
+    "tristan-da-cunha",
+    "wales"
+  ]
+}
