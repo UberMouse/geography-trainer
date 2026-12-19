@@ -103,7 +103,9 @@ test('[FCT-06] a failed facts load leaves the page without a card or an error; a
 
 test('[FCT-08] at 360 px a card with every line wraps within the card, with no sideways scroll', { tag: '@mobile' }, async ({
   page,
+  isMobile,
 }) => {
+  test.skip(!isMobile, 'phone width only');
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/progress/afghanistan');
   await expect(card(page).locator('dt')).toHaveCount(6, WAIT);

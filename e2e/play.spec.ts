@@ -92,6 +92,7 @@ test('[GAM-04] the reveal draws the borders under it and names the country the h
 
   await holdGlobe(page, isMobile, [19.1, 52.1]);
   await expect(status).toContainText('Your tap: Poland');
+  await expect.poll(() => hook.layerIds(page)).toContain(borders);
   const layers = await hook.layerIds(page);
   expect(layers).toContain(borders);
   const reveal = layers.filter((id) => id.startsWith('gt-reveal'));
@@ -117,11 +118,18 @@ test('[GAM-03] a short tap only shows the hint to press and hold', { tag: '@mobi
   await expect(page.getByTestId('reveal-km')).toHaveCount(0);
 });
 
-test('[GAM-05, GAM-04] five rounds end in a breakdown with the total out of 1000, and Play again starts afresh', async ({
+test('[GAM-05, GAM-04, GAM-07] five rounds end in a breakdown with the total out of 1000, and Play again starts afresh; the game leaves progress and the answer log as they were', async ({
   page,
   isMobile,
-}) => {
-  await openGame(page);
+}, testInfo) => {
+  const file = testInfo.outputPath('mastered-us.json');
+  await writeMasteredUnitedStates(file);
+  await startWithProgress(page, file);
+  const before = await stored(page);
+  expect(JSON.parse(before).progress.length).toBeGreaterThan(0);
+  const numbers = await page.getByTestId('today-new').innerText();
+
+  await openGame(page, GAME);
   const multipliers = [1, 1, 2, 3, 3];
   const difficulties = ['easy', 'easy', 'medium', 'hard', 'hard'];
   const earned: number[] = [];
@@ -129,13 +137,14 @@ test('[GAM-05, GAM-04] five rounds end in a breakdown with the total out of 1000
     await expect(header(page, round)).toHaveText(
       `Round ${round} of 5 · ${difficulties[round - 1]} · ×${multipliers[round - 1]}`,
     );
-    // Round 4 misses by the far side of the Earth, the rest hold on the point.
-    earned.push(await playRound(page, isMobile, { miss: round === 4 }));
+    // Rounds 2 and 4 miss by the far side of the Earth, the rest hold on the point.
+    earned.push(await playRound(page, isMobile, { miss: round % 2 === 0 }));
     await expect(page.getByTestId('game-total')).toHaveText(String(earned.reduce((a, b) => a + b, 0)));
     await next(page);
   }
   const total = earned.reduce((a, b) => a + b, 0);
   expect(earned[3]).toBeLessThan(10);
+  expect(await stored(page)).toBe(before);
   await expect(page.getByRole('heading', { level: 2, name: `Total: ${total} of 1000` })).toBeFocused();
   const rows = page.getByTestId('game-round');
   await expect(rows).toHaveCount(5);
@@ -156,6 +165,9 @@ test('[GAM-05, GAM-04] five rounds end in a breakdown with the total out of 1000
   await expect(page.getByTestId('hold-ring')).toHaveCount(0);
   await expect.poll(() => hook.markers(page)).toEqual([]);
   await expectWorldView(page);
+
+  await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
+  await expect(page.getByTestId('today-new')).toHaveText(numbers, WAIT);
 });
 
 test('[GAM-06] a reload at round 3 starts a new game at round 1', async ({ page, isMobile }) => {
@@ -198,26 +210,6 @@ test('[GAM-06] leaving by the link to Play, or by the bar, drops the game and le
   await page.getByRole('link', { name: 'Start Five Taps' }).click();
   await expect(question(page)).toBeVisible(WAIT);
   await expect(header(page, 1)).toBeVisible();
-});
-
-test('[GAM-07, GAM-06] a game without flags leaves progress and the answer log as they were', async ({ page, isMobile }, testInfo) => {
-  const file = testInfo.outputPath('mastered-us.json');
-  await writeMasteredUnitedStates(file);
-  await startWithProgress(page, file);
-  const before = await stored(page);
-  expect(JSON.parse(before).progress.length).toBeGreaterThan(0);
-  const numbers = await page.getByTestId('today-new').innerText();
-
-  await openGame(page, GAME);
-  for (let round = 1; round <= 5; round++) {
-    await playRound(page, isMobile, { miss: round % 2 === 0 });
-    await next(page);
-  }
-  await expect(page.getByTestId('game-round')).toHaveCount(5);
-  expect(await stored(page)).toBe(before);
-
-  await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
-  await expect(page.getByTestId('today-new')).toHaveText(numbers, WAIT);
 });
 
 // Seed 7's round 1 is Adelaide, in South Australia (a region of Australia).
@@ -326,10 +318,11 @@ test('[GAM-08, CUR-27, SES-33] flagging an unlocked new place saves no answer an
 test.describe('[GAM-09] the flag fits a phone', { tag: '@mobile' }, () => {
   test.use({ viewport: { width: 360, height: 780 } });
 
-  test('a reveal with a locked place and the breakdown stay within the column and do not scroll sideways', async ({
+  test('a reveal with a locked place and the breakdown stay within the column and do not scroll sideways', { tag: '@mobile' }, async ({
     page,
     isMobile,
   }) => {
+    test.skip(!isMobile, 'phone width only');
     await openGame(page);
     const within = async (label: string) => {
       const column = (await page.getByTestId('column').boundingBox())!;

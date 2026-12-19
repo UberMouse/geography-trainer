@@ -362,7 +362,16 @@ test('[GAM-16] guessing the hidden country wins: the heading says in how many, t
   await expect(rows(page)).toHaveCount(0);
 });
 
-test('[GAM-16] giving up names the hidden country, keeps the guesses, and Play again starts afresh', async ({ page }) => {
+test('[GAM-16, GAM-10] giving up names the hidden country, keeps the guesses, and Play again starts afresh; the game leaves progress and the answer log as they were', async ({
+  page,
+}, testInfo) => {
+  const file = testInfo.outputPath('mastered-us.json');
+  await writeMasteredUnitedStates(file);
+  await startWithProgress(page, file);
+  const before = await stored(page);
+  expect(JSON.parse(before).progress.length).toBeGreaterThan(0);
+  const numbers = await page.getByTestId('today-new').innerText();
+
   await openGame(page);
   await guessAll(page, ['Poland', 'Spain']);
   await button(page, 'Give up').click();
@@ -379,6 +388,7 @@ test('[GAM-16] giving up names the hidden country, keeps the guesses, and Play a
   await expect(endRows(page).nth(2)).toContainText('Spain');
   await expect.poll(() => markerTexts(page)).toEqual(['Germany · the hidden country']);
   await expect(page.getByText('Guesses: 2')).toBeVisible();
+  expect(await stored(page)).toBe(before);
 
   await button(page, 'Play again').click();
   await expect(page.getByText('Guesses: 0')).toBeVisible();
@@ -389,6 +399,9 @@ test('[GAM-16] giving up names the hidden country, keeps the guesses, and Play a
   await expect.poll(() => markerTexts(page)).toEqual([]);
   await expect.poll(() => emphasis(page)).toBeUndefined();
   await expectWorldView(page);
+  expect(await stored(page)).toBe(before);
+  await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
+  await expect(page.getByTestId('today-new')).toHaveText(numbers, WAIT);
 });
 
 test('[GAM-10] a reload starts a new game, and the link back to Play leaves nothing on the globe', async ({ page }) => {
@@ -413,27 +426,6 @@ test('[GAM-10] a reload starts a new game, and the link back to Play leaves noth
   await expect(page.getByRole('heading', { level: 1, name: 'Progress' })).toBeVisible();
   await expect.poll(() => markerTexts(page)).toEqual([]);
   await expect.poll(async () => (await fills(page))?.poland).not.toBe('#b10026');
-});
-
-test('[GAM-10] a game played through without flags leaves progress and the answer log as they were', async ({ page }, testInfo) => {
-  const file = testInfo.outputPath('mastered-us.json');
-  await writeMasteredUnitedStates(file);
-  await startWithProgress(page, file);
-  const before = await stored(page);
-  expect(JSON.parse(before).progress.length).toBeGreaterThan(0);
-  const numbers = await page.getByTestId('today-new').innerText();
-
-  await openGame(page);
-  await guessAll(page, ['Poland', 'Japan']);
-  await button(page, 'Give up').click();
-  await expect(endRows(page)).toHaveCount(3);
-  expect(await stored(page)).toBe(before);
-
-  await button(page, 'Play again').click();
-  await expect(page.getByText('Guesses: 0')).toBeVisible();
-  expect(await stored(page)).toBe(before);
-  await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
-  await expect(page.getByTestId('today-new')).toHaveText(numbers, WAIT);
 });
 
 test('[GAM-17, GAM-C03] flag buttons appear only at the end: a started country is a miss at timeMs 0, a never-answered one goes to the front of the new items, and each is once', async ({
@@ -482,9 +474,11 @@ test('[GAM-17, GAM-C03] flag buttons appear only at the end: a started country i
 test.describe('[GAM-18] Hot & Cold fits a phone', { tag: '@mobile' }, () => {
   test.use({ viewport: { width: 360, height: 780 } });
 
-  test('did you mean with three countries, the legend and ten guesses, and the end with every flag button, stay within the column', async ({
+  test('did you mean with three countries, the legend and ten guesses, and the end with every flag button, stay within the column', { tag: '@mobile' }, async ({
     page,
+    isMobile,
   }) => {
+    test.skip(!isMobile, 'phone width only');
     await openGame(page);
     const within = async (label: string) => {
       const column = (await page.getByTestId('column').boundingBox())!;

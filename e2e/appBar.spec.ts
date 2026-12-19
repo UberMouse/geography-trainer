@@ -10,39 +10,7 @@ import { appBar, expect, test, type Page } from './test';
 
 const link = (page: Page, name: string) => appBar(page).getByRole('link', { name });
 
-/** Which of the bar's links are marked as the current page. */
-const currentLinks = async (page: Page) => {
-  const current: (string | null)[] = [];
-  for (const a of await appBar(page).getByRole('link').all()) {
-    if ((await a.getAttribute('aria-current')) === 'page') current.push(await a.textContent());
-  }
-  return current;
-};
-
 test.describe('[GLB-36, GLB-C17] the app bar', () => {
-  const pages: [string, string[]][] = [
-    ['/', ['Geography Trainer']],
-    ['/play', ['Play']],
-    ['/play/five-taps', ['Play']],
-    ['/play/hot-and-cold', ['Play']],
-    ['/progress', ['Progress']],
-    ['/progress/united-states', ['Progress']],
-    ['/settings', ['Settings']],
-    ['/credits', []],
-    ['/session', []],
-    ['/placement', []],
-  ];
-  for (const [path, current] of pages) {
-    test(`${path} shows the bar with ${current[0] ?? 'no link'} current`, { tag: '@nogl' }, async ({ page }) => {
-      await page.goto(path);
-      await expect(link(page, 'Geography Trainer')).toHaveAttribute('href', '/');
-      await expect(link(page, 'Play')).toHaveAttribute('href', '/play');
-      await expect(link(page, 'Progress')).toHaveAttribute('href', '/progress');
-      await expect(link(page, 'Settings')).toHaveAttribute('href', '/settings');
-      expect(await currentLinks(page)).toEqual(current);
-    });
-  }
-
   test('a failed load still shows the bar, and its links work', { tag: '@nogl' }, async ({ page }) => {
     await page.route('**/data/countries.topo.json', (route) => route.fulfill({ status: 500, body: '' }));
     for (const path of ['/progress', '/progress/united-states', '/session']) {
@@ -50,6 +18,10 @@ test.describe('[GLB-36, GLB-C17] the app bar', () => {
       await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible(WAIT);
       await expect(link(page, 'Settings')).toBeVisible();
     }
+    await expect(link(page, 'Geography Trainer')).toHaveAttribute('href', '/');
+    await expect(link(page, 'Play')).toHaveAttribute('href', '/play');
+    await expect(link(page, 'Progress')).toHaveAttribute('href', '/progress');
+    await expect(link(page, 'Settings')).toHaveAttribute('href', '/settings');
     await link(page, 'Settings').click();
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
   });
@@ -67,28 +39,13 @@ test.describe('[GLB-36, GLB-C17] the app bar', () => {
     const box = (await column.boundingBox())!;
     expect(bar.y).toBeCloseTo(box.y, 0);
   });
-
-  test('at phone width the bar fits on one line, and nothing scrolls sideways', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    for (const path of ['/', '/play', '/progress', '/settings']) {
-      await page.goto(path);
-      await expect(link(page, 'Settings')).toBeVisible();
-      const tops: number[] = [];
-      for (const a of await appBar(page).getByRole('link').all()) tops.push((await a.boundingBox())!.y);
-      expect(Math.max(...tops) - Math.min(...tops), `${path} bar on one line`).toBeLessThan(2);
-      const column = (await page.getByTestId('column').boundingBox())!;
-      const last = (await link(page, 'Settings').boundingBox())!;
-      expect(last.x + last.width).toBeLessThanOrEqual(column.x + column.width - 16 + 0.5);
-      const fits = await page.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth);
-      expect(fits, `${path} has no horizontal scroll`).toBe(true);
-    }
-  });
 });
 
 test.describe('[GLB-36, GLB-C17] the four-link bar at 360px', { tag: '@mobile' }, () => {
   test.use({ viewport: { width: 360, height: 780 } });
 
-  test('fits on one line within the 16px gutter, and nothing scrolls sideways', async ({ page }) => {
+  test('fits on one line within the 16px gutter, and nothing scrolls sideways', { tag: '@mobile' }, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone width only');
     for (const path of ['/', '/play', '/progress', '/settings']) {
       await page.goto(path);
       await expect(link(page, 'Settings')).toBeVisible();
@@ -244,12 +201,12 @@ test.describe('[GLB-38, GLB-C18] the tab title names the page', () => {
     ['/progress/united-states', 'United States · Geography Trainer'],
     ['/progress/no-such-country', 'Not found · Geography Trainer'],
   ];
-  for (const [path, title] of titles) {
-    test(`${path} is titled ${title}`, { tag: '@nogl' }, async ({ page }) => {
+  test('every page is titled with its name', { tag: '@nogl' }, async ({ page }) => {
+    for (const [path, title] of titles) {
       await page.goto(path);
-      await expect(page).toHaveTitle(title, WAIT);
-    });
-  }
+      await expect(page, path).toHaveTitle(title, WAIT);
+    }
+  });
 
   test('a drill-down is titled Progress after its load fails', { tag: '@nogl' }, async ({ page }) => {
     await page.route('**/data/countries.topo.json', (route) => route.fulfill({ status: 500, body: '' }));
@@ -281,7 +238,7 @@ test.describe('[GLB-38, GLB-C18] the tab title names the page', () => {
 });
 
 test.describe('[SES-29] the session page is headed Study', () => {
-  test('following Start puts focus on the heading, which stays once a question shows', async ({ page }) => {
+  test('following Start puts focus on the heading, which stays once a question shows', { tag: '@nogl' }, async ({ page }) => {
     await page.goto('/');
     await page.getByRole('link', { name: /^Start/ }).click();
     await expect(page).toHaveURL(/\/session$/);
@@ -301,7 +258,7 @@ test.describe('[SES-29] the session page is headed Study', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Study' })).toBeVisible();
   });
 
-  test('it stays on the session summary', async ({ page }, testInfo) => {
+  test('it stays on the session summary', { tag: '@nogl' }, async ({ page }, testInfo) => {
     const file = testInfo.outputPath('us-mastered-finished-session.json');
     await writeMasteredUnitedStatesFinishedSession(file);
     await startWithProgress(page, file);

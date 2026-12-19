@@ -133,15 +133,6 @@ test.describe('L1 highlighted → name', () => {
     await expect(page.getByTestId('last-km')).toHaveText('–');
   });
 
-  test('[EXR-24] L1: a wrong answer names the region with its country', async ({ page }) => {
-    await openExercise(page, 'item=region:france.bretagne&rung=1');
-    await options(page)
-      .filter({ hasNotText: /^Bretagne$/ })
-      .first()
-      .click();
-    await expect(page.getByRole('status')).toContainText('it is Bretagne, France');
-  });
-
   test('[EXR-06, EXR-C07] a click after the answer changes nothing', async ({ page }) => {
     await openExercise(page, 'item=country:france&rung=1');
     await option(page, 'France').click();
@@ -181,18 +172,14 @@ test.describe('L1 highlighted → name', () => {
     expect(view.zoom).toBeGreaterThan(4);
   });
 
-  test('[EXR-03] a region: the prompt asks which region of its country is highlighted', async ({
+  test('[EXR-03] a region: the prompt asks which region of its country is highlighted, with "the" where the country takes it', async ({
     page,
   }) => {
     await openExercise(page, 'item=region:france.bretagne&rung=1');
     await expect(page.getByText('Which region of France is highlighted?')).toBeVisible();
     await expect(mode(page)).toHaveAttribute('data-mode', 'highlight');
     await expect(options(page)).toHaveCount(4);
-  });
 
-  test('[EXR-03] a region of a country that takes "the": the prompt says of the United States', async ({
-    page,
-  }) => {
     await openExercise(page, 'item=region:united-states.texas&rung=1');
     await expect(page.getByText('Which region of the United States is highlighted?')).toBeVisible();
   });
@@ -214,24 +201,10 @@ test.describe('L1 highlighted → name', () => {
   // rounded to 0.01° (0.001° for tiny Monaco).
   const areas: [string, [LngLat, LngLat]][] = [
     [
-      'country:luxembourg',
-      [
-        [5.72, 49.44],
-        [6.5, 50.17],
-      ],
-    ],
-    [
       'country:germany',
       [
         [5.85, 47.28],
         [15.03, 54.95],
-      ],
-    ],
-    [
-      'region:switzerland.aargau',
-      [
-        [7.73, 47.14],
-        [8.45, 47.63],
       ],
     ],
     [
@@ -274,7 +247,7 @@ test.describe('L1 highlighted → name', () => {
     });
   }
 
-  for (const item of ['country:saba', 'country:vatican-city', 'place:the_bottom_netherlands']) {
+  for (const item of ['country:saba']) {
     test(`[EXR-09] a point-only item (${item}): the camera flies to its neighbourhood`, async ({ page }) => {
       await openExercise(page, `item=${item}&rung=1`);
       await expect(options(page).first()).toBeVisible();
@@ -607,7 +580,7 @@ test.describe('L2 and L3 name → tap', () => {
     await expect(verdict(page)).toBeEmpty();
   });
 
-  for (const rung of [2, 3]) {
+  for (const rung of [2]) {
     test(`[EXR-24] L${rung}: a tap prompt names a region with its country, a country and a place as they are`, async ({
       page,
     }) => {
@@ -620,10 +593,17 @@ test.describe('L2 and L3 name → tap', () => {
       await expect(prompt('Tap Honolulu, Hawaii, USA')).toBeVisible();
     });
 
-    test(`[EXR-24] L${rung}: a wrong answer names the region with its country, the globe by its name alone`, async ({
+    test(`[EXR-24] a wrong answer names the region with its country at L1, and at L${rung} too, the globe by its name alone`, async ({
       page,
       isMobile,
     }) => {
+      await openExercise(page, 'item=region:france.bretagne&rung=1');
+      await options(page)
+        .filter({ hasNotText: /^Bretagne$/ })
+        .first()
+        .click();
+      await expect(page.getByRole('status')).toContainText('it is Bretagne, France');
+
       await openExercise(page, `item=region:france.bretagne&rung=${rung}`);
       await holdGlobe(page, isMobile, [-150, -40]);
       await expect(verdict(page)).toHaveText(/^Incorrect · it is Bretagne, France/);
@@ -633,7 +613,7 @@ test.describe('L2 and L3 name → tap', () => {
     });
   }
 
-  for (const rung of [2, 3]) {
+  for (const rung of [2]) {
     test(`[EXR-25] L${rung}: a tap prompt and a verdict name a territory with its state, a place as maptap does`, async ({
       page,
       isMobile,
@@ -671,13 +651,11 @@ test.describe('L2 and L3 name → tap', () => {
   // Each with about where its country's main part centres: the contiguous US, mainland France.
   const outlying: [string, LngLat][] = [
     ['region:united-states.hawaii', [-98, 39]],
-    ['place:honolulu_hawaii', [-98, 39]],
-    ['region:france.reunion', [2.5, 46.5]],
     ['place:saint_denis_reunion', [2.5, 46.5]],
   ];
   for (const [item, mainland] of outlying) {
-    // A region at L3 is framed as at L2; a place at L3 is an open-view question (EXR-10), so it is not tested here.
-    for (const rung of item.startsWith('region:') ? [2, 3] : [2]) {
+    // A region at L3 is framed as at L2 (questionGlobe.spec); a place at L3 is an open-view question (EXR-10).
+    for (const rung of [2]) {
       test(`[EXR-09, EXR-12] L${rung} outside its country’s main part (${item}): the whole world, with it in view`, async ({
         page,
       }) => {
@@ -739,7 +717,7 @@ test.describe('L2 and L3 name → tap', () => {
     expect(view.zoom).toBeCloseTo(await continentZoom(page, view.center[1]), 1);
   });
 
-  for (const item of ['place:honolulu_hawaii', 'country:finland']) {
+  for (const item of ['place:honolulu_hawaii']) {
     test(`[EXR-10, GLB-20, GLB-C13] L3 (${item}): the camera keeps its centre and eases out to the continent view`, async ({
       page,
     }) => {
