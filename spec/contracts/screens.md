@@ -194,7 +194,7 @@ Up: SCR-01, SCR-06, SCR-25
   settings in parallel, and builds the curriculum, so inconsistent data fails the load instead of
   a render. `WorldData` is `{ countries, places, progress, curriculum, finishedTests,
   dailyNewCap }`.
-- `useLoaded(key, load) → [Loaded<T>, retry]` (`src/pages/useLoaded.ts`) runs `load` once per
+- `useLoaded(key, load) → [Loaded<T>, retry]` (`src/components/useLoaded.ts`) runs `load` once per
   key and attempt; `Loaded<T>` is `{ status: 'loading' } | { status: 'error', error } |
   { status: 'ready', data }`. A result is kept with the key and attempt it answers, so a stale
   one reads as loading; `retry` starts a new attempt.

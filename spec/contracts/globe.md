@@ -184,7 +184,10 @@ moveCamera(camera: GlobeCamera, move: CameraMove): void
 - `mode`, `reveal` and `markers` are compared by identity: callers memoise them. Handlers may be new
   each render; the latest one is called.
 - The camera's calls do nothing while there is no map (no WebGL). A call before the style has
-  loaded is held, the last one only, and runs right after the opening jump; `stop` drops a held call.
+  loaded is held, the last one only, and runs right after the opening jump; a `zoomOut` drops a held call.
+- `GlobeCamera` is `{ move(move: CameraMove): void; whenStill(fn: () => void): () => void }`: `moveCamera(camera, move)`
+  is `camera.move(move)`, and `whenStill` runs `fn` once, after a render frame, when no camera movement is in
+  progress (a drag and its glide included), returning a function that cancels it; it runs `fn` at once when there is no map.
 
 ### GLB-C13 Camera moves
 Up: GLB-20, GLB-21

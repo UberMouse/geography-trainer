@@ -179,6 +179,8 @@ throws is null, a save or clear that throws does nothing.
 ### SES-C06 Recording an answer and seeding its exercise
 Up: SES-16, SES-17
 
+In `src/pages/answers.ts` (which imports nothing from storage):
+
 ```ts
 answerEntry(before: ItemProgress | undefined, question, result: ExerciseResult, now: Date,
             tzOffsetMinutes: number): { after: ItemProgress; entry: AnswerEntry }

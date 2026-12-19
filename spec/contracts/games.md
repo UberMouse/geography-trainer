@@ -95,7 +95,7 @@ Up: GAM-01, GAM-03, GAM-04, GAM-05, GAM-06, GAM-09
   everything. The reveal's `note` holds the points line (`<score> × <multiplier> = <points>`, the
   total so far) and the flag control.
 - The header reads `Round <n> of 5 · <difficulty> · ×<multiplier>`, with a link to `/play` beside it.
-  The breakdown's heading names the total out of `FIVE_TAPS_MAX_POINTS`. Its rows are
+  The breakdown's heading names the total out of `FIVE_TAPS_MAX_POINTS`. It is an `EndHeading` (below). Its rows are
   `data-testid="game-round"`, and a Play again button follows them.
 - `QuestionFrame` (`src/pages/QuestionFrame.tsx`) takes `opening?: boolean`, defaulting to `position === 0`,
   `verdict?: boolean`, defaulting to true, and `revealCountries?: CountryFeature[]`, which it passes through
@@ -152,6 +152,18 @@ guessKm(targetId, target, id, guess): number   // 0 when id === targetId, else b
   `over: 'won'` when `id === targetId`. `gaveUp` is ignored once `over` is set. `flagged` is ignored
   unless `over` is set, or when the item is already flagged.
 - The page computes `km` before dispatching; the reducer never measures.
+
+Also in `src/pages/hotColdView.ts`, the page's pure rules for which country the globe names (GAM-C08):
+
+```ts
+countsAs(state, id: string | null): id is string                       // a guess, or once over the target
+shownCountry(state, rowHovered, globeHovered, selected): string | null  // hovered ?? selected, each only if it counts
+hotColdMarkerText(state, id, nameOf): string                            // `<name> · <km text>`, or `<name> · the hidden country`
+```
+
+`state` is the `targetId`, `guesses` and `over` of a `HotColdState`; `hovered` is `rowHovered`
+when it counts, else `globeHovered`; `shownCountry` is `hovered` when it counts, else `selected`
+when it counts, else `null`.
 - The game lives only in React state, never in `sessionStorage`, `localStorage` or IndexedDB.
 
 ### GAM-C08 The Hot & Cold page
@@ -169,7 +181,7 @@ The globe: `useGlobe({ mode, markers, onHover, onSelect })` with a progress mode
 once over, the target's `HOT_COLD_TARGET`. `onHover` and `onSelect` may report an unguessed country's
 id: the page shows nothing for it (GAM-15). Names are display names (`countryDisplayName`), as in the
 list, the line after a guess, the marker and the end; `fillOpacity` `HOT_COLD_FILL_OPACITY`; `dots` one per
-filled country that GAM-C05 says gets one, its `id` the country's item id and its `colour` the country's fill.
+filled country that GAM-C05 says gets one, its `id` the country's feature id (as the Progress page's dots are, so `onHover` and `onSelect` report a dot and a feature alike by feature id) and its `colour` the country's fill.
 
 The page keeps two ids, each kept only when it is a guess or, once over, the target (any other id
 counts as none):
@@ -184,13 +196,18 @@ The camera goes to `{ kind: 'world' }` on load, and per GAM-C05 to a country whe
 counted, when its row is pressed, and to the target at the end. Pointing, tapping and the rows work
 the same after the end.
 
-The field is as the name card's (EXR-C11: `autoComplete="off"`, `autoCorrect="off"`,
-`autoCapitalize="words"`, `spellCheck={false}`, `enterKeyHint="go"`, scrolled into view when focused),
-labelled `Country or territory`; the submit button `Guess`, beside it `Give up`. Rows are
+The field and the `Did you mean` list are the name card's (EXR-C11), the one `CountryNameForm`
+(`src/exercises/CountryNameForm.tsx`): `autoComplete="off"`, `autoCorrect="off"`,
+`autoCapitalize="words"`, `spellCheck={false}`, `enterKeyHint="go"`, scrolled into view when focused.
+The field is labelled `Country or territory`; the submit button `Guess`, beside it `Give up`. Rows are
 `data-testid="hot-cold-guess"`; the latest row has `data-latest`. The end's rows are
 `data-testid="hot-cold-end-row"`: the hidden country's first (its colour, name and `the hidden country`), then
 every other guess in `byDistance` order (colour, name, distance), the hidden country never twice; each
-has a `FlagControl`; `Play again` follows.
+has a `FlagControl`; `Play again` follows. The heading is an `EndHeading` (below).
+
+A game's end heading is `EndHeading` (`src/components/EndHeading.tsx`), a level-2 `Title` that takes focus when
+the game ends (`useFocusOnChange`'s `endRef`, `tabIndex={-1}`) and, like the session summary's and the
+placement summary's heading, shows no focus outline: the `session-summary` class.
 
 | Wording | Value |
 |---|---|
