@@ -11,6 +11,8 @@ import {
   isResetConfirmed,
   leftOutText,
   RESET_WORD,
+  writeReducer,
+  type WriteState,
 } from './settingsView';
 
 const NOW = new Date('2026-03-04T23:30:00Z');
@@ -141,5 +143,51 @@ describe('[SCR-23, SCR-C02, SCR-C10] isResetConfirmed', () => {
 describe('[SCR-C02] the Settings values', () => {
   it('asks for the word "reset"', () => {
     expect(RESET_WORD).toBe('reset');
+  });
+});
+
+describe('[SCR-24, SCR-C15] writeReducer', () => {
+  const idle: WriteState = { busy: false, notice: null };
+  const running: WriteState = { busy: true, notice: 'saved' };
+
+  it('starts a write: busy true, notice kept', () => {
+    expect(writeReducer(idle, { type: 'busy', busy: true })).toEqual({ busy: true, notice: null });
+    expect(writeReducer({ busy: false, notice: 'reset' }, { type: 'busy', busy: true })).toEqual({
+      busy: true,
+      notice: 'reset',
+    });
+  });
+
+  it('ends a write: busy false, notice kept', () => {
+    expect(writeReducer(running, { type: 'busy', busy: false })).toEqual({
+      busy: false,
+      notice: 'saved',
+    });
+  });
+
+  it('sets and clears the notice without touching busy', () => {
+    for (const notice of ['saved', 'imported', 'reset'] as const) {
+      expect(writeReducer(idle, { type: 'notice', notice })).toEqual({ busy: false, notice });
+      expect(writeReducer(running, { type: 'notice', notice })).toEqual({ busy: true, notice });
+    }
+    expect(writeReducer(running, { type: 'notice', notice: null })).toEqual({
+      busy: true,
+      notice: null,
+    });
+  });
+
+  it('an action that changes nothing returns the same state object', () => {
+    // A busy:true while busy, a busy:false while idle, the notice it already shows.
+    expect(writeReducer(running, { type: 'busy', busy: true })).toBe(running);
+    expect(writeReducer(idle, { type: 'busy', busy: false })).toBe(idle);
+    expect(writeReducer(running, { type: 'notice', notice: 'saved' })).toBe(running);
+    expect(writeReducer(idle, { type: 'notice', notice: null })).toBe(idle);
+  });
+
+  it('does not change its input', () => {
+    const before = { ...running };
+    writeReducer(running, { type: 'busy', busy: false });
+    writeReducer(running, { type: 'notice', notice: 'reset' });
+    expect(running).toEqual(before);
   });
 });

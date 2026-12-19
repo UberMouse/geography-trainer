@@ -25,7 +25,10 @@ import {
   isResetConfirmed,
   leftOutText,
   RESET_WORD,
+  writeReducer,
   type ImportSummary,
+  type Notice,
+  type WriteState,
 } from './settingsView';
 import { useLoaded } from '../components/useLoaded';
 
@@ -42,24 +45,6 @@ const loadSettingsData = async (): Promise<SettingsData> => {
     progressStore.loadSettings(),
   ]);
   return { progress, dailyNewCap: settings.dailyNewCap };
-};
-
-/** What the page last did, shown as a status line in the section that did it. */
-type Notice = 'saved' | 'imported' | 'reset' | null;
-
-interface WriteState {
-  /** True while a write is running: no other write may start. */
-  busy: boolean;
-  notice: Notice;
-}
-
-type WriteAction = { type: 'busy'; busy: boolean } | { type: 'notice'; notice: Notice };
-
-const writeReducer = (state: WriteState, action: WriteAction): WriteState => {
-  if (action.type === 'busy') {
-    return state.busy === action.busy ? state : { ...state, busy: action.busy };
-  }
-  return state.notice === action.notice ? state : { ...state, notice: action.notice };
 };
 
 /** The state every section reads and sets: whether a write runs, and what the page last did. */

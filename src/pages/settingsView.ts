@@ -91,3 +91,22 @@ export function checkLimitText(text: string): LimitCheck {
   }
   return { ok: false, message: `Enter a whole number from ${DAILY_NEW_CAP_MIN} to ${DAILY_NEW_CAP_MAX}.` };
 }
+
+/** What the page last did, shown as a status line in the section that did it. */
+export type Notice = 'saved' | 'imported' | 'reset' | null;
+
+export interface WriteState {
+  /** True while a write is running: no other write may start. */
+  busy: boolean;
+  notice: Notice;
+}
+
+export type WriteAction = { type: 'busy'; busy: boolean } | { type: 'notice'; notice: Notice };
+
+/** SCR-C15: the one-write-at-a-time state. An action that changes nothing returns the same state. */
+export const writeReducer = (state: WriteState, action: WriteAction): WriteState => {
+  if (action.type === 'busy') {
+    return state.busy === action.busy ? state : { ...state, busy: action.busy };
+  }
+  return state.notice === action.notice ? state : { ...state, notice: action.notice };
+};
