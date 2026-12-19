@@ -53,7 +53,7 @@ Scenario Outline: each path shows its page in the column
   Examples:
     | path                             | page                               | globe  |
     | /                                | Home                               | shown  |
-    | /progress                        | Progress                           | shown  |
+    | /progress                        | Progress, the world                | shown  |
     | /progress/<country>              | the country's drill-down           | shown  |
     | /progress/<country>/<region>     | the region's drill-down            | shown  |
     | /placement                       | the placement test                 | shown  |

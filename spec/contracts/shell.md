@@ -18,7 +18,7 @@ Up: SHL-01, SHL-02, SHL-03, SHL-09, EXR-31
 | column padding (the gutter) | 16px |
 | root | fixed to the viewport, 100dvh, `overflow: hidden` |
 | the on-screen keyboard | `index.html`'s viewport meta has `interactive-widget=resizes-content`, so an open keyboard shrinks the root rather than covering the column (EXR-31) |
-| pages that hide the globe at phone width (`NO_PHONE_GLOBE`) | the pages SHL-04's table marks `hidden`; the globe stays mounted with `display: none` |
+| pages that hide the globe at phone width (`NO_PHONE_GLOBE`) | `['/settings', '/credits']` (the pages SHL-04's table marks `hidden`); the globe stays mounted with `display: none` |
 | colour scheme | Mantine, forced dark |
 
 The router's basename is `import.meta.env.BASE_URL` without its trailing slash (`/` stays `/`),
