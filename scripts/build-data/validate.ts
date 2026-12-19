@@ -4,9 +4,17 @@ import { join } from 'node:path';
 import { checkContainment } from './containment';
 import type { Manifest, PlaceOut, Topology } from './emit';
 import { CONTAINMENT_ALLOW_LIST } from './overrides';
+import { checkHitOverlaps } from './overlaps';
 
 export const MAX_COUNTRIES_BYTES = 1_500_000;
 export const MAX_REGION_FILE_BYTES = 600_000;
+/** A country's hit area may overlap another country's shape by this many km² (approximate, planar). */
+export const MAX_HIT_OVERLAP_KM2 = 0.1;
+
+export interface ValidateOptions {
+  /** Run the hit-area overlap check, the slowest by far (default true). */
+  overlaps?: boolean;
+}
 
 export interface DataFiles {
   places: PlaceOut[];
@@ -33,6 +41,7 @@ function geometries(topology: Topology, name: string) {
 export function validateData(
   files: DataFiles,
   allowList: Record<string, string> = CONTAINMENT_ALLOW_LIST,
+  { overlaps = true }: ValidateOptions = {},
 ): string[] {
   const problems: string[] = [];
   const countries = geometries(files.countries, 'countries');
@@ -111,6 +120,7 @@ export function validateData(
   if (JSON.stringify(containment.outside) !== JSON.stringify(files.manifest.outsideTolerance)) {
     problems.push('manifest.json outsideTolerance does not match the containment check');
   }
+  if (overlaps) problems.push(...checkHitOverlaps(files.countries, MAX_HIT_OVERLAP_KM2));
   return problems;
 }
 
@@ -143,6 +153,7 @@ export async function readDataDir(dir: string): Promise<DataFiles> {
 export async function validateDataDir(
   dir: string,
   allowList: Record<string, string> = CONTAINMENT_ALLOW_LIST,
+  options: ValidateOptions = {},
 ): Promise<string[]> {
-  return validateData(await readDataDir(dir), allowList);
+  return validateData(await readDataDir(dir), allowList, options);
 }

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import App from './App';
 import './index.css';
+import { routerBasename } from './routerBasename';
 import { progressStore } from './storage/progressStore';
 
 declare global {
@@ -13,8 +14,7 @@ declare global {
   }
 }
 
-// BASE_URL ends in a slash (`/` or `/geography-trainer/`); the router wants none, and `/` stays `/`.
-const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
+const basename = routerBasename(import.meta.env.BASE_URL);
 
 /** STO-C12: imports the file the e2e specs left in `window.__importProgress`, if any. Dev builds only. */
 async function importProgressAtStart() {

@@ -6,6 +6,7 @@ import type { Manifest, PlaceOut, TopoGeometry, Topology } from './emit';
 import {
   type DataFiles,
   MAX_COUNTRIES_BYTES,
+  MAX_HIT_OVERLAP_KM2,
   MAX_REGION_FILE_BYTES,
   validateData,
   validateDataDir,
@@ -71,12 +72,55 @@ function problemsAfter(
 ): string[] {
   const files = valid();
   change(files);
-  return validateData(files, allowList);
+  // The fixture's countries share one square, so the overlap check has its own tests below.
+  return validateData(files, allowList, { overlaps: false });
 }
 
 describe('[DAT-25] validateData', () => {
   it('passes consistent data', () => {
-    expect(validateData(valid(), {})).toEqual([]);
+    expect(validateData(valid(), {}, { overlaps: false })).toEqual([]);
+  });
+
+  describe('[DAT-25, DAT-C21] hit-area overlaps', () => {
+    // Clockwise, as the build writes rings: d3 reads the other way round as the rest of the globe.
+    const square = (west: number): [number, number][] => [
+      [west, -0.5],
+      [west, 0.5],
+      [west + 1, 0.5],
+      [west + 1, -0.5],
+      [west, -0.5],
+    ];
+    // One degree squares (about 12 000 km², under the check's 30 000 km² shortcut): aland's spans
+    // -0.5 to 0.5 degrees east, bland's starts at `west`.
+    const overlapsWith = (west: number, options?: { overlaps?: boolean }): string[] => {
+      const files = valid();
+      files.countries = { ...files.countries, arcs: [square(-0.5), square(west)] };
+      const [aland, bland] = files.countries.objects.countries!.geometries;
+      aland!.arcs = [[0]];
+      bland!.arcs = [[1]];
+      return validateData(files, {}, options).filter((p) => p.startsWith('hit areas overlap'));
+    };
+
+    it('pins the limit to 0.1 km²', () => {
+      expect(MAX_HIT_OVERLAP_KM2).toBe(0.1);
+    });
+
+    it('fails on two countries overlapping by more than the limit, naming the pair', () => {
+      expect(overlapsWith(0)).toEqual([
+        expect.stringMatching(/^hit areas overlap: aland × bland: \d+\.\d\d km²$/),
+      ]);
+    });
+
+    it('passes countries that only touch or overlap by a sliver', () => {
+      expect(overlapsWith(0.5)).toEqual([]);
+      // 1e-6 degrees of overlap, about 0.012 km².
+      expect(overlapsWith(0.5 - 1e-6)).toEqual([]);
+      expect(overlapsWith(5)).toEqual([]);
+    });
+
+    it('skips the check with { overlaps: false }', () => {
+      expect(overlapsWith(0, { overlaps: false })).toEqual([]);
+    });
   });
 
   it('fails on a place whose country is not in countries.topo.json', () => {
@@ -210,13 +254,13 @@ describe('[DAT-25] validateDataDir', () => {
       await writeFile(join(dir, 'countries.topo.json'), JSON.stringify(files.countries));
       await writeFile(join(dir, 'regions', 'aland.topo.json'), JSON.stringify(files.regions.aland));
       await writeFile(join(dir, 'manifest.json'), JSON.stringify(files.manifest));
-      expect(await validateDataDir(dir, {})).toEqual([]);
+      expect(await validateDataDir(dir, {}, { overlaps: false })).toEqual([]);
 
       await writeFile(
         join(dir, 'places.json'),
         JSON.stringify([...files.places, place('p1', 'bland', null)]),
       );
-      expect(await validateDataDir(dir, {})).toContain('duplicate place id p1');
+      expect(await validateDataDir(dir, {}, { overlaps: false })).toContain('duplicate place id p1');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

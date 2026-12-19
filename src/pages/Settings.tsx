@@ -123,7 +123,8 @@ interface SectionProps {
   writes: Writes;
 }
 
-function SettingsContent({
+/** Exported for the one-write test (SCR-24). */
+export function SettingsContent({
   data,
   reload,
   writes,
@@ -285,7 +286,11 @@ function ProgressFiles({
           resetRef={resetPicker}
           inputProps={{ 'aria-label': 'Import progress' }}
         >
-          {(props) => <Button {...props}>Import progress</Button>}
+          {(props) => (
+            <Button {...props} disabled={busy}>
+              Import progress
+            </Button>
+          )}
         </FileButton>
       </Group>
       {error && <Alert color="red">{error}</Alert>}

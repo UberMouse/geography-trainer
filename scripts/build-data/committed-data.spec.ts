@@ -6,7 +6,8 @@ import { validateDataDir } from './validate';
 
 const dataDir = fileURLToPath(new URL('../../public/data', import.meta.url));
 
-// The committed data, against the current allow-list: a hand-edited or stale entry fails here,
+// The committed data, against the current allow-list (without the hit-area overlap check: the
+// build ran it): a hand-edited or stale entry fails here,
 // and so does a missing data directory (no skip).
 describe('[DAT-29] public/data', () => {
   it('passes validation', { timeout: 60_000 }, async () => {
@@ -14,7 +15,7 @@ describe('[DAT-29] public/data', () => {
       existsSync(`${dataDir}/manifest.json`),
       `${dataDir}/manifest.json is missing: run npm run build:data and commit public/data`,
     ).toBe(true);
-    expect(await validateDataDir(dataDir)).toEqual([]);
+    expect(await validateDataDir(dataDir, undefined, { overlaps: false })).toEqual([]);
   });
 });
 
