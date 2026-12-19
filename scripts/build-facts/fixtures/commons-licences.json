@@ -25,7 +25,9 @@
                 "source": "commons-desc-page",
                 "hidden": ""
               }
-            }
+            },
+            "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Flag_of_Bavaria_%28lozengy%29.svg/250px-Flag_of_Bavaria_%28lozengy%29.svg.png",
+            "thumbwidth": 250
           }
         ]
       },
@@ -46,7 +48,9 @@
                 "source": "commons-desc-page",
                 "hidden": ""
               }
-            }
+            },
+            "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Flag_of_France.svg/250px-Flag_of_France.svg.png",
+            "thumbwidth": 250
           }
         ]
       }

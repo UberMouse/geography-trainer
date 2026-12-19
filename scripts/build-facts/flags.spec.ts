@@ -4,8 +4,8 @@ import {
   ALLOWED_LICENCE,
   FLAG_WIDTH,
   LICENCE_BATCH,
+  fetchFlag,
   fetchLicences,
-  flagUrl,
   isAllowedLicence,
   licenceUrl,
   parseLicences,
@@ -14,19 +14,14 @@ import type { FactsHttp } from './http';
 
 const fixture = (name: string): unknown =>
   JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 
 describe('[FCT-C01, FCT-C05] Commons', () => {
-  it('fetches a 320 px PNG through Special:FilePath, the file name URI-encoded', () => {
-    expect(FLAG_WIDTH).toBe(320);
-    expect(flagUrl('Flag of Bavaria (striped).svg')).toBe(
-      'https://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20Bavaria%20(striped).svg?width=320',
-    );
-  });
-
-  it('asks imageinfo for LicenseShortName and Artist, 50 files per request', async () => {
+  it('asks imageinfo for LicenseShortName, Artist and a 250 px thumbnail URL, 50 files per request', async () => {
+    expect(FLAG_WIDTH).toBe(250);
     expect(LICENCE_BATCH).toBe(50);
     expect(licenceUrl(['Flag of France.svg', 'A&B.png'])).toBe(
-      'https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=LicenseShortName|Artist&redirects=1&titles=File:Flag%20of%20France.svg|File:A%26B.png',
+      'https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=extmetadata|url&iiurlwidth=250&iiextmetadatafilter=LicenseShortName|Artist&redirects=1&titles=File:Flag%20of%20France.svg|File:A%26B.png',
     );
     const urls: string[] = [];
     const http = {
@@ -37,6 +32,32 @@ describe('[FCT-C01, FCT-C05] Commons', () => {
       Array.from({ length: 101 }, (_, i) => `f${String(i).padStart(3, '0')}.svg`),
     );
     expect(urls.map((u) => u.split('titles=')[1]!.split('|').length)).toEqual([50, 50, 1]);
+  });
+
+  it('downloads the PNG from the thumbnail URL as given, on thumb. or upload.wikimedia.org', async () => {
+    const urls: Array<[string, string | undefined]> = [];
+    const http = {
+      getCached: (url: string, type?: string) => (urls.push([url, type]), Promise.resolve(PNG)),
+    } as unknown as FactsHttp;
+    const upload =
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Flag_of_France.svg/250px-Flag_of_France.svg.png';
+    const thumb = 'https://thumb.wikimedia.org/x/250px-Flag.svg.png?a=1';
+    expect(await fetchFlag(http, upload)).toBe(PNG);
+    await fetchFlag(http, thumb);
+    expect(urls).toEqual([
+      [upload, 'image/png'],
+      [thumb, 'image/png'],
+    ]);
+  });
+
+  it.each([
+    'https://evil.example/250px-Flag.svg.png',
+    'http://upload.wikimedia.org/250px-Flag.svg.png',
+    'https://upload.wikimedia.org.evil.example/250px-Flag.svg.png',
+    '//upload.wikimedia.org/250px-Flag.svg.png',
+  ])('fails naming a thumbnail URL that is not https:// on a Wikimedia image host: %s', async (url) => {
+    const http = { getCached: () => Promise.resolve(PNG) } as unknown as FactsHttp;
+    await expect(fetchFlag(http, url)).rejects.toThrow(`flag URL ${url} is not https://`);
   });
 
   it('allows public domain, CC0, CC BY and CC BY-SA, case-insensitively, trimmed', () => {
@@ -70,11 +91,29 @@ describe('[FCT-12, FCT-C05] a flag’s licence and author', () => {
     expect(licences.get('Flag of France.svg')).toEqual({
       licence: 'Public domain',
       artist: 'Original: Unknown Vector: SKopp',
+      thumbUrl:
+        'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Flag_of_France.svg/250px-Flag_of_France.svg.png',
     });
     expect(licences.get('Flag of Bavaria (lozengy).svg')).toEqual({
       licence: 'Public domain',
       artist: 'diese Datei: Jwnabd',
+      thumbUrl:
+        'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Flag_of_Bavaria_%28lozengy%29.svg/250px-Flag_of_Bavaria_%28lozengy%29.svg.png',
     });
+  });
+
+  it('has no thumbnail URL for a file Commons gives a licence but no thumburl for', () => {
+    const licences = parseLicences({
+      query: {
+        pages: {
+          '1': {
+            title: 'File:No thumb.svg',
+            imageinfo: [{ extmetadata: { LicenseShortName: { value: 'CC0' } } }],
+          },
+        },
+      },
+    });
+    expect(licences.get('No thumb.svg')).toEqual({ licence: 'CC0', artist: null, thumbUrl: null });
   });
 
   it('has an unknown licence for a file with no imageinfo or no LicenseShortName, and a null empty author', async () => {
@@ -87,9 +126,10 @@ describe('[FCT-12, FCT-C05] a flag’s licence and author', () => {
     };
     const http = { getJson: () => Promise.resolve(answer) } as unknown as FactsHttp;
     const licences = await fetchLicences(http, ['No such flag xyz.svg', 'Bare.svg', 'Unasked.svg']);
-    expect(licences.get('No such flag xyz.svg')).toEqual({ licence: null, artist: null });
-    expect(licences.get('Bare.svg')).toEqual({ licence: null, artist: null });
-    expect(licences.get('Unasked.svg')).toEqual({ licence: null, artist: null });
+    const unknown = { licence: null, artist: null, thumbUrl: null };
+    expect(licences.get('No such flag xyz.svg')).toEqual(unknown);
+    expect(licences.get('Bare.svg')).toEqual(unknown);
+    expect(licences.get('Unasked.svg')).toEqual(unknown);
   });
 
   it('follows Commons’ title normalization back to the name asked', () => {
@@ -104,7 +144,7 @@ describe('[FCT-12, FCT-C05] a flag’s licence and author', () => {
         },
       },
     });
-    expect(licences.get('Flag_of_X.svg')).toEqual({ licence: 'CC0', artist: null });
+    expect(licences.get('Flag_of_X.svg')).toEqual({ licence: 'CC0', artist: null, thumbUrl: null });
   });
 
   it('follows a redirect, after normalization, back to the name asked', () => {
@@ -120,7 +160,8 @@ describe('[FCT-12, FCT-C05] a flag’s licence and author', () => {
         },
       },
     });
-    expect(licences.get('Old_flag.svg')).toEqual({ licence: 'CC BY-SA 4.0', artist: null });
-    expect(licences.get('Old flag.svg')).toEqual({ licence: 'CC BY-SA 4.0', artist: null });
+    const licence = { licence: 'CC BY-SA 4.0', artist: null, thumbUrl: null };
+    expect(licences.get('Old_flag.svg')).toEqual(licence);
+    expect(licences.get('Old flag.svg')).toEqual(licence);
   });
 });

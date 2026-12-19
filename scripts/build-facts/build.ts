@@ -37,6 +37,8 @@ export interface BuildResult {
   byTable: string[];
   /** The regions' admin-1 `wikidataid` values that are not item ids, taken as no id. */
   malformedRowIds: string[];
+  /** The ids in `manifest.flagsLeftOut` left out for no thumbnail URL, their licence allowed. */
+  withoutThumbnail: string[];
   /** Validation problems; empty when the facts directory was replaced. */
   problems: string[];
 }
@@ -88,7 +90,8 @@ export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
       .map((code) => factbook.get(code))
       .find((f) => f !== undefined);
 
-  // Flags: the first best-ranked image by file name, kept when Commons' licence allows it.
+  // Flags: the first best-ranked image by file name, kept when Commons' licence allows it and
+  // Commons gives a thumbnail to fetch.
   const named = [
     ...countries.map((c) => ({ id: c.id, item: items.get(c.id)!, name: c.name })),
     ...regions.flatMap((r) => {
@@ -106,15 +109,18 @@ export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
   const flagImages = new Map<string, Uint8Array>();
   const flags: FlagCredit[] = [];
   const flagsLeftOut: FactsManifest['flagsLeftOut'] = [];
+  const withoutThumbnail: string[] = [];
   for (const { id, name } of named) {
     const commons = flagFile.get(id);
     if (!commons) continue;
-    const { licence, artist } = licences.get(commons)!;
-    if (!isAllowedLicence(licence)) {
+    const { licence, artist, thumbUrl } = licences.get(commons)!;
+    const allowed = isAllowedLicence(licence);
+    if (!allowed || !thumbUrl) {
       flagsLeftOut.push({ id, commons, licence });
+      if (allowed) withoutThumbnail.push(id);
       continue;
     }
-    flagImages.set(flagPath(id), await fetchFlag(http, commons));
+    flagImages.set(flagPath(id), await fetchFlag(http, thumbUrl));
     flags.push({ file: flagPath(id), name, commons, licence: licence!, artist });
   }
   const flagOf = (id: string) => (flagImages.has(flagPath(id)) ? flagPath(id) : null);
@@ -186,12 +192,12 @@ export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
   const problems = await publishFacts(options.factsDir, options.stagingParent, files, (dir) =>
     validateFactsDir(dir, options.dataDir),
   );
-  return { manifest, byTable, malformedRowIds, problems };
+  return { manifest, byTable, malformedRowIds, withoutThumbnail, problems };
 }
 
 /** What a reviewer reads after a build (FCT-17). */
 export function reportLines(result: BuildResult, factsDir: string): string[] {
-  const { manifest: m, byTable, malformedRowIds, problems } = result;
+  const { manifest: m, byTable, malformedRowIds, withoutThumbnail, problems } = result;
   const c = m.counts;
   const list = (items: string[]) => (items.length > 0 ? `\n  ${items.join('\n  ')}` : '');
   return [
@@ -199,7 +205,7 @@ export function reportLines(result: BuildResult, factsDir: string): string[] {
     `countries matched by COUNTRY_WIKIDATA (${byTable.length}): ${byTable.join(', ')}`,
     `admin-1 Wikidata ids that are not item ids, taken as none (${malformedRowIds.length}): ${malformedRowIds.map((id) => JSON.stringify(id)).join(', ')}`,
     `regions with no item (${m.regionsWithoutItem.length}):${list(m.regionsWithoutItem.map((r) => `${r.id}: ${r.reason}`))}`,
-    `flags left out (${m.flagsLeftOut.length}):${list(m.flagsLeftOut.map((f) => `${f.id}: ${f.commons}, licence ${f.licence ?? 'unknown'}`))}`,
+    `flags left out (${m.flagsLeftOut.length}):${list(m.flagsLeftOut.map((f) => `${f.id}: ${f.commons}, licence ${f.licence ?? 'unknown'}${withoutThumbnail.includes(f.id) ? ', no thumbnail' : ''}`))}`,
     `countries with no Factbook entry (${m.withoutFactbook.length}): ${m.withoutFactbook.join(', ')}`,
     problems.length > 0
       ? `validation failed (${problems.length}), ${factsDir} left unchanged:${list(problems)}`

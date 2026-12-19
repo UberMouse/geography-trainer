@@ -8,7 +8,6 @@ import { type BuildOptions, buildFacts, reportLines } from './build';
 import type { CountryFacts, FlagCredit, RegionFacts } from './emit';
 import { FACTBOOK_TREE_URL, factbookFileUrl } from './factbook';
 import { type FixtureCountry, writeDataDir } from './fixtures/place-data';
-import { flagUrl } from './flags';
 import type { FactsHttp } from './http';
 import { COUNTRY_WIKIDATA } from './tables';
 import { WIKIDATA_SPARQL_URL } from './wikidata';
@@ -16,6 +15,9 @@ import { WIKIDATA_SPARQL_URL } from './wikidata';
 const fixture = (name: string): unknown =>
   JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+const FRANCE_THUMB =
+  'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Flag_of_France.svg/250px-Flag_of_France.svg.png';
+type Pages = Record<string, { imageinfo?: Array<Record<string, unknown>> }>;
 
 // England is its one unit's item; France the table's, though its unit names another; Germany's
 // regions match one row (Bayern), two rows located in two common items (Elsass), and none.
@@ -64,8 +66,11 @@ const binding = (item: string, prop: string, value: Record<string, string>) => (
   value,
 });
 
-/** Answers every request from the fixtures, recording each. */
-function fakeHttp(fail?: string): FactsHttp & { requests: string[]; queries: string[] } {
+/** Answers every request from the fixtures, recording each; `editPages` changes Commons' answer. */
+function fakeHttp(
+  fail?: string,
+  editPages?: (pages: Pages) => void,
+): FactsHttp & { requests: string[]; queries: string[] } {
   const requests: string[] = [];
   const queries: string[] = [];
   const answer = <T>(url: string, value: () => T): Promise<T> => {
@@ -96,13 +101,17 @@ function fakeHttp(fail?: string): FactsHttp & { requests: string[]; queries: str
     getJson: (url) =>
       answer(url, () => {
         if (url === FACTBOOK_TREE_URL) return fixture('factbook-tree.json');
-        const licences = fixture('commons-licences.json') as {
-          query: { pages: Record<string, unknown> };
-        };
+        const licences = fixture('commons-licences.json') as { query: { pages: Pages } };
         licences.query.pages['5'] = {
           title: 'File:Flag of Saint Helena.svg',
-          imageinfo: [{ extmetadata: { LicenseShortName: { value: 'CC BY-SA 3.0' } } }],
-        };
+          imageinfo: [
+            {
+              extmetadata: { LicenseShortName: { value: 'CC BY-SA 3.0' } },
+              thumburl: 'https://thumb.wikimedia.org/250px-Flag_of_Saint_Helena.svg.png',
+            },
+          ],
+        } as Pages[string];
+        editPages?.(licences.query.pages);
         return licences;
       }),
     getCached: (url) =>
@@ -161,6 +170,8 @@ describe('[FCT-09] the facts build reads the committed place data', () => {
       'commons.wikimedia.org',
       'query.wikidata.org',
       'raw.githubusercontent.com',
+      'thumb.wikimedia.org',
+      'upload.wikimedia.org',
     ]);
   });
 });
@@ -256,6 +267,52 @@ describe('[FCT-10, FCT-11, FCT-12] the facts of each item', () => {
     ]);
   });
 
+  it('[FCT-C01, FCT-C05] downloads each kept flag from its Commons thumbnail URL, as given', async () => {
+    const http = fakeHttp();
+    await buildFacts(options(http));
+    const downloads = http.requests.filter((u) => u.endsWith('.png'));
+    expect(downloads.sort()).toEqual([
+      'https://thumb.wikimedia.org/250px-Flag_of_Saint_Helena.svg.png',
+      FRANCE_THUMB,
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Flag_of_Bavaria_%28lozengy%29.svg/250px-Flag_of_Bavaria_%28lozengy%29.svg.png',
+    ]);
+    expect(http.requests.join('\n')).not.toContain('Special:FilePath');
+  });
+
+  it('[FCT-C05] leaves out a flag with a licence but no thumbnail URL, and reports it', async () => {
+    const result = await buildFacts(
+      options(fakeHttp(undefined, (pages) => delete pages['60739584']!.imageinfo![0]!.thumburl)),
+    );
+    expect(result.problems).toEqual([]);
+    expect(result.manifest.flagsLeftOut).toEqual([
+      { id: 'england', commons: 'Flag of England.svg', licence: null },
+      { id: 'france', commons: 'Flag of France.svg', licence: 'Public domain' },
+    ]);
+    expect(result.withoutThumbnail).toEqual(['france']);
+    expect(reportLines(result, factsDir)).toContain(
+      'flags left out (2):\n  england: Flag of England.svg, licence unknown\n  france: Flag of France.svg, licence Public domain, no thumbnail',
+    );
+    const countries = await readJson<CountryFacts[]>('countries.json');
+    expect(countries.find((c) => c.id === 'france')!.flag).toBeNull();
+    expect((await readJson<FlagCredit[]>('flags.json')).map((f) => f.file)).not.toContain(
+      'flags/france.png',
+    );
+  });
+
+  it('[FCT-C01] fails naming a thumbnail URL on another host, and leaves public/facts/ unchanged', async () => {
+    const foreign = 'https://evil.example/250px-Flag_of_France.svg.png';
+    await mkdir(factsDir);
+    await writeFile(join(factsDir, 'SOURCE.md'), 'committed');
+    await expect(
+      buildFacts(
+        options(
+          fakeHttp(undefined, (pages) => (pages['60739584']!.imageinfo![0]!.thumburl = foreign)),
+        ),
+      ),
+    ).rejects.toThrow(`flag URL ${foreign} is not https://`);
+    expect(await readdir(factsDir)).toEqual(['SOURCE.md']);
+  });
+
   it('asks Wikidata for the countries’ and matched regions’ items, and P131 only for several-row regions', async () => {
     const http = fakeHttp();
     await buildFacts(options(http));
@@ -305,7 +362,7 @@ describe('[FCT-15] a failed download fails the build', () => {
     FACTBOOK_TREE_URL,
     factbookFileUrl('europe/fr.json'),
     'https://commons.wikimedia.org/w/api.php',
-    flagUrl('Flag of France.svg'),
+    FRANCE_THUMB,
   ])('leaves public/facts/ unchanged when %s fails', async (url) => {
     await mkdir(factsDir);
     await writeFile(join(factsDir, 'SOURCE.md'), 'committed');
