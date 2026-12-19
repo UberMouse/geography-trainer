@@ -4,13 +4,14 @@ import { Link } from 'react-router';
 import EndHeading from '../components/EndHeading';
 import { useFocusOnChange } from '../components/useFocusOnChange';
 import { loadRegions, type CountryFeature, type RegionsData } from '../data/loaders';
-import { countryItemId, itemKey, placeItemId, regionItemId, type Curriculum } from '../engine/curriculum';
+import { itemKey, type Curriculum } from '../engine/curriculum';
 import { FIVE_TAPS_MAX_POINTS, pickFiveTaps, roundPoints } from '../engine/games';
 import { mulberry32 } from '../engine/rng';
 import type { ItemProgress } from '../engine/srs';
 import { buildExerciseItem, exerciseItemIdOf } from '../exercises/item';
 import { distanceText } from '../exercises/result';
 import type { ExerciseItem, ExerciseResult } from '../exercises/types';
+import { itemNames } from './drillView';
 import GamePage from './GamePage';
 import {
   fiveTapsReducer,
@@ -55,10 +56,7 @@ const loadGame = async (seed: number): Promise<GameData> => {
       regions: regions.get(itemKey(curriculum.items.get(itemId)!.countryId)),
     }),
   );
-  const names = new Map<string, string>();
-  for (const c of countries.countries) names.set(countryItemId(c.id), c.name);
-  for (const owner of loaded) for (const r of owner.regions) names.set(regionItemId(r.id), r.name);
-  for (const p of places) names.set(placeItemId(p.id), p.name);
+  const names = itemNames(countries.countries, loaded, places);
   return { state: initialFiveTaps(rounds), items, countries: countries.features, curriculum, progress, names };
 };
 

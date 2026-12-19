@@ -7,7 +7,7 @@ import { createProgress, flagNew, isIntroduced, type ItemProgress } from '../eng
 import type { ExerciseResult } from '../exercises/types';
 import type { AnswerEntry } from '../storage/repo';
 import { childRows } from './drillView';
-import { answerEntry } from './sessionView';
+import { answerEntry } from './answers';
 
 /** The games the Play page lists. */
 export const GAMES = [

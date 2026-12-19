@@ -58,6 +58,11 @@ export type ItemId = `${ItemTier}:${string}`;
 
 export const countryItemId = (id: string): ItemId => `country:${id}`;
 export const regionItemId = (id: string): ItemId => `region:${id}`;
+/** The data id of a region's country: the region's data id (`<country>.<region>`) before its first `.`, all of it with none. */
+export function regionCountryKey(regionId: string): string {
+  const dot = regionId.indexOf('.');
+  return dot < 0 ? regionId : regionId.slice(0, dot);
+}
 export const placeItemId = (id: string): ItemId => `place:${id}`;
 /** The name card of country `id` (the data id, not the item id). */
 export const nameItemId = (id: string): ItemId => `name:${id}`;

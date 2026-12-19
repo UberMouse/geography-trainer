@@ -8,17 +8,17 @@ import {
   questionsRemain,
   skipCurrent,
 } from '../engine/sessionRun';
-import { isMastered, localDayKey, type ItemProgress, type ProgressMap } from '../engine/srs';
+import { localDayKey, type ItemProgress, type ProgressMap } from '../engine/srs';
 import { introducedToday } from '../engine/today';
 import { loadRegions, type CountriesData, type RegionsData } from '../data/loaders';
 import { buildExerciseItem, exerciseItemIdOf, matchableCountries } from '../exercises/item';
 import type { ExerciseItem, ExerciseResult } from '../exercises/types';
 import { progressStore } from '../storage/progressStore';
 import { saveSessionRun, type SavedSession } from '../storage/sessionRunStore';
+import { answerEntry } from './answers';
 import Status from './LoadStatus';
 import { EVERYTHING_TODAY_TEXT, sessionDoneText, WORLD_LOAD_FAILURE } from './messages';
 import {
-  answerEntry,
   countriesNeedingRegions,
   gateOpenedLines,
   nameLines,
@@ -26,10 +26,9 @@ import {
   keepTestable,
   initialSessionPageState,
   keptRun,
+  masteryAfterAnswer,
   sessionPageReducer,
   unlockLines,
-  withGateRecheck,
-  withMastered,
   type SessionMastery,
   type SessionPageState,
 } from './sessionView';
@@ -185,24 +184,12 @@ function Runner({ data }: { data: SessionData }) {
     // Reads this render's progress, which is current: each question takes one answer (`useQuestion`)
     // and its exercise remounts per position.
     const now = new Date();
-    let after;
-    let progressAfter: ProgressMap = state.progress;
-    let newlyMastered = false;
+    const before = state.progress[question.itemId];
+    let after: ItemProgress;
     try {
-      const recorded = answerEntry(
-        state.progress[question.itemId],
-        question,
-        result,
-        now,
-        -now.getTimezoneOffset(),
-      );
+      const recorded = answerEntry(before, question, result, now, -now.getTimezoneOffset());
       after = recorded.after;
       queue.push(recorded.entry);
-      const before = state.progress[question.itemId];
-      progressAfter = { ...state.progress, [question.itemId]: after };
-      if (isMastered(after) && !(before && isMastered(before))) {
-        newlyMastered = true;
-      }
     } catch (error) {
       console.error('[session] could not record answer', question.itemId, error);
       const skipped = skipCurrent(run);
@@ -210,24 +197,18 @@ function Runner({ data }: { data: SessionData }) {
       dispatch({ type: 'recordFailed', answeredRun: skipped });
       return;
     }
-    // Judged on the progress after this answer, each item at most once; a throw counts as not testable.
-    const testable = new Map<string, boolean>();
+    const progressAfter: ProgressMap = { ...state.progress, [question.itemId]: after };
+    // Judged on the progress after this answer.
     const isTestable = (itemId: string): boolean => {
-      let judged = testable.get(itemId);
-      if (judged === undefined) {
-        try {
-          judged = showsTestOutLink(curriculum, progressAfter, data.finishedTests, itemId);
-        } catch (error) {
-          console.error('[session] could not check test-out', itemId, error);
-          judged = false;
-        }
-        testable.set(itemId, judged);
+      try {
+        return showsTestOutLink(curriculum, progressAfter, data.finishedTests, itemId);
+      } catch (error) {
+        console.error('[session] could not check test-out', itemId, error);
+        // `masteryAfterAnswer` counts a throw as not testable.
+        throw error;
       }
-      return judged;
     };
-    const mastered = newlyMastered ? withMastered(mastery, question.itemId, isTestable(question.itemId)) : mastery;
-    // A country mastered while its gate was shut gets its Test out link once this answer opens it.
-    const masteryAfter = withGateRecheck(mastered, isTestable);
+    const masteryAfter = masteryAfterAnswer(mastery, question.itemId, before, after, isTestable);
     const next = answerCurrent(run, { correct: result.correct });
     // Saved as answered, so a reload carries on after this question rather than asking it again.
     saveSessionRun(data.dayKey, next, masteryAfter.mastered, masteryAfter.testable);

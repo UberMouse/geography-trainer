@@ -696,7 +696,7 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHover,
         pixelRatio: Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO),
       });
     } catch (error) {
-      console.error(error);
+      console.error('[globe] could not create the map', error);
       // Deferred, so the effect itself does not set state.
       queueMicrotask(() => setFailed(true));
       return;

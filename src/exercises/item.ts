@@ -1,4 +1,4 @@
-import { countryItemId, isNameItemId, nameCountryId } from '../engine/curriculum';
+import { countryItemId, isNameItemId, nameCountryId, regionCountryKey } from '../engine/curriculum';
 import {
   countryCandidates,
   placeCandidates,
@@ -119,9 +119,8 @@ export function buildExerciseItem(itemId: string, data: ExerciseData): ExerciseI
   }
 
   if (tier === 'region') {
-    const dot = id.indexOf('.');
-    if (dot < 0) throw new Error(`Unknown item "${itemId}"`);
-    const countryId = id.slice(0, dot);
+    if (!id.includes('.')) throw new Error(`Unknown item "${itemId}"`);
+    const countryId = regionCountryKey(id);
     const country = countryFeature(countryId);
     const regions = regionsOf(country);
     const region = regions.features.find((f) => f.id === id);

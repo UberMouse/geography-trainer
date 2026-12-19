@@ -17,6 +17,7 @@ import { moveCamera, useGlobe } from '../maps/globeContext';
 import {
   childRows,
   noChildrenText,
+  itemNames,
   drillGlobe,
   resolveDrillRoute,
   sortOffMap,
@@ -114,13 +115,10 @@ function Drill({
   const country = data.countries.countries.find((c) => c.id === countryId)!;
   const itemId = route.kind === 'region' ? regionItemId(route.regionId) : countryItemId(countryId);
 
-  const names = useMemo(() => {
-    const out = new Map<string, string>();
-    for (const c of data.countries.countries) out.set(countryItemId(c.id), c.name);
-    for (const r of regions?.regions ?? []) out.set(regionItemId(r.id), r.name);
-    for (const p of data.places) out.set(placeItemId(p.id), p.name);
-    return out;
-  }, [data.countries, data.places, regions]);
+  const names = useMemo(
+    () => itemNames(data.countries.countries, regions ? [regions] : [], data.places),
+    [data.countries, data.places, regions],
+  );
 
   const routeKind = route.kind;
   const regionId = route.kind === 'region' ? route.regionId : null;

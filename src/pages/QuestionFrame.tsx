@@ -4,9 +4,9 @@ import type { ExerciseItem, ExerciseResult } from '../exercises/types';
 import NameExercise from '../exercises/NameExercise';
 import type { CountryFeature } from '../data/loaders';
 import { targetPoint } from '../maps/geo';
-import { questionSeed } from './sessionView';
+import { questionSeed } from './answers';
 
-/** A study or placement question: the focusable frame around its `Exercise`, then `children`. */
+/** A study, placement or game question: the focusable frame around its `Exercise`, then `children`. */
 export default function QuestionFrame({
   ref,
   testId,

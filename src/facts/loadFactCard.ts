@@ -1,4 +1,4 @@
-import { isNameItemId, itemKey, itemTier } from '../engine/curriculum';
+import { isNameItemId, itemKey, itemTier, regionCountryKey } from '../engine/curriculum';
 import { loadCountries, loadRegions } from '../data/loaders';
 import { factCardView, type FactCardView } from './factCardView';
 import { loadCountryFacts, loadRegionFacts } from './loaders';
@@ -19,7 +19,7 @@ export async function loadFactCard(itemId: string): Promise<FactCardView | null>
   }
   if (tier === 'region') {
     // A region id is `<country id>.<region>`.
-    const countryId = key.slice(0, key.indexOf('.'));
+    const countryId = regionCountryKey(key);
     const [facts, { regions }] = await Promise.all([loadRegionFacts(countryId), loadRegions(countryId)]);
     const entry = facts.get(key);
     const region = regions.find((r) => r.id === key);

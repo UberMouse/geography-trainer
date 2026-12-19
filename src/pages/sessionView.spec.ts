@@ -2,22 +2,20 @@ import { describe, expect, it, vi } from 'vitest';
 import { DAILY_NEW_CAP, MC_FAST_MS } from '../engine/config';
 import { buildSession } from '../engine/session';
 import { answerCurrent, startRun } from '../engine/sessionRun';
-import { applyNameAnswer, createProgress, type ItemProgress } from '../engine/srs';
+import { createProgress, type ItemProgress } from '../engine/srs';
 import { earlyCountries, gateFillers, withFillersMastered } from '../engine/gateFixtures';
 import { Rating } from 'ts-fsrs';
-import type { ExerciseResult } from '../exercises/types';
 import { buildCurriculum } from '../engine/curriculum';
 import type { Country, Place } from '../engine/types';
 import type { SessionQuestion } from '../engine/session';
 import { gradeMultipleChoice } from '../engine/grading';
 import type { SavedSession } from '../storage/sessionRunStore';
 import {
-  answerEntry,
   countriesNeedingRegions,
   gateOpenedLines,
   initialSessionPageState,
+  masteryAfterAnswer,
   questionHeader,
-  questionSeed,
   keepTestable,
   nameLines,
   resumable,
@@ -26,6 +24,7 @@ import {
   withGateRecheck,
   withMastered,
 } from './sessionView';
+import { answerEntry } from './answers';
 import { showsTestOutLink } from './testOutView';
 
 // Mastered: L3 passed on two different days.
@@ -39,19 +38,6 @@ const mastered = (itemId: string): ItemProgress =>
     inL3Lapse: false,
     introducedAt: 1,
   }) as unknown as ItemProgress;
-
-describe('[SES-17] questionSeed', () => {
-  it('is stable, and differs by item, by position and by salt', () => {
-    expect(questionSeed('country:france', 3, 7)).toBe(questionSeed('country:france', 3, 7));
-    expect(questionSeed('country:france', 3, 7)).not.toBe(questionSeed('country:france', 4, 7));
-    expect(questionSeed('country:france', 3, 7)).not.toBe(questionSeed('country:spain', 3, 7));
-    expect(questionSeed('country:france', 3, 7)).not.toBe(questionSeed('country:france', 3, 8));
-  });
-
-  it('[SES-C06] is 32-bit FNV-1a of salt, item and position', () => {
-    expect(questionSeed('country:france', 3, 7)).toBe(49630588);
-  });
-});
 
 describe('[SES-14, SES-C07] questionHeader', () => {
   const questions = (n: number) =>
@@ -69,68 +55,6 @@ describe('[SES-14, SES-C07] questionHeader', () => {
     expect(questionHeader(run)).toBe('Question 2 · 1 of 5 done');
     run = answerCurrent(run, passed);
     expect(questionHeader(run)).toBe('Question 3 · 2 of 5 done');
-  });
-});
-
-describe('[SES-16, SES-C06] answerEntry', () => {
-  const question = { itemId: 'country:france', rung: 1 as const };
-  const result: ExerciseResult = { rating: Rating.Good, correct: true, timeMs: 1234 };
-  const now = new Date('2026-03-10T23:30:00Z');
-
-  it('starts a fresh item from createProgress and stamps the answer with now', () => {
-    const { after, entry } = answerEntry(undefined, question, result, now, 0);
-    expect(after.itemId).toBe('country:france');
-    expect(entry.progress).toBe(after);
-    expect(entry.answer).toMatchObject({
-      itemId: 'country:france',
-      rung: 1,
-      rating: Rating.Good,
-      correct: true,
-      timeMs: 1234,
-      at: now.getTime(),
-    });
-  });
-
-  it('builds on existing progress', () => {
-    const before = createProgress('country:france', new Date('2026-03-01T00:00:00Z'));
-    const { after } = answerEntry(before, question, result, now, 0);
-    expect(after).not.toBe(before);
-    expect(after.itemId).toBe(before.itemId);
-  });
-
-  it('answers a card whose last review is after now without throwing', () => {
-    const early = new Date('2026-03-01T00:00:00Z');
-    const first = answerEntry(undefined, question, result, early, 0).after;
-    const card = first.cards[1];
-    if (!card) throw new Error('no card');
-    const ahead = { ...first, cards: { ...first.cards, 1: { ...card, last_review: now.getTime() + 2 * 86_400_000 } } };
-    const { entry } = answerEntry(ahead, question, result, now, 0);
-    expect(entry.answer.at).toBe(now.getTime());
-  });
-
-  it('takes the day key from the timezone offset', () => {
-    expect(answerEntry(undefined, question, result, now, 0).entry.answer.dayKey).toBe('2026-03-10');
-    expect(answerEntry(undefined, question, result, now, 120).entry.answer.dayKey).toBe(
-      '2026-03-11',
-    );
-  });
-
-  it('[SES-30] schedules a name item with applyNameAnswer: the rung and the ladder stay as they were', () => {
-    const nameQuestion = { itemId: 'name:france', rung: 1 as const };
-    const { after, entry } = answerEntry(undefined, nameQuestion, result, now, 0);
-    expect(after).toEqual(applyNameAnswer(createProgress('name:france', now), result.rating, now));
-    expect(after.rung).toBe(1);
-    expect(entry.answer).toMatchObject({ itemId: 'name:france', rung: 1, rating: Rating.Good });
-  });
-
-  it('carries km and maptapScore only when the result has them', () => {
-    const plain = answerEntry(undefined, question, result, now, 0).entry.answer;
-    expect(plain.km).toBeUndefined();
-    expect(plain.maptapScore).toBeUndefined();
-    const tap = answerEntry(undefined, question, { ...result, km: 12, maptapScore: 99 }, now, 0)
-      .entry.answer;
-    expect(tap.km).toBe(12);
-    expect(tap.maptapScore).toBe(99);
   });
 });
 
@@ -601,5 +525,49 @@ describe('[SES-10, SES-13, SES-15] sessionPageReducer', () => {
     expect(state.run).toBe(run);
     expect(state.mastery).toBe(mastery);
     expect(state.progress).toBe(progress);
+  });
+});
+
+describe('[SES-25, SES-23, SES-C07] masteryAfterAnswer', () => {
+  const fresh = createProgress('country:peru', new Date('2026-03-01T00:00:00Z'));
+  const done = mastered('country:peru');
+  const start = { mastered: ['country:france'], testable: ['country:france'] };
+
+  it('adds a newly mastered item, testable when it can be tested out of', () => {
+    expect(masteryAfterAnswer(start, 'country:peru', fresh, done, () => true)).toEqual({
+      mastered: ['country:france', 'country:peru'],
+      testable: ['country:france', 'country:peru'],
+    });
+    expect(masteryAfterAnswer(start, 'country:peru', undefined, done, (id) => id !== 'country:peru')).toEqual({
+      mastered: ['country:france', 'country:peru'],
+      testable: ['country:france'],
+    });
+  });
+
+  it('adds nothing when the item was mastered before or is still not mastered', () => {
+    expect(masteryAfterAnswer(start, 'country:peru', done, done, () => true)).toBe(start);
+    expect(masteryAfterAnswer(start, 'country:peru', undefined, fresh, () => true)).toBe(start);
+  });
+
+  it('rechecks the gate: a country mastered earlier becomes testable once it can be', () => {
+    const shut = { mastered: ['country:france'], testable: [] };
+    expect(masteryAfterAnswer(shut, 'country:peru', undefined, fresh, (id) => id === 'country:france')).toEqual({
+      mastered: ['country:france'],
+      testable: ['country:france'],
+    });
+  });
+
+  it('asks isTestable once per item, and counts a throw as not testable', () => {
+    const asked: string[] = [];
+    const twice = { mastered: ['country:france'], testable: [] };
+    masteryAfterAnswer(twice, 'country:france', fresh, done, (id) => {
+      asked.push(id);
+      return true;
+    });
+    expect(asked).toEqual(['country:france']);
+    const thrown = masteryAfterAnswer(start, 'country:peru', fresh, done, () => {
+      throw new Error('no');
+    });
+    expect(thrown).toEqual({ mastered: ['country:france', 'country:peru'], testable: ['country:france'] });
   });
 });

@@ -14,7 +14,7 @@ import { earlyCountries, gateFillers, withFillersMastered } from '../engine/gate
 import type { Country, Place } from '../engine/types';
 import type { AreaFeature } from '../maps/geo';
 import type { CountryFeature, RegionFeature, RegionsData } from '../data/loaders';
-import { childRows, drillGlobe, noChildrenText, resolveDrillRoute, sortOffMap, splitByFrame } from './drillView';
+import { childRows, drillGlobe, itemNames, noChildrenText, resolveDrillRoute, sortOffMap, splitByFrame } from './drillView';
 import { drillMode } from './progressGlobe';
 import { PROGRESS_COLOURS, itemLook } from './progressView';
 import { showsTestOutLink, testOutLabel, testOutPath } from './testOutView';
@@ -449,5 +449,17 @@ describe('[SCR-13, SCR-14, SCR-15, SCR-C08, SCR-C09] a region with no places', (
       'cn.bj': PROGRESS_COLOURS.new,
       'cn.wc': PROGRESS_COLOURS.locked,
     });
+  });
+});
+
+describe('[SCR-C09] itemNames', () => {
+  it('names every country, every region of the given owners and every place by item id', () => {
+    const owner = { regions: [{ id: 'fr.idf', name: 'Ile-de-France' }] } as unknown as RegionsData;
+    const names = itemNames(countries, [owner], places);
+    expect(names.get('country:fr')).toBe('France');
+    expect(names.get('region:fr.idf')).toBe('Ile-de-France');
+    expect(names.get('place:paris')).toBe('PARIS');
+    expect(names.size).toBe(countries.length + 1 + places.length);
+    expect(itemNames(countries, [], []).size).toBe(countries.length);
   });
 });

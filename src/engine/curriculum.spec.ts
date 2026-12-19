@@ -16,6 +16,7 @@ import {
   nameCountryId,
   nameItemId,
   placeItemId,
+  regionCountryKey,
   regionItemId,
   regionsWithPlaces,
   masteredCountryCount,
@@ -1135,6 +1136,12 @@ describe('[CUR-C04] item id readers', () => {
     expect(itemKey('region:fr.idf')).toBe('fr.idf');
     expect(itemKey('place:a:b')).toBe('a:b');
     expect(itemTier('place:a:b')).toBe('place');
+  });
+
+  it('reads a region data id\'s country before its first dot, or the whole id with none', () => {
+    expect(regionCountryKey('france.brittany')).toBe('france');
+    expect(regionCountryKey('united-states.united-states.texas')).toBe('united-states');
+    expect(regionCountryKey('nodot')).toBe('nodot');
   });
 });
 

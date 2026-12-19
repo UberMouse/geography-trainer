@@ -7,6 +7,7 @@ import {
   itemKey,
   itemStates,
   masteredCountryCount,
+  placeItemId,
   regionItemId,
   regionsWithPlaces,
   type Curriculum,
@@ -50,6 +51,22 @@ export function resolveDrillRoute(
     return { kind: 'not-found', back: `/progress/${countryId}` };
   }
   return { kind: 'region', countryId, regionId };
+}
+
+/**
+ * The display name of every country, every region of each of `regions`' owners and every place,
+ * by item id (SCR-C09): what `childRows` and the games' flag reasons take as `names`.
+ */
+export function itemNames(
+  countries: readonly Country[],
+  regions: readonly RegionsData[],
+  places: readonly Place[],
+): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const c of countries) names.set(countryItemId(c.id), c.name);
+  for (const owner of regions) for (const r of owner.regions) names.set(regionItemId(r.id), r.name);
+  for (const p of places) names.set(placeItemId(p.id), p.name);
+  return names;
 }
 
 export interface ChildRow {

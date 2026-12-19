@@ -1,5 +1,5 @@
 import { Button, Stack, Text } from '@mantine/core';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import FactCard from '../facts/FactCard';
 import { isNextKey } from './nextKey';
 import { distanceText, verdictText } from './result';
@@ -32,16 +32,21 @@ export default function Reveal({
 }) {
   const answered = result !== null;
   // Space and Enter are Next, but only from the answer on (EXR-C07).
+  // The listener is bound once per answer and calls the latest `onNext`, which is new each render.
+  const latestNext = useRef(onNext);
+  useEffect(() => {
+    latestNext.current = onNext;
+  });
   useEffect(() => {
     if (!answered) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isNextKey(event)) return;
       event.preventDefault();
-      onNext();
+      latestNext.current();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [answered, onNext]);
+  }, [answered]);
 
   const distanceLine = result?.km !== undefined && (
     <>

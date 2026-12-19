@@ -48,7 +48,7 @@ export function createSaveQueue<T>(write: (entry: T) => Promise<void>): SaveQueu
       try {
         listener();
       } catch (error) {
-        console.error('saveQueue listener threw', error);
+        console.error('[save-queue] a listener threw', error);
       }
     }
   }

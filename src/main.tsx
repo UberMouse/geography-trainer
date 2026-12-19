@@ -24,7 +24,7 @@ async function importProgressAtStart() {
   try {
     await progressStore.importProgress(file);
   } catch (error) {
-    console.error('Importing the progress at start failed', error);
+    console.error('[startup] Importing the progress at start failed', error);
   }
 }
 

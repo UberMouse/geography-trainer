@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { countryItemId, placeItemId, regionItemId, type Tier } from '../engine/curriculum';
+import { countryItemId, placeItemId, regionCountryKey, regionItemId, type Tier } from '../engine/curriculum';
 import { mulberry32 } from '../engine/rng';
 import type { Rung } from '../engine/srs';
 import type { Place } from '../engine/types';
@@ -34,7 +34,7 @@ const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(
 function locate(itemId: string, places: Place[]): { tier: Tier; countryId: string } | null {
   const [tier, id = ''] = itemId.split(/:(.*)/s);
   if (tier === 'country') return { tier, countryId: id };
-  if (tier === 'region') return { tier, countryId: id.split('.')[0]! };
+  if (tier === 'region') return { tier, countryId: regionCountryKey(id) };
   if (tier === 'place') {
     const place = places.find((p) => p.id === id);
     return place ? { tier, countryId: place.country } : null;
