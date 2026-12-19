@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +19,8 @@ exec "$@"
 
 const NPM_STUB = `#!/usr/bin/env bash
 echo "npm $*" >> "$VERIFY_TEST_LOG"
+echo "env $3 retries=\${E2E_RETRIES:-} flaky=\${E2E_FLAKY_FILE:+set}" >> "$VERIFY_TEST_LOG.env"
+[[ -z "\${FLAKY_LINES:-}" || -z "\${E2E_FLAKY_FILE:-}" ]] || printf '%b' "$FLAKY_LINES" > "$E2E_FLAKY_FILE"
 [[ " $FAIL_STEPS " == *" $3 "* ]] && exit 1
 exit 0
 `;
@@ -309,5 +311,57 @@ describe('[TLG-13] [TLG-C02] verify waits for a quieter machine before its e2e s
     expect(at(/waiting for load/)).toBeLessThan(at(/^\[verify\] test:e2e:changed \.\.\./m));
     expect(stderr.match(/waiting for load/g)?.length).toBeGreaterThan(0);
     expect(at(/waiting for load/)).toBeGreaterThan(at(/^\[verify\] spec:check ok/m));
+  });
+});
+
+describe('[TLG-15] [TLG-C04] verify retries a failed e2e test once and names it as flaky', () => {
+  /** What each npm step saw of the retry settings, as the fake npm logged it (then clears it). */
+  const takeEnv = () => {
+    const lines = readFileSync(`${log}.env`, 'utf8').trim().split('\n');
+    rmSync(`${log}.env`);
+    return lines;
+  };
+  const flaky = { FLAKY_LINES: 'e2e/a.spec.ts:12 group › one\ne2e/b.spec.ts:3 two\n' };
+
+  it('gives the e2e step one retry and a flaky file, and the other steps neither', () => {
+    const r = verify();
+    expect(r.status).toBe(0);
+    expect(takeEnv()).toEqual([
+      'env spec:check retries= flaky=',
+      'env typecheck retries= flaky=',
+      'env lint retries= flaky=',
+      'env test retries= flaky=',
+      'env test:e2e:changed retries=1 flaky=set',
+    ]);
+  });
+
+  it('logs the flaky tests in one line after the step, and the run still passes', () => {
+    const r = verify([], { env: flaky });
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(
+      /^\[verify\] flaky \(passed on retry\): e2e\/a\.spec\.ts:12 group › one; e2e\/b\.spec\.ts:3 two$/m,
+    );
+    expect(r.stderr.search(/^\[verify\] test:e2e:changed \.\.\./m)).toBeLessThan(r.stderr.search(/flaky \(passed/));
+    expect(r.stderr.search(/flaky \(passed/)).toBeLessThan(r.stderr.search(/^\[verify\] test:e2e:changed ok/m));
+  });
+
+  it('logs no flaky line when no test was flaky, whether the file is empty or missing', () => {
+    expect(verify().stderr).not.toMatch(/flaky/);
+    forget();
+    expect(verify([], { env: { FLAKY_LINES: '' } }).stderr).not.toMatch(/flaky/);
+  });
+
+  it('logs the flaky tests even when the e2e step fails', () => {
+    const r = verify([], { fail: ['test:e2e:changed'], env: flaky });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/^\[verify\] flaky \(passed on retry\): e2e\/a\.spec\.ts:12 group › one; /m);
+    expect(r.stderr).toMatch(/^\[verify\] test:e2e:changed FAILED/m);
+  });
+
+  it('leaves no temporary file behind', () => {
+    const tmp = join(dir, 'tmp');
+    mkdirSync(tmp);
+    verify([], { env: { ...flaky, TMPDIR: tmp } });
+    expect(readdirSync(tmp)).toEqual([]);
   });
 });

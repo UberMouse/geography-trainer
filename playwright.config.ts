@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
+import { e2eRetries } from './scripts/e2e-flaky-reporter';
 import { browserCheck } from './scripts/e2e-preflight';
 import { e2ePort } from './scripts/e2e-port';
 
@@ -44,6 +45,15 @@ export default defineConfig({
   // A run holds one build slot (scripts/slot.sh), so it stays a bounded load on the machine;
   // its browsers inherit that slot instead of each taking their own.
   workers: 4,
+  // No retry unless E2E_RETRIES says so; verify's e2e step sets 1 (TLG-15).
+  retries: e2eRetries(process.env),
+  // The list reporter is Playwright's default outside CI; keep it, and add the flaky-test file when asked for.
+  reporter: process.env.E2E_FLAKY_FILE
+    ? [
+        ['list'],
+        ['./scripts/e2e-flaky-reporter.ts', { file: process.env.E2E_FLAKY_FILE, root: dirname(fileURLToPath(import.meta.url)) }],
+      ]
+    : 'list',
   use: { baseURL },
   webServer: {
     command: server,

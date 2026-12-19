@@ -30,6 +30,12 @@
 # variable of the same name (TLG-C02); a value that isn't a positive number is logged and
 # ignored for its default. VERIFY_LOADAVG_FILE (default /proc/loadavg) names the file
 # to read, for the tests; a file that can't be read means no wait.
+#
+# A RETRY FOR E2E (TLG-15). The e2e step (only) runs with E2E_RETRIES=1, so a test that fails
+# once and passes on its retry does not fail the gate, and with E2E_FLAKY_FILE naming a temporary
+# file the run's reporter (scripts/e2e-flaky-reporter.ts) writes those tests to, one
+# `<file>:<line> <title>` line each. After the step, passed or failed, verify logs them as
+# `[verify] flaky (passed on retry): <line>; <line>`. The e2e scripts run alone never retry.
 set -euo pipefail
 
 mode=change
@@ -141,12 +147,33 @@ max_load="$(setting VERIFY_MAX_LOAD 10 '^[0-9]+([.][0-9]+)?$')"
 poll_s="$(setting VERIFY_LOAD_POLL_S 15 '^[0-9]+$')"
 max_wait="$(setting VERIFY_LOAD_MAX_WAIT_S 900 '^[0-9]+$')"
 
+flaky_file=""
+trap '[[ -z "$flaky_file" ]] || rm -f "$flaky_file"' EXIT
+
+# Logs the tests the e2e step named as flaky (one `<file>:<line> <title>` line each), if any.
+log_flaky() {
+  local line lines=()
+  while IFS= read -r line; do
+    [[ -z "$line" ]] || lines+=("$line")
+  done < "$flaky_file" || true
+  ((${#lines[@]} == 0)) || log "flaky (passed on retry): $(printf '%s; ' "${lines[@]}" | sed 's/; $//')"
+}
+
 total_start=$SECONDS
 for step in "${steps[@]}"; do
   [[ "$step" != "$e2e" ]] || wait_for_quiet_machine
   start=$SECONDS
   log "$step ..."
-  if ! npm run -s "$step"; then
+  ok=1
+  if [[ "$step" == "$e2e" ]]; then
+    # One retry per failed test, so a load-induced timeout doesn't fail the gate; the flaky ones are named (TLG-15).
+    flaky_file="$(mktemp)"
+    E2E_RETRIES=1 E2E_FLAKY_FILE="$flaky_file" npm run -s "$step" || ok=""
+    log_flaky
+  else
+    npm run -s "$step" || ok=""
+  fi
+  if [[ -z "$ok" ]]; then
     log "$step FAILED after $((SECONDS - start))s; stopping ($mode verify)"
     exit 1
   fi
