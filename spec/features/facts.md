@@ -211,6 +211,7 @@ Scenario: a country with no item fails the build
 Scenario: a region the table settles
   Given a region in the region Wikidata table (FCT-C02)
   Then its Wikidata item is the table's, whatever its admin-1 rows say
+    And a region the table gives none has no item, whatever its rows say
 
 Scenario: a region made of one admin-1 row
   Given a region whose area holds the label point of exactly one Natural Earth admin-1 row

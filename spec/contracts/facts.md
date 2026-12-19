@@ -65,7 +65,10 @@ region's own row beside its parts, a county beside a unitary authority, a stray 
 neighbouring country), whose label points fall outside them, or whose rows lead only to a
 country's item or to an item another region also has (a division split off after Natural Earth's
 row ids were set, whose row still carries its parent's id; a city beside the county around it),
-each checked by hand against its item's territory. A region of a former division takes the former division's item (Natural
+each checked by hand against its item's territory. A table value of `none` gives the region no
+item, whatever its rows say: a region that Wikidata has no item for and whose rows lead to a
+wider one (an Irish county area without its city, whose row carries the whole traditional
+county's id). A region of a former division takes the former division's item (Natural
 Earth draws Morocco's pre-2015 regions and the Philippines' ARMM); `ukraine.crimea` takes the
 Autonomous Republic of Crimea.
 
@@ -102,11 +105,15 @@ Autonomous Republic of Crimea.
 | `iraq.al-muthannia` | `Q212761` |
 | `iraq.al-qadisiyyah` | `Q62987` |
 | `ireland.cork-city` | `Q36647` |
+| `ireland.cork-county` | `none` |
 | `ireland.galway-city` | `Q133862337` |
+| `ireland.galway-county` | `none` |
 | `ireland.limerick-city` | `Q133315` |
+| `ireland.limerick-county` | `none` |
 | `ireland.north-tipperary` | `Q1076424` |
 | `ireland.south-tipperary` | `Q1076415` |
 | `ireland.waterford-city` | `Q183551` |
+| `ireland.waterford-county` | `none` |
 | `italy.friuli-venezia-giulia` | `Q1250` |
 | `italy.liguria` | `Q1256` |
 | `italy.trentino-alto-adige` | `Q1237` |
@@ -165,7 +172,7 @@ item (any country's, as FCT-C02 gives them). No row, no row with an id, or zero 
 `X`, leaves the region with no item (FCT-10). Then, among the regions matched by their rows, an
 item that a row match gives to more than one region, or that `REGION_WIKIDATA` already gives to a
 region, is taken by none of them: each is left with no item, reported as sharing it (FCT-10).
-`REGION_WIKIDATA`'s own values are distinct. A country unit whose
+`REGION_WIKIDATA`'s own items (its values other than `none`) are distinct. A country unit whose
 `WIKIDATAID` is empty counts as having no item. The SPARQL text is the build's own. Lives in
 `scripts/build-facts/wikidata.ts` and `scripts/build-facts/match.ts`.
 
