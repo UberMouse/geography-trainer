@@ -13,7 +13,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/home" GIT_CONFIG_GLOBAL="$tmp/gitconfig" GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
-unset PLAYWRIGHT_BROWSERS_PATH
+unset PLAYWRIGHT_BROWSERS_PATH CLAUDE_PROJECT_DIR
 mkdir -p "$HOME/.claude" "$tmp/bin"
 git config --global init.defaultBranch main
 
@@ -229,7 +229,7 @@ git -C "$repo" worktree lock "$agent_dir"
 run_create "$repo" plain-session
 check "cleanup: node_modules made in agent worktrees (ignored files)" '[[ -d "$repo/.claude/worktrees/agent-clean/node_modules" ]]'
 
-jq -nc --arg t "$subagents/agent-clean.jsonl" '{agent_transcript_path:$t}' | bash "$cleanup" --dry-run 2>"$tmp/err"
+jq -nc --arg t "$subagents/agent-clean.jsonl" --arg cwd "$repo" '{cwd:$cwd,agent_transcript_path:$t}' | bash "$cleanup" --dry-run 2>"$tmp/err"
 check "cleanup: --dry-run removes nothing" 'kept agent-clean && kept agent-merged && grep -q "would remove agent-clean" "$tmp/err"'
 
 run_stop agent-clean
@@ -256,12 +256,12 @@ make_agent agent-unpicked true
 (cd "$agent_dir" && echo u >u && git add u && git commit -qm U)
 (cd "$agent_dir" && echo v >v && git add v && git commit -qm V)
 (cd "$repo" && git cherry-pick worktree-agent-unpicked~1 >/dev/null)
-(cd "$repo" && bash "$cleanup" </dev/null 2>"$tmp/err")
+(cd "$repo" && env CLAUDE_PROJECT_DIR="$repo" bash "$cleanup" </dev/null 2>"$tmp/err")
 check "cleanup: a finished agent whose commit was cherry-picked onto main is removed, branch included" 'gone agent-picked'
 check "cleanup: a commit with no equivalent on main keeps it (one of its two is picked)" 'kept agent-unpicked'
 check "cleanup: the kept worktrees come in ONE summary line naming each with its reason" \
   '[[ "$(grep -c "cleanup: kept " "$tmp/err")" == 1 ]] && grep -q "cleanup: kept [0-9]*: .*agent-unpicked (has 1 commit(s) on no other branch)" "$tmp/err" && grep -q "agent-locked (locked)" "$tmp/err" && ! grep -q "keeping" "$tmp/err"'
-(cd "$repo" && bash "$cleanup" </dev/null 2>"$tmp/err")
+(cd "$repo" && env CLAUDE_PROJECT_DIR="$repo" bash "$cleanup" </dev/null 2>"$tmp/err")
 check "cleanup: a second sweep is just as short" '[[ "$(wc -l <"$tmp/err")" == 1 ]]'
 
 make_agent agent-installing false
@@ -276,7 +276,7 @@ check "cleanup: a still-running install is stopped and the worktree removed" \
 jq -n '{spawnedWithWorktree:false}' >"$subagents/agent-noworktree.meta.json"
 run_stop agent-noworktree
 check "cleanup: agent without a worktree is a no-op" '[[ $rc == 0 ]] && kept agent-dirty && kept agent-running'
-(cd "$repo" && bash "$cleanup" </dev/null 2>"$tmp/err")
+(cd "$repo" && env CLAUDE_PROJECT_DIR="$repo" bash "$cleanup" </dev/null 2>"$tmp/err")
 check "cleanup: plain sweep with no stdin exits 0" '[[ $? == 0 ]]'
 
 if ((fails)); then
