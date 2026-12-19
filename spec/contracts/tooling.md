@@ -58,7 +58,7 @@ Up: TLG-15
 |---|---|
 | `E2E_RETRIES` | 0 (Playwright's `retries`); verify's e2e step sets it to 1 |
 
-`playwright.config.ts` reads `E2E_RETRIES` (a non-negative integer; anything else is 0). When
+`e2eConfig(env)` reads `E2E_RETRIES` (a non-negative integer; anything else is 0). When
 `E2E_FLAKY_FILE` is set, a reporter in `scripts/e2e-flaky-reporter.ts` writes there one line
 per test whose outcome was flaky, `<file>:<line> <title>`, the file relative to the repo root.
 verify sets both for its e2e step and, when the file has lines, logs

@@ -138,9 +138,9 @@ Up: PRD-15
 The change is the diff from the branch's merge-base with `main` to the working tree, untracked
 files included. Shared code is what every page runs on: `src/maps/`, `src/storage/`,
 `src/components/`, `src/data/`, `src/App.tsx`, `src/main.tsx`, `src/index.css`, `public/` (the
-data files among it), `index.html`, `vite.config.ts`, `playwright.config.ts`, `scripts/e2e-config.ts`, `package.json`,
-`package-lock.json`, the `tsconfig*.json` files, and any file under `e2e/` that is not a spec
-(helpers, fixtures).
+data files among it), `index.html`, `vite.config.ts`, `playwright.config.ts`,
+`scripts/e2e-config.ts`, `package.json`, `package-lock.json`, the `tsconfig*.json` files, and any
+file under `e2e/` that is not a spec (helpers, fixtures).
 
 *Why* a change to `src/` with no spec edit runs everything: it is a refactor, or a fix whose tests
 cite IDs it does not touch, so no ID names the e2e tests it could break.
