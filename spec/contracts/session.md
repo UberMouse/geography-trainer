@@ -179,7 +179,7 @@ throws is null, a save or clear that throws does nothing.
 ### SES-C06 Recording an answer and seeding its exercise
 Up: SES-16, SES-17
 
-In `src/pages/answers.ts` (which imports nothing from storage):
+In `src/pages/answers.ts` (which imports storage types only, no storage module):
 
 ```ts
 answerEntry(before: ItemProgress | undefined, question, result: ExerciseResult, now: Date,
@@ -231,4 +231,10 @@ Up: SES-10, SES-14, SES-21, SES-23, SES-25, SES-31
 - `withGateRecheck(mastery, isTestable)`: `mastery` with each country id in `mastered` that is not in
   `testable` and for which `isTestable(id)` is true appended to `testable`, in `mastered` order;
   the same object when none is. The page calls it after every answer with `showsTestOutLink`
-  (PLC-C07) on the progress after that answer. All in `src/pages/sessionView.ts`.
+  (PLC-C07) on the progress after that answer.
+- `masteryAfterAnswer(mastery, itemId, before, after, isTestable)`: the page's whole mastery
+  bookkeeping for one answer, with `before` the item's progress before it (`undefined` for a first
+  answer) and `after` its progress after. When `after` is mastered (`isMastered`) and `before` was
+  not, `itemId` is added by `withMastered`, as testable when `isTestable(itemId)`; then
+  `withGateRecheck(…, isTestable)` runs on the result. `isTestable` is asked at most once per item,
+  and a throw from it counts as not testable. All in `src/pages/sessionView.ts`.

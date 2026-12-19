@@ -161,7 +161,7 @@ question (a session keys by question index). The timer starts at the first rende
 (`performance.now()`).
 
 While answered, the reveal listens to `keydown` on `document`. A `' '` or `'Enter'` key calls
-`onNext()` once and prevents the key's default (Space would scroll), unless `event.repeat` is
+latest `onNext()` once and prevents the key's default (Space would scroll), unless `event.repeat` is
 true, Ctrl, Alt or Meta is held, or `event.target` is inside a `button`, `a[href]`, `input`,
 `textarea`, `select` or `[contenteditable]` element, which keep the key for themselves (on the
 Next button itself, that is Next). The listener goes with the reveal, so an unanswered question

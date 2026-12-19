@@ -44,7 +44,8 @@ Up: CUR-03, CUR-05
 
 Ids are namespaced by tier, so a place and a country with the same data id never collide:
 `countryItemId(id)` = `country:<id>`, `regionItemId(id)` = `region:<id>`,
-`placeItemId(id)` = `place:<id>`.
+`placeItemId(id)` = `place:<id>`. `regionCountryKey(regionId)` is the data id of a region's country:
+the text of a region's data id (`<country>.<region>`) before its first `.`, the whole id when it has none.
 
 ```ts
 type Tier = 'country' | 'region' | 'place';

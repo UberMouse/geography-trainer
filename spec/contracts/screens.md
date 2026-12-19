@@ -161,6 +161,9 @@ Up: SCR-13, SCR-14, SCR-16, SCR-18
   with places, 12 so far").
   `href` is set only for a region. A name missing from `names` shows the id. An unknown `itemId`
   gives `[]`.
+- `itemNames(countries, regions, places) → Map<string, string>`: the display name of every country
+  (`countryItemId`), of every region of each `RegionsData` in `regions` (`regionItemId`) and of
+  every place (`placeItemId`); the `names` of `childRows` and the games' flag reasons.
 - `splitByFrame(frame, items, at) → { onMap, off }`: by `frameTest(frame)` (the padded extent of
   the country's `mainPart`, from `src/maps/geo.ts`).
 - `sortOffMap(entries)`: a sorted copy, by name; the input is not changed.
