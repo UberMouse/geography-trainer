@@ -4,7 +4,7 @@ import { HOLD_MS } from '../src/maps/globeOptions';
 import { globeHooked, hook, type LngLat } from './globeHook';
 import { pointer } from './press';
 import { advanceClock, expect, type ConsoleMessage, type Page } from './test';
-import { WAIT } from './common';
+import { WAIT, ring } from './common';
 import { ASKED } from './progressFiles';
 
 // Shared by the Session and Home specs: answering questions the way a learner would.
@@ -64,9 +64,9 @@ export async function holdGlobe(page: Page, isMobile: boolean, at: LngLat) {
   const { x, y } = await hook.project(page, at);
   const finger = await pointer(page, isMobile);
   await finger.down(x, y);
-  const ring = page.getByTestId('hold-ring');
-  await expect(ring).toBeAttached();
-  await expect(ring).toHaveCount(0, { timeout: HOLD_MS * 10 });
+  const holdRing = ring(page);
+  await expect(holdRing).toBeAttached();
+  await expect(holdRing).toHaveCount(0, { timeout: HOLD_MS * 10 });
   await finger.up();
 }
 
