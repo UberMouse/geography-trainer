@@ -109,15 +109,18 @@ test('[SCR-09, SCR-10, SCR-12] the Progress page shows the mastered country and 
   await expect(page.getByRole('heading', { level: 1 })).toContainText('United States', WAIT);
 });
 
-// Home's tap is [SCR-06] in progress.spec; Progress's own globe is the one tapped here, on a phone.
-test('[SCR-06] tapping a country on the globe on /progress goes to its page', { tag: '@mobile' }, async ({ page, isMobile }) => {
-  test.skip(!isMobile, 'a touch tap');
-  await page.goto('/progress');
-  await progressShowing(page, 'germany');
-  await tapGlobe(page, isMobile, GERMANY);
-  await expect(page).toHaveURL(/\/progress\/germany$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Germany', WAIT);
-});
+// A touch tap on a country opens its page, on Home's globe and on Progress's own (the desktop click
+// on Home is in progress.spec).
+for (const start of ['/', '/progress']) {
+  test(`[SCR-06] tapping a country on the globe on ${start} goes to its page`, { tag: '@mobile' }, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a touch tap');
+    await page.goto(start);
+    await progressShowing(page, 'germany');
+    await tapGlobe(page, isMobile, GERMANY);
+    await expect(page).toHaveURL(/\/progress\/germany$/, WAIT);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Germany', WAIT);
+  });
+}
 
 // Bonaire, in open sea: 6 px off is on the dot as drawn; 11 px off is beside it, in no country.
 for (const px of [6, 11]) {

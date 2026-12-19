@@ -11,16 +11,16 @@ const tapPrompt = (page: Page) => page.getByText(/^Tap /);
 
 /** Every page, with something on it that shows it has rendered (`ready`, where the heading shows up before the content). */
 const PAGES: { path: string; heading: string; ready?: (page: Page) => Locator }[] = [
-  { path: '/', heading: 'Geography Trainer' },
+  { path: '/', heading: 'Geography Trainer', ready: (page) => page.getByTestId('today-new') },
   { path: '/play', heading: 'Play' },
   { path: '/play/five-taps', heading: 'Five Taps' },
   { path: '/play/hot-and-cold', heading: 'Hot & Cold' },
-  { path: '/progress', heading: 'Progress' },
+  { path: '/progress', heading: 'Progress', ready: (page) => page.getByTestId('tier-country') },
   { path: '/progress/france', heading: 'France' },
   { path: '/progress/united-states/united-states.texas', heading: 'Texas' },
   { path: '/placement', heading: 'Placement test' },
-  { path: '/session', heading: 'Study' },
-  { path: '/settings', heading: 'Settings' },
+  { path: '/session', heading: 'Study', ready: (page) => page.getByTestId('session-question') },
+  { path: '/settings', heading: 'Settings', ready: (page) => page.getByLabel('New items per day') },
   { path: '/credits', heading: 'Credits' },
   { path: '/playground?mode=globe', heading: 'Globe playground' },
   // A country, a region and a place, one at each rung (EXR-23).
@@ -88,12 +88,14 @@ for (const { path, heading, ready } of PAGES) {
     if (isMobile) {
       // The column's 16 px gutter: nothing the page shows touches its sides (GLB-C16).
       const shown = column(page).locator('main').locator('h1, button, a, input, select');
-      for (const el of await shown.all()) {
+      const elements = await shown.all();
+      expect(elements.length, `${path}: the page shows something`).toBeGreaterThan(0);
+      const offenders: string[] = [];
+      for (const el of elements) {
         const box = await el.boundingBox();
-        if (!box) continue;
-        expect(box.x, `${path}: ${await el.innerText()}`).toBeGreaterThanOrEqual(16);
-        expect(box.x + box.width, `${path}: ${await el.innerText()}`).toBeLessThanOrEqual(vp.width - 16);
+        if (box && (box.x < 16 || box.x + box.width > vp.width - 16)) offenders.push(await el.innerText());
       }
+      expect(offenders, `${path}: elements touching the 16 px gutter`).toEqual([]);
     }
   });
 }

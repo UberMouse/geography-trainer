@@ -99,9 +99,9 @@ interface HoldGlobals {
   IDBTransaction: { prototype: object };
 }
 
-test('[SCR-24] a running write disables the other write buttons and keeps its dialog open until it finishes', { tag: '@nogl' }, async ({
+test('[SCR-24] a running write disables the other write buttons and keeps its dialog (reset or import) open until it finishes', { tag: '@nogl' }, async ({
   page,
-}) => {
+}, testInfo) => {
   // A write finishes when its transaction completes: hold that handler until the test releases it.
   await page.addInitScript(() => {
     const g = globalThis as unknown as HoldGlobals;
@@ -158,4 +158,26 @@ test('[SCR-24] a running write disables the other write buttons and keeps its di
   for (const name of ['Save', 'Export progress', 'Import progress', 'Reset all progress']) {
     await expect(button(name)).toBeEnabled();
   }
+
+  // The import's dialog is held the same way: Escape and a click outside leave it open.
+  const file = testInfo.outputPath('progress.json');
+  await writeMasteredUnitedStates(file);
+  await page.getByLabel('Import progress').setInputFiles(file);
+  const confirm = page.getByRole('dialog', { name: 'Confirm import' });
+  const held = () => page.evaluate(() => (globalThis as unknown as HoldGlobals).__held ?? 0);
+  const heldBefore = await held();
+  await page.evaluate(() => {
+    const g = globalThis as unknown as HoldGlobals;
+    g.__hold = new Promise<void>((done) => {
+      g.__release = done;
+    });
+  });
+  await confirm.getByRole('button', { name: 'Replace' }).click();
+  await expect.poll(held).toBeGreaterThan(heldBefore);
+  await page.keyboard.press('Escape');
+  await page.locator('.mantine-Modal-overlay').click({ position: { x: 2, y: 2 } });
+  await expect(confirm).toBeVisible();
+  await page.evaluate(() => (globalThis as unknown as HoldGlobals).__release!());
+  await expect(page.getByRole('status')).toHaveText('Progress imported.', WAIT);
+  await expect(confirm).toBeHidden();
 });
