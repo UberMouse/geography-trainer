@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { NeAdmin1, NeUnit } from '../build-data/natural-earth';
+import type { NeAdmin1, NeUnit } from '../lib/natural-earth';
 import { type BuildOptions, buildFacts, reportLines } from './build';
 import type { CountryFacts, FlagCredit, RegionFacts } from './emit';
 import { FACTBOOK_TREE_URL, factbookFileUrl } from './factbook';

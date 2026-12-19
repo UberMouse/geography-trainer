@@ -12,6 +12,7 @@ import {
   createHttp,
   retryAfterSeconds,
 } from './http';
+import { isPng } from './flags';
 
 let cache: string;
 beforeEach(async () => {
@@ -74,13 +75,13 @@ describe('[FCT-C01] requests', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('refetches a cached flag that does not start with the PNG signature', async () => {
+  it('refetches a saved file the validity callback rejects', async () => {
     const url = 'https://commons.test/flag.png';
     const name = createHash('sha256').update(url).digest('hex');
     await writeFile(join(cache, name), '<html>');
     const fetch = vi.fn(() => Promise.resolve(png(PNG)));
     vi.stubGlobal('fetch', fetch);
-    expect([...(await createHttp(cache).getCached(url, 'image/png'))]).toEqual(PNG);
+    expect([...(await createHttp(cache).getCached(url, 'image/png', isPng))]).toEqual(PNG);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect([...(await readFile(join(cache, name)))]).toEqual(PNG);
   });
@@ -174,7 +175,10 @@ function timedFetch(clock: { t: number }, answer: (url: string) => Response, ms 
 /** A PNG for a `.png` URL, else a JSON answer. */
 const byKind = (url: string) => (url.endsWith('.png') ? png(PNG) : new Response('{}'));
 const slowDown = (status: number, retryAfter?: string) =>
-  new Response('', { status, headers: retryAfter === undefined ? {} : { 'Retry-After': retryAfter } });
+  new Response('', {
+    status,
+    headers: retryAfter === undefined ? {} : { 'Retry-After': retryAfter },
+  });
 
 describe('[FCT-15, FCT-C01] the build paces its requests', () => {
   it('pauses 500 ms after a request to any Wikimedia host before the next one to any of them', async () => {
@@ -205,7 +209,10 @@ describe('[FCT-15, FCT-C01] the build paces its requests', () => {
     const { clock, options } = fakeClock();
     const { starts } = timedFetch(clock, byKind);
     const cached = 'https://upload.wikimedia.org/cached.png';
-    await writeFile(join(cache, createHash('sha256').update(cached).digest('hex')), Buffer.from(PNG));
+    await writeFile(
+      join(cache, createHash('sha256').update(cached).digest('hex')),
+      Buffer.from(PNG),
+    );
     const http = createHttp(cache, options);
     await http.getJson('https://commons.wikimedia.org/w/api.php');
     await http.getJson('https://api.github.com/tree');
@@ -259,7 +266,11 @@ describe('[FCT-15, FCT-C01] a source that asks the build to slow down', () => {
     const answers = [slowDown(503, 'soon'), slowDown(429, '3600'), new Response('{"ok":1}')];
     const { fetch } = timedFetch(clock, () => answers.shift()!);
     const http = createHttp(cache, options);
-    await http.postForm('https://query.wikidata.org/sparql', { query: 'SELECT 1' }, 'application/json');
+    await http.postForm(
+      'https://query.wikidata.org/sparql',
+      { query: 'SELECT 1' },
+      'application/json',
+    );
     expect(clock.sleeps).toEqual([30_000, 300_000]);
     const inits = fetch.mock.calls.map((call) => (call as unknown as [string, RequestInit])[1]);
     expect(inits.map((init) => [init.method, init.body])).toEqual(

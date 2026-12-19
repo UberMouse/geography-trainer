@@ -6,13 +6,13 @@ import { countryDisplayName, type CountryProps } from '../../src/data/loaders';
 import { featuresById } from '../build-data/containment';
 import type { Topology } from '../build-data/emit';
 
-export interface PlaceRegion {
+interface PlaceRegion {
   id: string;
   name: string;
   geometry: Geometry | null;
 }
 
-export interface PlaceCountry {
+interface PlaceCountry {
   id: string;
   /** The display name (STO-C10). */
   name: string;

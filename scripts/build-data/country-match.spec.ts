@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Override, matchCountries, resolveBorderCountry, sovereignOf } from './country-match';
 import { polygonCountry, unit } from './fixtures/geometry';
-import { compareStrings, normalizeName, slugify } from './normalize';
+import { compareStrings, normalizeName, slugify } from '../lib/normalize';
 
 const UNITS = [
   unit('CIV', "Côte d'Ivoire", [0, 0], { NAME_LONG: "Republic of Cote d'Ivoire" }),

@@ -5,9 +5,9 @@ import type { Feature, FeatureCollection } from 'geojson';
 import mapshaper from 'mapshaper';
 import type { DroppedRow } from './assign-regions';
 import type { OutsidePlace } from './containment';
-import { type Area, approxAreaKm2 } from './geo';
-import { compareStrings } from './normalize';
-import { publishDir } from './publish';
+import { type Area, approxAreaKm2 } from '../lib/geo';
+import { compareStrings } from '../lib/normalize';
+import { publishDir } from '../lib/publish';
 
 /** mapshaper -simplify retained-point share, and TopoJSON quantization. */
 export const SIMPLIFY = '27%';
@@ -184,7 +184,7 @@ export function countryProperties(
     ne: base.ne,
     places: base.places,
     hasRegions: regionIds !== undefined,
-    ...(regionIds ? { regions: [...regionIds].sort() } : {}),
+    ...(regionIds ? { regions: [...regionIds].sort(compareStrings) } : {}),
     ...(base.radiusKm !== undefined ? { radiusKm: base.radiusKm } : {}),
     ...(base.sovereign !== undefined ? { sovereign: base.sovereign } : {}),
     ...(base.note !== undefined ? { note: base.note } : {}),

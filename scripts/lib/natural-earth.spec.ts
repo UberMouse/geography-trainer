@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Feature, FeatureCollection } from 'geojson';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { square } from './fixtures/geometry';
+import { square } from '../build-data/fixtures/geometry';
 import {
   DOWNLOAD_TIMEOUT_MS,
   NE_FILES,

@@ -1,6 +1,7 @@
 // Checks a facts directory against the place data. Offline: it reads only local files.
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { compareStrings } from '../lib/normalize';
 import type { CountryFacts, FlagCredit, RegionFacts } from './emit';
 import { flagPath } from './emit';
 import { isAllowedLicence } from './flags';
@@ -128,14 +129,16 @@ async function readJson<T>(path: string): Promise<T> {
 }
 
 /** Reads a facts directory (public/facts/ layout); fails when it is missing. */
-export async function readFactsDir(dir: string): Promise<FactsFiles> {
+async function readFactsDir(dir: string): Promise<FactsFiles> {
   const list = (sub: string) => readdir(join(dir, sub)).catch(() => [] as string[]);
   const regions: Record<string, RegionFacts[]> = {};
-  for (const file of (await list('regions')).filter((f) => f.endsWith('.json')).sort()) {
+  for (const file of (await list('regions'))
+    .filter((f) => f.endsWith('.json'))
+    .sort(compareStrings)) {
     regions[file.slice(0, -'.json'.length)] = await readJson(join(dir, 'regions', file));
   }
   const flagSizes: Record<string, number> = {};
-  for (const file of (await list('flags')).sort()) {
+  for (const file of (await list('flags')).sort(compareStrings)) {
     flagSizes[`flags/${file}`] = (await stat(join(dir, 'flags', file))).size;
   }
   return {

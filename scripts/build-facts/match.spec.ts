@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { NeAdmin1, NeUnit } from '../build-data/natural-earth';
+import type { NeAdmin1, NeUnit } from '../lib/natural-earth';
 import { square } from '../build-data/fixtures/geometry';
 import {
   type RegionRows,

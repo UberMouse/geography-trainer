@@ -1,8 +1,8 @@
 // The files of public/facts/ (FCT-C06), and their staged, validated replacement (FCT-C07).
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { compareStrings } from '../build-data/normalize';
-import { publishDir } from '../build-data/publish';
+import { compareStrings } from '../lib/normalize';
+import { publishDir } from '../lib/publish';
 
 export interface CountryFacts {
   id: string;

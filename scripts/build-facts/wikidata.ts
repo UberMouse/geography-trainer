@@ -1,5 +1,6 @@
 // Wikidata statements through the SPARQL endpoint: best-ranked values with no end time.
-import { compareStrings } from '../build-data/normalize';
+import { chunks } from '../lib/collections';
+import { compareStrings } from '../lib/normalize';
 import type { FactsHttp } from './http';
 
 export const WIKIDATA_SPARQL_URL = 'https://query.wikidata.org/sparql';
@@ -22,7 +23,7 @@ const COMMONS_FILE = 'http://commons.wikimedia.org/wiki/Special:FilePath/';
  * One statement's value: an item's id (`Q…`), a Commons file name, or a literal, with the
  * value's English label when it has one.
  */
-export interface WikidataValue {
+interface WikidataValue {
   value: string;
   label: string | null;
 }
@@ -93,8 +94,8 @@ export async function fetchStatements(
 ): Promise<Statements> {
   const statements: Statements = new Map();
   const unique = [...new Set(items)].sort(compareStrings);
-  for (let i = 0; i < unique.length; i += WIKIDATA_BATCH) {
-    const query = statementsQuery(unique.slice(i, i + WIKIDATA_BATCH), props);
+  for (const batch of chunks(unique, WIKIDATA_BATCH)) {
+    const query = statementsQuery(batch, props);
     addStatements(statements, await http.postForm(WIKIDATA_SPARQL_URL, { query }, SPARQL_JSON));
   }
   return statements;

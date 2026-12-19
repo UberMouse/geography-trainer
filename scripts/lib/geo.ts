@@ -9,7 +9,8 @@ export type BBox = [minLng: number, minLat: number, maxLng: number, maxLat: numb
 const EARTH_RADIUS_KM = 6371;
 const KM_PER_DEGREE = (Math.PI * EARTH_RADIUS_KM) / 180;
 
-function polygonsOf(area: Area): Position[][][] {
+/** The polygons of an area, each as its rings (outer ring first). */
+export function polygonsOf(area: Area): Position[][][] {
   return area.type === 'Polygon' ? [area.coordinates] : area.coordinates;
 }
 

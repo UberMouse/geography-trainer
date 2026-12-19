@@ -4,8 +4,8 @@ import { feature, featureCollection } from '@turf/helpers';
 import turfIntersect from '@turf/intersect';
 import turfUnion from '@turf/union';
 import type { MatchedCountry } from './country-match';
-import { type Area, approxAreaKm2, bboxOf, interiorPoint, planarArea } from './geo';
-import type { NeAdmin1 } from './natural-earth';
+import { type Area, approxAreaKm2, bboxOf, interiorPoint, planarArea } from '../lib/geo';
+import type { NeAdmin1 } from '../lib/natural-earth';
 
 export interface TerritoryMove {
   /** maptap country names. */

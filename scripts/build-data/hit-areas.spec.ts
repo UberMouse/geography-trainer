@@ -1,7 +1,7 @@
 import type { LineString, MultiPolygon } from 'geojson';
 import { describe, expect, it } from 'vitest';
 import { square } from './fixtures/geometry';
-import { type Area, areaContains, bboxOf } from './geo';
+import { type Area, areaContains, bboxOf } from '../lib/geo';
 import {
   ATOLL_GAP_KM,
   HIT_AREA_MAX_PART_KM2,
@@ -26,11 +26,13 @@ const reef = (...points: Array<[number, number]>): LineString => ({
   type: 'LineString',
   coordinates: points,
 });
-const inside = (area: Area, lng: number, lat: number) =>
-  areaContains(area, bboxOf(area), lng, lat);
+const inside = (area: Area, lng: number, lat: number) => areaContains(area, bboxOf(area), lng, lat);
 
 /** A large country (largest part about 27 800 km²) whose west coast is at `lng`. */
-const mainland = (lng: number): HitAreaCountry => ({ id: 'mainland', area: square(lng, -0.7, 1.5) });
+const mainland = (lng: number): HitAreaCountry => ({
+  id: 'mainland',
+  area: square(lng, -0.7, 1.5),
+});
 
 describe('[DAT-C21] hit-area constants', () => {
   it('are the values the contract gives', () => {
@@ -176,7 +178,15 @@ describe('[DAT-33] a reef line belongs to the country whose land is nearest', ()
     // reef. The crossing land wins.
     const land = {
       type: 'Polygon' as const,
-      coordinates: [[[-0.5, 0.04], [0.5, 0.04], [0.5, 0.045], [-0.5, 0.045], [-0.5, 0.04]]],
+      coordinates: [
+        [
+          [-0.5, 0.04],
+          [0.5, 0.04],
+          [0.5, 0.045],
+          [-0.5, 0.045],
+          [-0.5, 0.04],
+        ],
+      ],
     };
     const country = { id: 'c', area: square(0.01, -0.02, 0.01) };
     const result = hitAreas([country], [reef([0, 0], [0, 0.1])], [land]);

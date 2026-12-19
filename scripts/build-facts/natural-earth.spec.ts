@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Feature } from 'geojson';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { square } from '../build-data/fixtures/geometry';
-import { NE_FILES, NE_VERSION, loadNaturalEarth } from '../build-data/natural-earth';
+import { NE_FILES, NE_VERSION, loadNaturalEarth } from '../lib/natural-earth';
 
 const unit = (code: string, wikidata: string): Feature => ({
   type: 'Feature',

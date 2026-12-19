@@ -2,9 +2,10 @@
 import { REGIONS_TIER_MIN_PLACES, REGIONS_TIER_MIN_REGIONS } from '../../src/engine/config';
 import { CONTAINMENT_TOLERANCE_KM } from './containment';
 import type { MatchedCountry } from './country-match';
-import { type BBox, areaContains, bboxOf, distanceToEdgeKm, haversineKm } from './geo';
-import type { NeAdmin1 } from './natural-earth';
-import { compareStrings, normalizeName, slugify } from './normalize';
+import { groupBy } from '../lib/collections';
+import { type BBox, areaContains, bboxOf, distanceToEdgeKm, haversineKm } from '../lib/geo';
+import type { NeAdmin1 } from '../lib/natural-earth';
+import { compareStrings, normalizeName, slugify } from '../lib/normalize';
 
 /**
  * maptap countries whose admin-1 rows are dissolved by NE's `region` field (French régions,
@@ -150,11 +151,7 @@ export function assertNoDissolvedOverrides(
 
 /** Throws when two regions of a country share a display name, naming the country and rows. */
 export function assertDistinctRegionNames(countryId: string, regions: Region[]): void {
-  const byName = new Map<string, Region[]>();
-  for (const region of regions) {
-    const key = normalizeName(region.name);
-    byName.set(key, [...(byName.get(key) ?? []), region]);
-  }
+  const byName = groupBy(regions.map((region) => [normalizeName(region.name), region] as const));
   const clashes = [...byName.values()].filter((same) => same.length > 1);
   if (clashes.length > 0) {
     const lines = clashes.map(

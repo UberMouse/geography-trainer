@@ -1,6 +1,6 @@
 // The facts build's stages: match items, query Wikidata, the Factbook and Commons, then publish.
-import type { NeAdmin1, NeUnit } from '../build-data/natural-earth';
-import { compareStrings } from '../build-data/normalize';
+import type { NeAdmin1, NeUnit } from '../lib/natural-earth';
+import { compareStrings } from '../lib/normalize';
 import {
   type CountryFacts,
   type FactsManifest,

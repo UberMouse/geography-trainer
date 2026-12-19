@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { normalizeName } from './normalize';
+import { normalizeName } from '../lib/normalize';
 import { validateDataDir } from './validate';
 
 const dataDir = fileURLToPath(new URL('../../public/data', import.meta.url));

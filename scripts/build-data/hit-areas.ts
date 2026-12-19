@@ -5,7 +5,16 @@ import turfDifference from '@turf/difference';
 import { feature, featureCollection } from '@turf/helpers';
 import turfUnion from '@turf/union';
 import type { LineString, MultiLineString, Polygon, Position } from 'geojson';
-import { type Area, type BBox, approxAreaKm2, areaContains, bboxOf, distanceToEdgeKm } from './geo';
+import { groupBy } from '../lib/collections';
+import {
+  type Area,
+  type BBox,
+  approxAreaKm2,
+  areaContains,
+  bboxOf,
+  distanceToEdgeKm,
+  polygonsOf,
+} from '../lib/geo';
 
 /** A country whose largest part is smaller than this (km²) gets a hit area. */
 export const HIT_AREA_MAX_PART_KM2 = 10_000;
@@ -32,10 +41,6 @@ export interface HitAreaResult {
   areas: Map<string, Area>;
   /** Reef lines given to each country, by id, for the report. */
   reefs: Map<string, number>;
-}
-
-function polygonsOf(area: Area): Position[][][] {
-  return area.type === 'Polygon' ? [area.coordinates] : area.coordinates;
 }
 
 function linesOf(reef: Reef): Position[][] {
@@ -174,9 +179,7 @@ function clusters(pieces: Piece[], gapKm: number): Piece[][] {
       if (pieceGapKm(pieces[i]!, pieces[j]!, gapKm) <= gapKm) parent[find(j)] = find(i);
     }
   }
-  const groups = new Map<number, Piece[]>();
-  pieces.forEach((p, i) => groups.set(find(i), [...(groups.get(find(i)) ?? []), p]));
-  return [...groups.values()];
+  return [...groupBy(pieces.map((p, i) => [find(i), p] as const)).values()];
 }
 
 /** Convex hull (Andrew's monotone chain) of planar points, counter-clockwise, not closed. */
@@ -189,7 +192,8 @@ function convexHull(points: Array<[number, number]>): Array<[number, number]> {
   const half = (list: Array<[number, number]>) => {
     const out: Array<[number, number]> = [];
     for (const p of list) {
-      while (out.length >= 2 && cross(out[out.length - 2]!, out[out.length - 1]!, p) <= 0) out.pop();
+      while (out.length >= 2 && cross(out[out.length - 2]!, out[out.length - 1]!, p) <= 0)
+        out.pop();
       out.push(p);
     }
     out.pop();
@@ -274,10 +278,10 @@ export function hitAreas(
   const reefCounts = new Map<string, number>();
   for (const c of small) {
     const lines = reefsOf.get(c.id) ?? [];
-    const pieces: Piece[] = [
-      ...polygonsOf(c.area).map((p) => p[0]!),
-      ...lines,
-    ].map((points) => ({ points, box: pointsBox(points) }));
+    const pieces: Piece[] = [...polygonsOf(c.area).map((p) => p[0]!), ...lines].map((points) => ({
+      points,
+      box: pointsBox(points),
+    }));
     let hit: Area | null = null;
     for (const group of clusters(pieces, ATOLL_GAP_KM)) {
       const hull = marginHull(
@@ -309,8 +313,7 @@ export function unclaimedLand(
   mapSubunits: Array<{ code: string; guA3: string }>,
 ): Area[] {
   const named = new Set(countries.flatMap((c) => c.ne));
-  const subunitsOf = new Map<string, string[]>();
-  for (const s of mapSubunits) subunitsOf.set(s.guA3, [...(subunitsOf.get(s.guA3) ?? []), s.code]);
+  const subunitsOf = groupBy(mapSubunits.map((s) => [s.guA3, s.code] as const));
   const claimed = (u: { code: string; guA3: string }) => {
     if (named.has(u.code)) return true;
     const subunits = subunitsOf.get(u.guA3) ?? [];

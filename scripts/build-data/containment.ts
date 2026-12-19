@@ -3,7 +3,7 @@
 import type { Geometry } from 'geojson';
 import { feature } from 'topojson-client';
 import type { PlaceOut, Topology } from './emit';
-import { areaContains, bboxOf, distanceToEdgeKm, haversineKm } from './geo';
+import { areaContains, bboxOf, distanceToEdgeKm, haversineKm } from '../lib/geo';
 
 export const CONTAINMENT_TOLERANCE_KM = 10;
 

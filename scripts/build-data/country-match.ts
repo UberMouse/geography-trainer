@@ -2,9 +2,9 @@
 // units, then the overrides table. Fails listing every name that is neither matched, overridden
 // nor excluded.
 import type { MultiPolygon, Position } from 'geojson';
-import { type Area, type BBox, areaContains, bboxOf, distanceToEdgeKm } from './geo';
-import type { NeUnit } from './natural-earth';
-import { compareStrings, normalizeName, slugify } from './normalize';
+import { type Area, type BBox, areaContains, bboxOf, distanceToEdgeKm } from '../lib/geo';
+import type { NeUnit } from '../lib/natural-earth';
+import { compareStrings, normalizeName, slugify } from '../lib/normalize';
 
 export type Override =
   /** The union of these SU_A3 codes, from the map units unless `subunits` is set. */
@@ -100,7 +100,7 @@ export function matchCountries(
 ): CountryMatch {
   const unitsByCode = new Map(mapUnits.map((u) => [u.code, u]));
   const subunitsByCode = new Map(mapSubunits.map((u) => [u.code, u]));
-  const sorted = [...new Set(names)].sort();
+  const sorted = [...new Set(names)].sort(compareStrings);
 
   const byName = (name: string, fields: Array<keyof NeUnit['names']>) => {
     const key = normalizeName(name);
@@ -173,8 +173,8 @@ export function matchCountries(
       name,
       how,
       ne: units.map((u) => u.code),
-      adm0: [...new Set(units.map((u) => u.adm0))].sort(),
-      guA3: [...new Set(units.map((u) => u.guA3))].sort(),
+      adm0: [...new Set(units.map((u) => u.adm0))].sort(compareStrings),
+      guA3: [...new Set(units.map((u) => u.guA3))].sort(compareStrings),
       area,
       box: area ? bboxOf(area) : null,
       point,

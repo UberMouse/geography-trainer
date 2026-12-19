@@ -1,10 +1,10 @@
 // Requests for the facts build: one at a time, each within a time limit, paced towards Wikimedia,
 // retried when a source asks the build to slow down, with a download cache.
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleepFor } from 'node:timers/promises';
-import { HttpStatusError, fetchWithin } from '../build-data/http';
+import { cachedDownload } from '../lib/download';
+import { HttpStatusError, fetchWithin } from '../lib/http';
 
 export const FACTS_FETCH_TIMEOUT_MS = 60_000;
 export const USER_AGENT = 'geography-trainer-build/1.0 (static site facts build)';
@@ -16,9 +16,9 @@ export const WIKIMEDIA_HOSTS: readonly string[] = [
 ];
 export const WIKIMEDIA_PAUSE_MS = 500;
 export const MAX_RETRIES = 5;
-export const RETRY_STATUSES: readonly number[] = [429, 503];
-export const DEFAULT_RETRY_AFTER_S = 30;
-export const MAX_RETRY_AFTER_S = 300;
+const RETRY_STATUSES: readonly number[] = [429, 503];
+const DEFAULT_RETRY_AFTER_S = 30;
+const MAX_RETRY_AFTER_S = 300;
 
 export interface FactsHttp {
   /** POSTs `form` to `url` and parses the JSON answer. Never cached. */
@@ -26,22 +26,23 @@ export interface FactsHttp {
   /** GETs `url` and parses the JSON answer. Never cached. */
   getJson(url: string): Promise<unknown>;
   /**
-   * GETs `url`'s body, from `<cacheDir>/<SHA-256 of url>` when an earlier run saved it (for
-   * `image/png`, only a saved file that starts with the PNG signature). With `contentType`, a
-   * fresh answer of another type fails as an HTTP error does.
+   * GETs `url`'s body, from `<cacheDir>/<SHA-256 of url>` when an earlier run saved it and
+   * `isValid` accepts it (any saved file, by default). With `contentType`, a fresh answer of
+   * another type fails as an HTTP error does.
    */
-  getCached(url: string, contentType?: string): Promise<Buffer>;
+  getCached(
+    url: string,
+    contentType?: string,
+    isValid?: (body: Buffer) => boolean,
+  ): Promise<Buffer>;
 }
 
-export interface HttpOptions {
+interface HttpOptions {
   timeoutMs?: number;
   /** Milliseconds on a monotonic clock. */
   now?: () => number;
   sleep?: (ms: number) => Promise<unknown>;
 }
-
-const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-const isPng = (body: Buffer) => body.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE);
 
 /** The seconds a `Retry-After` header asks for: a whole number, at most the cap; else the default. */
 export function retryAfterSeconds(header: string | null): number {
@@ -105,28 +106,26 @@ export function createHttp(
       ),
     getJson: (url) =>
       serial(() => request(url, (r) => r.json(), { headers: headers('application/json') })),
-    getCached: (url, contentType) =>
-      serial(async () => {
-        const path = join(cacheDir, createHash('sha256').update(url).digest('hex'));
-        const cached = await readFile(path).catch(() => null);
-        if (cached && (contentType !== 'image/png' || isPng(cached))) return cached;
-        const body = await request(
-          url,
-          async (r) => {
-            const type = (r.headers.get('content-type') ?? '').split(';')[0]!.trim();
-            if (contentType && type !== contentType) {
-              throw new Error(
-                `fetching ${url}: Content-Type ${type || 'missing'}, not ${contentType}`,
-              );
-            }
-            return Buffer.from(await r.arrayBuffer());
-          },
-          { headers: headers(contentType ?? '*/*') },
-        );
-        await mkdir(cacheDir, { recursive: true });
-        await writeFile(`${path}.part`, body);
-        await rename(`${path}.part`, path);
-        return body;
-      }),
+    getCached: (url, contentType, isValid) =>
+      serial(() =>
+        cachedDownload(
+          join(cacheDir, createHash('sha256').update(url).digest('hex')),
+          () =>
+            request(
+              url,
+              async (r) => {
+                const type = (r.headers.get('content-type') ?? '').split(';')[0]!.trim();
+                if (contentType && type !== contentType) {
+                  throw new Error(
+                    `fetching ${url}: Content-Type ${type || 'missing'}, not ${contentType}`,
+                  );
+                }
+                return Buffer.from(await r.arrayBuffer());
+              },
+              { headers: headers(contentType ?? '*/*') },
+            ),
+          isValid,
+        ),
+      ),
   };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { admin1Rows, buildRegions } from './assign-regions';
 import { admin1, polygonCountry } from './fixtures/geometry';
-import { type Area, areaContains, bboxOf } from './geo';
+import { type Area, areaContains, bboxOf } from '../lib/geo';
 import { SLIVER_SHARE, applyTerritoryMoves } from './territory';
 
 // aaa spans lng 0..2 with rows AAA-1 (0..1) and AAA-2 (1..2); bbb spans 2..3 with row BBB-1.

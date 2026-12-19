@@ -1,8 +1,8 @@
 // Synthetic Natural Earth rows on small square polygons, for the build-data specs.
 import type { Polygon } from 'geojson';
 import type { MatchedCountry } from '../country-match';
-import { bboxOf } from '../geo';
-import type { NeAdmin1, NeUnit } from '../natural-earth';
+import { bboxOf } from '../../lib/geo';
+import type { NeAdmin1, NeUnit } from '../../lib/natural-earth';
 
 /** An axis-aligned square with its south-west corner at (lng, lat). */
 export function square(lng: number, lat: number, size = 1): Polygon {

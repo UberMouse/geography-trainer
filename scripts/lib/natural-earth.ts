@@ -1,7 +1,7 @@
 // Natural Earth boundaries from pinned URLs, downloaded once into a local cache and reused.
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Feature, FeatureCollection, LineString, MultiLineString } from 'geojson';
+import { cachedDownload } from './download';
 import type { Area } from './geo';
 import { fetchWithin } from './http';
 
@@ -61,28 +61,15 @@ export interface NaturalEarth {
   reefs: Array<LineString | MultiLineString>;
 }
 
-async function exists(path: string): Promise<boolean> {
-  try {
-    await stat(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** Reads `<cacheDir>/<NE_VERSION>/<file>.geojson`, downloading it first when absent. */
 async function loadCached(cacheDir: string, file: string): Promise<FeatureCollection> {
-  const versionDir = join(cacheDir, NE_VERSION);
-  const path = join(versionDir, `${file}.geojson`);
-  if (!(await exists(path))) {
+  const path = join(cacheDir, NE_VERSION, `${file}.geojson`);
+  const body = await cachedDownload(path, async () => {
     const url = naturalEarthUrl(file);
     console.log(`downloading ${url}`);
-    const body = await fetchWithin(url, DOWNLOAD_TIMEOUT_MS, (r) => r.arrayBuffer());
-    await mkdir(versionDir, { recursive: true });
-    await writeFile(`${path}.part`, Buffer.from(body));
-    await rename(`${path}.part`, path);
-  }
-  return JSON.parse(await readFile(path, 'utf8')) as FeatureCollection;
+    return new Uint8Array(await fetchWithin(url, DOWNLOAD_TIMEOUT_MS, (r) => r.arrayBuffer()));
+  });
+  return JSON.parse(body.toString('utf8')) as FeatureCollection;
 }
 
 function areaOf(feature: Feature, file: string): Area {

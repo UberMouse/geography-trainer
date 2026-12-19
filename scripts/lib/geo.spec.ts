@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { square } from './fixtures/geometry';
+import { square } from '../build-data/fixtures/geometry';
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
 import type { MultiPolygon, Polygon } from 'geojson';
 import { areaContains, bboxOf, distanceToEdgeKm, haversineKm, interiorPoint } from './geo';

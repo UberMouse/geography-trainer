@@ -1,7 +1,7 @@
 // Downloads maptap's V2 place list and reads its array literal as JSON. maptap's file is never
 // executed (no eval, Function, vm, import or require): we slice out the literal and JSON.parse it.
 
-import { fetchWithin } from './http';
+import { fetchWithin } from '../lib/http';
 
 export const MAPTAP_URL = 'https://maptap.gg/data/master_locations_v2.js';
 export const FETCH_TIMEOUT_MS = 60_000;

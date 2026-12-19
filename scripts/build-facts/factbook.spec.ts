@@ -7,8 +7,8 @@ import {
   factbookFileUrl,
   factbookFiles,
   fetchFactbook,
-  plainText,
 } from './factbook';
+import { plainText } from '../lib/plain-text';
 import type { FactsHttp } from './http';
 
 const fixture = (name: string): unknown =>

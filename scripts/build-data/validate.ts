@@ -1,6 +1,7 @@
 // Checks the files under public/data/ against each other. Offline: it reads only that directory.
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { compareStrings } from '../lib/normalize';
 import { checkContainment } from './containment';
 import type { Manifest, PlaceOut, Topology } from './emit';
 import { CONTAINMENT_ALLOW_LIST } from './overrides';
@@ -132,7 +133,7 @@ async function readJson<T>(path: string): Promise<T> {
 export async function readDataDir(dir: string): Promise<DataFiles> {
   const regionFiles = (await readdir(join(dir, 'regions')))
     .filter((f) => f.endsWith('.topo.json'))
-    .sort();
+    .sort(compareStrings);
   const paths = ['places.json', 'countries.topo.json', ...regionFiles.map((f) => `regions/${f}`)];
   const sizes: Record<string, number> = {};
   for (const path of paths) sizes[path] = (await stat(join(dir, path))).size;

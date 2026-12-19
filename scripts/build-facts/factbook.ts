@@ -1,4 +1,6 @@
 // The CIA World Factbook's final edition, from the factbook/factbook.json archive at a pinned commit.
+import { compareStrings } from '../lib/normalize';
+import { plainText } from '../lib/plain-text';
 import type { FactsHttp } from './http';
 
 export const FACTBOOK_COMMIT = '144d6977b2b01ac1cbd220de754c0a005616760b';
@@ -19,24 +21,6 @@ export function factbookFiles(tree: unknown): Map<string, string> {
     if (match) files.set(match[1]!, path);
   }
   return files;
-}
-
-const ENTITIES: Record<string, string> = {
-  '&amp;': '&',
-  '&lt;': '<',
-  '&gt;': '>',
-  '&quot;': '"',
-  '&#39;': "'",
-  '&nbsp;': ' ',
-};
-
-/** Tags removed, the common entities decoded, whitespace collapsed and trimmed. */
-export function plainText(html: string): string {
-  return html
-    .replace(/<[^>]*>/g, '')
-    .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (entity) => ENTITIES[entity]!)
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 export interface FactbookFacts {
@@ -67,7 +51,7 @@ export async function fetchFactbook(
 ): Promise<Map<string, FactbookFacts>> {
   const files = factbookFiles(await http.getJson(FACTBOOK_TREE_URL));
   const facts = new Map<string, FactbookFacts>();
-  for (const code of [...new Set(codes)].sort()) {
+  for (const code of [...new Set(codes)].sort(compareStrings)) {
     const path = files.get(code);
     if (!path) continue;
     const body = await http.getCached(factbookFileUrl(path));

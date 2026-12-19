@@ -33,8 +33,8 @@ import {
   publishData,
 } from './emit';
 import { MAPTAP_URL, type MaptapEntry, fetchMaptap } from './fetch-maptap';
-import { NE_FILES, NE_VERSION, loadNaturalEarth } from './natural-earth';
-import { compareStrings } from './normalize';
+import { NE_FILES, NE_VERSION, loadNaturalEarth } from '../lib/natural-earth';
+import { compareStrings } from '../lib/normalize';
 import {
   BORDER_NAME_ALIASES,
   BOUNDARY_NOTE,
@@ -193,7 +193,7 @@ async function main(): Promise<number> {
   }));
   const countries = await toTopology('countries', countryShapes, { small: true });
   const regions = new Map<string, Topology>();
-  for (const countryId of [...tier].sort()) {
+  for (const countryId of [...tier].sort(compareStrings)) {
     const shapes = regionsByCountry.get(countryId)!.map((r) => ({
       id: r.id,
       areas: r.units.map((u) => u.row.geometry),
@@ -229,7 +229,7 @@ async function main(): Promise<number> {
       pointOnly: count((c) => c.point !== null),
       excludedNames: match.excluded.map((e) => e.name),
     },
-    regionsTierCountries: [...tier].sort(),
+    regionsTierCountries: [...tier].sort(compareStrings),
     outsideTolerance: containment.outside,
     droppedAdmin1: droppedAdmin1.sort(
       (a, b) => compareStrings(a.code, b.code) || compareStrings(a.country, b.country),

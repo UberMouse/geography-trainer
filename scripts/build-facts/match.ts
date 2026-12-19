@@ -1,11 +1,12 @@
 // Which Wikidata item each country and region is (FCT-C02, FCT-C03).
 import type { Geometry } from 'geojson';
-import { areaContains, bboxOf } from '../build-data/geo';
-import type { NeAdmin1, NeUnit } from '../build-data/natural-earth';
-import { compareStrings } from '../build-data/normalize';
+import { groupBy } from '../lib/collections';
+import { areaContains, bboxOf } from '../lib/geo';
+import type { NeAdmin1, NeUnit } from '../lib/natural-earth';
+import { compareStrings } from '../lib/normalize';
 import { P, type Statements, isItemId, valuesOf } from './wikidata';
 
-export interface CountryItems {
+interface CountryItems {
   /** The item of every country, by country id. */
   items: Map<string, string>;
   /** The countries whose item came from the table, sorted. */
@@ -57,11 +58,8 @@ export function countryItems(
 }
 
 /** The ids holding each item, in the order given, from `[id, item]` pairs. */
-function holders(pairs: Iterable<readonly [string, string]>): Map<string, string[]> {
-  const byItem = new Map<string, string[]>();
-  for (const [id, item] of pairs) byItem.set(item, [...(byItem.get(item) ?? []), id]);
-  return byItem;
-}
+const holders = (pairs: Iterable<readonly [string, string]>): Map<string, string[]> =>
+  groupBy([...pairs].map(([id, item]) => [item, id] as const));
 
 /**
  * The item of each region `table` lists, by region id; `null` where the table gives it none. Fails

@@ -1,7 +1,7 @@
 // `npm run build:facts`: regenerates public/facts/ from Wikidata, Commons and the Factbook archive.
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadNaturalEarth } from '../build-data/natural-earth';
+import { loadNaturalEarth } from '../lib/natural-earth';
 import { buildFacts, reportLines } from './build';
 import { createHttp } from './http';
 import { REGION_WIKIDATA } from './tables';

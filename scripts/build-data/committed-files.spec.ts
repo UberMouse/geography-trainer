@@ -3,8 +3,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Manifest, PlaceOut, Topology } from './emit';
 import { MAPTAP_URL } from './fetch-maptap';
-import { NE_FILES, NE_VERSION } from './natural-earth';
-import { compareStrings } from './normalize';
+import { NE_FILES, NE_VERSION } from '../lib/natural-earth';
+import { compareStrings } from '../lib/normalize';
 import { BOUNDARY_NOTE } from './overrides';
 
 const dir = new URL('../../public/data/', import.meta.url);
@@ -340,7 +340,10 @@ describe('[DAT-14] boundary decisions in the committed data', () => {
 
 describe('[DAT-34] the committed territories', () => {
   const props = new Map(
-    countries.map((g) => [g.properties.name, g.properties as { sovereign?: string; note?: string }]),
+    countries.map((g) => [
+      g.properties.name,
+      g.properties as { sovereign?: string; note?: string },
+    ]),
   );
   const sovereignOf = (name: string) => props.get(name)?.sovereign;
 
