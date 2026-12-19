@@ -253,7 +253,13 @@ describe('[GLB-09, GLB-C09] modeLayers', () => {
 
   it('[GLB-C09] progress draws an emphasised feature as a white outline between the borders and the dots', () => {
     const dots = [{ id: 'paris', at: [2.35, 48.85] as [number, number], colour: '#ff0000' }];
-    const set = modeLayers({ kind: 'progress', features: frRegions, fills: {}, dots, emphasis: 'france.b' });
+    const set = modeLayers({
+      kind: 'progress',
+      features: frRegions,
+      fills: {},
+      dots,
+      emphasis: 'france.b',
+    });
     expect(layerIds(set)).toEqual([
       'gt-progress-fill',
       'gt-progress-borders',
@@ -275,9 +281,11 @@ describe('[GLB-09, GLB-C09] modeLayers', () => {
 
   it('[GLB-C09] progress fills at fillOpacity, 0.55 without one', () => {
     const opacity = (fillOpacity?: number) =>
-      (modeLayers({ kind: 'progress', features: frRegions, fills: {}, fillOpacity }).layers[0] as {
-        paint: Record<string, unknown>;
-      }).paint['fill-opacity'];
+      (
+        modeLayers({ kind: 'progress', features: frRegions, fills: {}, fillOpacity }).layers[0] as {
+          paint: Record<string, unknown>;
+        }
+      ).paint['fill-opacity'];
     expect(opacity()).toBe(0.55);
     expect(opacity(0.8)).toBe(0.8);
   });
@@ -285,22 +293,38 @@ describe('[GLB-09, GLB-C09] modeLayers', () => {
   it('[GLB-C09] progress sends the same fill data for the same features and fills, whatever else changes', () => {
     const fills = { 'france.a': '#ff0000' };
     const first = modeLayers({ kind: 'progress', features: frRegions, fills });
-    const emphasised = modeLayers({ kind: 'progress', features: frRegions, fills, emphasis: 'france.a', fillOpacity: 0.8 });
+    const emphasised = modeLayers({
+      kind: 'progress',
+      features: frRegions,
+      fills,
+      emphasis: 'france.a',
+      fillOpacity: 0.8,
+    });
     expect(emphasised.sources['gt-progress']).toBe(first.sources['gt-progress']);
     // A new fills object, or new features, is new data.
-    expect(modeLayers({ kind: 'progress', features: frRegions, fills: { ...fills } }).sources['gt-progress']).not.toBe(
-      first.sources['gt-progress'],
-    );
+    expect(
+      modeLayers({ kind: 'progress', features: frRegions, fills: { ...fills } }).sources[
+        'gt-progress'
+      ],
+    ).not.toBe(first.sources['gt-progress']);
   });
 
   it('[GLB-C09] progress sends the same dot data for the same dots array, whatever else changes', () => {
     const dots = [{ id: 'a', at: [0, 0] as LngLat, colour: '#fff' }];
     const first = modeLayers({ kind: 'progress', features: frRegions, fills: {}, dots });
-    const emphasised = modeLayers({ kind: 'progress', features: frRegions, fills: {}, dots, emphasis: 'france.a' });
+    const emphasised = modeLayers({
+      kind: 'progress',
+      features: frRegions,
+      fills: {},
+      dots,
+      emphasis: 'france.a',
+    });
     expect(emphasised.sources[PROGRESS_DOTS_LAYER]).toBe(first.sources[PROGRESS_DOTS_LAYER]);
-    expect(modeLayers({ kind: 'progress', features: frRegions, fills: {}, dots: [...dots] }).sources[PROGRESS_DOTS_LAYER]).not.toBe(
-      first.sources[PROGRESS_DOTS_LAYER],
-    );
+    expect(
+      modeLayers({ kind: 'progress', features: frRegions, fills: {}, dots: [...dots] }).sources[
+        PROGRESS_DOTS_LAYER
+      ],
+    ).not.toBe(first.sources[PROGRESS_DOTS_LAYER]);
   });
 
   it('progress without dots, or with none, has no dot layer or source', () => {
@@ -317,7 +341,12 @@ describe('[GLB-09, GLB-C09] modeLayers', () => {
       { kind: 'regionBorders', country: france, regions: frRegions },
       { kind: 'highlight', target: { kind: 'place', place, country: france } },
       { kind: 'progress', features: countries, fills: {} },
-      { kind: 'progress', features: countries, fills: {}, dots: [{ id: 'a', at: [0, 0], colour: '#fff' }] },
+      {
+        kind: 'progress',
+        features: countries,
+        fills: {},
+        dots: [{ id: 'a', at: [0, 0], colour: '#fff' }],
+      },
     ];
     for (const mode of modes) {
       const set = modeLayers(mode);
@@ -520,11 +549,16 @@ describe('[GLB-C09, GLB-C10] layer paint', () => {
         dots: [{ id: 'paris', at: [2.35, 48.85], colour: '#123456' }],
         emphasis: 'france.a',
       }),
-      revealLayers({ target: { kind: 'area', feature: france }, tap: { at: [0, 0], answer: [1, 1] } }),
+      revealLayers({
+        target: { kind: 'area', feature: france },
+        tap: { at: [0, 0], answer: [1, 1] },
+      }),
       revealLayers({ target: { kind: 'point', at: [2.35, 48.85] } }),
     ];
     const paint = Object.fromEntries(
-      sets.flatMap((s) => s.layers).map((l) => [l.id, { type: l.type, ...('paint' in l ? l.paint : {}) }]),
+      sets
+        .flatMap((s) => s.layers)
+        .map((l) => [l.id, { type: l.type, ...('paint' in l ? l.paint : {}) }]),
     );
     const line = (colour: string, width: number, opacity = 0.85) => ({
       type: 'line',
@@ -606,7 +640,7 @@ describe('[GLB-C09] applyLayers', () => {
   const dots = [{ id: 'a', at: [0, 0] as LngLat, colour: '#fff' }];
   const progress = (emphasis?: string) =>
     modeLayers({ kind: 'progress', features: frRegions, fills, dots, emphasis });
-  const reveal = revealLayers({ target: { kind: 'point', at: [2, 48] }, });
+  const reveal = revealLayers({ target: { kind: 'point', at: [2, 48] } });
 
   it('an emphasis change sends only the emphasis data and leaves every layer on the map', () => {
     const a = progress('france.a');
@@ -650,8 +684,21 @@ describe('[GLB-C09] applyLayers', () => {
   });
 
   it('a layer whose definition changed is re-added in its place and the rest stay', () => {
-    const a = modeLayers({ kind: 'progress', features: frRegions, fills, dots, emphasis: 'france.a' });
-    const b = modeLayers({ kind: 'progress', features: frRegions, fills, dots, emphasis: 'france.a', fillOpacity: 0.8 });
+    const a = modeLayers({
+      kind: 'progress',
+      features: frRegions,
+      fills,
+      dots,
+      emphasis: 'france.a',
+    });
+    const b = modeLayers({
+      kind: 'progress',
+      features: frRegions,
+      fills,
+      dots,
+      emphasis: 'france.a',
+      fillOpacity: 0.8,
+    });
     const { map, calls, layers } = fakeMap(a);
     applyLayers(map, a, b);
     expect(calls).toEqual(['removeLayer gt-progress-fill', 'addLayer gt-progress-fill']);

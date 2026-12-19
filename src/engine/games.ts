@@ -14,7 +14,10 @@ export const GAME_DIFFICULTY_LEVELS: Readonly<Record<GameDifficulty, readonly nu
 };
 
 /** A game's rounds in order: the difficulty of the place asked and the multiplier its score counts. */
-export const FIVE_TAPS_ROUNDS: readonly { readonly difficulty: GameDifficulty; readonly multiplier: number }[] = [
+export const FIVE_TAPS_ROUNDS: readonly {
+  readonly difficulty: GameDifficulty;
+  readonly multiplier: number;
+}[] = [
   { difficulty: 'easy', multiplier: 1 },
   { difficulty: 'easy', multiplier: 1 },
   { difficulty: 'medium', multiplier: 2 },

@@ -46,8 +46,10 @@ function calleeChain(expr: ts.Expression): { root: string; members: string[] } |
   const members: string[] = [];
   let e: ts.Expression = expr;
   for (;;) {
-    if (ts.isCallExpression(e)) e = e.expression; // it.each(rows)(title, fn)
-    else if (ts.isTaggedTemplateExpression(e)) e = e.tag; // it.each`table`(title, fn)
+    if (ts.isCallExpression(e))
+      e = e.expression; // it.each(rows)(title, fn)
+    else if (ts.isTaggedTemplateExpression(e))
+      e = e.tag; // it.each`table`(title, fn)
     else if (ts.isPropertyAccessExpression(e)) {
       members.unshift(e.name.text);
       e = e.expression;
@@ -90,7 +92,13 @@ export function findTests(file: string, text: string): TestCase[] {
       const rest = node.arguments.slice(1);
       const fn = rest.find(isFunction) ?? rest.find(isCallbackReference);
       const first = node.arguments[0];
-      if (chain && ROOTS.has(chain.root) && !chain.members.some((m) => NOT_DECLARATIONS.has(m)) && first && fn) {
+      if (
+        chain &&
+        ROOTS.has(chain.root) &&
+        !chain.members.some((m) => NOT_DECLARATIONS.has(m)) &&
+        first &&
+        fn
+      ) {
         const title = titleText(first, source);
         const isDescribe = chain.root === 'describe' || chain.members.includes('describe');
         if (isDescribe) {

@@ -58,7 +58,9 @@ const fromLinear = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 
 
 /** A `#rrggbb` colour in Oklab (Björn Ottosson's matrices). */
 function hexToOklab(hex: string): Triple {
-  const [r, g, b] = [1, 3, 5].map((i) => toLinear(parseInt(hex.slice(i, i + 2), 16) / 255)) as Triple;
+  const [r, g, b] = [1, 3, 5].map((i) =>
+    toLinear(parseInt(hex.slice(i, i + 2), 16) / 255),
+  ) as Triple;
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
@@ -135,7 +137,8 @@ export function countryLooks(
   const masteredCountries = masteredCountryCount(curriculum, progress);
   for (const { id } of countries) {
     const itemId = countryItemId(id);
-    if (curriculum.items.has(itemId)) looks.set(id, itemLook(curriculum, progress, itemId, masteredCountries));
+    if (curriculum.items.has(itemId))
+      looks.set(id, itemLook(curriculum, progress, itemId, masteredCountries));
   }
   return looks;
 }

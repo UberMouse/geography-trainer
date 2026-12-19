@@ -4,7 +4,14 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObject } from 'react';
 import { backdropLoader, browserEnv, preloadBackdrop, shouldPreload } from './backdropCache';
-import { featureBounds, NEIGHBOURHOOD_VIEW_KM, pairBounds, spanZoom, unionBounds, type CameraMove } from './camera';
+import {
+  featureBounds,
+  NEIGHBOURHOOD_VIEW_KM,
+  pairBounds,
+  spanZoom,
+  unionBounds,
+  type CameraMove,
+} from './camera';
 import { featureAt, type IdentifiedFeature, type LngLat } from './geo';
 import classes from './Globe.module.css';
 import type { GlobeSettings } from './globeContext';
@@ -323,7 +330,10 @@ function attachTap(map: maplibregl.Map, latest: Latest, heldClick: RefObject<boo
  * that forgets what is shown and the pointer cursor without calling `onHover` (for when the page
  * or the mode that was listening changes).
  */
-function attachHover(map: maplibregl.Map, latest: Latest): { detach: () => void; reset: () => void } {
+function attachHover(
+  map: maplibregl.Map,
+  latest: Latest,
+): { detach: () => void; reset: () => void } {
   const canvas = map.getCanvas();
   let frame = 0;
   let shown: string | null = null;
@@ -404,7 +414,8 @@ function attachHold(
       const id = setTimeout(fn, ms);
       return () => clearTimeout(id);
     },
-    ring: (centre) => setRing(centre && { id: ++presses, x: centre.x - origin.left, y: centre.y - origin.top }),
+    ring: (centre) =>
+      setRing(centre && { id: ++presses, x: centre.x - origin.left, y: centre.y - origin.top }),
     fire: (at) => {
       const { mode, onHold } = latest.current;
       if (mode.kind === 'progress' || !onHold) return;
@@ -422,7 +433,8 @@ function attachHold(
     const { mode, onHold } = latest.current;
     if (!onHold || mode.kind === 'progress') return;
     if (e.pointerType === 'touch' ? otherTouch : e.button !== 0 || e.ctrlKey) return;
-    if (e.target instanceof Element && e.target.closest('.maplibregl-marker, .maplibregl-ctrl')) return;
+    if (e.target instanceof Element && e.target.closest('.maplibregl-marker, .maplibregl-ctrl'))
+      return;
     const rect = container.getBoundingClientRect();
     const point: [number, number] = [e.clientX - rect.left, e.clientY - rect.top];
     const at = globeAt(map, point);
@@ -623,7 +635,13 @@ function attachOpening(
  */
 function HoldRing({ at }: { at: RingAt }) {
   const half = HOLD_RING_RADIUS + HOLD_RING_WIDTH / 2 + HOLD_RING_SHADOW_PX * 2;
-  const circle = { cx: half, cy: half, r: HOLD_RING_RADIUS, fill: 'none', strokeWidth: HOLD_RING_WIDTH };
+  const circle = {
+    cx: half,
+    cy: half,
+    r: HOLD_RING_RADIUS,
+    fill: 'none',
+    strokeWidth: HOLD_RING_WIDTH,
+  };
   return (
     <svg
       data-testid="hold-ring"
@@ -657,7 +675,17 @@ function HoldRing({ at }: { at: RingAt }) {
  * `reveal` on top. One map per mount; props update its layers in place. Map movement never
  * re-renders it.
  */
-export default function Globe({ mode, reveal, markers, onTap, onSelect, onHover, onHold, owner, ref }: GlobeProps) {
+export default function Globe({
+  mode,
+  reveal,
+  markers,
+  onTap,
+  onSelect,
+  onHover,
+  onHold,
+  owner,
+  ref,
+}: GlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [failed, setFailed] = useState(false);
@@ -788,7 +816,11 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHover,
         element.className = classes.name!;
         element.textContent = m.text;
         element.style.maxWidth = `${NAME_MARKER_MAX_WIDTH}px`;
-        const marker = new maplibregl.Marker({ element, anchor: 'top', offset: NAME_MARKER_OFFSET });
+        const marker = new maplibregl.Marker({
+          element,
+          anchor: 'top',
+          offset: NAME_MARKER_OFFSET,
+        });
         return [marker.setLngLat(m.at), { kind: 'name', text: m.text }];
       }),
     );
@@ -810,11 +842,15 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHover,
         case 'fit':
           return move((map) => map.fitBounds(featureBounds(m.feature), { padding: FIT_PADDING }));
         case 'span':
-          return move((map) => map.flyTo({ center: m.at, zoom: spanZoom(m.km, shortSide(), m.at[1]) }));
+          return move((map) =>
+            map.flyTo({ center: m.at, zoom: spanZoom(m.km, shortSide(), m.at[1]) }),
+          );
         case 'pair':
           return move((map) =>
             map.fitBounds(
-              m.feature ? unionBounds(pairBounds(m.a, m.b), featureBounds(m.feature)) : pairBounds(m.a, m.b),
+              m.feature
+                ? unionBounds(pairBounds(m.a, m.b), featureBounds(m.feature))
+                : pairBounds(m.a, m.b),
               {
                 padding: REVEAL_PADDING,
                 maxZoom: spanZoom(NEIGHBOURHOOD_VIEW_KM, shortSide(), (m.a[1] + m.b[1]) / 2),
@@ -824,14 +860,19 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHover,
         case 'world': {
           // minZoom is the fitted zoom at the equator; the same allowance below it as the opening jump.
           const at = m.at ?? START;
-          return move((map) => map.flyTo({ center: at, zoom: map.getMinZoom() + latAllowance(at[1]) }));
+          return move((map) =>
+            map.flyTo({ center: at, zoom: map.getMinZoom() + latAllowance(at[1]) }),
+          );
         }
         case 'zoomOut':
           camera.current.held = null;
           mapRef.current?.stop();
           return move((map) => {
             const lat = map.getCenter().lat;
-            const zoom = Math.max(spanZoom(m.km, shortSide(), lat), map.getMinZoom() + latAllowance(lat));
+            const zoom = Math.max(
+              spanZoom(m.km, shortSide(), lat),
+              map.getMinZoom() + latAllowance(lat),
+            );
             if (zoom < map.getZoom()) map.easeTo({ zoom });
           });
       }

@@ -9,3 +9,4 @@ test-results/
 .cache/
 package-lock.json
 docs/
+*.md

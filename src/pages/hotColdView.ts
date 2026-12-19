@@ -41,7 +41,9 @@ export const HOT_COLD_NO_MATCH = 'No country or territory is called that.';
 /** `HOT_COLD_TOUCHING` at 0, else the colour of the first band whose `below` is above `km`. */
 export function hotColdColour(km: number): string {
   if (km === 0) return HOT_COLD_TOUCHING;
-  return (HOT_COLD_BANDS.find((band) => km < band.below) ?? HOT_COLD_BANDS[HOT_COLD_BANDS.length - 1]!).colour;
+  return (
+    HOT_COLD_BANDS.find((band) => km < band.below) ?? HOT_COLD_BANDS[HOT_COLD_BANDS.length - 1]!
+  ).colour;
 }
 
 export interface HotColdGuess {
@@ -92,7 +94,10 @@ export function hotColdReducer(state: HotColdState, action: HotColdAction): HotC
 
 /** The guesses closest first; guesses at the same distance stay in the order they were made. */
 export const byDistance = (state: Pick<HotColdState, 'guesses'>): HotColdGuess[] =>
-  state.guesses.map((guess, i) => ({ guess, i })).sort((a, b) => a.guess.km - b.guess.km || a.i - b.i).map(({ guess }) => guess);
+  state.guesses
+    .map((guess, i) => ({ guess, i }))
+    .sort((a, b) => a.guess.km - b.guess.km || a.i - b.i)
+    .map(({ guess }) => guess);
 
 /** `touching` at 0, else the distance in whole km with thousands grouped: `1,230 km`. */
 export const hotColdKmText = (km: number): string =>
@@ -102,7 +107,12 @@ export const hotColdKmText = (km: number): string =>
  * The distance of a guess from the hidden country: 0 for the hidden one itself, else the border
  * distance (GLB-C21), 0 when it is below `HOT_COLD_TOUCH_KM`.
  */
-export function guessKm(targetId: string, target: AreaFeature, id: string, guess: AreaFeature): number {
+export function guessKm(
+  targetId: string,
+  target: AreaFeature,
+  id: string,
+  guess: AreaFeature,
+): number {
   if (id === targetId) return 0;
   const km = borderDistanceKm(target, guess);
   return km < HOT_COLD_TOUCH_KM ? 0 : km;
@@ -113,15 +123,21 @@ export function guessKm(targetId: string, target: AreaFeature, id: string, guess
  * whether it was closer than every guess before or, if not, the closest of them (as close as it,
  * when both read the same, or not as close).
  */
-export function afterGuessText(guesses: readonly HotColdGuess[], nameOf: (id: string) => string): string {
+export function afterGuessText(
+  guesses: readonly HotColdGuess[],
+  nameOf: (id: string) => string,
+): string {
   const latest = guesses[guesses.length - 1];
   if (!latest) return '';
   const line = `${nameOf(latest.id)}: ${hotColdKmText(latest.km)}.`;
   const best = byDistance({ guesses: guesses.slice(0, -1) })[0];
   if (!best) return line;
   const bestText = `${nameOf(best.id)} (${hotColdKmText(best.km)})`;
-  if (hotColdKmText(latest.km) === hotColdKmText(best.km)) return `${line} As close as ${bestText}.`;
-  return latest.km < best.km ? `${line} Closer than any guess before.` : `${line} Not as close as ${bestText}.`;
+  if (hotColdKmText(latest.km) === hotColdKmText(best.km))
+    return `${line} As close as ${bestText}.`;
+  return latest.km < best.km
+    ? `${line} Closer than any guess before.`
+    : `${line} Not as close as ${bestText}.`;
 }
 
 /** Where the camera goes for a country: about `HOT_COLD_VIEW_KM` across, or all of it when bigger. */
@@ -168,7 +184,8 @@ type Drawn = Pick<HotColdState, 'targetId' | 'guesses' | 'over'>;
 
 /** Whether `id` is a country the page may show: a guess or, once over, the hidden one (GAM-C08). */
 export const countsAs = (state: Drawn, id: string | null): id is string =>
-  id !== null && (state.guesses.some((g) => g.id === id) || (state.over !== null && id === state.targetId));
+  id !== null &&
+  (state.guesses.some((g) => g.id === id) || (state.over !== null && id === state.targetId));
 
 /**
  * The country the globe names (GAM-C08): the hovered one, else the selected one, each only when
@@ -185,8 +202,13 @@ export function shownCountry(
 }
 
 /** The name marker's text for a shown country: `<name> · <km text>`, or `<name> · the hidden country` for the target once over. */
-export function hotColdMarkerText(state: Drawn, id: string, nameOf: (id: string) => string): string {
+export function hotColdMarkerText(
+  state: Drawn,
+  id: string,
+  nameOf: (id: string) => string,
+): string {
   const km = state.guesses.find((g) => g.id === id)?.km ?? 0;
-  const detail = state.over !== null && id === state.targetId ? HOT_COLD_HIDDEN_TEXT : hotColdKmText(km);
+  const detail =
+    state.over !== null && id === state.targetId ? HOT_COLD_HIDDEN_TEXT : hotColdKmText(km);
   return `${nameOf(id)} · ${detail}`;
 }

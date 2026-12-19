@@ -35,15 +35,18 @@ function report(tests: TestCase[]) {
 
 describe('[TLG-15] [TLG-C04] the flaky-test reporter', () => {
   it('writes one <file>:<line> <title> line per flaky test, the file relative to the root', () => {
-    const out = report([
-      fakeTest('flaky', ['group', 'one'], 12),
-      fakeTest('flaky', ['two'], 30),
-    ]);
+    const out = report([fakeTest('flaky', ['group', 'one'], 12), fakeTest('flaky', ['two'], 30)]);
     expect(out).toBe('e2e/foo.spec.ts:12 group › one\ne2e/foo.spec.ts:30 two\n');
   });
 
   it('writes nothing for passed, failed and skipped tests', () => {
-    expect(report([fakeTest('expected', ['a']), fakeTest('unexpected', ['b']), fakeTest('skipped', ['c'])])).toBe('');
+    expect(
+      report([
+        fakeTest('expected', ['a']),
+        fakeTest('unexpected', ['b']),
+        fakeTest('skipped', ['c']),
+      ]),
+    ).toBe('');
   });
 });
 
@@ -52,6 +55,7 @@ describe('[TLG-15] [TLG-C04] E2E_RETRIES', () => {
     expect(e2eRetries({ E2E_RETRIES: '1' })).toBe(1);
     expect(e2eRetries({ E2E_RETRIES: '0' })).toBe(0);
     expect(e2eRetries({ E2E_RETRIES: '3' })).toBe(3);
-    for (const v of [undefined, '', 'x', '-1', '1.5', ' 1']) expect(e2eRetries({ E2E_RETRIES: v })).toBe(0);
+    for (const v of [undefined, '', 'x', '-1', '1.5', ' 1'])
+      expect(e2eRetries({ E2E_RETRIES: v })).toBe(0);
   });
 });

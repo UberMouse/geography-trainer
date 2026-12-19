@@ -47,11 +47,13 @@ export function todayNumbers(
     else if (isStudied(p)) learning++;
   }
   return {
-    due: keepFirstOfPartners(curriculum, dueQuestions({ curriculum, progress, now }), new Set()).length,
+    due: keepFirstOfPartners(curriculum, dueQuestions({ curriculum, progress, now }), new Set())
+      .length,
     newToday,
     dailyCap,
     learning,
     learned,
-    sessionLength: buildSession({ curriculum, progress, now, introducedToday: newToday, dailyCap }).length,
+    sessionLength: buildSession({ curriculum, progress, now, introducedToday: newToday, dailyCap })
+      .length,
   };
 }

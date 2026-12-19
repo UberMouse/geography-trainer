@@ -40,7 +40,11 @@ const looks: Record<string, CountryLook> = {
 const look = (id: string) => looks[id] ?? { state: 'locked', fill: PROGRESS_COLOURS.locked };
 
 describe('[SCR-06, SCR-C08] countriesMode', () => {
-  const features = [country('big', [0, 0]), country('tiny', [20, 20], true), country('other', [40, 0])];
+  const features = [
+    country('big', [0, 0]),
+    country('tiny', [20, 20], true),
+    country('other', [40, 0]),
+  ];
 
   it('fills every country by its look', () => {
     const mode = countriesMode(features, look);
@@ -67,8 +71,18 @@ describe('[SCR-15, SCR-17, SCR-C08] drillMode', () => {
   const regions = [region('r.a', [0, 0]), region('r.b', [2, 0])];
 
   it('fills the features with a colour and leaves the rest unfilled', () => {
-    const mode = drillMode(regions, (id) => (id === 'r.a' ? '#123456' : null), [], () => null);
-    expect(mode).toEqual({ kind: 'progress', features: regions, fills: { 'r.a': '#123456' }, dots: [] });
+    const mode = drillMode(
+      regions,
+      (id) => (id === 'r.a' ? '#123456' : null),
+      [],
+      () => null,
+    );
+    expect(mode).toEqual({
+      kind: 'progress',
+      features: regions,
+      fills: { 'r.a': '#123456' },
+      dots: [],
+    });
   });
 
   it('colours each place dot by its state, or neutral when it has none', () => {
@@ -76,7 +90,12 @@ describe('[SCR-15, SCR-17, SCR-C08] drillMode', () => {
       { id: 'p1', at: [1, 1] as LngLat },
       { id: 'p2', at: [3, 1] as LngLat },
     ];
-    const mode = drillMode([], () => null, places, (id) => (id === 'p1' ? PROGRESS_COLOURS.new : null));
+    const mode = drillMode(
+      [],
+      () => null,
+      places,
+      (id) => (id === 'p1' ? PROGRESS_COLOURS.new : null),
+    );
     expect(mode.kind === 'progress' && mode.dots).toEqual([
       { id: 'p1', at: [1, 1], colour: PROGRESS_COLOURS.new },
       { id: 'p2', at: [3, 1], colour: NEUTRAL_DOT },

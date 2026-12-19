@@ -1,13 +1,15 @@
 import { Alert, Anchor, Group, Stack, Text, Title } from '@mantine/core';
 import { useEffect, useMemo, useReducer, useState, type Ref } from 'react';
 import { Link } from 'react-router';
-import { gateOpen, isNameItemId, itemKey, nameCountryId, type Curriculum } from '../engine/curriculum';
-import { buildSession, type SessionQuestion } from '../engine/session';
 import {
-  answerCurrent,
-  questionsRemain,
-  skipCurrent,
-} from '../engine/sessionRun';
+  gateOpen,
+  isNameItemId,
+  itemKey,
+  nameCountryId,
+  type Curriculum,
+} from '../engine/curriculum';
+import { buildSession, type SessionQuestion } from '../engine/session';
+import { answerCurrent, questionsRemain, skipCurrent } from '../engine/sessionRun';
 import { localDayKey, type ItemProgress, type ProgressMap } from '../engine/srs';
 import { introducedToday } from '../engine/today';
 import { loadRegions, type CountriesData, type RegionsData } from '../data/loaders';
@@ -60,19 +62,23 @@ interface SessionData {
 }
 
 const loadSessionData = async (): Promise<SessionData> => {
-  const { countries, places, progress, finishedTests, curriculum, dailyNewCap } = await loadWorldData();
+  const { countries, places, progress, finishedTests, curriculum, dailyNewCap } =
+    await loadWorldData();
   const now = new Date();
   const dayKey = localDayKey(now, -now.getTimezoneOffset());
   const kept = keptRun(curriculum, progress, now);
   // A test-out finished since the session was saved is no longer offered (SES-27).
-  const resumed = kept && keepTestable(kept, (id) => showsTestOutLink(curriculum, progress, finishedTests, id));
-  const questions = resumed ? [...resumed.run.queue] : buildSession({
-    curriculum,
-    progress,
-    now,
-    dailyCap: dailyNewCap,
-    introducedToday: introducedToday(curriculum, progress, now, -now.getTimezoneOffset()),
-  });
+  const resumed =
+    kept && keepTestable(kept, (id) => showsTestOutLink(curriculum, progress, finishedTests, id));
+  const questions = resumed
+    ? [...resumed.run.queue]
+    : buildSession({
+        curriculum,
+        progress,
+        now,
+        dailyCap: dailyNewCap,
+        introducedToday: introducedToday(curriculum, progress, now, -now.getTimezoneOffset()),
+      });
   // The session only asks these items, so these are all the regions it needs,
   // plus those of a resumed session's mastered items, so a mastered region's line can name its country.
   const needed = countriesNeedingRegions(curriculum, [
@@ -89,10 +95,24 @@ const loadSessionData = async (): Promise<SessionData> => {
     const countryId = itemKey(curriculum.items.get(itemId)!.countryId);
     items.set(
       itemId,
-      buildExerciseItem(exerciseItemIdOf(itemId), { countries, places, regions: regions.get(countryId) }),
+      buildExerciseItem(exerciseItemIdOf(itemId), {
+        countries,
+        places,
+        regions: regions.get(countryId),
+      }),
     );
   }
-  return { countries, progress, finishedTests, curriculum, questions, resumed, dayKey, regions, items };
+  return {
+    countries,
+    progress,
+    finishedTests,
+    curriculum,
+    questions,
+    resumed,
+    dayKey,
+    regions,
+    items,
+  };
 };
 
 /** Today's study session: countries, regions and places, each answer saved as it is given. */
@@ -104,11 +124,7 @@ export default function Session() {
       <Title order={1} size="h3">
         Study
       </Title>
-      <Status
-        state={data}
-        retry={retry}
-        failure={WORLD_LOAD_FAILURE}
-      >
+      <Status state={data} retry={retry} failure={WORLD_LOAD_FAILURE}>
         {(loaded) => <Runner data={loaded} />}
       </Status>
     </Stack>
@@ -212,7 +228,12 @@ function Runner({ data }: { data: SessionData }) {
     const next = answerCurrent(run, { correct: result.correct });
     // Saved as answered, so a reload carries on after this question rather than asking it again.
     saveSessionRun(data.dayKey, next, masteryAfter.mastered, masteryAfter.testable);
-    dispatch({ type: 'answered', progress: progressAfter, mastery: masteryAfter, answeredRun: next });
+    dispatch({
+      type: 'answered',
+      progress: progressAfter,
+      mastery: masteryAfter,
+      answeredRun: next,
+    });
   };
 
   const onNext = () => {
@@ -260,7 +281,15 @@ interface SessionSummaryProps {
 }
 
 /** The session's end: its score, what it unlocked, and the day's close. */
-function SessionSummary({ curriculum, progress, mastery, run, unsaved, endRef, nameOf }: SessionSummaryProps) {
+function SessionSummary({
+  curriculum,
+  progress,
+  mastery,
+  run,
+  unsaved,
+  endRef,
+  nameOf,
+}: SessionSummaryProps) {
   const unlocks = unlockLines(curriculum, progress, mastery.mastered, nameOf);
   const gates = gateOpenedLines(curriculum, progress, mastery.mastered);
   const names = nameLines(mastery.mastered, nameOf);
@@ -288,7 +317,9 @@ function SessionSummary({ curriculum, progress, mastery, run, unsaved, endRef, n
       ))}
       {(gates.some((line) => line.opened > 0) ||
         unlocks.some(
-          (line) => curriculum.items.get(line.id)?.tier !== 'country' || gateOpen(curriculum, progress, line.id),
+          (line) =>
+            curriculum.items.get(line.id)?.tier !== 'country' ||
+            gateOpen(curriculum, progress, line.id),
         )) && <Text>These join your new questions from your next session.</Text>}
       <Text>{EVERYTHING_TODAY_TEXT}</Text>
       <Anchor component={Link} to="/">

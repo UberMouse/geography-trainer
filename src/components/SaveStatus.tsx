@@ -27,7 +27,8 @@ export default function SaveStatus() {
     <Alert color="red" mb="md">
       <Text mb="sm">
         Your last {unsaved === 1 ? 'answer' : `${unsaved} answers`} could not be saved. You can keep
-        going; closing or reloading the app before it is saved loses {unsaved === 1 ? 'it' : 'them'}.
+        going; closing or reloading the app before it is saved loses {unsaved === 1 ? 'it' : 'them'}
+        .
       </Text>
       <Button onClick={() => void queue.retry()}>Retry</Button>
     </Alert>

@@ -77,7 +77,10 @@ export function keptRun(
  * `saved` with `testable` cut to the ids for which `shows` still holds, so a test-out finished
  * since the session was saved is not offered again; `mastered` (the unlock lines) is kept whole.
  */
-export function keepTestable(saved: SavedSession, shows: (itemId: string) => boolean): SavedSession {
+export function keepTestable(
+  saved: SavedSession,
+  shows: (itemId: string) => boolean,
+): SavedSession {
   return { ...saved, testable: saved.testable.filter(shows) };
 }
 
@@ -88,7 +91,11 @@ export interface SessionMastery {
 }
 
 /** `mastery` with `itemId` added as mastered, and as testable when `testOut` (answer order kept). */
-export function withMastered(mastery: SessionMastery, itemId: string, testOut: boolean): SessionMastery {
+export function withMastered(
+  mastery: SessionMastery,
+  itemId: string,
+  testOut: boolean,
+): SessionMastery {
   return {
     mastered: [...mastery.mastered, itemId],
     testable: testOut ? [...mastery.testable, itemId] : mastery.testable,
@@ -100,7 +107,10 @@ export function withMastered(mastery: SessionMastery, itemId: string, testOut: b
  * `isTestable` now accepts appended to `testable`, in `mastered` order; `mastery` itself when none
  * is. A country mastered while its gate was shut joins `testable` this way once the gate opens.
  */
-export function withGateRecheck(mastery: SessionMastery, isTestable: (itemId: string) => boolean): SessionMastery {
+export function withGateRecheck(
+  mastery: SessionMastery,
+  isTestable: (itemId: string) => boolean,
+): SessionMastery {
   const added = mastery.mastered.filter(
     (id, i) =>
       itemTier(id) === 'country' &&
@@ -199,7 +209,10 @@ export function unlockLines(
         : '';
     // A regions-tier country's regions with no places stay locked until its regions with places are mastered (CUR-23).
     const partial = item?.tier === 'country' && hasRegionsWithoutPlaces(id) ? ' with places' : '';
-    lines.push({ id, text: `Unlocked: ${nameOf(id)}'s ${unlocked.tier}s${partial}${owner}${rest}` });
+    lines.push({
+      id,
+      text: `Unlocked: ${nameOf(id)}'s ${unlocked.tier}s${partial}${owner}${rest}`,
+    });
   }
   return lines;
 }
@@ -215,7 +228,8 @@ export function nameLines(
 ): { id: string; text: string }[] {
   const names = [...new Set(masteredIds)].filter((id) => itemTier(id) === 'country').map(nameOf);
   if (names.length === 0) return [];
-  const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}`;
+  const list =
+    names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}`;
   return [{ id: 'names', text: `${list} can now be named from the globe.` }];
 }
 
@@ -233,7 +247,9 @@ export function gateOpenedLines(
   masteredIds: readonly string[],
 ): { id: string; text: string; opened: number }[] {
   const now = masteredCountryCount(curriculum, progress);
-  const sessionCountries = [...new Set(masteredIds)].filter((id) => curriculum.items.get(id)?.tier === 'country');
+  const sessionCountries = [...new Set(masteredIds)].filter(
+    (id) => curriculum.items.get(id)?.tier === 'country',
+  );
   const before = now - sessionCountries.length;
   const lines: { id: string; text: string; opened: number }[] = [];
   for (const gate of [GATE_WAVE1_MASTERED_COUNTRIES, GATE_WAVE2_MASTERED_COUNTRIES]) {
@@ -241,10 +257,14 @@ export function gateOpenedLines(
     let opened = 0;
     for (const item of curriculum.items.values()) {
       const own = progress[item.id];
-      if (item.tier !== 'country' || item.children.length === 0 || !own || !isMastered(own)) continue;
+      if (item.tier !== 'country' || item.children.length === 0 || !own || !isMastered(own))
+        continue;
       if (countryGate(curriculum, item.id) === gate) opened++;
     }
-    const wave = gate === GATE_WAVE1_MASTERED_COUNTRIES ? 'the other countries with 50 or more places' : 'all other countries';
+    const wave =
+      gate === GATE_WAVE1_MASTERED_COUNTRIES
+        ? 'the other countries with 50 or more places'
+        : 'all other countries';
     lines.push({
       id: `gate:${gate}`,
       text:
@@ -289,13 +309,26 @@ export function initialSessionPageState(
   };
 }
 
-export function sessionPageReducer(state: SessionPageState, action: SessionPageAction): SessionPageState {
+export function sessionPageReducer(
+  state: SessionPageState,
+  action: SessionPageAction,
+): SessionPageState {
   switch (action.type) {
     case 'answered':
-      return { ...state, progress: action.progress, mastery: action.mastery, answeredRun: action.answeredRun };
+      return {
+        ...state,
+        progress: action.progress,
+        mastery: action.mastery,
+        answeredRun: action.answeredRun,
+      };
     case 'recordFailed':
       return { ...state, recordFailed: true, answeredRun: action.answeredRun };
     case 'next':
-      return { ...state, run: state.answeredRun ?? state.run, answeredRun: null, recordFailed: false };
+      return {
+        ...state,
+        run: state.answeredRun ?? state.run,
+        answeredRun: null,
+        recordFailed: false,
+      };
   }
 }

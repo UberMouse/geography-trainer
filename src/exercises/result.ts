@@ -87,7 +87,11 @@ export function tapResult(item: ExerciseItem, tap: LngLat, timeMs: number): Exer
  * A name question's result (EXR-C11): `correct` when `chosenId` (null for "I don't know") is the
  * item, graded by `gradeName`; no `km` or `maptapScore`.
  */
-export function nameResult(item: ExerciseItem, chosenId: string | null, timeMs: number): ExerciseResult {
+export function nameResult(
+  item: ExerciseItem,
+  chosenId: string | null,
+  timeMs: number,
+): ExerciseResult {
   const correct = chosenId === item.id;
   return { rating: gradeName(correct, timeMs), correct, timeMs };
 }

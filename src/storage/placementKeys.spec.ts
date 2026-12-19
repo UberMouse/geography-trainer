@@ -10,9 +10,12 @@ describe('[PLC-C08] placementKey', () => {
 });
 
 describe('[PLC-C08] isPlacementKey', () => {
-  it.each(['placement:countries', 'placement:country:peru', 'placement:region:us.tx'])('accepts %s', (key) => {
-    expect(isPlacementKey(key)).toBe(true);
-  });
+  it.each(['placement:countries', 'placement:country:peru', 'placement:region:us.tx'])(
+    'accepts %s',
+    (key) => {
+      expect(isPlacementKey(key)).toBe(true);
+    },
+  );
 
   it.each([
     'placement:',

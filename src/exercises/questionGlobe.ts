@@ -134,7 +134,9 @@ export function revealCamera(item: ExerciseItem, tap: LngLat): CameraMove {
   if (km > REVEAL_FAR_SIDE_KM) return { kind: 'world', at: answer };
   if (km > REVEAL_WORLD_KM) return { kind: 'world', at: midpoint(tap, answer) };
   const { target } = item;
-  return 'feature' in target ? { kind: 'pair', a: tap, b: answer, feature: target.feature } : { kind: 'pair', a: tap, b: answer };
+  return 'feature' in target
+    ? { kind: 'pair', a: tap, b: answer, feature: target.feature }
+    : { kind: 'pair', a: tap, b: answer };
 }
 
 /**

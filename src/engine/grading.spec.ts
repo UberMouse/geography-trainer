@@ -81,10 +81,13 @@ describe('gradeTap', () => {
     featureSizeKm: 1000,
   };
 
-  it.each(['country', 'region'] as const)('[GRD-03, GRD-C03] %s inside: Easy at 25% of size, Good just past', (tier) => {
-    expect(gradeTap({ ...base, tier, kmFromAnswer: 250 })).toBe(Rating.Easy);
-    expect(gradeTap({ ...base, tier, kmFromAnswer: 250.1 })).toBe(Rating.Good);
-  });
+  it.each(['country', 'region'] as const)(
+    '[GRD-03, GRD-C03] %s inside: Easy at 25% of size, Good just past',
+    (tier) => {
+      expect(gradeTap({ ...base, tier, kmFromAnswer: 250 })).toBe(Rating.Easy);
+      expect(gradeTap({ ...base, tier, kmFromAnswer: 250.1 })).toBe(Rating.Good);
+    },
+  );
   it('[GRD-03] inside ignores kmOutsideBorder', () => {
     expect(gradeTap({ ...base, kmFromAnswer: 900, kmOutsideBorder: 99_999 })).toBe(Rating.Good);
   });
@@ -191,7 +194,13 @@ describe('[GRD-C05] maptap score formula', () => {
 describe('[GRD-03] a region tap inside, far from the answer point', () => {
   it('is Good', () => {
     expect(
-      gradeTap({ tier: 'region', inside: true, kmFromAnswer: 900, kmOutsideBorder: 0, featureSizeKm: 1000 }),
+      gradeTap({
+        tier: 'region',
+        inside: true,
+        kmFromAnswer: 900,
+        kmOutsideBorder: 0,
+        featureSizeKm: 1000,
+      }),
     ).toBe(Rating.Good);
   });
 });

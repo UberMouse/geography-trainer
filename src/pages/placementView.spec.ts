@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { answerPlacement, finishPlacement, nextQuestion, startPlacement, type PlacementResult } from '../engine/placement';
+import {
+  answerPlacement,
+  finishPlacement,
+  nextQuestion,
+  startPlacement,
+  type PlacementResult,
+} from '../engine/placement';
 import type { PlacementOutcome } from '../engine/srs';
 import {
   emptyPoolText,
@@ -14,7 +20,14 @@ import {
 /** A result with the given number of items of each outcome. */
 function result(
   estimate: number,
-  n: { passed?: number; known?: number; close?: number; below?: number; failed?: number; above?: number },
+  n: {
+    passed?: number;
+    known?: number;
+    close?: number;
+    below?: number;
+    failed?: number;
+    above?: number;
+  },
 ): PlacementResult {
   const outcomes: Record<string, PlacementOutcome> = {};
   const add = (count: number | undefined, outcome: PlacementOutcome) => {
@@ -66,9 +79,15 @@ describe('[PLC-19] saveFailureText', () => {
 
 describe('[PLC-21] emptyPoolText', () => {
   it('names the tier in the singular', () => {
-    expect(emptyPoolText('countries')).toBe('There is nothing left to place: every country is already placed or being studied.');
-    expect(emptyPoolText('regions')).toBe('There is nothing left to place: every region is already placed or being studied.');
-    expect(emptyPoolText('places')).toBe('There is nothing left to place: every place is already placed or being studied.');
+    expect(emptyPoolText('countries')).toBe(
+      'There is nothing left to place: every country is already placed or being studied.',
+    );
+    expect(emptyPoolText('regions')).toBe(
+      'There is nothing left to place: every region is already placed or being studied.',
+    );
+    expect(emptyPoolText('places')).toBe(
+      'There is nothing left to place: every place is already placed or being studied.',
+    );
   });
 
   it('says what was started in the country or region being tested out of', () => {
@@ -83,7 +102,9 @@ describe('[PLC-21] emptyPoolText', () => {
 
 describe('[PLC-20] resultLines', () => {
   it('says what each group of countries does, with many', () => {
-    expect(resultLines(result(5, { passed: 4, below: 12, failed: 1, above: 30 }), 'countries')).toEqual([
+    expect(
+      resultLines(result(5, { passed: 4, below: 12, failed: 1, above: 30 }), 'countries'),
+    ).toEqual([
       'Your level: 5 of 8.',
       '4 countries you got right come back within a couple of days to confirm.',
       '12 countries you probably know start at tapping on a bordered map.',
@@ -92,7 +113,12 @@ describe('[PLC-20] resultLines', () => {
   });
 
   it('says what the likely-known and close countries do', () => {
-    expect(resultLines(result(6, { passed: 9, known: 120, close: 3, below: 10, failed: 2, above: 90 }), 'countries')).toEqual([
+    expect(
+      resultLines(
+        result(6, { passed: 9, known: 120, close: 3, below: 10, failed: 2, above: 90 }),
+        'countries',
+      ),
+    ).toEqual([
       'Your level: 6 of 8.',
       '9 countries you got right come back within a couple of days to confirm.',
       '120 countries you very likely know come back one at a time over the next few weeks to confirm.',
@@ -182,7 +208,13 @@ describe('[PLC-10, PLC-12, PLC-19, PLC-20] placementRunReducer', () => {
 
   it('reveals an answer on the same state and question', () => {
     const phase = phaseOf(revealed);
-    expect(phase).toEqual({ kind: 'revealed', state: first.state, question: first.question, answered, credit: 1 });
+    expect(phase).toEqual({
+      kind: 'revealed',
+      state: first.state,
+      question: first.question,
+      answered,
+      credit: 1,
+    });
     if (phase.kind !== 'revealed') throw new Error('expected revealed');
     expect(phase.state).toBe(first.state);
     expect(phase.question).toBe(first.question);
@@ -190,7 +222,10 @@ describe('[PLC-10, PLC-12, PLC-19, PLC-20] placementRunReducer', () => {
 
   it('asks the following question after a reveal', () => {
     const following = nextQuestion(answered, rng)!;
-    expect(phaseOf(placementRunReducer(revealed, { type: 'next', following }))).toEqual({ kind: 'asking', ...following });
+    expect(phaseOf(placementRunReducer(revealed, { type: 'next', following }))).toEqual({
+      kind: 'asking',
+      ...following,
+    });
   });
 
   it('ends from a question or from a reveal, saving', () => {
@@ -200,14 +235,23 @@ describe('[PLC-10, PLC-12, PLC-19, PLC-20] placementRunReducer', () => {
 
   it('walks the saving status: failed, retry, saved', () => {
     const failed = placementRunReducer(ended, { type: 'saveFailed', error: 'disk full' });
-    expect(phaseOf(failed)).toMatchObject({ kind: 'ended', saving: { status: 'failed', error: 'disk full' } });
+    expect(phaseOf(failed)).toMatchObject({
+      kind: 'ended',
+      saving: { status: 'failed', error: 'disk full' },
+    });
     const retrying = placementRunReducer(failed, { type: 'retry' });
     expect(phaseOf(retrying)).toMatchObject({ saving: { status: 'saving' } });
-    expect(phaseOf(placementRunReducer(retrying, { type: 'saved' }))).toMatchObject({ saving: { status: 'saved' } });
+    expect(phaseOf(placementRunReducer(retrying, { type: 'saved' }))).toMatchObject({
+      saving: { status: 'saved' },
+    });
   });
 
   it('appends a failed answer save in a question and after the test ended', () => {
-    const one = placementRunReducer(asking, { type: 'answerSaveFailed', itemId: 'a', message: 'x' });
+    const one = placementRunReducer(asking, {
+      type: 'answerSaveFailed',
+      itemId: 'a',
+      message: 'x',
+    });
     expect(one.failedSaves).toEqual([{ itemId: 'a', message: 'x' }]);
     expect(one.phase).toBe(asking.phase);
     const two = placementRunReducer(
@@ -222,7 +266,9 @@ describe('[PLC-10, PLC-12, PLC-19, PLC-20] placementRunReducer', () => {
     const following = nextQuestion(answered, rng)!;
     expect(placementRunReducer(ended, { type: 'answer', answered, credit: 1 })).toBe(ended);
     expect(placementRunReducer(asking, { type: 'next', following })).toBe(asking);
-    expect(placementRunReducer(asking, { type: 'answer', answered: first.state, credit: 0 }).phase.kind).toBe('revealed');
+    expect(
+      placementRunReducer(asking, { type: 'answer', answered: first.state, credit: 0 }).phase.kind,
+    ).toBe('revealed');
     expect(placementRunReducer(revealed, { type: 'answer', answered, credit: 1 })).toBe(revealed);
     expect(placementRunReducer(ended, { type: 'end', result })).toBe(ended);
     expect(placementRunReducer(ended, { type: 'retry' })).toBe(ended);

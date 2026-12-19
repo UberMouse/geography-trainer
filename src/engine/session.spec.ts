@@ -12,7 +12,15 @@ import {
 } from './curriculum';
 import { buildSession, dueQuestions } from './session';
 import { Rating } from 'ts-fsrs';
-import { applyAnswer, createProgress, flagNew, localDayKey, nextDue, seedFromPlacement, type ItemProgress } from './srs';
+import {
+  applyAnswer,
+  createProgress,
+  flagNew,
+  localDayKey,
+  nextDue,
+  seedFromPlacement,
+  type ItemProgress,
+} from './srs';
 import type { Place } from './types';
 import { earlyCountries, gateFillers, withFillersMastered } from './gateFixtures';
 
@@ -61,7 +69,13 @@ function dueProgress(itemId: string, rung: 1 | 2 | 3, daysAgo: number): ItemProg
   const card = base.cards[base.rung]!;
   const due = NOW.getTime() - daysAgo * DAY;
   const reviewed = card.last_review === undefined ? {} : { last_review: due - DAY };
-  return { ...base, cards: { ...base.cards, [base.rung]: { ...card, reps: Math.max(card.reps, 1), due, ...reviewed } } };
+  return {
+    ...base,
+    cards: {
+      ...base.cards,
+      [base.rung]: { ...card, reps: Math.max(card.reps, 1), due, ...reviewed },
+    },
+  };
 }
 
 function longestRun(rungs: number[]): number {
@@ -98,7 +112,13 @@ describe('buildSession', () => {
       [cid(1)]: dueProgress(cid(1), 2, 1),
       [cid(2)]: dueProgress(cid(2), 3, -2),
     };
-    const q = buildSession({ curriculum: cur, progress, now: NOW, introducedToday: DAILY_NEW_CAP, rng });
+    const q = buildSession({
+      curriculum: cur,
+      progress,
+      now: NOW,
+      introducedToday: DAILY_NEW_CAP,
+      rng,
+    });
     expect(q).toEqual([{ itemId: cid(1), rung: 2 }]);
   });
 
@@ -109,14 +129,25 @@ describe('buildSession', () => {
       return { ...p, cards: { ...p.cards, [p.rung]: { ...card, due: NOW.getTime() + offsetMs } } };
     };
     const progress = { [cid(1)]: at(cid(1), 0), [cid(2)]: at(cid(2), 1) };
-    const q = buildSession({ curriculum: cur, progress, now: NOW, introducedToday: DAILY_NEW_CAP, rng });
+    const q = buildSession({
+      curriculum: cur,
+      progress,
+      now: NOW,
+      introducedToday: DAILY_NEW_CAP,
+      rng,
+    });
     expect(q).toEqual([{ itemId: cid(1), rung: 1 }]);
   });
 
   it('[SES-02, SES-11, SES-C02, GRD-14] an item missed at 10:00, its card due at 10:01, is asked again from 12:00, at its rung', () => {
     const tenAm = new Date('2026-03-10T10:00:00Z');
     const missed = applyAnswer(
-      seedFromPlacement(cid(1), 'untestedAtOrBelow', new Date(tenAm.getTime() - DAY), localDayKey(tenAm, 0)),
+      seedFromPlacement(
+        cid(1),
+        'untestedAtOrBelow',
+        new Date(tenAm.getTime() - DAY),
+        localDayKey(tenAm, 0),
+      ),
       2,
       Rating.Again,
       tenAm,
@@ -125,14 +156,25 @@ describe('buildSession', () => {
     expect(missed.cards[2]!.due).toBe(tenAm.getTime() + 60_000);
     const progress = { [cid(1)]: missed };
     const sessionAt = (time: string) =>
-      buildSession({ curriculum: cur, progress, now: new Date(`2026-03-10T${time}:00Z`), introducedToday: DAILY_NEW_CAP });
+      buildSession({
+        curriculum: cur,
+        progress,
+        now: new Date(`2026-03-10T${time}:00Z`),
+        introducedToday: DAILY_NEW_CAP,
+      });
     expect(sessionAt('11:59')).toEqual([]);
     expect(sessionAt('12:00')).toEqual([{ itemId: cid(1), rung: 2 }]);
   });
 
   it('[SES-01] orders items with equal due times by item id, not curriculum order', () => {
     // The easier countries come first in the curriculum but have the larger ids.
-    const countries = ['z', 'y', 'x'].map((id) => ({ id, name: id, places: 1, hasRegions: false, regions: [] }));
+    const countries = ['z', 'y', 'x'].map((id) => ({
+      id,
+      name: id,
+      places: 1,
+      hasRegions: false,
+      regions: [],
+    }));
     const rev = buildCurriculum(
       countries,
       [],
@@ -141,7 +183,13 @@ describe('buildSession', () => {
     const ids = countries.map((c) => countryItemId(c.id));
     expect([...unlockedItems(rev, {}).map((i) => i.id)]).toEqual(ids);
     const progress = Object.fromEntries(ids.map((id) => [id, dueProgress(id, 1, 2)]));
-    const q = buildSession({ curriculum: rev, progress, now: NOW, introducedToday: DAILY_NEW_CAP, rng });
+    const q = buildSession({
+      curriculum: rev,
+      progress,
+      now: NOW,
+      introducedToday: DAILY_NEW_CAP,
+      rng,
+    });
     expect(q.map((x) => x.itemId)).toEqual([...ids].sort());
   });
 
@@ -169,29 +217,47 @@ describe('buildSession', () => {
     // The early countries (CUR-21) have more places than small, so small has a gate.
     const early = earlyCountries(4);
     const c = buildCurriculum(
-      [{ id: 'small', name: 'small', places: 3, hasRegions: false, regions: [] }, ...early.countries],
+      [
+        { id: 'small', name: 'small', places: 3, hasRegions: false, regions: [] },
+        ...early.countries,
+      ],
       [],
-      [place('p0', 'small', 'city', 1), place('p1', 'small', 'city', 1), place('p2', 'small', 'city', 1), ...early.places],
+      [
+        place('p0', 'small', 'city', 1),
+        place('p1', 'small', 'city', 1),
+        place('p2', 'small', 'city', 1),
+        ...early.places,
+      ],
     );
     const close = seedFromPlacement(placeItemId('p1'), 'close', NOW, localDayKey(NOW, 0));
     const closeDue = {
       ...close,
-      cards: Object.fromEntries(Object.entries(close.cards).map(([r, card]) => [r, { ...card, due: NOW.getTime() - DAY }])),
+      cards: Object.fromEntries(
+        Object.entries(close.cards).map(([r, card]) => [r, { ...card, due: NOW.getTime() - DAY }]),
+      ),
     };
     const progress = {
-      [countryItemId('small')]: { ...dueProgress(countryItemId('small'), 1, -9), l3PassDays: ['2026-03-01', '2026-03-02'] },
+      [countryItemId('small')]: {
+        ...dueProgress(countryItemId('small'), 1, -9),
+        l3PassDays: ['2026-03-01', '2026-03-02'],
+      },
       [placeItemId('p0')]: dueProgress(placeItemId('p0'), 1, 1),
       [placeItemId('p1')]: closeDue,
     };
-    const q = buildSession({ curriculum: c, progress, now: NOW, introducedToday: 0, rng }).map((x) => x.itemId);
+    const q = buildSession({ curriculum: c, progress, now: NOW, introducedToday: 0, rng }).map(
+      (x) => x.itemId,
+    );
     // The early countries come as new countries; nothing of small's but p0 comes.
     // Small is mastered, so its name card is new too (CUR-25): not under test here.
-    expect(q.filter((id) => !id.startsWith('country:early-') && !id.startsWith('name:'))).toEqual([placeItemId('p0')]);
+    expect(q.filter((id) => !id.startsWith('country:early-') && !id.startsWith('name:'))).toEqual([
+      placeItemId('p0'),
+    ]);
   });
 
   it('[SES-03] caps new items at dailyCap minus introducedToday', () => {
     const count = (introducedToday: number, dailyCap?: number) =>
-      buildSession({ curriculum: cur, progress: {}, now: NOW, introducedToday, dailyCap, rng }).length;
+      buildSession({ curriculum: cur, progress: {}, now: NOW, introducedToday, dailyCap, rng })
+        .length;
     expect(count(0)).toBe(15);
     expect(count(10)).toBe(5);
     expect(count(2, 4)).toBe(2);
@@ -240,7 +306,8 @@ describe('buildSession', () => {
     );
     const input = { curriculum: c, progress, now: NOW, introducedToday: 0, rng };
     // Mastered countries open their name cards (CUR-25): not under test here.
-    const unnamed = (q: { itemId: string }[]) => q.map((x) => x.itemId).filter((id) => !isNameItemId(id));
+    const unnamed = (q: { itemId: string }[]) =>
+      q.map((x) => x.itemId).filter((id) => !isNameItemId(id));
     const all = unnamed(buildSession(input));
     expect(all).toEqual([placeItemId('c'), placeItemId('m'), placeItemId('d')]);
     const cities = unnamed(buildSession({ ...input, placeTypes: new Set(['city']) }));
@@ -259,7 +326,8 @@ describe('buildSession', () => {
 
   it('[SES-04, SES-05] caps placement-seeded items as new, asked at L2, and asks nothing twice', () => {
     const progress: Record<string, ItemProgress> = {};
-    for (let i = 0; i < 30; i++) progress[cid(i)] = seedFromPlacement(cid(i), 'untestedAtOrBelow', NOW, localDayKey(NOW, 0));
+    for (let i = 0; i < 30; i++)
+      progress[cid(i)] = seedFromPlacement(cid(i), 'untestedAtOrBelow', NOW, localDayKey(NOW, 0));
     const q = buildSession({ curriculum: cur, progress, now: NOW, introducedToday: 0, rng });
     expect(q).toHaveLength(15);
     expect(q.every((x) => x.rung === 2)).toBe(true);
@@ -284,7 +352,14 @@ describe('buildSession', () => {
   it('[SES-07] avoids a long run when a better order exists', () => {
     // Two due L2 reviews ahead of four new L1 items: a greedy order gave 2,2,1,1,1,1.
     const progress = { [cid(0)]: dueProgress(cid(0), 2, 2), [cid(1)]: dueProgress(cid(1), 2, 1) };
-    const q = buildSession({ curriculum: cur, progress, now: NOW, introducedToday: 0, dailyCap: 4, rng });
+    const q = buildSession({
+      curriculum: cur,
+      progress,
+      now: NOW,
+      introducedToday: 0,
+      dailyCap: 4,
+      rng,
+    });
     expect(q.map((x) => x.rung).sort()).toEqual([1, 1, 1, 1, 2, 2]);
     expect(longestRun(q.map((x) => x.rung))).toBeLessThanOrEqual(2);
   });
@@ -296,7 +371,14 @@ describe('buildSession', () => {
       const p = dueProgress(cid(i), 1, 5 - i);
       progress[cid(i)] = { ...p, rung: 2, highestRung: 2, cards: { 2: p.cards[1]! } };
     }
-    const q = buildSession({ curriculum: cur, progress, now: NOW, introducedToday: 0, dailyCap: 15, rng });
+    const q = buildSession({
+      curriculum: cur,
+      progress,
+      now: NOW,
+      introducedToday: 0,
+      dailyCap: 15,
+      rng,
+    });
     const rungs = q.map((x) => x.rung);
     expect(rungs).toHaveLength(18);
     expect(longestRun(rungs)).toBe(4);
@@ -323,7 +405,13 @@ describe('buildSession', () => {
         const mix = Array.from({ length: len }, (_, i) => Math.floor(code / 3 ** i) % 3);
         const progress: Record<string, ItemProgress> = {};
         mix.forEach((d, i) => (progress[cid(i)] = dueProgress(cid(i), rungOf[d]!, 20 - i)));
-        const q = buildSession({ curriculum: cur, progress, now: NOW, introducedToday: DAILY_NEW_CAP, rng });
+        const q = buildSession({
+          curriculum: cur,
+          progress,
+          now: NOW,
+          introducedToday: DAILY_NEW_CAP,
+          rng,
+        });
         const rungs = q.map((x) => x.rung);
         expect(rungs, mix.join('')).toHaveLength(len);
         // The target is max(2, best); a mix whose best is 1 (a single item, strict alternation) may
@@ -398,30 +486,80 @@ describe('[SES-33, SES-C02] a place flagged for study', () => {
   const ids = (qs: { itemId: string }[]) => qs.map((q) => q.itemId);
 
   it('is the one new item when there is room for one, with 20 others waiting', () => {
-    const q = buildSession({ curriculum: cur, progress: flagged(NOW), now: NOW, introducedToday: 14, dailyCap: 15, rng });
+    const q = buildSession({
+      curriculum: cur,
+      progress: flagged(NOW),
+      now: NOW,
+      introducedToday: 14,
+      dailyCap: 15,
+      rng,
+    });
     expect(q).toEqual([{ itemId: flagId, rung: 1 }]);
-    expect(ids(buildSession({ curriculum: cur, progress: base(), now: NOW, introducedToday: 14, dailyCap: 15, rng }))).not.toContain(flagId);
+    expect(
+      ids(
+        buildSession({
+          curriculum: cur,
+          progress: base(),
+          now: NOW,
+          introducedToday: 14,
+          dailyCap: 15,
+          rng,
+        }),
+      ),
+    ).not.toContain(flagId);
   });
 
   it('waits when the limit is used up, then leads the next day', () => {
     const progress = flagged(NOW);
-    const used = buildSession({ curriculum: cur, progress, now: NOW, introducedToday: 15, dailyCap: 15, rng });
+    const used = buildSession({
+      curriculum: cur,
+      progress,
+      now: NOW,
+      introducedToday: 15,
+      dailyCap: 15,
+      rng,
+    });
     expect(ids(used)).not.toContain(flagId);
     const next = new Date(NOW.getTime() + DAY);
-    const tomorrow = buildSession({ curriculum: cur, progress, now: next, introducedToday: 0, dailyCap: 15, rng });
+    const tomorrow = buildSession({
+      curriculum: cur,
+      progress,
+      now: next,
+      introducedToday: 0,
+      dailyCap: 15,
+      rng,
+    });
     expect(ids(tomorrow)).toContain(flagId);
-    const news = tomorrow.filter((q) => !dueQuestions({ curriculum: cur, progress, now: next }).some((d) => d.itemId === q.itemId));
+    const news = tomorrow.filter(
+      (q) =>
+        !dueQuestions({ curriculum: cur, progress, now: next }).some((d) => d.itemId === q.itemId),
+    );
     expect(news[0]).toEqual({ itemId: flagId, rung: 1 });
   });
 
   it('a studied place flagged at 10:00 is a due review at its current rung at 12:00, not before', () => {
     const tenAm = new Date('2026-03-10T10:00:00Z');
-    const studied = applyAnswer(createProgress(flagId, tenAm), 1, Rating.Good, new Date(tenAm.getTime() - 2 * DAY), '2026-03-08');
+    const studied = applyAnswer(
+      createProgress(flagId, tenAm),
+      1,
+      Rating.Good,
+      new Date(tenAm.getTime() - 2 * DAY),
+      '2026-03-08',
+    );
     const missed = applyAnswer(studied, 1, Rating.Again, tenAm, '2026-03-10');
     const progress = { ...base(), [flagId]: missed };
-    const input = { curriculum: cur, progress, now: new Date(tenAm.getTime() + 2 * HOUR), introducedToday: 15, dailyCap: 15, rng };
+    const input = {
+      curriculum: cur,
+      progress,
+      now: new Date(tenAm.getTime() + 2 * HOUR),
+      introducedToday: 15,
+      dailyCap: 15,
+      rng,
+    };
     expect(buildSession(input)).toContainEqual({ itemId: flagId, rung: 1 });
-    expect(ids(buildSession({ ...input, now: new Date(tenAm.getTime() + HOUR) }))).not.toContain(flagId);
+    expect(ids(buildSession({ ...input, now: new Date(tenAm.getTime() + HOUR) }))).not.toContain(
+      flagId,
+    );
   });
 });
 
@@ -436,15 +574,22 @@ describe('[SES-30, SES-07, SES-C02] name cards in a session', () => {
   /** `p` with its card last reviewed `ms` before NOW (and not due for a long while). */
   const reviewedAgo = (p: ItemProgress, ms: number): ItemProgress => ({
     ...p,
-    cards: { ...p.cards, 1: { ...p.cards[1]!, last_review: NOW.getTime() - ms, due: NOW.getTime() + 30 * DAY } },
+    cards: {
+      ...p.cards,
+      1: { ...p.cards[1]!, last_review: NOW.getTime() - ms, due: NOW.getTime() + 30 * DAY },
+    },
   });
-  const build = (progress: Record<string, ItemProgress>, extra: { dailyCap?: number; introducedToday?: number } = {}) =>
-    buildSession({ curriculum: cur, progress, now: NOW, introducedToday: 0, rng, ...extra });
+  const build = (
+    progress: Record<string, ItemProgress>,
+    extra: { dailyCap?: number; introducedToday?: number } = {},
+  ) => buildSession({ curriculum: cur, progress, now: NOW, introducedToday: 0, rng, ...extra });
   const ids = (qs: { itemId: string }[]) => qs.map((q) => q.itemId);
 
   it('asks a due name card among the reviews, at rung 1', () => {
     const progress = { [cid(0)]: masteredRow(cid(0)), [nameId(0)]: dueProgress(nameId(0), 1, 1) };
-    expect(dueQuestions({ curriculum: cur, progress, now: NOW })).toEqual([{ itemId: nameId(0), rung: 1 }]);
+    expect(dueQuestions({ curriculum: cur, progress, now: NOW })).toEqual([
+      { itemId: nameId(0), rung: 1 },
+    ]);
     expect(build(progress)).toContainEqual({ itemId: nameId(0), rung: 1 });
   });
 
@@ -461,7 +606,10 @@ describe('[SES-30, SES-07, SES-C02] name cards in a session', () => {
 
   it('asks only the first of a country and its name card, both due', () => {
     // The name card is the more overdue, so it comes first and its country is left out.
-    const progress = { [cid(0)]: masteredRow(cid(0), 1), [nameId(0)]: dueProgress(nameId(0), 1, 2) };
+    const progress = {
+      [cid(0)]: masteredRow(cid(0), 1),
+      [nameId(0)]: dueProgress(nameId(0), 1, 2),
+    };
     const q = ids(build(progress));
     expect(q).toContain(nameId(0));
     expect(q).not.toContain(cid(0));
@@ -490,7 +638,9 @@ describe('[SES-30, SES-07, SES-C02] name cards in a session', () => {
         : { [cid(0)]: country, [nameId(0)]: reviewedAgo(name, HOUR) };
     const asked = ids(build(progress));
     expect(asked).not.toContain(first === 'the country' ? nameId(0) : cid(0));
-    expect(ids(dueQuestions({ curriculum: cur, progress, now: NOW }))).not.toContain(first === 'the country' ? nameId(0) : cid(0));
+    expect(ids(dueQuestions({ curriculum: cur, progress, now: NOW }))).not.toContain(
+      first === 'the country' ? nameId(0) : cid(0),
+    );
   });
 
   it('holds a new name card back for 2 hours after its country was answered, and releases it after', () => {
@@ -503,7 +653,10 @@ describe('[SES-30, SES-07, SES-C02] name cards in a session', () => {
   it('looks at any card of the partner for its last review', () => {
     const country = masteredRow(cid(0));
     const l3 = seedFromPlacement(cid(0), 'passed', NOW, localDayKey(NOW, 0));
-    const recent = { ...country, cards: { ...country.cards, 3: { ...l3.cards[3]!, last_review: NOW.getTime() - HOUR } } };
+    const recent = {
+      ...country,
+      cards: { ...country.cards, 3: { ...l3.cards[3]!, last_review: NOW.getTime() - HOUR } },
+    };
     expect(ids(build({ [cid(0)]: recent }))).not.toContain(nameId(0));
   });
 

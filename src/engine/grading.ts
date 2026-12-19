@@ -30,7 +30,8 @@ export interface TapInput {
 /** maptap's score before rounding: 0 at 16,250 km and beyond. */
 export function maptapScoreRaw(km: number, inside = false): number {
   if (inside) return 100;
-  if (Number.isNaN(km) || km < 0) throw new RangeError(`km must be a non-negative number, got ${km}`);
+  if (Number.isNaN(km) || km < 0)
+    throw new RangeError(`km must be a non-negative number, got ${km}`);
   if (km >= MAPTAP_SCORE_KM) return 0;
   return 100 * Math.exp((-MAPTAP_SCORE_DECAY * km) / MAPTAP_SCORE_KM);
 }
@@ -68,7 +69,8 @@ export function gradeName(correct: boolean, timeMs: number): Grade {
 }
 
 function requireDistance(name: string, km: number): void {
-  if (Number.isNaN(km) || km < 0) throw new RangeError(`${name} must be a non-negative number, got ${km}`);
+  if (Number.isNaN(km) || km < 0)
+    throw new RangeError(`${name} must be a non-negative number, got ${km}`);
 }
 
 /**
@@ -87,7 +89,8 @@ export function gradeTap(input: TapInput): Grade {
   }
   if (inside) {
     requireDistance('kmFromAnswer', kmFromAnswer);
-    if (Number.isNaN(featureSizeKm)) throw new RangeError(`featureSizeKm must not be NaN, got ${featureSizeKm}`);
+    if (Number.isNaN(featureSizeKm))
+      throw new RangeError(`featureSizeKm must not be NaN, got ${featureSizeKm}`);
     const easy = featureSizeKm > 0 && kmFromAnswer <= TAP_EASY_FRACTION * featureSizeKm;
     return easy ? Rating.Easy : Rating.Good;
   }

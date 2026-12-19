@@ -48,10 +48,26 @@ describe('[SCR-27, SCR-C14] the facts credits', () => {
       flag('f', 'CC BY'),
     ]);
     expect(lines).toEqual([
-      { file: 'b', text: 'Place b: A. Painter, CC BY-SA 3.0', url: 'https://commons.wikimedia.org/wiki/File:Flag_b.svg' },
-      { file: 'd', text: 'Place d: unknown author, CC BY 4.0', url: 'https://commons.wikimedia.org/wiki/File:Flag_d.svg' },
-      { file: 'e', text: 'Place e: A. Painter, cc by-sa 2.5 ', url: 'https://commons.wikimedia.org/wiki/File:Flag_e.svg' },
-      { file: 'f', text: 'Place f: A. Painter, CC BY', url: 'https://commons.wikimedia.org/wiki/File:Flag_f.svg' },
+      {
+        file: 'b',
+        text: 'Place b: A. Painter, CC BY-SA 3.0',
+        url: 'https://commons.wikimedia.org/wiki/File:Flag_b.svg',
+      },
+      {
+        file: 'd',
+        text: 'Place d: unknown author, CC BY 4.0',
+        url: 'https://commons.wikimedia.org/wiki/File:Flag_d.svg',
+      },
+      {
+        file: 'e',
+        text: 'Place e: A. Painter, cc by-sa 2.5 ',
+        url: 'https://commons.wikimedia.org/wiki/File:Flag_e.svg',
+      },
+      {
+        file: 'f',
+        text: 'Place f: A. Painter, CC BY',
+        url: 'https://commons.wikimedia.org/wiki/File:Flag_f.svg',
+      },
     ]);
   });
 });

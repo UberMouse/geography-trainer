@@ -31,7 +31,13 @@ export function useGameFlags({
   const [progress, setProgress] = useState(initial);
   const flag = (itemId: string, result: Round, kind: FlagKind) => {
     const now = new Date();
-    const { after, entry } = flagEntry(progress[itemId], itemId, result, now, -now.getTimezoneOffset());
+    const { after, entry } = flagEntry(
+      progress[itemId],
+      itemId,
+      result,
+      now,
+      -now.getTimezoneOffset(),
+    );
     progressStore.answers.push(entry);
     setProgress({ ...progress, [itemId]: after });
     dispatch({ type: 'flagged', itemId, kind });

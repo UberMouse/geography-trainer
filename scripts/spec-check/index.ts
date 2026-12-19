@@ -8,7 +8,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from './check';
-import { parseFileTitle, parseRetiredIds, parseSpecFile, tierOfFile, type SpecEntry, type SpecFileTitle } from './spec';
+import {
+  parseFileTitle,
+  parseRetiredIds,
+  parseSpecFile,
+  tierOfFile,
+  type SpecEntry,
+  type SpecFileTitle,
+} from './spec';
 import { findTests, type TestCase } from './tests';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '../..');
@@ -28,7 +35,10 @@ for (const file of walk('spec')) {
   entries.push(...parseSpecFile(file, text, tier));
   titles.push(parseFileTitle(file, text));
 }
-const retired = parseRetiredIds('spec/README.md', readFileSync(join(root, 'spec/README.md'), 'utf8'));
+const retired = parseRetiredIds(
+  'spec/README.md',
+  readFileSync(join(root, 'spec/README.md'), 'utf8'),
+);
 
 const tests: TestCase[] = [];
 for (const dir of ['src', 'scripts', 'e2e'])

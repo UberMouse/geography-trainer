@@ -85,7 +85,8 @@ export function worldArea(center: readonly [number, number] | null): string {
   const [lng, lat] = center;
   if (lat < -60) return 'antarctica';
   // The Pacific: either side of the antimeridian, Australasia, and the eastern Pacific islands.
-  if (lng < -150 || lng > 150 || (lng > 110 && lat < -10) || (lng < -110 && lat < 0)) return 'oceania';
+  if (lng < -150 || lng > 150 || (lng > 110 && lat < -10) || (lng < -110 && lat < 0))
+    return 'oceania';
   // The Americas, with Central America (down to Panama) in the north.
   if (lng < -30) return lat >= 13 || (lat >= 7 && lng < -77) ? 'north-america' : 'south-america';
   // North Africa below the Mediterranean (Tunisia included, Malta not), east to Egypt.
@@ -146,7 +147,11 @@ function predictive(post: readonly number[], level: number): number {
  * PLACEMENT_CLOSE_KM of the target (outside a country's or region's border, or from a place's
  * point), else 0. `km` undefined counts as far.
  */
-export function placementCredit(tier: Tier, rating: Grade, km: number | undefined): PlacementCredit {
+export function placementCredit(
+  tier: Tier,
+  rating: Grade,
+  km: number | undefined,
+): PlacementCredit {
   if (isPass(rating)) return 1;
   return km !== undefined && km <= PLACEMENT_CLOSE_KM[tier] ? 0.5 : 0;
 }
@@ -187,7 +192,10 @@ export function nextQuestion(
   const asked = new Set(state.answers.map((a) => a.itemId));
   const pool = state.items.filter((i) => !asked.has(i.itemId));
   if (pool.length === 0) return null;
-  const target = Math.min(PLACEMENT_MAX_LEVEL, Math.max(PLACEMENT_MIN_LEVEL, abilityOf(state.answers).mean));
+  const target = Math.min(
+    PLACEMENT_MAX_LEVEL,
+    Math.max(PLACEMENT_MIN_LEVEL, abilityOf(state.answers).mean),
+  );
   const nearest = Math.min(...pool.map((i) => Math.abs(i.level - target)));
   const near = pool.filter((i) => Math.abs(i.level - target) <= nearest + 0.5);
   const areaOf = new Map(state.items.map((i) => [i.itemId, i.area]));
@@ -207,10 +215,19 @@ export function nextQuestion(
 
 /** Records the answer's credit for `itemId`, which must be the pending question from
  * `nextQuestion`; throws for anything else (never asked, already answered, another item). */
-export function answerPlacement(state: PlacementState, itemId: string, credit: PlacementCredit): PlacementState {
+export function answerPlacement(
+  state: PlacementState,
+  itemId: string,
+  credit: PlacementCredit,
+): PlacementState {
   const item = state.pending;
-  if (!item || item.itemId !== itemId) throw new Error(`not the pending placement question: ${itemId}`);
-  return { ...state, answers: [...state.answers, { itemId, level: item.level, credit }], pending: null };
+  if (!item || item.itemId !== itemId)
+    throw new Error(`not the pending placement question: ${itemId}`);
+  return {
+    ...state,
+    answers: [...state.answers, { itemId, level: item.level, credit }],
+    pending: null,
+  };
 }
 
 /**
@@ -231,11 +248,15 @@ export function finishPlacement(state: PlacementState): PlacementResult {
   const asked = new Set(state.answers.map((a) => a.itemId));
   const ranOut = state.items.every((i) => asked.has(i.itemId));
   const enough = ranOut || state.answers.length >= PLACEMENT_MIN_TO_PLACE;
-  const highestPassed = Math.max(-Infinity, ...state.answers.filter((a) => a.credit === 1).map((a) => a.level));
+  const highestPassed = Math.max(
+    -Infinity,
+    ...state.answers.filter((a) => a.credit === 1).map((a) => a.level),
+  );
   const { mean } = abilityOf(state.answers);
-  const estimate = anyCredit && enough
-    ? Math.min(PLACEMENT_MAX_LEVEL, Math.max(PLACEMENT_NO_ESTIMATE, Math.round(mean)))
-    : PLACEMENT_NO_ESTIMATE;
+  const estimate =
+    anyCredit && enough
+      ? Math.min(PLACEMENT_MAX_LEVEL, Math.max(PLACEMENT_NO_ESTIMATE, Math.round(mean)))
+      : PLACEMENT_NO_ESTIMATE;
   const post = posterior(state.answers);
   const answered = new Map(state.answers.map((a) => [a.itemId, a.credit]));
   const outcomes: Record<string, PlacementOutcome> = {};
@@ -264,10 +285,16 @@ export function finishPlacement(state: PlacementState): PlacementResult {
  * testable children (`testableChildren`) with no progress row. Throws for an id not in the
  * curriculum.
  */
-export function placementPool(curriculum: Curriculum, progress: ProgressMap, scope: string): PlacementItem[] {
+export function placementPool(
+  curriculum: Curriculum,
+  progress: ProgressMap,
+  scope: string,
+): PlacementItem[] {
   let ids: string[];
   if (scope === 'countries') {
-    ids = [...curriculum.items.values()].filter((item) => item.tier === 'country').map((item) => item.id);
+    ids = [...curriculum.items.values()]
+      .filter((item) => item.tier === 'country')
+      .map((item) => item.id);
   } else {
     if (!curriculum.items.has(scope)) throw new Error(`Unknown item ${scope}`);
     ids = testableChildren(curriculum, scope);
@@ -307,7 +334,15 @@ export function placementSeeds(
   confirm.sort((a, b) => sureness(a) - sureness(b) || compareIds(a, b));
   confirm.forEach((itemId, i) => {
     const days = PLACEMENT_CONFIRM_START_DAYS + Math.floor(i / PLACEMENT_CONFIRM_PER_DAY);
-    seeds.push(seedFromPlacement(itemId, 'likelyKnown', now, dayKey, new Date(now.getTime() + days * MS_PER_DAY)));
+    seeds.push(
+      seedFromPlacement(
+        itemId,
+        'likelyKnown',
+        now,
+        dayKey,
+        new Date(now.getTime() + days * MS_PER_DAY),
+      ),
+    );
   });
   return seeds;
 }

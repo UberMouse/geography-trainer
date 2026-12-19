@@ -25,10 +25,7 @@ const textLine = (value: string | null | undefined, label: string) =>
  * The card of a country's or region's facts, `name` being its display name: only the lines it has
  * facts for, or null when it has neither a flag nor a line (FCT-C09).
  */
-export function factCardView(
-  facts: CountryFacts | RegionFacts,
-  name: string,
-): FactCardView | null {
+export function factCardView(facts: CountryFacts | RegionFacts, name: string): FactCardView | null {
   // A region has only a flag and capitals: its other lines are always left out.
   const country: Partial<Omit<CountryFacts, 'wikidata'>> = facts;
   const economy = [

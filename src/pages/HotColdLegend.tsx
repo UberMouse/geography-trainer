@@ -22,7 +22,12 @@ export default function HotColdLegend() {
       <Text size="sm">{HOT_COLD_LEGEND_CAPTION}</Text>
       <div aria-hidden className={classes.bar}>
         {COLOURS.map((colour) => (
-          <div key={colour} className={classes.segment} data-swatch={colour} style={{ background: colour }} />
+          <div
+            key={colour}
+            className={classes.segment}
+            data-swatch={colour}
+            style={{ background: colour }}
+          />
         ))}
       </div>
       {/* `touching` from the bar's start (centred, it is wider than its segment and would be cut off), then one label under each later boundary: 7 colours have 6, the first of which has no label. */}

@@ -171,7 +171,9 @@ describe('ladder', () => {
     const p = answer(createProgress('a', T0), 1, Rating.Hard, 0);
     expect(p.ladder).toMatchObject({ passes: 1, misses: 0 });
     expect(answer(p, 1, Rating.Good, 0.1)).toMatchObject({ rung: 2, highestRung: 2 });
-    expect(answer(answer(createProgress('a', T0), 1, Rating.Good, 0), 1, Rating.Hard, 0.1).rung).toBe(2);
+    expect(
+      answer(answer(createProgress('a', T0), 1, Rating.Good, 0), 1, Rating.Hard, 0.1).rung,
+    ).toBe(2);
   });
 
   it('[GRD-09] Hard at L2 and L3, a near-miss tap, stays put and ends both runs', () => {
@@ -247,11 +249,19 @@ describe('ladder', () => {
     const offRung = applyAnswer(l2, 1, Rating.Good, new Date(l2.ladder!.at + 3 * HOUR), DK);
     expect(offRung.ladder).toEqual(l2.ladder);
     const p = applyAnswer(offRung, 2, Rating.Good, new Date(l2.ladder!.at + 3 * HOUR + 60_000), DK);
-    expect(p.ladder).toEqual({ at: l2.ladder!.at + 3 * HOUR + 60_000, passes: 1, easy: 0, misses: 0 });
+    expect(p.ladder).toEqual({
+      at: l2.ladder!.at + 3 * HOUR + 60_000,
+      passes: 1,
+      easy: 0,
+      misses: 0,
+    });
   });
 
   it('[GRD-09, GRD-15] Easy at L3 records a pass day and stays at 3', () => {
-    expect(answer(atRung3(), 3, Rating.Easy, 0.5)).toMatchObject({ rung: 3, l3PassDays: ['2026-03-01'] });
+    expect(answer(atRung3(), 3, Rating.Easy, 0.5)).toMatchObject({
+      rung: 3,
+      l3PassDays: ['2026-03-01'],
+    });
   });
 
   it('[GRD-10] two Easys at L2 during a lapse return to L3 and clear the flag', () => {
@@ -306,7 +316,10 @@ describe('[GRD-27, GRD-C08] counted answers', () => {
     const missed = answerAt(passed, 2, Rating.Again, clock('10:00'));
     const run = { at: clock('10:00').getTime(), passes: 0, easy: 0, misses: 1 };
     expect(missed).toMatchObject({ rung: 2, ladder: run });
-    expect(answerAt(missed, 2, Rating.Good, clock('11:00'))).toMatchObject({ rung: 2, ladder: run });
+    expect(answerAt(missed, 2, Rating.Good, clock('11:00'))).toMatchObject({
+      rung: 2,
+      ladder: run,
+    });
   });
 
   it.each([
@@ -320,7 +333,12 @@ describe('[GRD-27, GRD-C08] counted answers', () => {
   it.each([Rating.Again, Rating.Hard, Rating.Good, Rating.Easy])(
     'after a move at 09:00, an answer rated %i at the new rung before 11:00 does not move it',
     (rating) => {
-      const climbed = answerAt(answerAt(createProgress('a', T0), 1, Rating.Good, clock('06:00')), 1, Rating.Good, clock('09:00'));
+      const climbed = answerAt(
+        answerAt(createProgress('a', T0), 1, Rating.Good, clock('06:00')),
+        1,
+        Rating.Good,
+        clock('09:00'),
+      );
       expect(climbed.rung).toBe(2);
       const p = answerAt(climbed, 2, rating, clock('10:59'));
       expect(p).toMatchObject({ rung: 2, ladder: climbed.ladder });
@@ -337,15 +355,26 @@ describe('[GRD-27, GRD-C08] counted answers', () => {
 
   it('does not count an answer timed before the last counted one', () => {
     const first = answerAt(createProgress('a', T0), 1, Rating.Good, clock('10:00'));
-    expect(answerAt(first, 1, Rating.Good, clock('09:00'))).toMatchObject({ rung: 1, ladder: first.ladder });
+    expect(answerAt(first, 1, Rating.Good, clock('09:00'))).toMatchObject({
+      rung: 1,
+      ladder: first.ladder,
+    });
   });
 
   it('reads progress with no ladder count as an empty run, so its next answer at its rung counts', () => {
     const saved = { ...answerAt(createProgress('a', T0), 1, Rating.Good, clock('09:00')) };
     delete saved.ladder;
     const p = answerAt(saved, 1, Rating.Good, clock('09:01'));
-    expect(p).toMatchObject({ rung: 1, ladder: { at: clock('09:01').getTime(), passes: 1, easy: 0, misses: 0 } });
-    const seeded = answerAt(seedFromPlacement('b', 'untestedAtOrBelow', clock('09:00'), DK), 2, Rating.Again, clock('09:01'));
+    expect(p).toMatchObject({
+      rung: 1,
+      ladder: { at: clock('09:01').getTime(), passes: 1, easy: 0, misses: 0 },
+    });
+    const seeded = answerAt(
+      seedFromPlacement('b', 'untestedAtOrBelow', clock('09:00'), DK),
+      2,
+      Rating.Again,
+      clock('09:01'),
+    );
     expect(seeded.ladder).toEqual({ at: clock('09:01').getTime(), passes: 0, easy: 0, misses: 1 });
   });
 
@@ -362,14 +391,17 @@ describe('[GRD-27, GRD-C08] counted answers', () => {
     [3, [], Rating.Good, { passes: 0, easy: 0, misses: 0 }],
     [3, [Rating.Again], Rating.Easy, { passes: 0, easy: 0, misses: 0 }],
     [3, [], Rating.Again, { passes: 0, easy: 0, misses: 1 }],
-  ] as const)('at L%i after %j, a counted %i leaves the run %j (null: it moved)', (rung, run, rating, after) => {
-    let p = rung === 1 ? createProgress('a', T0) : rung === 2 ? atRung2() : atRung3();
-    let d = 1;
-    for (const r of run) p = answer(p, rung, r, (d += STEP));
-    p = answer(p, rung, rating, (d += STEP));
-    if (after === null) expect(p.rung).not.toBe(rung);
-    else expect(p).toMatchObject({ rung, ladder: { ...after, at: at(d).getTime() } });
-  });
+  ] as const)(
+    'at L%i after %j, a counted %i leaves the run %j (null: it moved)',
+    (rung, run, rating, after) => {
+      let p = rung === 1 ? createProgress('a', T0) : rung === 2 ? atRung2() : atRung3();
+      let d = 1;
+      for (const r of run) p = answer(p, rung, r, (d += STEP));
+      p = answer(p, rung, rating, (d += STEP));
+      if (after === null) expect(p.rung).not.toBe(rung);
+      else expect(p).toMatchObject({ rung, ladder: { ...after, at: at(d).getTime() } });
+    },
+  );
 });
 
 describe('[GRD-14, GRD-C08] nextDue', () => {
@@ -466,7 +498,9 @@ describe('[GRD-17] introducedAt', () => {
   });
 
   it('stays null when a passed seed is answered', () => {
-    expect(answer(seedFromPlacement('a', 'passed', T0, DK), 3, Rating.Good, 1).introducedAt).toBeNull();
+    expect(
+      answer(seedFromPlacement('a', 'passed', T0, DK), 3, Rating.Good, 1).introducedAt,
+    ).toBeNull();
   });
 
   it('survives JSON as null', () => {
@@ -569,7 +603,13 @@ describe('[GRD-13] L3 pass during a lapse', () => {
 describe('seedFromPlacement', () => {
   it('[GRD-19, GRD-C08] passed: rung 3, a single review card with seed stability, mastered until answered', () => {
     const p = seedFromPlacement('a', 'passed', T0, DK);
-    expect(p).toMatchObject({ rung: 3, highestRung: 3, l3PassDays: [DK], inL3Lapse: false, introducedAt: null });
+    expect(p).toMatchObject({
+      rung: 3,
+      highestRung: 3,
+      l3PassDays: [DK],
+      inL3Lapse: false,
+      introducedAt: null,
+    });
     expect(Object.keys(p.cards)).toEqual(['3']);
     expect(p.cards[3]).toMatchObject({
       state: State.Review,
@@ -618,12 +658,20 @@ describe('seedFromPlacement', () => {
   });
 
   it('[GRD-19] close: the same as untestedAtOrBelow, rung 2 with one new card due now', () => {
-    expect(seedFromPlacement('a', 'close', T0, DK)).toEqual(seedFromPlacement('a', 'untestedAtOrBelow', T0, DK));
+    expect(seedFromPlacement('a', 'close', T0, DK)).toEqual(
+      seedFromPlacement('a', 'untestedAtOrBelow', T0, DK),
+    );
   });
 
   it('[GRD-19, GRD-C08] likelyKnown: an L3 review card due at the date given, with the test day as its pass day', () => {
     const p = seedFromPlacement('a', 'likelyKnown', T0, DK, at(5));
-    expect(p).toMatchObject({ rung: 3, highestRung: 3, l3PassDays: [DK], inL3Lapse: false, introducedAt: null });
+    expect(p).toMatchObject({
+      rung: 3,
+      highestRung: 3,
+      l3PassDays: [DK],
+      inL3Lapse: false,
+      introducedAt: null,
+    });
     expect(Object.keys(p.cards)).toEqual(['3']);
     expect(p.cards[3]).toMatchObject({
       state: State.Review,
@@ -635,7 +683,9 @@ describe('seedFromPlacement', () => {
       last_review: T0.getTime(),
       due: at(5).getTime(),
     });
-    expect(p.cards[3]?.difficulty).toBe(seedFromPlacement('a', 'passed', T0, DK).cards[3]?.difficulty);
+    expect(p.cards[3]?.difficulty).toBe(
+      seedFromPlacement('a', 'passed', T0, DK).cards[3]?.difficulty,
+    );
     expect(isMastered(p)).toBe(true);
   });
 
@@ -644,10 +694,23 @@ describe('seedFromPlacement', () => {
     [1, 2],
     [3.4, 3],
     [9, 9],
-  ])('[GRD-19, GRD-C08] likelyKnown due in %s days: whole days, at least 2 (%i)', (dueDays, days) => {
-    const p = seedFromPlacement('a', 'likelyKnown', T0, DK, dueDays === undefined ? undefined : at(dueDays));
-    expect(p.cards[3]).toMatchObject({ stability: days, scheduled_days: days, due: at(days).getTime() });
-  });
+  ])(
+    '[GRD-19, GRD-C08] likelyKnown due in %s days: whole days, at least 2 (%i)',
+    (dueDays, days) => {
+      const p = seedFromPlacement(
+        'a',
+        'likelyKnown',
+        T0,
+        DK,
+        dueDays === undefined ? undefined : at(dueDays),
+      );
+      expect(p.cards[3]).toMatchObject({
+        stability: days,
+        scheduled_days: days,
+        due: at(days).getTime(),
+      });
+    },
+  );
 
   it('[GRD-19] the due date is ignored for every other outcome', () => {
     for (const o of ['passed', 'close', 'failed', 'aboveEstimate', 'untestedAtOrBelow'] as const) {
@@ -724,27 +787,61 @@ describe('[GRD-C06] ladder constants', () => {
 });
 
 describe('[GRD-18] isStudied', () => {
-  const seeds = ['passed', 'close', 'failed', 'likelyKnown', 'aboveEstimate', 'untestedAtOrBelow'] as const;
+  const seeds = [
+    'passed',
+    'close',
+    'failed',
+    'likelyKnown',
+    'aboveEstimate',
+    'untestedAtOrBelow',
+  ] as const;
   it('is false for a fresh item and every seed before it is answered', () => {
     expect(isStudied(createProgress('a', T0))).toBe(false);
     for (const o of seeds) expect(isStudied(seedFromPlacement('a', o, T0, DK))).toBe(false);
   });
   it('is true after one answer, for a fresh item and for a review seed', () => {
     expect(isStudied(answer(createProgress('a', T0), 1, Rating.Again))).toBe(true);
-    expect(isStudied(answer(seedFromPlacement('a', 'passed', T0, DK), 3, Rating.Good, 3))).toBe(true);
-    expect(isStudied(answer(seedFromPlacement('a', 'likelyKnown', T0, DK), 3, Rating.Again, 3))).toBe(true);
+    expect(isStudied(answer(seedFromPlacement('a', 'passed', T0, DK), 3, Rating.Good, 3))).toBe(
+      true,
+    );
+    expect(
+      isStudied(answer(seedFromPlacement('a', 'likelyKnown', T0, DK), 3, Rating.Again, 3)),
+    ).toBe(true);
   });
 });
 
 describe('[GRD-C07] the progress format', () => {
   it('is plain JSON data with exactly the documented fields', () => {
-    const p = answer(twice(twice(createProgress('country:FR', T0), Rating.Good, 0), Rating.Good, 0.2), 3, Rating.Again, 1);
+    const p = answer(
+      twice(twice(createProgress('country:FR', T0), Rating.Good, 0), Rating.Good, 0.2),
+      3,
+      Rating.Again,
+      1,
+    );
     expect(p.cards[2]).toBeDefined();
     expect(Object.keys(p).sort()).toEqual(
-      ['cards', 'highestRung', 'inL3Lapse', 'introducedAt', 'itemId', 'l3PassDays', 'ladder', 'rung'].sort(),
+      [
+        'cards',
+        'highestRung',
+        'inL3Lapse',
+        'introducedAt',
+        'itemId',
+        'l3PassDays',
+        'ladder',
+        'rung',
+      ].sort(),
     );
     expect(p.ladder).toEqual({ at: at(1).getTime(), passes: 0, easy: 0, misses: 1 });
-    const cardKeys = ['difficulty', 'due', 'lapses', 'learning_steps', 'reps', 'scheduled_days', 'stability', 'state'];
+    const cardKeys = [
+      'difficulty',
+      'due',
+      'lapses',
+      'learning_steps',
+      'reps',
+      'scheduled_days',
+      'stability',
+      'state',
+    ];
     expect(Object.keys(createProgress('a', T0).cards[1]!).sort()).toEqual(cardKeys);
     for (const card of Object.values(p.cards)) {
       expect(Object.keys(card).sort()).toEqual([...cardKeys, 'last_review'].sort());
@@ -761,10 +858,13 @@ describe('[GRD-20, GRD-C09] the FSRS scheduler', () => {
     [Rating.Hard, 5.5 * MIN, State.Learning],
     [Rating.Good, 10 * MIN, State.Learning],
     [Rating.Easy, 8 * DAY, State.Review],
-  ] as const)('a first answer rated %i on a new card is due after %i ms', (rating, after, state) => {
-    const card = applyAnswer(createProgress('a', T0), 1, rating, T0, DK).cards[1];
-    expect(card).toMatchObject({ due: T0.getTime() + after, state, reps: 1 });
-  });
+  ] as const)(
+    'a first answer rated %i on a new card is due after %i ms',
+    (rating, after, state) => {
+      const card = applyAnswer(createProgress('a', T0), 1, rating, T0, DK).cards[1];
+      expect(card).toMatchObject({ due: T0.getTime() + after, state, reps: 1 });
+    },
+  );
   it('gives identical results for identical inputs', () => {
     const p = answer(answer(atRung3(), 3, Rating.Good, 1), 3, Rating.Good, 9);
     expect(answer(p, 3, Rating.Good, 40)).toEqual(answer(p, 3, Rating.Good, 40));
@@ -825,7 +925,9 @@ describe('placement review seeds', () => {
   });
 
   it('[GRD-19] a likelyKnown seed with no due date given is first due at least 2 days on', () => {
-    expect(nextDue(seedFromPlacement('a', 'likelyKnown', T0, DK))).toBeGreaterThanOrEqual(T0.getTime() + 2 * DAY);
+    expect(nextDue(seedFromPlacement('a', 'likelyKnown', T0, DK))).toBeGreaterThanOrEqual(
+      T0.getTime() + 2 * DAY,
+    );
   });
 });
 
@@ -840,14 +942,19 @@ describe('[GRD-C08] isUnconfirmedSeed', () => {
     expect(isUnconfirmedSeed(seedFromPlacement('a', 'close', T0, DK))).toBe(false);
     expect(isUnconfirmedSeed(seedFromPlacement('a', 'untestedAtOrBelow', T0, DK))).toBe(false);
     for (const o of ['passed', 'likelyKnown'] as const) {
-      expect(isUnconfirmedSeed(answer(seedFromPlacement('a', o, T0, DK), 3, Rating.Hard, 5))).toBe(false);
+      expect(isUnconfirmedSeed(answer(seedFromPlacement('a', o, T0, DK), 3, Rating.Hard, 5))).toBe(
+        false,
+      );
     }
   });
 });
 
 describe('[GRD-C08] creditSeedTestDay', () => {
   const dayKeyOf = (ms: number) => localDayKey(new Date(ms), 0);
-  const unpaid = (): ItemProgress => ({ ...seedFromPlacement('a', 'likelyKnown', T0, DK), l3PassDays: [] });
+  const unpaid = (): ItemProgress => ({
+    ...seedFromPlacement('a', 'likelyKnown', T0, DK),
+    l3PassDays: [],
+  });
 
   it('credits an unanswered seed with no pass day the day of its last review, on a copy', () => {
     const p = unpaid();
@@ -882,7 +989,8 @@ describe('[GRD-C08] creditSeedTestDay', () => {
 
 describe('[GRD-30, GRD-C08] applyNameAnswer', () => {
   const fresh = () => createProgress('name:x', T0);
-  const nameAnswer = (p: ItemProgress, rating: Grade, d: number) => applyNameAnswer(p, rating, at(d));
+  const nameAnswer = (p: ItemProgress, rating: Grade, d: number) =>
+    applyNameAnswer(p, rating, at(d));
 
   it('introduces the card on its first answer and keeps that day', () => {
     const first = nameAnswer(fresh(), Rating.Good, 1);
@@ -905,7 +1013,11 @@ describe('[GRD-30, GRD-C08] applyNameAnswer', () => {
   it('never climbs, drops or sets a run, whatever the ratings and days', () => {
     let p = fresh();
     for (let d = 0; d < 40; d++) {
-      p = nameAnswer(p, ([Rating.Easy, Rating.Good, Rating.Hard, Rating.Again] as const)[d % 4]!, d);
+      p = nameAnswer(
+        p,
+        ([Rating.Easy, Rating.Good, Rating.Hard, Rating.Again] as const)[d % 4]!,
+        d,
+      );
       expect(p.rung).toBe(1);
       expect(p.highestRung).toBe(1);
       expect(Object.keys(p.cards)).toEqual(['1']);

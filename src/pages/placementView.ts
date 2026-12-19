@@ -1,7 +1,12 @@
 // Wording and counts for the placement test, kept out of the components so they can be unit-tested.
 
 import { PLACEMENT_MAX_LEVEL, PLACEMENT_MAX_QUESTIONS } from '../engine/config';
-import type { PlacementCredit, PlacementQuestion, PlacementResult, PlacementState } from '../engine/placement';
+import type {
+  PlacementCredit,
+  PlacementQuestion,
+  PlacementResult,
+  PlacementState,
+} from '../engine/placement';
 
 /** What a placement test is over: the tier whose items are tested. */
 export type PlacementTier = 'countries' | 'regions' | 'places';
@@ -12,7 +17,8 @@ const NOUNS: Record<PlacementTier, { one: string; many: string }> = {
   places: { one: 'place', many: 'places' },
 };
 
-const count = (n: number, tier: PlacementTier) => `${n} ${n === 1 ? NOUNS[tier].one : NOUNS[tier].many}`;
+const count = (n: number, tier: PlacementTier) =>
+  `${n} ${n === 1 ? NOUNS[tier].one : NOUNS[tier].many}`;
 
 /**
  * "Placement: question 3 of up to 20", with `answered` questions already answered and
@@ -61,21 +67,35 @@ export function resultLines(result: PlacementResult, tier: PlacementTier): strin
   if (result.estimate === 0 && passed + known + close + below === 0) {
     return ['No level placed yet: everything starts from the beginning.'];
   }
-  const lines = [result.estimate === 0 ? 'No level placed yet.' : `Your level: ${result.estimate} of ${PLACEMENT_MAX_LEVEL}.`];
+  const lines = [
+    result.estimate === 0
+      ? 'No level placed yet.'
+      : `Your level: ${result.estimate} of ${PLACEMENT_MAX_LEVEL}.`,
+  ];
   if (passed > 0) {
     const verb = passed === 1 ? 'comes' : 'come';
-    lines.push(`${count(passed, tier)} you got right ${verb} back within a couple of days to confirm.`);
+    lines.push(
+      `${count(passed, tier)} you got right ${verb} back within a couple of days to confirm.`,
+    );
   }
   if (known > 0) {
     const verb = known === 1 ? 'comes' : 'come';
-    lines.push(`${count(known, tier)} you very likely know ${verb} back one at a time over the next few weeks to confirm.`);
+    lines.push(
+      `${count(known, tier)} you very likely know ${verb} back one at a time over the next few weeks to confirm.`,
+    );
   }
   if (close + below > 0) {
     const verb = close + below === 1 ? 'starts' : 'start';
-    const who = close > 0 && below > 0 ? 'you were close on or probably know' : close > 0 ? 'you were close on' : 'you probably know';
+    const who =
+      close > 0 && below > 0
+        ? 'you were close on or probably know'
+        : close > 0
+          ? 'you were close on'
+          : 'you probably know';
     lines.push(`${count(close + below, tier)} ${who} ${verb} at tapping on a bordered map.`);
   }
-  if (rest > 0) lines.push(`The other ${rest} ${rest === 1 ? 'starts' : 'start'} from the beginning.`);
+  if (rest > 0)
+    lines.push(`The other ${rest} ${rest === 1 ? 'starts' : 'start'} from the beginning.`);
   return lines;
 }
 
@@ -114,21 +134,33 @@ export const initialPlacementRunState = (first: Asked | null): PlacementRunState
 });
 
 /** The next state; an action that does not fit the current phase returns the state itself. */
-export function placementRunReducer(run: PlacementRunState, action: PlacementRunAction): PlacementRunState {
+export function placementRunReducer(
+  run: PlacementRunState,
+  action: PlacementRunAction,
+): PlacementRunState {
   const { phase } = run;
   switch (action.type) {
     case 'answer':
       if (phase.kind !== 'asking') return run;
       return {
         ...run,
-        phase: { kind: 'revealed', state: phase.state, question: phase.question, answered: action.answered, credit: action.credit },
+        phase: {
+          kind: 'revealed',
+          state: phase.state,
+          question: phase.question,
+          answered: action.answered,
+          credit: action.credit,
+        },
       };
     case 'next':
       if (phase.kind !== 'revealed') return run;
       return { ...run, phase: { kind: 'asking', ...action.following } };
     case 'end':
       if (phase.kind !== 'asking' && phase.kind !== 'revealed') return run;
-      return { ...run, phase: { kind: 'ended', result: action.result, saving: { status: 'saving' } } };
+      return {
+        ...run,
+        phase: { kind: 'ended', result: action.result, saving: { status: 'saving' } },
+      };
     case 'saved':
       if (phase.kind !== 'ended') return run;
       return { ...run, phase: { ...phase, saving: { status: 'saved' } } };
@@ -139,6 +171,9 @@ export function placementRunReducer(run: PlacementRunState, action: PlacementRun
       if (phase.kind !== 'ended' || phase.saving.status !== 'failed') return run;
       return { ...run, phase: { ...phase, saving: { status: 'saving' } } };
     case 'answerSaveFailed':
-      return { ...run, failedSaves: [...run.failedSaves, { itemId: action.itemId, message: action.message }] };
+      return {
+        ...run,
+        failedSaves: [...run.failedSaves, { itemId: action.itemId, message: action.message }],
+      };
   }
 }

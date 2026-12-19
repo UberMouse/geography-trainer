@@ -195,7 +195,10 @@ describe('[STO-06, STO-C07] seedProgress', () => {
     const store = createProgressStore(repo);
     const pushed = entry('country:france');
     store.answers.push(pushed);
-    await store.seedProgress([createProgress('country:france', NOW), createProgress('country:peru', NOW)]);
+    await store.seedProgress([
+      createProgress('country:france', NOW),
+      createProgress('country:peru', NOW),
+    ]);
     const stored = await repo.loadProgress();
     expect(stored['country:france']).toEqual(pushed.progress);
     expect(stored).toHaveProperty('country:peru');
@@ -217,7 +220,10 @@ describe('[STO-06, STO-C07] seedProgress', () => {
     await seeding;
     expect(await loading).toHaveProperty('country:peru');
 
-    const failing = createProgressStore({ ...repo, seedProgress: () => Promise.reject(new Error('disk full')) });
+    const failing = createProgressStore({
+      ...repo,
+      seedProgress: () => Promise.reject(new Error('disk full')),
+    });
     const failed = failing.seedProgress([createProgress('country:chile', NOW)]);
     const loadAfter = failing.loadProgress();
     await expect(failed).rejects.toThrow('disk full');
@@ -229,7 +235,9 @@ describe('[STO-06, STO-C07] seedProgress', () => {
       ...repo,
       seedProgress: () => Promise.reject(new Error('disk full')),
     });
-    await expect(store.seedProgress([createProgress('country:peru', NOW)])).rejects.toThrow('disk full');
+    await expect(store.seedProgress([createProgress('country:peru', NOW)])).rejects.toThrow(
+      'disk full',
+    );
   });
 });
 
@@ -345,7 +353,9 @@ describe('[STO-C07] a tab’s kept session', () => {
   });
 
   it('[STO-09] a failed import write keeps it', async () => {
-    await expect(failing('importProgress').importProgress(await emptyFile())).rejects.toThrow('blocked');
+    await expect(failing('importProgress').importProgress(await emptyFile())).rejects.toThrow(
+      'blocked',
+    );
     expect(kept.has(KEY)).toBe(true);
   });
 

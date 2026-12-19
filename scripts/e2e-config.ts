@@ -38,7 +38,10 @@ export function e2eConfig(env: Env) {
     retries: e2eRetries(env),
     // The list reporter is Playwright's default outside CI; keep it, and add the flaky-test file when asked for.
     reporter: env.E2E_FLAKY_FILE
-      ? [['list'], ['./scripts/e2e-flaky-reporter.ts', { file: env.E2E_FLAKY_FILE, root: REPO_ROOT }]]
+      ? [
+          ['list'],
+          ['./scripts/e2e-flaky-reporter.ts', { file: env.E2E_FLAKY_FILE, root: REPO_ROOT }],
+        ]
       : 'list',
     use: { baseURL },
     webServer: {

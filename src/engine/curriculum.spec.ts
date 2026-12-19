@@ -42,7 +42,16 @@ import {
   REGIONS_TIER_MIN_PLACES,
   REGIONS_TIER_MIN_REGIONS,
 } from './config';
-import { applyAnswer, applyNameAnswer, createProgress, flagNew, isMastered, localDayKey, seedFromPlacement, type ItemProgress } from './srs';
+import {
+  applyAnswer,
+  applyNameAnswer,
+  createProgress,
+  flagNew,
+  isMastered,
+  localDayKey,
+  seedFromPlacement,
+  type ItemProgress,
+} from './srs';
 import type { Country, Place, Region } from './types';
 import { earlyCountries, gateFillers, withFillersMastered } from './gateFixtures';
 
@@ -62,7 +71,8 @@ function mastered(itemId: string): ItemProgress {
 
 /** Two counted misses at the item's rung, on days 50 and 51: at the top rung, a lapse. */
 function lapse(p: ItemProgress): ItemProgress {
-  for (const day of [50, 51]) p = applyAnswer(p, p.rung, Rating.Again, new Date(T0.getTime() + day * DAY), 'later');
+  for (const day of [50, 51])
+    p = applyAnswer(p, p.rung, Rating.Again, new Date(T0.getTime() + day * DAY), 'later');
   return p;
 }
 
@@ -73,7 +83,12 @@ const country = (id: string, places: number, hasRegions: boolean): Country => ({
   hasRegions,
   regions: [],
 });
-const region = (id: string, c: string, places: number): Region => ({ id, name: id, country: c, places });
+const region = (id: string, c: string, places: number): Region => ({
+  id,
+  name: id,
+  country: c,
+  places,
+});
 const place = (id: string, c: string, r: string | null, level: number, type = 'city'): Place => ({
   id,
   name: id,
@@ -90,7 +105,12 @@ const place = (id: string, c: string, r: string | null, level: number, type = 'c
  * early (CUR-21). */
 function fixture(fillers: readonly Country[] = []): Curriculum {
   return buildCurriculum(
-    [country('france', 3, true), country('germany', 2, true), country('tuvalu', 1, false), ...fillers],
+    [
+      country('france', 3, true),
+      country('germany', 2, true),
+      country('tuvalu', 1, false),
+      ...fillers,
+    ],
     [
       region('france.bretagne', 'france', 2),
       region('france.corse', 'france', 1),
@@ -126,7 +146,10 @@ describe('buildCurriculum', () => {
       'region:france.corse',
       'region:france.crozet',
     ]);
-    expect(c.items.get('region:france.bretagne')!.children).toEqual(['place:rennes', 'place:brest']);
+    expect(c.items.get('region:france.bretagne')!.children).toEqual([
+      'place:rennes',
+      'place:brest',
+    ]);
     expect(c.items.get('region:france.crozet')!.children).toEqual([]);
     expect(c.items.get('country:tuvalu')!.children).toEqual(['place:funafuti']);
     expect(c.items.get('place:funafuti')!.parent).toBe('country:tuvalu');
@@ -186,7 +209,10 @@ describe('buildCurriculum', () => {
       center: null,
       difficulty: DIFFICULTY_LEVELS,
     });
-    expect(c.items.get('country:france')!.children).toEqual(['region:france.empty', 'region:france.a']);
+    expect(c.items.get('country:france')!.children).toEqual([
+      'region:france.empty',
+      'region:france.a',
+    ]);
     expect(c.items.get('region:france.a')!.difficulty).toBe(1);
     expect(c.items.get('country:tuvalu')!.children).toEqual(['place:q']);
     // Two countries, two regions, two places, then two name cards (CUR-C09).
@@ -196,9 +222,13 @@ describe('buildCurriculum', () => {
   it('[CUR-06, CUR-C05] throws on a place with an unknown country or a missing region', () => {
     const cs = [country('france', 1, true)];
     const rs = [region('france.a', 'france', 1)];
-    expect(() => buildCurriculum(cs, rs, [place('p', 'spain', null, 1)])).toThrow(/unknown country/);
+    expect(() => buildCurriculum(cs, rs, [place('p', 'spain', null, 1)])).toThrow(
+      /unknown country/,
+    );
     expect(() => buildCurriculum(cs, rs, [place('p', 'france', null, 1)])).toThrow(/region/);
-    expect(() => buildCurriculum(cs, rs, [place('p', 'france', 'france.zzz', 1)])).toThrow(/region/);
+    expect(() => buildCurriculum(cs, rs, [place('p', 'france', 'france.zzz', 1)])).toThrow(
+      /region/,
+    );
   });
 
   it('[CUR-06] throws on a place whose region belongs to another country', () => {
@@ -226,19 +256,25 @@ describe('[CUR-06] buildCurriculum duplicates', () => {
 
   it('throws on a duplicate place id', () => {
     const cs = [country('x', 2, false)];
-    expect(() => buildCurriculum(cs, [], [place('p', 'x', null, 1), place('p', 'x', null, 2)])).toThrow(
-      /Duplicate place/,
-    );
+    expect(() =>
+      buildCurriculum(cs, [], [place('p', 'x', null, 1), place('p', 'x', null, 2)]),
+    ).toThrow(/Duplicate place/);
   });
 });
 
 describe('unlockedItems', () => {
   it('[CUR-01, CUR-C06] unlocks every country and nothing else at the start', () => {
-    expect(ids(unlockedItems(fixture(), {}))).toEqual(['country:france', 'country:germany', 'country:tuvalu']);
+    expect(ids(unlockedItems(fixture(), {}))).toEqual([
+      'country:france',
+      'country:germany',
+      'country:tuvalu',
+    ]);
   });
 
   it("[CUR-08] mastering France unlocks its regions but not Germany's", () => {
-    const got = ids(unlockedItems(gated(), opened({ 'country:france': mastered('country:france') })));
+    const got = ids(
+      unlockedItems(gated(), opened({ 'country:france': mastered('country:france') })),
+    );
     expect(got).toContain('region:france.bretagne');
     expect(got).toContain('region:france.corse');
     expect(got).not.toContain('region:france.crozet');
@@ -247,12 +283,16 @@ describe('unlockedItems', () => {
   });
 
   it('[CUR-10] does not unlock children of an item that is in progress but not mastered', () => {
-    const got = ids(unlockedItems(fixture(), { 'country:france': createProgress('country:france', T0) }));
+    const got = ids(
+      unlockedItems(fixture(), { 'country:france': createProgress('country:france', T0) }),
+    );
     expect(got).not.toContain('region:france.bretagne');
   });
 
   it('[CUR-08] mastering a country with no regions tier unlocks its places', () => {
-    const got = ids(unlockedItems(gated(), opened({ 'country:tuvalu': mastered('country:tuvalu') })));
+    const got = ids(
+      unlockedItems(gated(), opened({ 'country:tuvalu': mastered('country:tuvalu') })),
+    );
     expect(got).toContain('place:funafuti');
   });
 
@@ -272,9 +312,12 @@ describe('unlockedItems', () => {
     let p = mastered('country:tuvalu');
     p = lapse(p);
     expect(p.inL3Lapse).toBe(true);
-    expect(ids(unlockedItems(gated(), opened({ 'country:tuvalu': p })))).toContain('place:funafuti');
+    expect(ids(unlockedItems(gated(), opened({ 'country:tuvalu': p })))).toContain(
+      'place:funafuti',
+    );
     expect(itemState(gated(), opened({ 'country:tuvalu': p }), 'country:tuvalu')).toBe('learning');
-    for (const day of [60, 61]) p = applyAnswer(p, p.rung, Rating.Good, new Date(T0.getTime() + day * DAY), 'later');
+    for (const day of [60, 61])
+      p = applyAnswer(p, p.rung, Rating.Good, new Date(T0.getTime() + day * DAY), 'later');
     expect(p.rung).toBe(3);
     expect(itemState(gated(), opened({ 'country:tuvalu': p }), 'country:tuvalu')).toBe('learning');
     p = applyAnswer(p, 3, Rating.Good, new Date(T0.getTime() + 62 * DAY), 'later');
@@ -291,7 +334,9 @@ describe('unlockedItems', () => {
     expect(got).not.toContain('place:rennes');
     expect(got).toContain('country:germany');
     expect(got).toContain('region:france.bretagne');
-    expect(ids(unlockedItems(fixture(), progress, { placeTypes: new Set() }))).not.toContain('place:brest');
+    expect(ids(unlockedItems(fixture(), progress, { placeTypes: new Set() }))).not.toContain(
+      'place:brest',
+    );
   });
 });
 
@@ -309,7 +354,10 @@ describe('[CUR-12] place-type filter and regions', () => {
   const city = { placeTypes: new Set(['city']) };
 
   it('hides a region with no place of the chosen types, keeps one with a match', () => {
-    for (const got of [ids(unlockedItems(cur, progress, city)), ids(newItems(cur, progress, city))]) {
+    for (const got of [
+      ids(unlockedItems(cur, progress, city)),
+      ids(newItems(cur, progress, city)),
+    ]) {
       expect(got).not.toContain('region:france.isles');
       expect(got).toContain('region:france.towns');
     }
@@ -325,7 +373,13 @@ describe('[CUR-12] place-type filter and regions', () => {
 describe('newItems', () => {
   it('[CUR-18] excludes items that have been answered', () => {
     const progress = {
-      'country:france': applyAnswer(createProgress('country:france', T0), 1, Rating.Good, T0, localDayKey(T0, 0)),
+      'country:france': applyAnswer(
+        createProgress('country:france', T0),
+        1,
+        Rating.Good,
+        T0,
+        localDayKey(T0, 0),
+      ),
     };
     expect(ids(newItems(fixture(), progress))).not.toContain('country:france');
   });
@@ -364,21 +418,35 @@ describe('newItems', () => {
       'country:france': mastered('country:france'),
       'region:france.bretagne': mastered('region:france.bretagne'),
     };
-    const flagged = (id: string, at: number) => flagNew(createProgress(id, T0), new Date(T0.getTime() + at));
+    const flagged = (id: string, at: number) =>
+      flagNew(createProgress(id, T0), new Date(T0.getTime() + at));
 
     it('comes before every other new item, the latest flag first, ties by id', () => {
       const plain = ids(newItems(fixture(), unlocked));
       expect(plain.indexOf('country:germany')).toBeLessThan(plain.indexOf('place:brest'));
-      const progress = { ...unlocked, 'place:brest': flagged('place:brest', 10), 'place:rennes': flagged('place:rennes', 20) };
-      expect(ids(newItems(fixture(), progress)).slice(0, 2)).toEqual(['place:rennes', 'place:brest']);
+      const progress = {
+        ...unlocked,
+        'place:brest': flagged('place:brest', 10),
+        'place:rennes': flagged('place:rennes', 20),
+      };
+      expect(ids(newItems(fixture(), progress)).slice(0, 2)).toEqual([
+        'place:rennes',
+        'place:brest',
+      ]);
       // Flag brest again later: it leads.
       const again = { ...progress, 'place:brest': flagged('place:brest', 30) };
       expect(ids(newItems(fixture(), again)).slice(0, 2)).toEqual(['place:brest', 'place:rennes']);
       // The same time: by id.
-      const tied = { ...unlocked, 'place:rennes': flagged('place:rennes', 5), 'place:brest': flagged('place:brest', 5) };
+      const tied = {
+        ...unlocked,
+        'place:rennes': flagged('place:rennes', 5),
+        'place:brest': flagged('place:brest', 5),
+      };
       expect(ids(newItems(fixture(), tied)).slice(0, 2)).toEqual(['place:brest', 'place:rennes']);
       // The rest keep their order.
-      expect(ids(newItems(fixture(), progress)).slice(2)).toEqual(plain.filter((id) => id !== 'place:brest' && id !== 'place:rennes'));
+      expect(ids(newItems(fixture(), progress)).slice(2)).toEqual(
+        plain.filter((id) => id !== 'place:brest' && id !== 'place:rennes'),
+      );
     });
 
     it('neither unlocks nor introduces: a locked flagged place is no new item', () => {
@@ -387,7 +455,13 @@ describe('newItems', () => {
     });
 
     it('orders nothing once the place is answered', () => {
-      const answered = applyAnswer(flagged('place:brest', 10), 1, Rating.Good, T0, localDayKey(T0, 0));
+      const answered = applyAnswer(
+        flagged('place:brest', 10),
+        1,
+        Rating.Good,
+        T0,
+        localDayKey(T0, 0),
+      );
       expect(answered.flaggedAt).toBe(T0.getTime() + 10);
       const got = ids(newItems(fixture(), { ...unlocked, 'place:brest': answered }));
       expect(got).not.toContain('place:brest');
@@ -410,9 +484,9 @@ describe('newItems', () => {
       'region:france.bretagne': mastered('region:france.bretagne'),
     });
     // The mastered France also opens its name card, which CUR-26 sorts three bands later: not under test here.
-    const got = ids(newItems(gated(), progress, { placeTypes: new Set(['city', 'monument', 'capital']) })).filter(
-      (id) => !id.startsWith('name:'),
-    );
+    const got = ids(
+      newItems(gated(), progress, { placeTypes: new Set(['city', 'monument', 'capital']) }),
+    ).filter((id) => !id.startsWith('name:'));
     // Difficulties: germany 1, tuvalu 6; corse 5, counting its own as a region of an early country
     // (France is early in this fixture); rennes 2 and brest 3, each counting 3 more as a place.
     // rennes ties corse and goes first by id; brest ties tuvalu and goes first on France's 3 places.
@@ -430,7 +504,10 @@ describe('newItems', () => {
 describe('bandDifficulty', () => {
   it('[CUR-20, CUR-C03] cuts the ranking into 8 equal bands, easiest first, and gives an item with no places Infinity', () => {
     const stats = new Map<string, { count: number; meanLevel: number }>(
-      Array.from({ length: 16 }, (_, i) => [`c${String(i).padStart(2, '0')}`, { count: 16 - i, meanLevel: 3 }] as const),
+      Array.from(
+        { length: 16 },
+        (_, i) => [`c${String(i).padStart(2, '0')}`, { count: 16 - i, meanLevel: 3 }] as const,
+      ),
     );
     stats.set('empty', { count: 0, meanLevel: 0 });
     const bands = bandDifficulty(stats);
@@ -455,10 +532,13 @@ describe('bandDifficulty', () => {
 describe('curriculumRegions', () => {
   const cs = [
     { ...country('germany', 0, true), regions: ['germany.bayern', 'germany.bremen'] },
-    { ...country('france', 0, true), regions: ['france.bretagne', 'france.corse', 'france.crozet', 'france.alsace'] },
+    {
+      ...country('france', 0, true),
+      regions: ['france.bretagne', 'france.corse', 'france.crozet', 'france.alsace'],
+    },
     { ...country('tuvalu', 0, false), regions: [] },
   ];
-  it('[CUR-03, CUR-C05] lists each country\'s regions named by its places, first seen first, then its other regions in list order', () => {
+  it("[CUR-03, CUR-C05] lists each country's regions named by its places, first seen first, then its other regions in list order", () => {
     const ps = [
       place('a', 'france', 'france.corse', 1),
       place('b', 'france', null, 1),
@@ -479,7 +559,9 @@ describe('curriculumRegions', () => {
 
   it('[CUR-C05] gives only the regions named by places when the country lists none', () => {
     const ps = [place('a', 'france', 'france.corse', 1)];
-    expect(curriculumRegions([country('france', 0, true)], ps)).toEqual([{ id: 'france.corse', country: 'france' }]);
+    expect(curriculumRegions([country('france', 0, true)], ps)).toEqual([
+      { id: 'france.corse', country: 'france' },
+    ]);
   });
 });
 
@@ -487,7 +569,9 @@ describe('the committed data', () => {
   it('[CUR-20] builds a curriculum', () => {
     const geoms = (
       realCountries as unknown as {
-        objects: { countries: { geometries: { id: string; properties: { hasRegions: boolean } }[] } };
+        objects: {
+          countries: { geometries: { id: string; properties: { hasRegions: boolean } }[] };
+        };
       }
     ).objects.countries.geometries;
     const all = geoms.map((g) => country(g.id, 0, g.properties.hasRegions));
@@ -498,15 +582,19 @@ describe('the committed data', () => {
     expect(c.items.size).toBeGreaterThan(ps.length);
 
     // Countries spread evenly over the 8 bands, famous ones at the easy end.
-    const countries = [...c.items.values()].filter((i) => i.tier === 'country' && Number.isFinite(i.difficulty));
+    const countries = [...c.items.values()].filter(
+      (i) => i.tier === 'country' && Number.isFinite(i.difficulty),
+    );
     for (let band = 1; band <= 8; band++) {
       const n = countries.filter((i) => i.difficulty === band).length;
       expect(n, `band ${band}`).toBeGreaterThanOrEqual(Math.floor(countries.length / 8));
       expect(n, `band ${band}`).toBeLessThanOrEqual(Math.ceil(countries.length / 8));
     }
     const level = (id: string) => c.items.get(`country:${id}`)!.difficulty;
-    for (const id of ['united-states', 'china', 'brazil', 'japan', 'france']) expect(level(id), id).toBe(1);
-    for (const id of ['djibouti', 'lithuania', 'paraguay']) expect(level(id), id).toBeGreaterThanOrEqual(4);
+    for (const id of ['united-states', 'china', 'brazil', 'japan', 'france'])
+      expect(level(id), id).toBe(1);
+    for (const id of ['djibouti', 'lithuania', 'paraguay'])
+      expect(level(id), id).toBeGreaterThanOrEqual(4);
     expect(level('tuvalu')).toBeGreaterThanOrEqual(7);
   }, 30_000);
 });
@@ -530,7 +618,9 @@ describe('itemState', () => {
   it("[CUR-14] unlocks a regionless country's places directly, and a region's places once it is mastered", () => {
     const c = gated();
     expect(itemState(c, {}, 'place:funafuti')).toBe('locked');
-    expect(itemState(c, opened({ 'country:tuvalu': mastered('country:tuvalu') }), 'place:funafuti')).toBe('new');
+    expect(
+      itemState(c, opened({ 'country:tuvalu': mastered('country:tuvalu') }), 'place:funafuti'),
+    ).toBe('new');
     const p = { 'region:france.bretagne': mastered('region:france.bretagne') };
     expect(itemState(c, p, 'place:rennes')).toBe('new');
     expect(itemState(c, p, 'place:ajaccio')).toBe('locked');
@@ -596,14 +686,26 @@ describe('[GRD-28] a relearning item in the displayed state', () => {
     const progress = { 'country:france': relearning('country:france') };
     expect(itemState(c, progress, 'country:france')).toBe('learning');
     expect(itemState(c, progress, 'region:france.corse')).toBe('new');
-    expect(itemState(c, { 'country:france': mastered('country:france') }, 'country:france')).toBe('mastered');
+    expect(itemState(c, { 'country:france': mastered('country:france') }, 'country:france')).toBe(
+      'mastered',
+    );
   });
 
   it('[CUR-15, CUR-C07] counts a relearning descendant as learning, not mastered', () => {
     const c = fixture();
-    const progress = { 'country:france': mastered('country:france'), 'region:france.corse': relearning('region:france.corse') };
+    const progress = {
+      'country:france': mastered('country:france'),
+      'region:france.corse': relearning('region:france.corse'),
+    };
     const s = subtreeProgress(c, progress, 'country:france');
-    const base = subtreeProgress(c, { 'country:france': mastered('country:france'), 'region:france.corse': mastered('region:france.corse') }, 'country:france');
+    const base = subtreeProgress(
+      c,
+      {
+        'country:france': mastered('country:france'),
+        'region:france.corse': mastered('region:france.corse'),
+      },
+      'country:france',
+    );
     expect(s.mastered).toBe(base.mastered - 1);
     expect(s.learning).toBe(base.learning + 1);
     expect(s.unlocked).toBe(base.unlocked);
@@ -622,8 +724,14 @@ describe('unlockedBy', () => {
       tier: 'region',
       childIds: ['region:france.bretagne', 'region:france.corse', 'region:france.crozet'],
     });
-    expect(unlockedBy(c, 'country:tuvalu')).toEqual({ tier: 'place', childIds: ['place:funafuti'] });
-    expect(unlockedBy(c, 'region:france.corse')).toEqual({ tier: 'place', childIds: ['place:ajaccio'] });
+    expect(unlockedBy(c, 'country:tuvalu')).toEqual({
+      tier: 'place',
+      childIds: ['place:funafuti'],
+    });
+    expect(unlockedBy(c, 'region:france.corse')).toEqual({
+      tier: 'place',
+      childIds: ['place:ajaccio'],
+    });
     expect(unlockedBy(c, 'region:france.crozet')).toBeNull();
     expect(unlockedBy(c, 'place:rennes')).toBeNull();
     expect(unlockedBy(buildCurriculum([country('x', 0, false)], [], []), 'country:x')).toBeNull();
@@ -636,7 +744,8 @@ describe('unlockedBy', () => {
     expect(itemState(c, p, 'region:france.bretagne')).toBe('new');
     expect(itemState(c, p, 'region:france.corse')).toBe('new');
     expect(itemState(c, p, 'region:france.crozet')).toBe('locked');
-    for (const id of unlockedBy(c, 'country:germany')!.childIds) expect(itemState(c, p, id)).toBe('locked');
+    for (const id of unlockedBy(c, 'country:germany')!.childIds)
+      expect(itemState(c, p, id)).toBe('locked');
   });
 });
 
@@ -645,11 +754,16 @@ function committedCountries(): Country[] {
   const geoms = (
     realCountries as unknown as {
       objects: {
-        countries: { geometries: { id: string; properties: { hasRegions: boolean; regions?: string[] } }[] };
+        countries: {
+          geometries: { id: string; properties: { hasRegions: boolean; regions?: string[] } }[];
+        };
       };
     }
   ).objects.countries.geometries;
-  return geoms.map((g) => ({ ...country(g.id, 0, g.properties.hasRegions), regions: g.properties.regions ?? [] }));
+  return geoms.map((g) => ({
+    ...country(g.id, 0, g.properties.hasRegions),
+    regions: g.properties.regions ?? [],
+  }));
 }
 
 describe('[DAT-21, CUR-C01] the regions tier', () => {
@@ -664,7 +778,8 @@ describe('[DAT-21, CUR-C01] the regions tier', () => {
     const placesOf = new Map<string, number>();
     for (const p of ps) {
       placesOf.set(p.country, (placesOf.get(p.country) ?? 0) + 1);
-      if (p.region !== null) regionsOf.set(p.country, (regionsOf.get(p.country) ?? new Set()).add(p.region));
+      if (p.region !== null)
+        regionsOf.set(p.country, (regionsOf.get(p.country) ?? new Set()).add(p.region));
     }
     const all = committedCountries();
     const tier = all.filter((c) => c.hasRegions).map((c) => c.id);
@@ -682,23 +797,38 @@ describe('[DAT-21, CUR-C01] the regions tier', () => {
 });
 
 describe('[CUR-04] landmarks on the committed data', () => {
-  it('makes every place type a place item under its region or country, as a city is', { timeout: 30_000 }, () => {
-    const all = committedCountries();
-    const ps = realPlaces as unknown as Place[];
-    const c = buildCurriculum(all, curriculumRegions(all, ps), ps);
-    const tiered = new Set(all.filter((x) => x.hasRegions).map((x) => x.id));
-    const types = new Set<string>();
-    for (const p of ps) {
-      types.add(p.type);
-      const item = c.items.get(`place:${p.id}`)!;
-      expect(item.tier).toBe('place');
-      expect(item.parent).toBe(tiered.has(p.country) ? `region:${p.region}` : `country:${p.country}`);
-      expect(c.items.get(item.parent!)!.children).toContain(item.id);
-    }
-    for (const t of ['city', 'capital', 'monument', 'mountain', 'island', 'natural_wonder', 'national_park', 'lake']) {
-      expect(types, t).toContain(t);
-    }
-  });
+  it(
+    'makes every place type a place item under its region or country, as a city is',
+    { timeout: 30_000 },
+    () => {
+      const all = committedCountries();
+      const ps = realPlaces as unknown as Place[];
+      const c = buildCurriculum(all, curriculumRegions(all, ps), ps);
+      const tiered = new Set(all.filter((x) => x.hasRegions).map((x) => x.id));
+      const types = new Set<string>();
+      for (const p of ps) {
+        types.add(p.type);
+        const item = c.items.get(`place:${p.id}`)!;
+        expect(item.tier).toBe('place');
+        expect(item.parent).toBe(
+          tiered.has(p.country) ? `region:${p.region}` : `country:${p.country}`,
+        );
+        expect(c.items.get(item.parent!)!.children).toContain(item.id);
+      }
+      for (const t of [
+        'city',
+        'capital',
+        'monument',
+        'mountain',
+        'island',
+        'natural_wonder',
+        'national_park',
+        'lake',
+      ]) {
+        expect(types, t).toContain(t);
+      }
+    },
+  );
 });
 
 describe('[GRD-15, CUR-14] mastery', () => {
@@ -735,7 +865,11 @@ describe('[GRD-15, CUR-14] mastery', () => {
   });
 
   it('[GRD-28] keeps mastery through a later miss, but shows it as learning', () => {
-    const p = answerOn(answerOn(answerOn(answerOn(atTopRung(), 0), 3), 30, Rating.Again), 30.1, Rating.Again);
+    const p = answerOn(
+      answerOn(answerOn(answerOn(atTopRung(), 0), 3), 30, Rating.Again),
+      30.1,
+      Rating.Again,
+    );
     expect(p.rung).toBe(2);
     expect(isMastered(p)).toBe(true);
     expect(stateOf(p)).toBe('learning');
@@ -760,12 +894,17 @@ function gateWorld(): Curriculum {
     ['poland', 42, true],
     ['tuvalu', 1, false],
   ];
-  const regionId = (c: string, r: number) => (c === 'germany' && r === 0 ? 'germany.bayern' : `${c}.r${r}`);
+  const regionId = (c: string, r: number) =>
+    c === 'germany' && r === 0 ? 'germany.bayern' : `${c}.r${r}`;
   return buildCurriculum(
     [...counts.map(([id, n, tiered]) => country(id, n, tiered)), ...FILLERS],
-    counts.filter(([, , tiered]) => tiered).flatMap(([c]) => [0, 1, 2, 3].map((r) => region(regionId(c, r), c, 0))),
+    counts
+      .filter(([, , tiered]) => tiered)
+      .flatMap(([c]) => [0, 1, 2, 3].map((r) => region(regionId(c, r), c, 0))),
     counts.flatMap(([c, n, tiered]) =>
-      Array.from({ length: n }, (_, i) => place(`${c}-${i}`, c, tiered ? regionId(c, i % 4) : null, 1 + (i % 5))),
+      Array.from({ length: n }, (_, i) =>
+        place(`${c}-${i}`, c, tiered ? regionId(c, i % 4) : null, 1 + (i % 5)),
+      ),
     ),
   );
 }
@@ -796,7 +935,7 @@ describe('[CUR-21, CUR-C06, CUR-C08] the deeper-tier gate', () => {
     ['poland', 150, 'unlocked'],
     ['tuvalu', 149, 'locked'],
     ['tuvalu', 150, 'unlocked'],
-  ] as const)("%s with %i countries mastered: its children are %s", (id, total, state) => {
+  ] as const)('%s with %i countries mastered: its children are %s', (id, total, state) => {
     const progress = masteredWith(`country:${id}`, total);
     expect(masteredCountryCount(c, progress)).toBe(total);
     const unlocked = new Set(ids(unlockedItems(c, progress)));
@@ -808,7 +947,7 @@ describe('[CUR-21, CUR-C06, CUR-C08] the deeper-tier gate', () => {
     }
   });
 
-  it('is on the country\'s own children only: a mastered region unlocks its places as CUR-09 says', () => {
+  it("is on the country's own children only: a mastered region unlocks its places as CUR-09 says", () => {
     const region = 'region:turkiye.r0';
     const places = unlockedBy(c, region)!.childIds;
     const open = masteredWith('country:turkiye', 60, { [region]: mastered(region) });
@@ -860,15 +999,21 @@ describe('[CUR-22, CUR-C06] the gate never locks an item already answered', () =
   });
 });
 
-describe('[CUR-14, CUR-C07] a country\'s child while its gate is shut', () => {
+describe("[CUR-14, CUR-C07] a country's child while its gate is shut", () => {
   const c = gateWorld();
 
-  it.each([1, 59, 60])('gives the same states and counts with %i mastered passed in as counted', (total) => {
-    const progress = masteredWith('country:germany', total);
-    const n = masteredCountryCount(c, progress);
-    for (const id of c.items.keys()) expect(itemState(c, progress, id, n), id).toBe(itemState(c, progress, id));
-    expect(subtreeProgress(c, progress, 'country:germany', n)).toEqual(subtreeProgress(c, progress, 'country:germany'));
-  });
+  it.each([1, 59, 60])(
+    'gives the same states and counts with %i mastered passed in as counted',
+    (total) => {
+      const progress = masteredWith('country:germany', total);
+      const n = masteredCountryCount(c, progress);
+      for (const id of c.items.keys())
+        expect(itemState(c, progress, id, n), id).toBe(itemState(c, progress, id));
+      expect(subtreeProgress(c, progress, 'country:germany', n)).toEqual(
+        subtreeProgress(c, progress, 'country:germany'),
+      );
+    },
+  );
 
   it('is locked when never answered', () => {
     const progress = masteredWith('country:germany', 1);
@@ -904,7 +1049,10 @@ describe('[CUR-14, CUR-17, CUR-23, CUR-C06, CUR-C07] a region with no places', (
       expect(ids(unlockedItems(c, progress))).not.toContain(crozet);
     }
     // bretagne and corse unlocked, crozet locked.
-    expect(subtreeProgress(c, franceDone, 'country:france')).toMatchObject({ total: 6, unlocked: 2 });
+    expect(subtreeProgress(c, franceDone, 'country:france')).toMatchObject({
+      total: 6,
+      unlocked: 2,
+    });
   });
 
   it('unlocks once every region of its country that holds places is mastered, and unlocks nothing', () => {
@@ -930,7 +1078,10 @@ describe('[CUR-14, CUR-17, CUR-23, CUR-C06, CUR-C07] a region with no places', (
     expect(regionsWithPlaces(c, franceDone, 'country:france')).toEqual({ total: 2, mastered: 0 });
     const one = { ...franceDone, 'region:france.bretagne': mastered('region:france.bretagne') };
     expect(regionsWithPlaces(c, one, 'country:france')).toEqual({ total: 2, mastered: 1 });
-    expect(regionsWithPlaces(c, withPlacesDone, 'country:france')).toEqual({ total: 2, mastered: 2 });
+    expect(regionsWithPlaces(c, withPlacesDone, 'country:france')).toEqual({
+      total: 2,
+      mastered: 2,
+    });
     expect(regionsWithPlaces(c, {}, 'country:tuvalu')).toEqual({ total: 0, mastered: 0 });
     expect(() => regionsWithPlaces(c, {}, crozet)).toThrow('Not a country item');
   });
@@ -961,14 +1112,23 @@ describe('[CUR-14, CUR-17, CUR-23, CUR-C06, CUR-C07] a region with no places', (
         ...early.places,
       ],
     );
-    const progress = { ...franceDone, 'region:france.bretagne': mastered('region:france.bretagne') };
+    const progress = {
+      ...franceDone,
+      'region:france.bretagne': mastered('region:france.bretagne'),
+    };
     expect(itemState(world, progress, crozet)).toBe('locked');
     expect(itemState(world, opened(progress), crozet)).toBe('new');
   });
 });
 
 /** A hand-made item of `tier` with no children. */
-const bareItem = (id: string, tier: CurriculumItem['tier'], parent: string | null, countryId: string, difficulty: number): CurriculumItem => ({
+const bareItem = (
+  id: string,
+  tier: CurriculumItem['tier'],
+  parent: string | null,
+  countryId: string,
+  difficulty: number,
+): CurriculumItem => ({
   id,
   tier,
   parent,
@@ -992,7 +1152,9 @@ describe('[CUR-19, CUR-C06] where a region sorts among new items', () => {
           bareItem(de, 'country', null, de, 1),
           bareItem('region:germany.bayern', 'region', de, de, 1),
           ...early.map((id) => bareItem(id, 'country', null, id, 1)),
-          ...fillers.map((f) => bareItem(`country:${f.id}`, 'country', null, `country:${f.id}`, Infinity)),
+          ...fillers.map((f) =>
+            bareItem(`country:${f.id}`, 'country', null, `country:${f.id}`, Infinity),
+          ),
         ].map((i) => [i.id, i]),
       ),
       countryPlaceCount: new Map([
@@ -1006,7 +1168,11 @@ describe('[CUR-19, CUR-C06] where a region sorts among new items', () => {
     const progress = withFillersMastered(own, mastered('country:filler'), fillers);
     expect(isEarlyCountry(c, de)).toBe(false);
     expect(gateOpen(c, progress, de)).toBe(true);
-    expect(ids(newItems(c, progress))).toEqual(['country:three', 'region:germany.bayern', 'country:four']);
+    expect(ids(newItems(c, progress))).toEqual([
+      'country:three',
+      'region:germany.bayern',
+      'country:four',
+    ]);
     expect(c.items.get('region:germany.bayern')!.difficulty).toBe(1);
   });
 
@@ -1030,7 +1196,10 @@ describe('[CUR-19, CUR-C06] where a region sorts among new items', () => {
       ]),
     };
     // The United States and 1 country mastered in all; its region New York mastered too.
-    const progress = { [us]: mastered(us), 'region:united-states.ny': mastered('region:united-states.ny') };
+    const progress = {
+      [us]: mastered(us),
+      'region:united-states.ny': mastered('region:united-states.ny'),
+    };
     expect(isEarlyCountry(c, us)).toBe(true);
     expect(ids(newItems(c, progress))).toEqual([
       'region:united-states.ca',
@@ -1074,10 +1243,23 @@ describe('[CUR-C08] gate constants and functions', () => {
     const c = buildCurriculum(
       [...sizes.map(([id, n]) => country(id, n, false)), country('none', 0, false)],
       [],
-      sizes.flatMap(([id, n]) => Array.from({ length: n }, (_, i) => place(`${id}-${i}`, id, null, 1))),
+      sizes.flatMap(([id, n]) =>
+        Array.from({ length: n }, (_, i) => place(`${id}-${i}`, id, null, 1)),
+      ),
     );
-    const early = [...c.items.keys()].filter((id) => c.items.get(id)!.tier === 'country' && isEarlyCountry(c, id));
-    expect(early.sort()).toEqual(['country:c1', 'country:c2', 'country:c3', 'country:c4', 'country:c5', 'country:c6', 'country:c7', 'country:tie-a']);
+    const early = [...c.items.keys()].filter(
+      (id) => c.items.get(id)!.tier === 'country' && isEarlyCountry(c, id),
+    );
+    expect(early.sort()).toEqual([
+      'country:c1',
+      'country:c2',
+      'country:c3',
+      'country:c4',
+      'country:c5',
+      'country:c6',
+      'country:c7',
+      'country:tie-a',
+    ]);
     expect(countryGate(c, 'country:tie-a')).toBe(0);
     expect(gateOpen(c, {}, 'country:tie-a')).toBe(true);
     expect(countryGate(c, 'country:tie-b')).toBe(GATE_WAVE2_MASTERED_COUNTRIES);
@@ -1086,7 +1268,12 @@ describe('[CUR-C08] gate constants and functions', () => {
   it('countryGate is 60 from 50 places, else 150, outside the early countries; gateOpen compares the count to it', () => {
     const early = earlyCountries(51);
     const c = buildCurriculum(
-      [country('fifty', 50, false), country('fortynine', 49, false), ...early.countries, ...FILLERS],
+      [
+        country('fifty', 50, false),
+        country('fortynine', 49, false),
+        ...early.countries,
+        ...FILLERS,
+      ],
       [],
       [
         ...Array.from({ length: 50 }, (_, i) => place(`f${i}`, 'fifty', null, 1)),
@@ -1098,7 +1285,8 @@ describe('[CUR-C08] gate constants and functions', () => {
     expect(countryGate(c, 'country:fortynine')).toBe(150);
     expect(countryGate(c, 'country:filler-000')).toBe(150);
     expect(countryGate(c, 'country:early-0')).toBe(0);
-    const at = (n: number) => withFillersMastered({}, mastered('country:filler'), FILLERS.slice(0, n));
+    const at = (n: number) =>
+      withFillersMastered({}, mastered('country:filler'), FILLERS.slice(0, n));
     expect(gateOpen(c, at(59), 'country:fifty')).toBe(false);
     expect(gateOpen(c, at(60), 'country:fifty')).toBe(true);
     expect(gateOpen(c, at(149), 'country:fortynine')).toBe(false);
@@ -1138,7 +1326,7 @@ describe('[CUR-C04] item id readers', () => {
     expect(itemTier('place:a:b')).toBe('place');
   });
 
-  it('reads a region data id\'s country before its first dot, or the whole id with none', () => {
+  it("reads a region data id's country before its first dot, or the whole id with none", () => {
     expect(regionCountryKey('france.brittany')).toBe('france');
     expect(regionCountryKey('united-states.united-states.texas')).toBe('united-states');
     expect(regionCountryKey('nodot')).toBe('nodot');
@@ -1150,20 +1338,26 @@ describe('[CUR-14, GRD-15, CUR-C07] a placement seed in the item states', () => 
   const seed = (id: string, outcome: 'passed' | 'likelyKnown' | 'close' | 'untestedAtOrBelow') =>
     seedFromPlacement(id, outcome, T0, localDayKey(T0, 0));
 
-  it.each(['passed', 'likelyKnown'] as const)('an unanswered %s seed is mastered, and counted learned', (outcome) => {
-    const progress = opened({ 'country:germany': seed('country:germany', outcome) });
-    expect(itemState(c, progress, 'country:germany')).toBe('mastered');
-    expect(itemState(c, progress, 'region:germany.bayern')).toBe('new');
-    const countries = tierCounts(c, progress).country;
-    expect(countries.learned).toBeGreaterThanOrEqual(1);
-    expect(countries.learning).toBe(0);
-  });
+  it.each(['passed', 'likelyKnown'] as const)(
+    'an unanswered %s seed is mastered, and counted learned',
+    (outcome) => {
+      const progress = opened({ 'country:germany': seed('country:germany', outcome) });
+      expect(itemState(c, progress, 'country:germany')).toBe('mastered');
+      expect(itemState(c, progress, 'region:germany.bayern')).toBe('new');
+      const countries = tierCounts(c, progress).country;
+      expect(countries.learned).toBeGreaterThanOrEqual(1);
+      expect(countries.learning).toBe(0);
+    },
+  );
 
-  it.each(['close', 'untestedAtOrBelow'] as const)('an unanswered %s seed is new, and opens nothing', (outcome) => {
-    const progress = opened({ 'country:germany': seed('country:germany', outcome) });
-    expect(itemState(c, progress, 'country:germany')).toBe('new');
-    expect(itemState(c, progress, 'region:germany.bayern')).toBe('locked');
-  });
+  it.each(['close', 'untestedAtOrBelow'] as const)(
+    'an unanswered %s seed is new, and opens nothing',
+    (outcome) => {
+      const progress = opened({ 'country:germany': seed('country:germany', outcome) });
+      expect(itemState(c, progress, 'country:germany')).toBe('new');
+      expect(itemState(c, progress, 'region:germany.bayern')).toBe('locked');
+    },
+  );
 });
 
 describe('[CUR-22, CUR-C06] an answered item stays unlocked whatever its parent', () => {
@@ -1178,7 +1372,10 @@ describe('[CUR-22, CUR-C06] an answered item stays unlocked whatever its parent'
 
   it('keeps a place unlocked while its region is not mastered', () => {
     const place = unlockedBy(c, 'region:france.bretagne')!.childIds[0]!;
-    const progress = opened({ 'country:france': mastered('country:france'), [place]: answeredOnce(place) });
+    const progress = opened({
+      'country:france': mastered('country:france'),
+      [place]: answeredOnce(place),
+    });
     expect(itemState(c, progress, place)).toBe('learning');
   });
 });
@@ -1188,11 +1385,14 @@ describe('[CUR-24, GRD-15, CUR-21] a skipped country on the committed data', () 
   const places = realPlaces as unknown as Place[];
   const world = buildCurriculum(countries, curriculumRegions(countries, places), places);
   const seed = (id: string) => seedFromPlacement(id, 'passed', T0, localDayKey(T0, 0));
-  const missed = (p: ItemProgress) => applyAnswer(p, 3, Rating.Again, new Date(T0.getTime() + 3 * DAY), 'later');
+  const missed = (p: ItemProgress) =>
+    applyAnswer(p, 3, Rating.Again, new Date(T0.getTime() + 3 * DAY), 'later');
   const US = 'country:united-states';
   const TR = 'country:turkiye';
   const childrenOf = (id: string) => unlockedBy(world, id)!.childIds;
-  const behindGate = [...world.items.values()].filter((i) => i.tier === 'country' && countryGate(world, i.id) > 0);
+  const behindGate = [...world.items.values()].filter(
+    (i) => i.tier === 'country' && countryGate(world, i.id) > 0,
+  );
   /** A country behind a gate, to be the one awaiting its confirmation review. */
   const awaiting = behindGate.find((i) => i.id !== TR)!.id;
 
@@ -1221,7 +1421,9 @@ describe('[CUR-24, GRD-15, CUR-21] a skipped country on the committed data', () 
     expect(gateOpen(world, progress, TR)).toBe(true);
     const unlocked = new Set(ids(unlockedItems(world, progress)));
     // Its regions with places (the others wait for those, CUR-23) and its places.
-    const held = childrenOf(TR).filter((id) => world.items.get(id)!.tier !== 'region' || world.items.get(id)!.children.length > 0);
+    const held = childrenOf(TR).filter(
+      (id) => world.items.get(id)!.tier !== 'region' || world.items.get(id)!.children.length > 0,
+    );
     expect(held.length).toBeGreaterThan(0);
     for (const child of held) expect(unlocked.has(child), child).toBe(true);
   });
@@ -1287,9 +1489,16 @@ describe('[CUR-25, CUR-C06] a name card opens with its country', () => {
   // The early countries have more places than `small`, so `small` has a gate (CUR-21).
   const early = earlyCountries(4);
   const gatedFixture = () =>
-    buildCurriculum([country('small', 1, false), ...early.countries], [], [place('p0', 'small', null, 1), ...early.places]);
-  const unlockedIds = (c: Curriculum, progress: Record<string, ItemProgress>, placeTypes?: ReadonlySet<string>) =>
-    ids(unlockedItems(c, progress, { placeTypes }));
+    buildCurriculum(
+      [country('small', 1, false), ...early.countries],
+      [],
+      [place('p0', 'small', null, 1), ...early.places],
+    );
+  const unlockedIds = (
+    c: Curriculum,
+    progress: Record<string, ItemProgress>,
+    placeTypes?: ReadonlySet<string>,
+  ) => ids(unlockedItems(c, progress, { placeTypes }));
 
   it("is unlocked by its country being mastered alone, whatever the country's gate", () => {
     const c = gatedFixture();
@@ -1307,7 +1516,7 @@ describe('[CUR-25, CUR-C06] a name card opens with its country', () => {
     expect(unlockedIds(c, { 'country:small': seed })).toContain('name:small');
   });
 
-  it("keeps an answered name card unlocked when its country is no longer mastered", () => {
+  it('keeps an answered name card unlocked when its country is no longer mastered', () => {
     const c = gatedFixture();
     const card = applyNameAnswer(createProgress('name:small', T0), Rating.Good, T0);
     expect(unlockedIds(c, {})).not.toContain('name:small');
@@ -1324,8 +1533,16 @@ describe('[CUR-25, CUR-C06] a name card opens with its country', () => {
   it("leaves a name card out of its country's subtree counts", () => {
     const c = fixture();
     const progress = { 'country:tuvalu': mastered('country:tuvalu') };
-    expect(subtreeProgress(c, progress, 'country:tuvalu')).toEqual({ total: 1, mastered: 0, learning: 0, unlocked: 1 });
-    expect(unlockedBy(c, 'country:tuvalu')).toEqual({ tier: 'place', childIds: ['place:funafuti'] });
+    expect(subtreeProgress(c, progress, 'country:tuvalu')).toEqual({
+      total: 1,
+      mastered: 0,
+      learning: 0,
+      unlocked: 1,
+    });
+    expect(unlockedBy(c, 'country:tuvalu')).toEqual({
+      tier: 'place',
+      childIds: ['place:funafuti'],
+    });
   });
 });
 
@@ -1342,7 +1559,8 @@ describe('[CUR-26, CUR-C06] where a name card sorts among new items', () => {
 
 describe('[CUR-16, CUR-C07] name cards in states and counts', () => {
   const c = fixture();
-  const stateOfName = (progress: Record<string, ItemProgress>) => itemState(c, progress, 'name:tuvalu');
+  const stateOfName = (progress: Record<string, ItemProgress>) =>
+    itemState(c, progress, 'name:tuvalu');
 
   it('is locked, new, then learning once answered, never mastered', () => {
     expect(stateOfName({})).toBe('locked');

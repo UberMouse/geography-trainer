@@ -14,7 +14,13 @@ import type { Country, Place, Region } from './types';
 import realPlaces from '../../public/data/places.json';
 import realCountries from '../../public/data/countries.topo.json';
 
-const country = (id: string, places: number, hasRegions = false): Country => ({ id, name: id, places, hasRegions, regions: [] });
+const country = (id: string, places: number, hasRegions = false): Country => ({
+  id,
+  name: id,
+  places,
+  hasRegions,
+  regions: [],
+});
 const place = (id: string, c: string, level: number, r: string | null = null): Place => ({
   id,
   name: id,
@@ -45,7 +51,12 @@ function committed(): Curriculum {
   const all = geoms.map((g) => country(g.id, 0, g.properties.hasRegions));
   const regionIds = new Map<string, string>();
   for (const p of ps) if (p.region) regionIds.set(p.region, p.country);
-  const regions = [...regionIds].map(([id, c]): Region => ({ id, name: id, country: c, places: 0 }));
+  const regions = [...regionIds].map(([id, c]): Region => ({
+    id,
+    name: id,
+    country: c,
+    places: 0,
+  }));
   return buildCurriculum(all, regions, ps);
 }
 
@@ -61,7 +72,9 @@ describe('[GAM-C01] the Five Taps constants', () => {
       { difficulty: 'hard', multiplier: 3 },
       { difficulty: 'hard', multiplier: 3 },
     ]);
-    expect(FIVE_TAPS_MAX_POINTS).toBe(100 * FIVE_TAPS_ROUNDS.reduce((sum, r) => sum + r.multiplier, 0));
+    expect(FIVE_TAPS_MAX_POINTS).toBe(
+      100 * FIVE_TAPS_ROUNDS.reduce((sum, r) => sum + r.multiplier, 0),
+    );
   });
 
   it('[GAM-02] finds each difficulty with more places in the committed data than a game asks of it', () => {
@@ -69,7 +82,9 @@ describe('[GAM-C01] the Five Taps constants', () => {
     const places = [...cur.items.values()].filter((i) => i.tier === 'place');
     for (const difficulty of ['easy', 'medium', 'hard'] as const) {
       const asked = FIVE_TAPS_ROUNDS.filter((r) => r.difficulty === difficulty).length;
-      const n = places.filter((i) => GAME_DIFFICULTY_LEVELS[difficulty].includes(i.difficulty)).length;
+      const n = places.filter((i) =>
+        GAME_DIFFICULTY_LEVELS[difficulty].includes(i.difficulty),
+      ).length;
       expect(n, difficulty).toBeGreaterThan(asked);
     }
   });
@@ -119,8 +134,10 @@ describe('[GAM-02, GAM-C02] pickFiveTaps', () => {
 
   it('can draw every place of a difficulty (none is shut out)', () => {
     const seen = new Set<string>();
-    for (let seed = 0; seed < 300; seed++) pickFiveTaps(cur, mulberry32(seed)).forEach((r) => seen.add(r.itemId));
-    for (let level = 1; level <= 8; level++) for (let i = 0; i < 3; i++) expect(seen.has(`place:l${level}p${i}`)).toBe(true);
+    for (let seed = 0; seed < 300; seed++)
+      pickFiveTaps(cur, mulberry32(seed)).forEach((r) => seen.add(r.itemId));
+    for (let level = 1; level <= 8; level++)
+      for (let i = 0; i < 3; i++) expect(seen.has(`place:l${level}p${i}`)).toBe(true);
   });
 
   it('draws from the committed data', () => {
@@ -128,7 +145,9 @@ describe('[GAM-02, GAM-C02] pickFiveTaps', () => {
     const game = pickFiveTaps(real, mulberry32(11));
     game.forEach((round, i) => {
       expect(real.items.get(round.itemId)!.tier).toBe('place');
-      expect(GAME_DIFFICULTY_LEVELS[FIVE_TAPS_ROUNDS[i]!.difficulty]).toContain(levelOf(real, round.itemId));
+      expect(GAME_DIFFICULTY_LEVELS[FIVE_TAPS_ROUNDS[i]!.difficulty]).toContain(
+        levelOf(real, round.itemId),
+      );
     });
   });
 

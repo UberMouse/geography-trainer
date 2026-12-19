@@ -2,7 +2,14 @@
 
 import { ANSWER_GAP_MS, DAILY_NEW_CAP, SESSION_MAX_RUN } from './config';
 import { compareIds } from './compare';
-import { isNameItemId, itemKey, nameItemId, newItems, unlockedItems, type Curriculum } from './curriculum';
+import {
+  isNameItemId,
+  itemKey,
+  nameItemId,
+  newItems,
+  unlockedItems,
+  type Curriculum,
+} from './curriculum';
 import type { Rng } from './rng';
 import { dueRung, isIntroduced, nextDue, type ProgressMap, type Rung } from './srs';
 
@@ -79,14 +86,25 @@ function partnerOf(curriculum: Curriculum, itemId: string): string | undefined {
 }
 
 /** Whether the item's partner was answered (any card) less than ANSWER_GAP_MS before `nowMs`. */
-function partnerRecent(curriculum: Curriculum, progress: ProgressMap, itemId: string, nowMs: number): boolean {
+function partnerRecent(
+  curriculum: Curriculum,
+  progress: ProgressMap,
+  itemId: string,
+  nowMs: number,
+): boolean {
   const partner = partnerOf(curriculum, itemId);
   const cards = partner === undefined ? undefined : progress[partner]?.cards;
-  return Object.values(cards ?? {}).some((c) => c.last_review !== undefined && nowMs - c.last_review < ANSWER_GAP_MS);
+  return Object.values(cards ?? {}).some(
+    (c) => c.last_review !== undefined && nowMs - c.last_review < ANSWER_GAP_MS,
+  );
 }
 
 /** The questions in order, without any whose partner is already in `seen` (which collects each one kept). */
-export function keepFirstOfPartners(curriculum: Curriculum, questions: SessionQuestion[], seen: Set<string>): SessionQuestion[] {
+export function keepFirstOfPartners(
+  curriculum: Curriculum,
+  questions: SessionQuestion[],
+  seen: Set<string>,
+): SessionQuestion[] {
   return questions.filter(({ itemId }) => {
     const partner = partnerOf(curriculum, itemId);
     if (partner !== undefined && seen.has(partner)) return false;
@@ -108,7 +126,11 @@ export function dueQuestions(
   return unlockedItems(curriculum, progress, { placeTypes })
     .flatMap((item) => {
       const p = progress[item.id];
-      const due = p && isIntroduced(p) && nextDue(p) <= nowMs && !partnerRecent(curriculum, progress, item.id, nowMs);
+      const due =
+        p &&
+        isIntroduced(p) &&
+        nextDue(p) <= nowMs &&
+        !partnerRecent(curriculum, progress, item.id, nowMs);
       return due ? [{ p, at: nextDue(p) }] : [];
     })
     .sort((a, b) => a.at - b.at || compareIds(a.p.itemId, b.p.itemId))

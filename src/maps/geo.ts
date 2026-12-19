@@ -8,7 +8,15 @@ import {
   geoDistance,
   geoInterpolate,
 } from 'd3-geo';
-import type { Feature, Geometry, MultiPoint, MultiPolygon, Point, Polygon, Position } from 'geojson';
+import type {
+  Feature,
+  Geometry,
+  MultiPoint,
+  MultiPolygon,
+  Point,
+  Polygon,
+  Position,
+} from 'geojson';
 import type { TapInput } from '../engine/grading';
 
 /** [longitude, latitude] in degrees. */
@@ -389,12 +397,10 @@ function interiorPoint(feature: AreaFeature): LngLat {
   if (sure) return sure.at;
   const g = feature.geometry;
   if (g.type === 'MultiPolygon' && g.coordinates.length > 1) {
-    const polygons = g.coordinates.map(
-      (coordinates): AreaFeature => ({
-        ...feature,
-        geometry: { type: 'Polygon', coordinates },
-      }),
-    );
+    const polygons = g.coordinates.map((coordinates): AreaFeature => ({
+      ...feature,
+      geometry: { type: 'Polygon', coordinates },
+    }));
     const biggest = polygons.reduce((m, p) => (geoArea(p) > geoArea(m) ? p : m));
     const centroid = geoCentroid(biggest);
     return geoContains(biggest, centroid) ? centroid : interiorPoint(biggest);
@@ -565,7 +571,10 @@ function prepareShape(feature: AreaFeature): PreparedShape {
             const len = Math.hypot(...sum);
             // Antipodal ends have no midpoint: a half-length of 180 degrees never prunes.
             const mid = len < 1e-9 ? a : ([sum[0] / len, sum[1] / len, sum[2] / len] as Vec);
-            edges.set([...a, ...b, ...mid, len < 1e-9 ? Math.PI : angle(a, b) / 2], i * EDGE_STRIDE);
+            edges.set(
+              [...a, ...b, ...mid, len < 1e-9 ? Math.PI : angle(a, b) / 2],
+              i * EDGE_STRIDE,
+            );
           }
           chunks.push({ ...cap(run), edges });
         }
@@ -598,7 +607,8 @@ export function prepareBorders(feature: AreaFeature): void {
 }
 
 /** Whether p, a point on the great circle of the arc a-b (normal n), lies on the shorter arc. */
-const onArc = (a: Vec, b: Vec, n: Vec, p: Vec) => dot(cross(a, p), n) >= 0 && dot(cross(p, b), n) >= 0;
+const onArc = (a: Vec, b: Vec, n: Vec, p: Vec) =>
+  dot(cross(a, p), n) >= 0 && dot(cross(p, b), n) >= 0;
 
 /** Angle in radians between the edge at `i` of `x` and the edge at `j` of `y`: 0 when they cross. */
 function edgeAngle(x: Float64Array, i: number, y: Float64Array, j: number): number {
@@ -614,9 +624,15 @@ function edgeAngle(x: Float64Array, i: number, y: Float64Array, j: number): numb
     // The two great circles meet at ±p: the edges cross when one of them lies on both arcs.
     const p: Vec = [meet[0] / len, meet[1] / len, meet[2] / len];
     const q: Vec = [-p[0], -p[1], -p[2]];
-    if ((onArc(a, b, n1, p) && onArc(c, d, n2, p)) || (onArc(a, b, n1, q) && onArc(c, d, n2, q))) return 0;
+    if ((onArc(a, b, n1, p) && onArc(c, d, n2, p)) || (onArc(a, b, n1, q) && onArc(c, d, n2, q)))
+      return 0;
   }
-  return Math.min(angleToArc(a, c, d), angleToArc(b, c, d), angleToArc(c, a, b), angleToArc(d, a, b));
+  return Math.min(
+    angleToArc(a, c, d),
+    angleToArc(b, c, d),
+    angleToArc(c, a, b),
+    angleToArc(d, a, b),
+  );
 }
 
 /** Whether the first vertex of any polygon of `inner` lies inside a polygon of `outer`. */
@@ -628,7 +644,8 @@ function vertexInside(inner: PreparedShape, outer: PreparedShape): boolean {
       // A vertex inside a polygon lies within its cap, unless that is 90 degrees or more wide,
       // which may not hold its polygon. The cap test spares most `geoContains` calls.
       const maybe = o.cap.radius >= Math.PI / 2 || angle(o.cap.centre, vertexVec) <= o.cap.radius;
-      if (maybe && geoContains({ type: 'Polygon', coordinates: o.coordinates }, vertex)) return true;
+      if (maybe && geoContains({ type: 'Polygon', coordinates: o.coordinates }, vertex))
+        return true;
     }
   }
   return false;
@@ -668,7 +685,15 @@ export function borderDistanceKm(a: AreaFeature, b: AreaFeature): number {
     for (let i = 0; i < ea.length && best > 0; i += EDGE_STRIDE) {
       for (let j = 0; j < eb.length && best > 0; j += EDGE_STRIDE) {
         // An arc stays within its half-length of its midpoint: edges too far apart for that skip.
-        const between = Math.acos(Math.min(1, Math.max(-1, ea[i + 6]! * eb[j + 6]! + ea[i + 7]! * eb[j + 7]! + ea[i + 8]! * eb[j + 8]!)));
+        const between = Math.acos(
+          Math.min(
+            1,
+            Math.max(
+              -1,
+              ea[i + 6]! * eb[j + 6]! + ea[i + 7]! * eb[j + 7]! + ea[i + 8]! * eb[j + 8]!,
+            ),
+          ),
+        );
         if (between - ea[i + 9]! - eb[j + 9]! >= best) continue;
         best = Math.min(best, edgeAngle(ea, i, eb, j));
       }
@@ -708,7 +733,9 @@ export function measureTap(target: TapTarget, tap: LngLat): TapMeasurement {
     kmFromAnswer: distanceKm(tap, target.answer),
     kmOutsideBorder: inside
       ? 0
-      : Math.min(...[target.feature, ...(target.alsoInside ?? [])].map((f) => kmToBoundary(f, tap))),
+      : Math.min(
+          ...[target.feature, ...(target.alsoInside ?? [])].map((f) => kmToBoundary(f, tap)),
+        ),
     // The main part, like the answer point: a far part (Alaska) is not the country's size.
     featureSizeKm: Math.sqrt(geoArea(mainPart(target.feature))) * EARTH_RADIUS_KM,
   };

@@ -29,7 +29,9 @@ export default function GamePage<T>({
   const retried = useRef(false);
   const [data, reload] = useLoaded(`${slug}#${game}`, () => {
     const fresh = !retried.current;
-    return load(gameSeed(window.location.search, import.meta.env.DEV && game === 1 && fresh, Math.random));
+    return load(
+      gameSeed(window.location.search, import.meta.env.DEV && game === 1 && fresh, Math.random),
+    );
   });
   const retry = () => {
     retried.current = true;
@@ -41,7 +43,11 @@ export default function GamePage<T>({
         {title}
       </Title>
       <Status state={data} retry={retry} failure={WORLD_LOAD_FAILURE}>
-        {(loaded) => <Fragment key={game}>{children(loaded, { number: game, onPlayAgain: () => setGame(game + 1) })}</Fragment>}
+        {(loaded) => (
+          <Fragment key={game}>
+            {children(loaded, { number: game, onPlayAgain: () => setGame(game + 1) })}
+          </Fragment>
+        )}
       </Status>
     </Stack>
   );

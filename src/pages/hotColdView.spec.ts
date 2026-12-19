@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import realCountries from '../../public/data/countries.topo.json';
-import { countryDisplayName, type CountriesData, type CountryFeature, type CountryProps } from '../data/loaders';
+import {
+  countryDisplayName,
+  type CountriesData,
+  type CountryFeature,
+  type CountryProps,
+} from '../data/loaders';
 import { countryItemId } from '../engine/curriculum';
 import { pickHotColdTarget } from '../engine/games';
 import { mulberry32 } from '../engine/rng';
@@ -37,8 +42,10 @@ import {
   type HotColdState,
 } from './hotColdView';
 
-const run = (actions: HotColdAction[], from: HotColdState = initialHotCold('country:t')): HotColdState =>
-  actions.reduce(hotColdReducer, from);
+const run = (
+  actions: HotColdAction[],
+  from: HotColdState = initialHotCold('country:t'),
+): HotColdState => actions.reduce(hotColdReducer, from);
 const guessed = (id: string, km: number): HotColdAction => ({ type: 'guessed', id, km });
 
 describe('[GAM-C05, GAM-13] the constants', () => {
@@ -123,12 +130,18 @@ describe('[GAM-C07, GAM-11, GAM-16, GAM-17] hotColdReducer', () => {
 
   it('flags only once the game is over, and once per item', () => {
     const running = run([guessed('country:a', 5)]);
-    expect(hotColdReducer(running, { type: 'flagged', itemId: 'country:a', kind: 'new' })).toBe(running);
+    expect(hotColdReducer(running, { type: 'flagged', itemId: 'country:a', kind: 'new' })).toBe(
+      running,
+    );
     const over = run([{ type: 'gaveUp' }], running);
     const flagged = hotColdReducer(over, { type: 'flagged', itemId: 'country:a', kind: 'review' });
     expect(flagged.flagged).toEqual({ 'country:a': 'review' });
-    expect(hotColdReducer(flagged, { type: 'flagged', itemId: 'country:a', kind: 'new' })).toBe(flagged);
-    expect(hotColdReducer(flagged, { type: 'flagged', itemId: 'country:t', kind: 'new' }).flagged).toEqual({
+    expect(hotColdReducer(flagged, { type: 'flagged', itemId: 'country:a', kind: 'new' })).toBe(
+      flagged,
+    );
+    expect(
+      hotColdReducer(flagged, { type: 'flagged', itemId: 'country:t', kind: 'new' }).flagged,
+    ).toEqual({
       'country:a': 'review',
       'country:t': 'new',
     });
@@ -137,9 +150,24 @@ describe('[GAM-C07, GAM-11, GAM-16, GAM-17] hotColdReducer', () => {
 
 describe('[GAM-C07, GAM-14] byDistance', () => {
   it('lists the closest first, and guesses at one distance in the order they were made', () => {
-    const state = run([guessed('country:j', 7800), guessed('country:p', 0), guessed('country:s', 670), guessed('country:q', 0)]);
-    expect(byDistance(state).map((g) => g.id)).toEqual(['country:p', 'country:q', 'country:s', 'country:j']);
-    expect(state.guesses.map((g) => g.id)).toEqual(['country:j', 'country:p', 'country:s', 'country:q']);
+    const state = run([
+      guessed('country:j', 7800),
+      guessed('country:p', 0),
+      guessed('country:s', 670),
+      guessed('country:q', 0),
+    ]);
+    expect(byDistance(state).map((g) => g.id)).toEqual([
+      'country:p',
+      'country:q',
+      'country:s',
+      'country:j',
+    ]);
+    expect(state.guesses.map((g) => g.id)).toEqual([
+      'country:j',
+      'country:p',
+      'country:s',
+      'country:q',
+    ]);
   });
 });
 
@@ -172,12 +200,16 @@ describe('[GAM-14, GAM-C08] afterGuessText', () => {
 
   it('says a guess closer than every guess before it is', () => {
     expect(line(['a', 1500], ['b', 900])).toBe('B: 900 km. Closer than any guess before.');
-    expect(line(['a', 1500], ['b', 900], ['c', 0])).toBe('C: touching. Closer than any guess before.');
+    expect(line(['a', 1500], ['b', 900], ['c', 0])).toBe(
+      'C: touching. Closer than any guess before.',
+    );
   });
 
   it('names the closest guess so far when the guess is farther', () => {
     expect(line(['a', 900], ['b', 1500])).toBe('B: 1,500 km. Not as close as A (900 km).');
-    expect(line(['a', 1500], ['b', 100], ['c', 100], ['d', 700])).toBe('D: 700 km. Not as close as B (100 km).');
+    expect(line(['a', 1500], ['b', 100], ['c', 100], ['d', 700])).toBe(
+      'D: 700 km. Not as close as B (100 km).',
+    );
   });
 
   it('says a guess shown at the same distance as the closest so far is as close as it', () => {
@@ -188,7 +220,11 @@ describe('[GAM-14, GAM-C08] afterGuessText', () => {
 });
 
 /** A clockwise box feature of a country, from west, south, east, north. */
-const box = (id: string, [w, s, e, n]: [number, number, number, number], props: Partial<CountryProps> = {}): CountryFeature => ({
+const box = (
+  id: string,
+  [w, s, e, n]: [number, number, number, number],
+  props: Partial<CountryProps> = {},
+): CountryFeature => ({
   type: 'Feature',
   id,
   properties: { name: id, places: 0, hasRegions: false, ...props },
@@ -228,7 +264,12 @@ describe('[GAM-C07, GAM-12] guessKm', () => {
 
   it('is exactly HOT_COLD_TOUCH_KM, not touching, just past it', () => {
     // 1 km along the equator is about 0.008993 degrees.
-    const justOver = guessKm('country:t', target, 'country:k', box('k', [1 + 1.01 / 111.195, 0, 2, 1]));
+    const justOver = guessKm(
+      'country:t',
+      target,
+      'country:k',
+      box('k', [1 + 1.01 / 111.195, 0, 2, 1]),
+    );
     expect(justOver).toBeGreaterThanOrEqual(HOT_COLD_TOUCH_KM);
   });
 });
@@ -252,11 +293,17 @@ describe('[GAM-C08, GAM-13, GAM-16] what is drawn', () => {
       big: HOT_COLD_TOUCHING,
       narrow: '#fc4e2a',
     });
-    expect(hotColdFills(state('gaveUp', ['big', 0]), featureOf)).toEqual({ big: HOT_COLD_TOUCHING, t: HOT_COLD_TARGET });
+    expect(hotColdFills(state('gaveUp', ['big', 0]), featureOf)).toEqual({
+      big: HOT_COLD_TOUCHING,
+      t: HOT_COLD_TARGET,
+    });
   });
 
   it('fills a won hidden country in the target colour, not by its distance of 0', () => {
-    expect(hotColdFills(state('won', ['big', 0], ['t', 0]), featureOf)).toEqual({ big: HOT_COLD_TOUCHING, t: HOT_COLD_TARGET });
+    expect(hotColdFills(state('won', ['big', 0], ['t', 0]), featureOf)).toEqual({
+      big: HOT_COLD_TOUCHING,
+      t: HOT_COLD_TARGET,
+    });
   });
 
   it('adds a dot, in the fill colour at the answer point with its feature id, for point-only and narrow countries only', () => {
@@ -275,7 +322,11 @@ describe('[GAM-C08, GAM-13, GAM-16] what is drawn', () => {
     expect(hotColdDots(gaveUp, hotColdFills(gaveUp, of), of)).toEqual([
       { id: 's', at: answerPoint(small), colour: HOT_COLD_TARGET },
     ]);
-    const won = { targetId: 'country:s', guesses: [{ id: 'country:s', km: 0 }], over: 'won' as const };
+    const won = {
+      targetId: 'country:s',
+      guesses: [{ id: 'country:s', km: 0 }],
+      over: 'won' as const,
+    };
     expect(hotColdDots(won, hotColdFills(won, of), of)).toHaveLength(1);
   });
 });
@@ -283,7 +334,11 @@ describe('[GAM-C08, GAM-13, GAM-16] what is drawn', () => {
 describe('[GAM-C05, GAM-13] hotColdCamera', () => {
   it('shows at least 4,000 km around a small country, centred on its answer point', () => {
     const small = box('s', [0, 0, 1, 1]);
-    expect(hotColdCamera(small)).toEqual({ kind: 'span', at: answerPoint(small), km: HOT_COLD_VIEW_KM });
+    expect(hotColdCamera(small)).toEqual({
+      kind: 'span',
+      at: answerPoint(small),
+      km: HOT_COLD_VIEW_KM,
+    });
   });
 
   it('shows 1.5 times a big country’s span, so all of it', () => {
@@ -294,7 +349,9 @@ describe('[GAM-C05, GAM-13] hotColdCamera', () => {
 
 describe('[GAM-10, GAM-C06] the hidden country drawn from the committed data', () => {
   const geometries = (
-    realCountries as unknown as { objects: { countries: { geometries: { id: string; properties: CountryProps }[] } } }
+    realCountries as unknown as {
+      objects: { countries: { geometries: { id: string; properties: CountryProps }[] } };
+    }
   ).objects.countries.geometries;
   const countries = {
     countries: geometries.map((g) => ({ id: g.id, name: countryDisplayName(g.properties) })),
@@ -313,7 +370,14 @@ describe('[GAM-10, GAM-C06] the hidden country drawn from the committed data', (
 
 describe('[GAM-C08, GAM-15] which country the globe names', () => {
   const nameOf = (id: string) => id.toUpperCase();
-  const running = { targetId: 'T', guesses: [{ id: 'A', km: 1500 }, { id: 'B', km: 300 }], over: null };
+  const running = {
+    targetId: 'T',
+    guesses: [
+      { id: 'A', km: 1500 },
+      { id: 'B', km: 300 },
+    ],
+    over: null,
+  };
   const over = { ...running, over: 'gaveUp' as const };
 
   it('counts a guess, and the hidden country only once over; nothing else, nor null', () => {
@@ -339,9 +403,9 @@ describe('[GAM-C08, GAM-15] which country the globe names', () => {
     expect(hotColdMarkerText(running, 'A', nameOf)).toBe('A · 1,500 km');
     expect(hotColdMarkerText(running, 'B', nameOf)).toBe('B · 300 km');
     expect(hotColdMarkerText(over, 'T', nameOf)).toBe(`T · ${HOT_COLD_HIDDEN_TEXT}`);
-    expect(hotColdMarkerText({ ...over, guesses: [{ id: 'T', km: 0 }], over: 'won' }, 'T', nameOf)).toBe(
-      'T · the hidden country',
-    );
+    expect(
+      hotColdMarkerText({ ...over, guesses: [{ id: 'T', km: 0 }], over: 'won' }, 'T', nameOf),
+    ).toBe('T · the hidden country');
   });
 
   it('has the spec wording for the hidden country and for no match', () => {

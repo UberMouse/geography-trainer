@@ -30,7 +30,13 @@ const france = {
 const jersey = { ...france, id: 'jersey', flag: 'flags/jersey.png', capitals: ['Saint Helier'] };
 const bayern = { id: 'germany.bayern', wikidata: 'Q980', flag: null, capitals: ['Munich'] };
 const flags = [
-  { file: 'flags/france.png', name: 'France', commons: 'Flag of France.svg', licence: 'Public domain', artist: null },
+  {
+    file: 'flags/france.png',
+    name: 'France',
+    commons: 'Flag of France.svg',
+    licence: 'Public domain',
+    artist: null,
+  },
 ];
 
 const files: Record<string, unknown> = {
@@ -87,7 +93,11 @@ describe('[FCT-C08] facts loaders', () => {
     await loadCountryFacts().catch(() => {});
     await loadRegionFacts('germany').catch(() => {});
     await loadFlagCredits().catch(() => {});
-    expect(fetched()).toEqual(['/geo/facts/countries.json', '/geo/facts/regions/germany.json', '/geo/facts/flags.json']);
+    expect(fetched()).toEqual([
+      '/geo/facts/countries.json',
+      '/geo/facts/regions/germany.json',
+      '/geo/facts/flags.json',
+    ]);
     expect(flagSrc('flags/france.png')).toBe('/geo/facts/flags/france.png');
   });
 

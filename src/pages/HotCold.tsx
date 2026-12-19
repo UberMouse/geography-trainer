@@ -57,7 +57,9 @@ const loadGame = async (seed: number): Promise<GameData> => {
     matchable.map((c) => c.id),
     mulberry32(seed),
   );
-  const featureOf = new Map<string, CountryFeature>(countries.features.map((f) => [countryItemId(f.id), f]));
+  const featureOf = new Map<string, CountryFeature>(
+    countries.features.map((f) => [countryItemId(f.id), f]),
+  );
   const target = featureOf.get(targetId);
   if (!target) throw new Error(`No shape for ${targetId}`);
   // The hidden country's edges are built once, here, so no guess pays for it.
@@ -114,11 +116,27 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
   const shown = shownCountry(drawn, rowHovered, globeHovered, selected);
   const emphasis = shown === null ? undefined : feature(shown).id;
   const mode = useMemo<GlobeMode>(
-    () => ({ kind: 'progress', features, fills, dots, fillOpacity: HOT_COLD_FILL_OPACITY, emphasis }),
+    () => ({
+      kind: 'progress',
+      features,
+      fills,
+      dots,
+      fillOpacity: HOT_COLD_FILL_OPACITY,
+      emphasis,
+    }),
     [features, fills, dots, emphasis],
   );
   const markers = useMemo<GlobeMarker[]>(
-    () => (shown === null ? [] : [{ kind: 'name', at: answerPoint(feature(shown)), text: hotColdMarkerText(drawn, shown, nameOf) }]),
+    () =>
+      shown === null
+        ? []
+        : [
+            {
+              kind: 'name',
+              at: answerPoint(feature(shown)),
+              text: hotColdMarkerText(drawn, shown, nameOf),
+            },
+          ],
     [shown, drawn, feature, nameOf],
   );
 
@@ -127,7 +145,8 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
     markers,
     // The globe reports a dot and a feature alike by feature id.
     onHover: (id) => setGlobeHovered(id === null ? null : countryItemId(id)),
-    onSelect: (id) => setSelected(id !== null && countsAs(drawn, countryItemId(id)) ? countryItemId(id) : null),
+    onSelect: (id) =>
+      setSelected(id !== null && countsAs(drawn, countryItemId(id)) ? countryItemId(id) : null),
   });
   useEffect(() => {
     moveCamera(camera, { kind: 'world' });
@@ -223,16 +242,18 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
   ];
 
   return (
-    <Stack gap="sm" data-testid="hot-cold-game" data-target={import.meta.env.DEV ? targetId : undefined}>
+    <Stack
+      gap="sm"
+      data-testid="hot-cold-game"
+      data-target={import.meta.env.DEV ? targetId : undefined}
+    >
       <Group justify="space-between" wrap="nowrap">
         <Text c="dimmed">Guesses: {guesses.length}</Text>
         <Anchor component={Link} to="/play">
           Back to Play
         </Anchor>
       </Group>
-      {over && (
-        <EndHeading endRef={endRef}>{heading}</EndHeading>
-      )}
+      {over && <EndHeading endRef={endRef}>{heading}</EndHeading>}
       <CountryNameForm
         countries={matchable}
         names={names}

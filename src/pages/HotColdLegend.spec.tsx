@@ -13,7 +13,9 @@ const html = renderToString(
 describe('[GAM-13, GAM-C05] the legend', () => {
   it('has the caption, the touching label and the five boundary labels in order, and the hidden country line', () => {
     expect(html).toContain('Border to border, from the hidden country');
-    const labels = ['touching', '250', '1,000', '2,500', '5,000', '10,000 km'].map((l) => html.indexOf(`>${l}</p>`));
+    const labels = ['touching', '250', '1,000', '2,500', '5,000', '10,000 km'].map((l) =>
+      html.indexOf(`>${l}</p>`),
+    );
     expect(labels.every((i) => i >= 0)).toBe(true);
     expect([...labels].sort((a, b) => a - b)).toEqual(labels);
     expect(html).toContain('>The hidden country</p>');

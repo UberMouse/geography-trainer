@@ -79,11 +79,16 @@ describe('[SCR-C10] checkImportText', () => {
   });
 
   it('[SCR-22] lists each tier above zero, singular or plural, joined with "and"', () => {
-    const text = (here: TierCounts, inFile: TierCounts) => importConfirmText({ here, inFile, exportedOn: '2026-11-20' });
-    expect(text({ countries: 3, regions: 12, places: 40 }, { countries: 3, regions: 1, places: 0 })).toBe(
+    const text = (here: TierCounts, inFile: TierCounts) =>
+      importConfirmText({ here, inFile, exportedOn: '2026-11-20' });
+    expect(
+      text({ countries: 3, regions: 12, places: 40 }, { countries: 3, regions: 1, places: 0 }),
+    ).toBe(
       'This browser: 3 countries, 12 regions and 40 places started. File: 3 countries and 1 region started, exported 2026-11-20.',
     );
-    expect(text({ countries: 0, regions: 1, places: 1 }, { countries: 0, regions: 0, places: 1 })).toBe(
+    expect(
+      text({ countries: 0, regions: 1, places: 1 }, { countries: 0, regions: 0, places: 1 }),
+    ).toBe(
       'This browser: 1 region and 1 place started. File: 1 place started, exported 2026-11-20.',
     );
   });
@@ -120,9 +125,15 @@ describe('[SCR-19, SCR-C02, SCR-C10] checkLimitText', () => {
     expect(checkLimitText('015')).toEqual({ ok: true, value: 15 });
   });
 
-  it.each(['', '  ', '4', '51', '7.0', '1e1', '-6', '+6', 'abc', '5 5'])('rejects %j naming the range', (text) => {
-    expect(checkLimitText(text)).toEqual({ ok: false, message: 'Enter a whole number from 5 to 50.' });
-  });
+  it.each(['', '  ', '4', '51', '7.0', '1e1', '-6', '+6', 'abc', '5 5'])(
+    'rejects %j naming the range',
+    (text) => {
+      expect(checkLimitText(text)).toEqual({
+        ok: false,
+        message: 'Enter a whole number from 5 to 50.',
+      });
+    },
+  );
 });
 
 describe('[SCR-23, SCR-C02, SCR-C10] isResetConfirmed', () => {

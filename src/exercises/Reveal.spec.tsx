@@ -6,12 +6,24 @@ import Reveal from './Reveal';
 import type { ExerciseItem, ExerciseResult } from './types';
 
 const item = { tier: 'place', label: 'Oslo' } as ExerciseItem;
-const result: ExerciseResult = { rating: Rating.Again, correct: false, timeMs: 900, km: 420, maptapScore: 81 };
+const result: ExerciseResult = {
+  rating: Rating.Again,
+  correct: false,
+  timeMs: 900,
+  km: 420,
+  maptapScore: 81,
+};
 
 const html = (verdict?: boolean, tapCountry?: string) =>
   renderToString(
     <MantineProvider>
-      <Reveal item={item} result={result} onNext={() => {}} verdict={verdict} tapCountry={tapCountry} />
+      <Reveal
+        item={item}
+        result={result}
+        onNext={() => {}}
+        verdict={verdict}
+        tapCountry={tapCountry}
+      />
     </MantineProvider>,
   );
 
@@ -43,7 +55,8 @@ describe('[EXR-C05, GAM-04] the reveal verdict', () => {
   });
 
   it('[EXR-C05] with the verdict the tap country line is inside the status region', () => {
-    const status = /<p[^>]*role="status"[^>]*>(.*?)<\/p>/.exec(html(true, 'Your tap: Poland'))?.[1] ?? '';
+    const status =
+      /<p[^>]*role="status"[^>]*>(.*?)<\/p>/.exec(html(true, 'Your tap: Poland'))?.[1] ?? '';
     expect(status).toContain('Your tap: Poland');
   });
 });

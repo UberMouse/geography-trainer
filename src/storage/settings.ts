@@ -16,7 +16,10 @@ export interface Settings {
 /** An integer from `DAILY_NEW_CAP_MIN` to `DAILY_NEW_CAP_MAX`. */
 export function isValidDailyNewCap(value: unknown): value is number {
   return (
-    typeof value === 'number' && Number.isInteger(value) && value >= DAILY_NEW_CAP_MIN && value <= DAILY_NEW_CAP_MAX
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= DAILY_NEW_CAP_MIN &&
+    value <= DAILY_NEW_CAP_MAX
   );
 }
 

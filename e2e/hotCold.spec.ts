@@ -16,13 +16,18 @@ const field = (page: Page) => page.getByLabel('Country or territory');
 const rows = (page: Page) => page.getByTestId('hot-cold-guess');
 const endRows = (page: Page) => page.getByTestId('hot-cold-end-row');
 const line = (page: Page) => page.getByTestId('hot-cold-line');
-const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+const button = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', { name, exact: typeof name === 'string' });
 const FLAG = "I didn't know it";
 
 /** Starts a game fixed to Germany and waits for its globe. */
 async function openGame(page: Page, url = GAME) {
   await page.goto(url);
-  await expect(page.getByTestId('hot-cold-game')).toHaveAttribute('data-target', 'country:germany', WAIT);
+  await expect(page.getByTestId('hot-cold-game')).toHaveAttribute(
+    'data-target',
+    'country:germany',
+    WAIT,
+  );
   await globeHooked(page);
   await expect.poll(() => hook.progress(page)).not.toBeNull();
 }
@@ -137,7 +142,9 @@ test('[GAM-11] typed names: a near miss is offered back, nothing found says so, 
 
   await guess(page, 'UK');
   await expect(page.getByText('Guesses: 2')).toBeVisible();
-  await expect(rows(page).filter({ hasText: 'United Kingdom (Gibraltar and the Cyprus bases)' })).toHaveCount(1);
+  await expect(
+    rows(page).filter({ hasText: 'United Kingdom (Gibraltar and the Cyprus bases)' }),
+  ).toHaveCount(1);
 });
 
 test('[GAM-12, GAM-13] each guess is filled by its border distance, small ones also get a dot, only guesses are filled, and the camera goes to the guess', async ({
@@ -288,7 +295,10 @@ test('[GAM-15] a counted guess is selected, pointing shows another guess in its 
   await button(page, 'Give up').click();
   await expect.poll(() => markerTexts(page)).toEqual(['Germany · the hidden country']);
   await expect.poll(() => emphasis(page)).toBe('germany');
-  await endRows(page).filter({ hasText: 'France' }).getByRole('button', { name: /France/ }).hover();
+  await endRows(page)
+    .filter({ hasText: 'France' })
+    .getByRole('button', { name: /France/ })
+    .hover();
   await expect.poll(() => markerTexts(page)).toEqual(['France · touching']);
   await page.getByRole('heading', { level: 1 }).hover();
   await expect.poll(() => markerTexts(page)).toEqual(['Germany · the hidden country']);
@@ -312,24 +322,25 @@ test('[GAM-15] a guessed country under the mouse on the globe still shows after 
   await expect.poll(() => markerTexts(page)).toEqual(['Poland · touching']);
 });
 
-test('[GAM-15] tapping a guessed country shows its name and distance, tapping the sea clears it', { tag: '@mobile' }, async ({
-  page,
-  isMobile,
-}) => {
-  await openGame(page);
-  await guessAll(page, ['France', 'Spain']);
-  await expect.poll(async () => (await markerTexts(page))[0]).toMatch(/^Spain · /);
-  await hook.jumpTo(page, [0, 44], 4);
-  await still(page);
-  let at = await hook.project(page, FRANCE);
-  await tap(page, isMobile, at.x, at.y);
-  await expect.poll(() => markerTexts(page)).toEqual(['France · touching']);
-  await expect.poll(() => emphasis(page)).toBe('france');
-  at = await hook.project(page, SEA);
-  await tap(page, isMobile, at.x, at.y);
-  await expect.poll(() => markerTexts(page)).toEqual([]);
-  await expect.poll(() => emphasis(page)).toBeUndefined();
-});
+test(
+  '[GAM-15] tapping a guessed country shows its name and distance, tapping the sea clears it',
+  { tag: '@mobile' },
+  async ({ page, isMobile }) => {
+    await openGame(page);
+    await guessAll(page, ['France', 'Spain']);
+    await expect.poll(async () => (await markerTexts(page))[0]).toMatch(/^Spain · /);
+    await hook.jumpTo(page, [0, 44], 4);
+    await still(page);
+    let at = await hook.project(page, FRANCE);
+    await tap(page, isMobile, at.x, at.y);
+    await expect.poll(() => markerTexts(page)).toEqual(['France · touching']);
+    await expect.poll(() => emphasis(page)).toBe('france');
+    at = await hook.project(page, SEA);
+    await tap(page, isMobile, at.x, at.y);
+    await expect.poll(() => markerTexts(page)).toEqual([]);
+    await expect.poll(() => emphasis(page)).toBeUndefined();
+  },
+);
 
 test('[GAM-16] guessing the hidden country wins: the heading says in how many, the controls are disabled, and it is filled and named', async ({
   page,
@@ -397,7 +408,9 @@ test('[GAM-16, GAM-10] giving up names the hidden country, keeps the guesses, an
   await expect(page.getByTestId('today-new')).toHaveText(numbers, WAIT);
 });
 
-test('[GAM-10] a reload starts a new game, and the link back to Play leaves nothing on the globe', async ({ page }) => {
+test('[GAM-10] a reload starts a new game, and the link back to Play leaves nothing on the globe', async ({
+  page,
+}) => {
   await openGame(page);
   await guessAll(page, ['Poland']);
   await page.reload();
@@ -425,9 +438,15 @@ test('[GAM-17, GAM-C03] flag buttons appear only at the end: a started country i
   page,
 }, testInfo) => {
   const file = testInfo.outputPath('france-started.json');
-  await writeProgressFile(file, [progressRow('country:france', 1, { dueInDays: 30, introducedAt: Date.now() - 10 * DAY })]);
+  await writeProgressFile(file, [
+    progressRow('country:france', 1, { dueInDays: 30, introducedAt: Date.now() - 10 * DAY }),
+  ]);
   await startWithProgress(page, file, GAME);
-  await expect(page.getByTestId('hot-cold-game')).toHaveAttribute('data-target', 'country:germany', WAIT);
+  await expect(page.getByTestId('hot-cold-game')).toHaveAttribute(
+    'data-target',
+    'country:germany',
+    WAIT,
+  );
   await globeHooked(page);
   await guessAll(page, ['France']);
   // None while the game runs.
@@ -442,24 +461,46 @@ test('[GAM-17, GAM-C03] flag buttons appear only at the end: a started country i
   await expect(germany).toContainText('Germany');
   await expect(france).toContainText('France');
   // A country is never locked.
-  await expect(germany.getByRole('button', { name: FLAG })).not.toHaveAttribute('aria-disabled', 'true');
-  await expect(france.getByRole('button', { name: FLAG })).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(germany.getByRole('button', { name: FLAG })).not.toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  await expect(france.getByRole('button', { name: FLAG })).not.toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
 
   await france.getByRole('button', { name: FLAG }).click();
-  await expect(france.getByRole('button', { name: 'Flagged for study' })).toHaveAttribute('aria-disabled', 'true');
+  await expect(france.getByRole('button', { name: 'Flagged for study' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
   await expect(france.getByRole('status')).toHaveText('It comes back for review in 2 hours.');
   await germany.getByRole('button', { name: FLAG }).click();
-  await expect(germany.getByRole('button', { name: 'Flagged for study' })).toHaveAttribute('aria-disabled', 'true');
+  await expect(germany.getByRole('button', { name: 'Flagged for study' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
   await expect(germany.getByRole('status')).toHaveText("It's next among your new items.");
   // A second press changes nothing.
   await france.getByRole('button', { name: 'Flagged for study' }).click({ force: true });
 
   await expect
-    .poll(async () => JSON.parse(await stored(page)).progress.find((r: { itemId: string }) => r.itemId === 'country:germany')?.flaggedAt)
+    .poll(
+      async () =>
+        JSON.parse(await stored(page)).progress.find(
+          (r: { itemId: string }) => r.itemId === 'country:germany',
+        )?.flaggedAt,
+    )
     .toBeGreaterThan(0);
   const rowsStored = JSON.parse(await stored(page));
-  expect(rowsStored.progress.find((r: { itemId: string }) => r.itemId === 'country:germany').introducedAt).toBeNull();
-  expect(rowsStored.answers).toMatchObject([{ itemId: 'country:france', rung: 1, rating: 1, correct: false, flag: true, timeMs: 0 }]);
+  expect(
+    rowsStored.progress.find((r: { itemId: string }) => r.itemId === 'country:germany')
+      .introducedAt,
+  ).toBeNull();
+  expect(rowsStored.answers).toMatchObject([
+    { itemId: 'country:france', rung: 1, rating: 1, correct: false, flag: true, timeMs: 0 },
+  ]);
   expect(rowsStored.answers[0].km).toBeUndefined();
   expect(rowsStored.answers[0].maptapScore).toBeUndefined();
 });
@@ -467,43 +508,61 @@ test('[GAM-17, GAM-C03] flag buttons appear only at the end: a started country i
 test.describe('[GAM-18] Hot & Cold fits a phone', { tag: '@mobile' }, () => {
   test.use({ viewport: { width: 360, height: 780 } });
 
-  test('did you mean with three countries, the legend and ten guesses, and the end with every flag button, stay within the column', { tag: '@mobile' }, async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(!isMobile, 'phone width only');
-    await openGame(page);
-    const within = async (label: string) => {
-      const column = (await page.getByTestId('column').boundingBox())!;
-      const controls = page.getByRole('main').locator('button, input, [data-testid="hot-cold-legend"], [role="status"]');
-      let measured = 0;
-      for (const control of await controls.all()) {
-        const box = await control.boundingBox();
-        if (!box) continue;
-        measured++;
-        expect(box.x, label).toBeGreaterThanOrEqual(column.x - 0.5);
-        expect(box.x + box.width, label).toBeLessThanOrEqual(column.x + column.width - 16 + 0.5);
+  test(
+    'did you mean with three countries, the legend and ten guesses, and the end with every flag button, stay within the column',
+    { tag: '@mobile' },
+    async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'phone width only');
+      await openGame(page);
+      const within = async (label: string) => {
+        const column = (await page.getByTestId('column').boundingBox())!;
+        const controls = page
+          .getByRole('main')
+          .locator('button, input, [data-testid="hot-cold-legend"], [role="status"]');
+        let measured = 0;
+        for (const control of await controls.all()) {
+          const box = await control.boundingBox();
+          if (!box) continue;
+          measured++;
+          expect(box.x, label).toBeGreaterThanOrEqual(column.x - 0.5);
+          expect(box.x + box.width, label).toBeLessThanOrEqual(column.x + column.width - 16 + 0.5);
+        }
+        expect(measured, label).toBeGreaterThan(3);
+        expect(
+          await page.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth),
+          label,
+        ).toBe(true);
+      };
+      await guessAll(page, [
+        'France',
+        'Spain',
+        'Poland',
+        'Japan',
+        'Brazil',
+        'Chile',
+        'Egypt',
+        'India',
+        'Canada',
+        'Italy',
+      ]);
+      await guess(page, 'Nambia');
+      await expect(
+        page.getByRole('group', { name: 'Did you mean' }).getByRole('button'),
+      ).toHaveText(['Gambia', 'Namibia', 'Zambia']);
+      await expect(page.getByTestId('hot-cold-legend')).toBeVisible();
+      await expect(rows(page)).toHaveCount(10);
+      for (const suggestion of await page
+        .getByRole('group', { name: 'Did you mean' })
+        .getByRole('button')
+        .all()) {
+        expect((await suggestion.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       }
-      expect(measured, label).toBeGreaterThan(3);
-      expect(await page.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth), label).toBe(true);
-    };
-    await guessAll(page, ['France', 'Spain', 'Poland', 'Japan', 'Brazil', 'Chile', 'Egypt', 'India', 'Canada', 'Italy']);
-    await guess(page, 'Nambia');
-    await expect(page.getByRole('group', { name: 'Did you mean' }).getByRole('button')).toHaveText([
-      'Gambia',
-      'Namibia',
-      'Zambia',
-    ]);
-    await expect(page.getByTestId('hot-cold-legend')).toBeVisible();
-    await expect(rows(page)).toHaveCount(10);
-    for (const suggestion of await page.getByRole('group', { name: 'Did you mean' }).getByRole('button').all()) {
-      expect((await suggestion.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    }
-    await within('guesses');
+      await within('guesses');
 
-    await button(page, 'Give up').click();
-    await expect(endRows(page)).toHaveCount(11);
-    await expect(page.getByTestId('flag-control')).toHaveCount(11);
-    await within('end');
-  });
+      await button(page, 'Give up').click();
+      await expect(endRows(page)).toHaveCount(11);
+      await expect(page.getByTestId('flag-control')).toHaveCount(11);
+      await within('end');
+    },
+  );
 });

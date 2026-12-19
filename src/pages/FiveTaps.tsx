@@ -57,14 +57,23 @@ const loadGame = async (seed: number): Promise<GameData> => {
     }),
   );
   const names = itemNames(countries.countries, loaded, places);
-  return { state: initialFiveTaps(rounds), items, countries: countries.features, curriculum, progress, names };
+  return {
+    state: initialFiveTaps(rounds),
+    items,
+    countries: countries.features,
+    curriculum,
+    progress,
+    names,
+  };
 };
 
 /** Five Taps: five bare-globe taps scored as maptap scores them. A game is kept nowhere. */
 export default function FiveTaps() {
   return (
     <GamePage title="Five Taps" slug="five-taps" load={loadGame}>
-      {(data, { number, onPlayAgain }) => <Runner data={data} focusFirst={number > 1} onPlayAgain={onPlayAgain} />}
+      {(data, { number, onPlayAgain }) => (
+        <Runner data={data} focusFirst={number > 1} onPlayAgain={onPlayAgain} />
+      )}
     </GamePage>
   );
 }
@@ -113,8 +122,8 @@ function Runner({
                 {i + 1}. {item.label}
               </Text>
               <Text>
-                {distanceText(item.tier, result.km ?? 0)} · maptap score {result.maptapScore ?? 0} · ×
-                {round.multiplier} · {points[i]} points
+                {distanceText(item.tier, result.km ?? 0)} · maptap score {result.maptapScore ?? 0} ·
+                ×{round.multiplier} · {points[i]} points
               </Text>
               {flagControl(round.itemId, result)}
             </div>
@@ -151,7 +160,11 @@ function Runner({
         note={
           answered && (
             <>
-              <PointsLine result={answered} multiplier={round.multiplier} total={pointsSoFar(state)} />
+              <PointsLine
+                result={answered}
+                multiplier={round.multiplier}
+                total={pointsSoFar(state)}
+              />
               {flagControl(round.itemId, answered)}
             </>
           )
@@ -162,7 +175,15 @@ function Runner({
 }
 
 /** A round's points, `<score> × <multiplier> = <points>`, and the game's total so far. */
-function PointsLine({ result, multiplier, total }: { result: ExerciseResult; multiplier: number; total: number }) {
+function PointsLine({
+  result,
+  multiplier,
+  total,
+}: {
+  result: ExerciseResult;
+  multiplier: number;
+  total: number;
+}) {
   const score = result.maptapScore ?? 0;
   return (
     <Text>

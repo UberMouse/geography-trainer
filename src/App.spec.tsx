@@ -70,7 +70,7 @@ describe('App', () => {
     }
   });
 
-  it('[SHL-04] renders the games\' routes (loading first)', () => {
+  it("[SHL-04] renders the games' routes (loading first)", () => {
     expect(render('/play/five-taps')).toMatch(h1('Five Taps'));
     expect(render('/play/hot-and-cold')).toMatch(h1('Hot &amp; Cold'));
     expect(render('/play/hot-and-cold')).toContain('Loading…');

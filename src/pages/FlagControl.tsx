@@ -1,6 +1,13 @@
 import { Button, Group, Text } from '@mantine/core';
 import { useId } from 'react';
-import { FLAG_LABEL, FLAG_NEW_TEXT, FLAG_REVIEW_TEXT, FLAGGED_LABEL, type FlagKind, type FlagStatus } from './playView';
+import {
+  FLAG_LABEL,
+  FLAG_NEW_TEXT,
+  FLAG_REVIEW_TEXT,
+  FLAGGED_LABEL,
+  type FlagKind,
+  type FlagStatus,
+} from './playView';
 
 /**
  * The button that sends a round's place to study (GAM-08), aria-disabled with what unlocks the place
@@ -21,7 +28,13 @@ export default function FlagControl({
     return (
       <Group gap="xs" data-testid="flag-control">
         {/* aria-disabled, not disabled: the pressed button keeps focus. */}
-        <Button size="xs" variant="default" aria-disabled="true" data-disabled onClick={(event) => event.preventDefault()}>
+        <Button
+          size="xs"
+          variant="default"
+          aria-disabled="true"
+          data-disabled
+          onClick={(event) => event.preventDefault()}
+        >
           {FLAGGED_LABEL}
         </Button>
         <Text size="sm" role="status">
@@ -37,7 +50,11 @@ export default function FlagControl({
       <Button
         size="xs"
         variant="default"
-        {...(locked && { 'aria-disabled': true, 'aria-describedby': reasonId, 'data-disabled': true })}
+        {...(locked && {
+          'aria-disabled': true,
+          'aria-describedby': reasonId,
+          'data-disabled': true,
+        })}
         onClick={() => status.kind !== 'locked' && onFlag(status.kind)}
       >
         {FLAG_LABEL}

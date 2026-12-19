@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Rating } from 'ts-fsrs';
-import { GATE_WAVE1_MASTERED_COUNTRIES, GATE_WAVE2_MASTERED_COUNTRIES } from '../../src/engine/config';
+import {
+  GATE_WAVE1_MASTERED_COUNTRIES,
+  GATE_WAVE2_MASTERED_COUNTRIES,
+} from '../../src/engine/config';
 import {
   buildCurriculum,
   countryGate,
@@ -12,7 +15,13 @@ import {
   unlockedItems,
   type Curriculum,
 } from '../../src/engine/curriculum';
-import { applyAnswer, createProgress, isMastered, localDayKey, type ItemProgress } from '../../src/engine/srs';
+import {
+  applyAnswer,
+  createProgress,
+  isMastered,
+  localDayKey,
+  type ItemProgress,
+} from '../../src/engine/srs';
 import type { Country, Place, Region } from '../../src/engine/types';
 
 const T0 = new Date('2026-03-01T00:00:00Z');
@@ -31,7 +40,8 @@ function mastered(itemId: string): ItemProgress {
 
 /** Two counted misses at the item's rung, on days 50 and 51: at the top rung, a lapse. */
 function lapse(p: ItemProgress): ItemProgress {
-  for (const day of [50, 51]) p = applyAnswer(p, p.rung, Rating.Again, new Date(T0.getTime() + day * DAY), 'later');
+  for (const day of [50, 51])
+    p = applyAnswer(p, p.rung, Rating.Again, new Date(T0.getTime() + day * DAY), 'later');
   return p;
 }
 
@@ -45,7 +55,11 @@ describe('[DAT-32, CUR-03, CUR-19] curriculum on the committed data', () => {
     id: string;
     properties: { name: string; places: number; hasRegions: boolean; regions?: string[] };
   }[];
-  const countries: Country[] = countryGeoms.map((g) => ({ id: g.id, ...g.properties, regions: g.properties.regions ?? [] }));
+  const countries: Country[] = countryGeoms.map((g) => ({
+    id: g.id,
+    ...g.properties,
+    regions: g.properties.regions ?? [],
+  }));
   const regions: Region[] = countries
     .filter((c) => c.hasRegions)
     .flatMap((c) => {
@@ -57,12 +71,15 @@ describe('[DAT-32, CUR-03, CUR-19] curriculum on the committed data', () => {
     });
 
   /** The tree as the app builds it. */
-  const build = (): Curriculum => buildCurriculum(countries, curriculumRegions(countries, places), places);
+  const build = (): Curriculum =>
+    buildCurriculum(countries, curriculumRegions(countries, places), places);
 
   it('builds every region of the region files, and puts London before Akron and the US before Tuvalu', () => {
     const c = build();
     const regionItems = [...c.items.values()].filter((i) => i.tier === 'region');
-    expect(regionItems.map((r) => r.id).sort()).toEqual(regions.map((r) => `region:${r.id}`).sort());
+    expect(regionItems.map((r) => r.id).sort()).toEqual(
+      regions.map((r) => `region:${r.id}`).sort(),
+    );
     expect(regionItems.some((r) => r.children.length === 0)).toBe(true);
     // Every country, region and place, and a name card for each country (CUR-C09).
     expect(c.items.size).toBe(2 * countries.length + regionItems.length + places.length);
@@ -84,7 +101,9 @@ describe('[DAT-32, CUR-03, CUR-19] curriculum on the committed data', () => {
     const byPlaces = [...c.countryPlaceCount].sort((a, b) => b[1] - a[1]);
     const early = byPlaces.filter(([id]) => isEarlyCountry(c, id));
     expect(early.map(([id]) => id)).toEqual(
-      ['united-states', 'china', 'india', 'brazil', 'russia', 'indonesia', 'canada', 'japan'].map((id) => `country:${id}`),
+      ['united-states', 'china', 'india', 'brazil', 'russia', 'indonesia', 'canada', 'japan'].map(
+        (id) => `country:${id}`,
+      ),
     );
     for (const [id] of early) expect(countryGate(c, id), id).toBe(0);
     const first = byPlaces.filter(([id]) => countryGate(c, id) === GATE_WAVE1_MASTERED_COUNTRIES);
@@ -92,16 +111,20 @@ describe('[DAT-32, CUR-03, CUR-19] curriculum on the committed data', () => {
     expect(first[0]).toEqual(['country:turkiye', 115]);
     expect(first.at(-1)).toEqual(['country:south-africa', 52]);
     expect(byPlaces.slice(8, 28)).toEqual(first);
-    for (const [id] of byPlaces.slice(28)) expect(countryGate(c, id), id).toBe(GATE_WAVE2_MASTERED_COUNTRIES);
+    for (const [id] of byPlaces.slice(28))
+      expect(countryGate(c, id), id).toBe(GATE_WAVE2_MASTERED_COUNTRIES);
   });
 
-  describe('[CUR-03, CUR-23] China\'s regions with no places', () => {
+  describe("[CUR-03, CUR-23] China's regions with no places", () => {
     const c = build();
     const wanChai = 'region:china.wan-chai';
     const chinaRegions = c.items.get('country:china')!.children;
     const withPlaces = chinaRegions.filter((id) => c.items.get(id)!.children.length > 0);
     /** China mastered (an early country: its gate is open), and the first `n` of its regions with places. */
-    const progressWith = (n: number, extra: Record<string, ItemProgress> = {}): Record<string, ItemProgress> => ({
+    const progressWith = (
+      n: number,
+      extra: Record<string, ItemProgress> = {},
+    ): Record<string, ItemProgress> => ({
       'country:china': mastered('country:china'),
       ...Object.fromEntries(withPlaces.slice(0, n).map((id) => [id, mastered(id)])),
       ...extra,
@@ -130,12 +153,20 @@ describe('[DAT-32, CUR-03, CUR-19] curriculum on the committed data', () => {
     it('unlocks every region of the United States, where every region holds a place', () => {
       const us = c.items.get('country:united-states')!.children;
       expect(us.every((id) => c.items.get(id)!.children.length > 0)).toBe(true);
-      const unlocked = new Set(ids(unlockedItems(c, { 'country:united-states': mastered('country:united-states') })));
+      const unlocked = new Set(
+        ids(unlockedItems(c, { 'country:united-states': mastered('country:united-states') })),
+      );
       for (const id of us) expect(unlocked.has(id), id).toBe(true);
     });
 
     it('keeps Wan Chai unlocked, in its state, once answered', () => {
-      const answered = applyAnswer(createProgress(wanChai, T0), 1, Rating.Good, T0, localDayKey(T0, 0));
+      const answered = applyAnswer(
+        createProgress(wanChai, T0),
+        1,
+        Rating.Good,
+        T0,
+        localDayKey(T0, 0),
+      );
       const progress = progressWith(10, { [wanChai]: answered });
       expect(ids(unlockedItems(c, progress))).toContain(wanChai);
       expect(itemState(c, progress, wanChai)).toBe('learning');

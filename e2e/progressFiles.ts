@@ -64,7 +64,9 @@ export const masteredRow = (itemId: string) =>
 
 /** The committed countries' ids, fewest places first (ties by id). */
 const COUNTRIES_BY_PLACES: string[] = (
-  JSON.parse(readFileSync(new URL('../public/data/countries.topo.json', import.meta.url), 'utf8')) as {
+  JSON.parse(
+    readFileSync(new URL('../public/data/countries.topo.json', import.meta.url), 'utf8'),
+  ) as {
     objects: { countries: { geometries: { id: string; properties: { places: number } }[] } };
   }
 ).objects.countries.geometries
@@ -107,7 +109,9 @@ const introducedRows = (countryIds: readonly string[], skip: ReadonlySet<string>
   countryIds
     .map((id) => `country:${id}`)
     .filter((itemId) => !skip.has(itemId))
-    .map((itemId) => progressRow(itemId, 1, { dueInDays: 30, introducedAt: Date.now() - 60 * DAY }));
+    .map((itemId) =>
+      progressRow(itemId, 1, { dueInDays: 30, introducedAt: Date.now() - 60 * DAY }),
+    );
 
 /** A progress file in which `country:united-states` is mastered (L3 passed on two different days)
  * and nothing else is stored. It is one of the early countries (CUR-21), so its regions are open. */
@@ -141,7 +145,10 @@ export async function writeMasteredGermany(path: string) {
  * country is left, so the new items are Germany's regions.
  */
 export async function writeMasteredGermanyNoNewCountry(path: string) {
-  const mastered = [masteredRow('country:germany'), ...gateOpeningRows(GATE_WAVE1_MASTERED_COUNTRIES - 1)];
+  const mastered = [
+    masteredRow('country:germany'),
+    ...gateOpeningRows(GATE_WAVE1_MASTERED_COUNTRIES - 1),
+  ];
   const introduced = introducedRows(COUNTRIES_BY_PLACES, new Set(mastered.map((r) => r.itemId)));
   await writeProgressFile(path, [...mastered, ...introduced]);
 }
@@ -151,14 +158,25 @@ function band1Countries(): string[] {
   const read = (file: string): unknown =>
     JSON.parse(readFileSync(new URL(`../public/data/${file}`, import.meta.url), 'utf8'));
   const topo = read('countries.topo.json') as {
-    objects: { countries: { geometries: { id: string; properties: Omit<Country, 'id' | 'regions'> & { regions?: string[] } }[] } };
+    objects: {
+      countries: {
+        geometries: {
+          id: string;
+          properties: Omit<Country, 'id' | 'regions'> & { regions?: string[] };
+        }[];
+      };
+    };
   };
-  const countries = topo.objects.countries.geometries.map(
-    (g): Country => ({ ...g.properties, id: g.id, regions: g.properties.regions ?? [] }),
-  );
+  const countries = topo.objects.countries.geometries.map((g): Country => ({
+    ...g.properties,
+    id: g.id,
+    regions: g.properties.regions ?? [],
+  }));
   const places = read('places.json') as Place[];
   const curriculum = buildCurriculum(countries, curriculumRegions(countries, places), places);
-  return countries.filter((c) => curriculum.items.get(countryItemId(c.id))!.difficulty === 1).map((c) => c.id);
+  return countries
+    .filter((c) => curriculum.items.get(countryItemId(c.id))!.difficulty === 1)
+    .map((c) => c.id);
 }
 
 /**
@@ -193,7 +211,9 @@ const INTRODUCED_TODAY = [
 
 /** Rows for the countries introduced today, none due: they use up today's new-item slots. */
 const introducedTodayRows = () =>
-  INTRODUCED_TODAY.map((id) => progressRow(`country:${id}`, 1, { dueInDays: 30, introducedAt: Date.now() }));
+  INTRODUCED_TODAY.map((id) =>
+    progressRow(`country:${id}`, 1, { dueInDays: 30, introducedAt: Date.now() }),
+  );
 
 /**
  * A progress file whose session's first three questions are, in this order (most overdue first): `country:norway` due at L1, `country:sweden` at L2, `country:portugal` at L3. Today's
@@ -281,7 +301,11 @@ export async function writeBayernOnePassFromMastery(path: string) {
  */
 export async function writeGermanyThenGateOpener(path: string): Promise<{ secondId: string }> {
   const onePass = (itemId: string, dueInDays: number) =>
-    progressRow(itemId, 3, { dueInDays, l3PassDays: ['2026-01-10'], introducedAt: Date.now() - 60 * DAY });
+    progressRow(itemId, 3, {
+      dueInDays,
+      l3PassDays: ['2026-01-10'],
+      introducedAt: Date.now() - 60 * DAY,
+    });
   const rows = gateOpeningRows(GATE_WAVE1_MASTERED_COUNTRIES - 1);
   const secondId = rows.pop()!.itemId;
   await writeProgressFile(path, [

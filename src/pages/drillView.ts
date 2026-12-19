@@ -159,7 +159,8 @@ export function childRows(
   const rows = item.children.map((childId, i) => {
     const child = curriculum.items.get(childId)!;
     const state = states[i]!;
-    const heldBySiblings = siblingsText !== null && child.tier === 'region' && child.children.length === 0;
+    const heldBySiblings =
+      siblingsText !== null && child.tier === 'region' && child.children.length === 0;
     return {
       itemId: childId,
       tier: child.tier as Tier, // children are never name items (CUR-C09)
@@ -168,9 +169,7 @@ export function childRows(
       stateLabel: STATE_LABELS[state],
       unlockText: state !== 'locked' ? null : heldBySiblings ? siblingsText : unlock.text,
       href:
-        child.tier === 'region'
-          ? `/progress/${itemKey(item.countryId)}/${itemKey(childId)}`
-          : null,
+        child.tier === 'region' ? `/progress/${itemKey(item.countryId)}/${itemKey(childId)}` : null,
     };
   });
   return rows.sort((a, b) => a.name.localeCompare(b.name));

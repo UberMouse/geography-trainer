@@ -130,7 +130,8 @@ function Drill({
         countryId,
         outline,
         regions,
-        route: routeKind === 'region' ? { kind: 'region', regionId: regionId! } : { kind: 'country' },
+        route:
+          routeKind === 'region' ? { kind: 'region', regionId: regionId! } : { kind: 'country' },
       }),
     [data.places, outline, regions, routeKind, regionId, countryId],
   );
@@ -160,7 +161,8 @@ function Drill({
     mode,
     onSelect: selects
       ? (id) => {
-          if (id !== null && curriculum.items.has(regionItemId(id))) void navigate(`${regionBase}/${id}`);
+          if (id !== null && curriculum.items.has(regionItemId(id)))
+            void navigate(`${regionBase}/${id}`);
         }
       : undefined,
   });

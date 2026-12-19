@@ -20,7 +20,10 @@ export async function loadFactCard(itemId: string): Promise<FactCardView | null>
   if (tier === 'region') {
     // A region id is `<country id>.<region>`.
     const countryId = regionCountryKey(key);
-    const [facts, { regions }] = await Promise.all([loadRegionFacts(countryId), loadRegions(countryId)]);
+    const [facts, { regions }] = await Promise.all([
+      loadRegionFacts(countryId),
+      loadRegions(countryId),
+    ]);
     const entry = facts.get(key);
     const region = regions.find((r) => r.id === key);
     return entry && region ? factCardView(entry, region.name) : null;

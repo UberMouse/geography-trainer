@@ -1,7 +1,16 @@
 // Which test-out page a URL names, and the links to it, kept out of the components so they can be
 // unit-tested.
 
-import { countryItemId, gateOpen, itemKey, itemTier, regionCountryKey, regionItemId, unlockedBy, type Curriculum } from '../engine/curriculum';
+import {
+  countryItemId,
+  gateOpen,
+  itemKey,
+  itemTier,
+  regionCountryKey,
+  regionItemId,
+  unlockedBy,
+  type Curriculum,
+} from '../engine/curriculum';
 import { canTestOut, isStudied } from '../engine/placement';
 import { isMastered, type ProgressMap } from '../engine/srs';
 import type { Country } from '../engine/types';
@@ -82,7 +91,8 @@ export function testOutPath(itemId: string): string {
 }
 
 /** "Test out of France's regions": the page heading and the drill page's link text. */
-export const testOutLabel = (name: string, tier: TestOutTier): string => `Test out of ${name}'s ${tier}`;
+export const testOutLabel = (name: string, tier: TestOutTier): string =>
+  `Test out of ${name}'s ${tier}`;
 
 /**
  * Whether a "Test out" link to `itemId` shows: `canTestOut` holds and the item's test-out has no

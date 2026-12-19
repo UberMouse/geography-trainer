@@ -12,7 +12,9 @@ import { emptyPoolText, NOTHING_TO_ASK_TEXT, placementHeader } from './placement
 
 // The exercise draws on the globe and the store opens IndexedDB: neither is needed to render.
 vi.mock('../exercises/Exercise', () => ({
-  default: ({ item, rung }: ExerciseProps) => <div data-testid="exercise-stub" data-exercise={`${item.id}@${rung}`} />,
+  default: ({ item, rung }: ExerciseProps) => (
+    <div data-testid="exercise-stub" data-exercise={`${item.id}@${rung}`} />
+  ),
 }));
 vi.mock('../storage/progressStore', () => ({ progressStore: {} }));
 
@@ -42,9 +44,16 @@ function render(
 
 /** Text as React renders it into HTML. */
 /** `text` escaped as renderToString escapes text content. */
-const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' };
+const ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#x27;',
+};
 const html = (text: string) => text.replace(/[&<>"']/g, (c) => ESCAPES[c]!);
-const linkTo = (href: string, label: string) => new RegExp(`<a[^>]*href="${href}"[^>]*>${label}</a>`);
+const linkTo = (href: string, label: string) =>
+  new RegExp(`<a[^>]*href="${href}"[^>]*>${label}</a>`);
 const homeLink = (label: string) => linkTo('/', label);
 
 describe('PlacementRun', () => {

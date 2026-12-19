@@ -44,7 +44,11 @@ export default function AppBar() {
             fw={to === '/' ? 700 : undefined}
             onClick={(event: BarClick) => {
               const plain =
-                event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+                event.button === 0 &&
+                !event.metaKey &&
+                !event.ctrlKey &&
+                !event.shiftKey &&
+                !event.altKey;
               if (plain && withoutTrailingSlash(pathname) === to) event.preventDefault();
             }}
           >

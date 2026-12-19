@@ -20,6 +20,9 @@ export function hoverStale(prev: HoverSettings, next: HoverSettings): boolean {
  * Whether a `mouseout` from the map leaves the globe: not when the pointer went to something
  * inside the canvas container, such as a name marker.
  */
-export function leavesGlobe(container: Pick<Node, 'contains'>, relatedTarget: EventTarget | null): boolean {
+export function leavesGlobe(
+  container: Pick<Node, 'contains'>,
+  relatedTarget: EventTarget | null,
+): boolean {
   return !(relatedTarget !== null && container.contains(relatedTarget as Node));
 }

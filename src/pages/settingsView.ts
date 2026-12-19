@@ -3,7 +3,12 @@
 
 import { localDayKey, type ProgressMap } from '../engine/srs';
 import { DAILY_NEW_CAP_MAX, DAILY_NEW_CAP_MIN, isValidDailyNewCap } from '../storage/settings';
-import { startedByTier, validateProgressFile, type ProgressFile, type TierCounts } from '../storage/progressFile';
+import {
+  startedByTier,
+  validateProgressFile,
+  type ProgressFile,
+  type TierCounts,
+} from '../storage/progressFile';
 import { errorMessage } from './messages';
 
 /** The download name for an export made at `now`: the local day, `tzOffsetMinutes` east of UTC. */
@@ -75,7 +80,8 @@ export const leftOutText = (n: number): string =>
 export const RESET_WORD = 'reset';
 
 /** Whether `typed` confirms a reset: the word, ignoring case and surrounding spaces. */
-export const isResetConfirmed = (typed: string): boolean => typed.trim().toLowerCase() === RESET_WORD;
+export const isResetConfirmed = (typed: string): boolean =>
+  typed.trim().toLowerCase() === RESET_WORD;
 
 export type LimitCheck = { ok: true; value: number } | { ok: false; message: string };
 
@@ -89,7 +95,10 @@ export function checkLimitText(text: string): LimitCheck {
     const value = Number(trimmed);
     if (isValidDailyNewCap(value)) return { ok: true, value };
   }
-  return { ok: false, message: `Enter a whole number from ${DAILY_NEW_CAP_MIN} to ${DAILY_NEW_CAP_MAX}.` };
+  return {
+    ok: false,
+    message: `Enter a whole number from ${DAILY_NEW_CAP_MIN} to ${DAILY_NEW_CAP_MAX}.`,
+  };
 }
 
 /** What the page last did, shown as a status line in the section that did it. */

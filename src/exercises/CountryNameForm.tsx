@@ -71,7 +71,13 @@ export default function CountryNameForm({
             <Button type="submit" disabled={disabled} mih={44}>
               {submitLabel}
             </Button>
-            <Button type="button" variant="default" disabled={disabled} onClick={secondary.onClick} mih={44}>
+            <Button
+              type="button"
+              variant="default"
+              disabled={disabled}
+              onClick={secondary.onClick}
+              mih={44}
+            >
               {secondary.label}
             </Button>
           </Group>

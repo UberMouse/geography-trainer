@@ -108,12 +108,27 @@ describe('[EXR-C05] RATING_LABEL', () => {
 });
 
 describe('[EXR-13, EXR-C05] verdictText', () => {
-  it('words each outcome without the scheduler\'s ratings', () => {
-    expect(verdictText({ correct: true, rating: Rating.Easy })).toEqual({ text: 'Correct · spot on', tone: 'right' });
-    expect(verdictText({ correct: true, rating: Rating.Good })).toEqual({ text: 'Correct', tone: 'right' });
-    expect(verdictText({ correct: true, rating: Rating.Hard })).toEqual({ text: 'Correct · slow', tone: 'right' });
-    expect(verdictText({ correct: false, rating: Rating.Hard })).toEqual({ text: 'Incorrect · near miss', tone: 'near' });
-    expect(verdictText({ correct: false, rating: Rating.Again })).toEqual({ text: 'Incorrect', tone: 'wrong' });
+  it("words each outcome without the scheduler's ratings", () => {
+    expect(verdictText({ correct: true, rating: Rating.Easy })).toEqual({
+      text: 'Correct · spot on',
+      tone: 'right',
+    });
+    expect(verdictText({ correct: true, rating: Rating.Good })).toEqual({
+      text: 'Correct',
+      tone: 'right',
+    });
+    expect(verdictText({ correct: true, rating: Rating.Hard })).toEqual({
+      text: 'Correct · slow',
+      tone: 'right',
+    });
+    expect(verdictText({ correct: false, rating: Rating.Hard })).toEqual({
+      text: 'Incorrect · near miss',
+      tone: 'near',
+    });
+    expect(verdictText({ correct: false, rating: Rating.Again })).toEqual({
+      text: 'Incorrect',
+      tone: 'wrong',
+    });
   });
 });
 
@@ -140,14 +155,26 @@ describe('[EXR-C11, GRD-29] nameResult', () => {
   const item = buildExerciseItem('country:beta', DATA);
 
   it('is correct when the item is the one named, graded by speed, with no km or score', () => {
-    expect(nameResult(item, 'country:beta', 1000)).toEqual({ rating: Rating.Easy, correct: true, timeMs: 1000 });
+    expect(nameResult(item, 'country:beta', 1000)).toEqual({
+      rating: Rating.Easy,
+      correct: true,
+      timeMs: 1000,
+    });
     expect(nameResult(item, 'country:beta', 10_000).rating).toBe(Rating.Good);
     expect(nameResult(item, 'country:beta', 25_000).rating).toBe(Rating.Hard);
   });
 
   it('is incorrect (Again) for another country or for giving up (null)', () => {
-    expect(nameResult(item, 'country:alpha', 1000)).toEqual({ rating: Rating.Again, correct: false, timeMs: 1000 });
-    expect(nameResult(item, null, 1000)).toEqual({ rating: Rating.Again, correct: false, timeMs: 1000 });
+    expect(nameResult(item, 'country:alpha', 1000)).toEqual({
+      rating: Rating.Again,
+      correct: false,
+      timeMs: 1000,
+    });
+    expect(nameResult(item, null, 1000)).toEqual({
+      rating: Rating.Again,
+      correct: false,
+      timeMs: 1000,
+    });
   });
 });
 

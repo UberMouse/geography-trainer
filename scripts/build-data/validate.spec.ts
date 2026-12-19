@@ -260,7 +260,9 @@ describe('[DAT-25] validateDataDir', () => {
         join(dir, 'places.json'),
         JSON.stringify([...files.places, place('p1', 'bland', null)]),
       );
-      expect(await validateDataDir(dir, {}, { overlaps: false })).toContain('duplicate place id p1');
+      expect(await validateDataDir(dir, {}, { overlaps: false })).toContain(
+        'duplicate place id p1',
+      );
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

@@ -25,7 +25,13 @@ import { maptapScore } from '../engine/grading';
 import type { Place } from '../engine/types';
 import { answerPoint, measureTap, type IdentifiedFeature, type LngLat } from '../maps/geo';
 import { moveCamera, useGlobe } from '../maps/globeContext';
-import type { GlobeMarker, GlobeMode, GlobeModeKind, ProgressDot, Reveal } from '../maps/globeLayers';
+import type {
+  GlobeMarker,
+  GlobeMode,
+  GlobeModeKind,
+  ProgressDot,
+  Reveal,
+} from '../maps/globeLayers';
 import Status from './LoadStatus';
 import { useLoaded } from '../components/useLoaded';
 
@@ -189,7 +195,13 @@ function GlobeTab({
       reveal ? [{ kind: 'name', at: answer, text: country.properties.name }] : undefined,
     [reveal, answer, country],
   );
-  const globe = useGlobe({ mode, reveal, markers, onTap: setLastTap, onHold: setLastHold, onSelect: setSelected,
+  const globe = useGlobe({
+    mode,
+    reveal,
+    markers,
+    onTap: setLastTap,
+    onHold: setLastHold,
+    onSelect: setSelected,
     onHover: (id) => {
       setHovered(id);
       setHoverLog((log) => [...log, id]);
@@ -273,7 +285,10 @@ function GlobeTab({
         </Status>
       ) : null}
       <Group>
-        <Button variant="default" onClick={() => moveCamera(globe, { kind: 'fit', feature: country })}>
+        <Button
+          variant="default"
+          onClick={() => moveCamera(globe, { kind: 'fit', feature: country })}
+        >
           Fit country
         </Button>
         <Switch

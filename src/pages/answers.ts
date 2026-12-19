@@ -3,7 +3,13 @@
 
 import { isNameItemId } from '../engine/curriculum';
 import type { SessionQuestion } from '../engine/session';
-import { applyAnswer, applyNameAnswer, createProgress, localDayKey, type ItemProgress } from '../engine/srs';
+import {
+  applyAnswer,
+  applyNameAnswer,
+  createProgress,
+  localDayKey,
+  type ItemProgress,
+} from '../engine/srs';
 import type { ExerciseResult } from '../exercises/types';
 import type { NewAnswer } from '../storage/db';
 import type { AnswerEntry } from '../storage/repo';
@@ -38,7 +44,8 @@ export function answerEntry(
   const dayKey = localDayKey(now, tzOffsetMinutes);
   // ts-fsrs throws when `now` is before the card's last review (a clock that ran ahead), so schedule from the later time.
   const lastReview = before?.cards[question.rung]?.last_review;
-  const scheduledAt = lastReview !== undefined && lastReview > now.getTime() ? new Date(lastReview) : now;
+  const scheduledAt =
+    lastReview !== undefined && lastReview > now.getTime() ? new Date(lastReview) : now;
   const start = before ?? createProgress(question.itemId, now);
   const after = isNameItemId(question.itemId)
     ? applyNameAnswer(start, result.rating, scheduledAt)

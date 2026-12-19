@@ -84,7 +84,9 @@ describe('[TLG-01] spec:check reads markdown robustly', () => {
   });
 
   it('closes a fence only on a matching marker, so a sample inside it is not an entry', () => {
-    const entries = parse('### SES-01 A\nUp: PRD-01\n~~~markdown\n```\n### SES-99 Sample\n```\n~~~\n````\n```\n````\n');
+    const entries = parse(
+      '### SES-01 A\nUp: PRD-01\n~~~markdown\n```\n### SES-99 Sample\n```\n~~~\n````\n```\n````\n',
+    );
     expect(entries.map((e) => e.id)).toEqual(['SES-01']);
   });
 
@@ -105,7 +107,11 @@ describe('[TLG-02] spec:check reads test titles', () => {
       ['[SES-01] session', '[SES-C01] cap %d'],
       ['[SES-01, SES-C01] e2e'],
     ]);
-    expect(found.map((t) => t.ids)).toEqual([['SES-01'], ['SES-01', 'SES-C01'], ['SES-01', 'SES-C01']]);
+    expect(found.map((t) => t.ids)).toEqual([
+      ['SES-01'],
+      ['SES-01', 'SES-C01'],
+      ['SES-01', 'SES-C01'],
+    ]);
   });
 
   it('finds a test whose callback comes before a timeout or after options', () => {
@@ -119,18 +125,23 @@ describe('[TLG-02] spec:check reads test titles', () => {
   it('finds a test with a named callback or a tagged-template table', () => {
     const found = findTests(
       'x.spec.ts',
-      'it(\'named\', runCase);\nit.each`\n  a | b\n  ${1} | ${2}\n`(\'table $a\', ({ a }) => {});\ntest.skip(isMobile, \'phone only\');',
+      "it('named', runCase);\nit.each`\n  a | b\n  ${1} | ${2}\n`('table $a', ({ a }) => {});\ntest.skip(isMobile, 'phone only');",
     );
     expect(found.map((t) => t.titles[0])).toEqual(['named', 'table $a']);
   });
 
   it('parses a .ts file as TypeScript, so a generic arrow does not hide the tests after it', () => {
-    const text = 'const byId = <T extends { id: string }>(a: T, b: T) => a.id < b.id;\nit(\'[SES-01] after\', () => {});';
+    const text =
+      "const byId = <T extends { id: string }>(a: T, b: T) => a.id < b.id;\nit('[SES-01] after', () => {});";
     expect(findTests('x.spec.ts', text).map((t) => t.titles[0])).toEqual(['[SES-01] after']);
   });
 
   it('cites only bracketed IDs', () => {
-    expect(citedIds('[SES-01] and SES-02 and [GRD-C04, GEO-12]')).toEqual(['SES-01', 'GRD-C04', 'GEO-12']);
+    expect(citedIds('[SES-01] and SES-02 and [GRD-C04, GEO-12]')).toEqual([
+      'SES-01',
+      'GRD-C04',
+      'GEO-12',
+    ]);
   });
 });
 
@@ -147,7 +158,10 @@ describe('[TLG-03] spec:check fails on broken tracing', () => {
       `### SES-01 Dup\nUp: PRD-01\n\`\`\`gherkin\nScenario: x\n\`\`\`\n### SES-09 Orphan\nUp: PRD-99\n### SES-C09 Misplaced\nUp: PRD-01\n`,
       1,
     );
-    const tests = findTests('y.spec.ts', `it('[SES-77] ghost', () => {});\nit('untagged', () => {});`);
+    const tests = findTests(
+      'y.spec.ts',
+      `it('[SES-77] ghost', () => {});\nit('untagged', () => {});`,
+    );
     const { errors } = check([...entries(), ...extra], tests);
     const text = errors.join('\n');
     expect(text).toMatch(/SES-01 is a duplicate/);
@@ -165,7 +179,10 @@ describe('[TLG-03] spec:check fails on broken tracing', () => {
       `### SES-01 A\nUp: PRD-01\nVerified: vibes — trust me\n\`\`\`gherkin\nScenario: a\n\`\`\`\n### SES-02 B\nUp: PRD-01\nVerified: manual\n\`\`\`gherkin\nScenario: b\n\`\`\`\n`,
       1,
     );
-    const text = check([...parseSpecFile('spec/00-product.md', PRODUCT, 0), ...bad], []).errors.join('\n');
+    const text = check(
+      [...parseSpecFile('spec/00-product.md', PRODUCT, 0), ...bad],
+      [],
+    ).errors.join('\n');
     expect(text).toMatch(/SES-01 Verified: kind must be one of/);
     expect(text).toMatch(/SES-02 Verified: needs a reason/);
   });
@@ -180,23 +197,36 @@ describe('[TLG-16, TLG-C05] spec:check keeps each ID under its file’s prefix',
     expect(parseFileTitle('f.md', '# Globe (GLB contracts)\n').prefix).toBe('GLB');
     expect(parseFileTitle('f.md', '# Session\n').prefix).toBeNull();
     expect(parseFileTitle('f.md', 'text\n').prefix).toBeNull();
-    expect(parseFileTitle('f.md', '```\n# Fenced (XXX)\n```\n# Real (SES)\n')).toMatchObject({ prefix: 'SES', line: 4 });
+    expect(parseFileTitle('f.md', '```\n# Fenced (XXX)\n```\n# Real (SES)\n')).toMatchObject({
+      prefix: 'SES',
+      line: 4,
+    });
   });
 
   it('passes entries with their file’s prefix', () => {
-    const e = parseSpecFile('spec/features/session.md', `# Session (SES)\n### SES-01 A\nUp: PRD-01\n${SCENARIO}`, 1);
+    const e = parseSpecFile(
+      'spec/features/session.md',
+      `# Session (SES)\n### SES-01 A\nUp: PRD-01\n${SCENARIO}`,
+      1,
+    );
     const titles = [parseFileTitle('spec/features/session.md', '# Session (SES)\n')];
     expect(check(e, [], titles).errors.join('\n')).not.toMatch(/prefix/);
   });
 
   it('reports an entry with another area’s prefix, and a title without a prefix, with file and line', () => {
-    const e = parseSpecFile('spec/features/session.md', `# Session (SES)\n### GLB-01 A\nUp: PRD-01\n${SCENARIO}`, 1);
+    const e = parseSpecFile(
+      'spec/features/session.md',
+      `# Session (SES)\n### GLB-01 A\nUp: PRD-01\n${SCENARIO}`,
+      1,
+    );
     const titles = [
       parseFileTitle('spec/features/session.md', '# Session (SES)\n'),
       parseFileTitle('spec/features/bare.md', 'intro\n# Bare\n'),
     ];
     const text = check(e, [], titles).errors.join('\n');
-    expect(text).toMatch(/spec\/features\/session\.md:2 GLB-01 has the wrong prefix for its file: GLB, not SES/);
+    expect(text).toMatch(
+      /spec\/features\/session\.md:2 GLB-01 has the wrong prefix for its file: GLB, not SES/,
+    );
     expect(text).toMatch(/spec\/features\/bare\.md:2 the file's title names no prefix in brackets/);
   });
 });
@@ -214,7 +244,11 @@ describe('[TLG-16, TLG-C05] spec:check never reuses a retired ID', () => {
 
   it('reports an entry with a retired ID and a test citing one, with file and line', () => {
     const retired = parseRetiredIds('spec/README.md', README);
-    const e = parseSpecFile('spec/features/globe.md', `### GLB-12 Back again\nUp: PRD-01\n${SCENARIO}`, 1);
+    const e = parseSpecFile(
+      'spec/features/globe.md',
+      `### GLB-12 Back again\nUp: PRD-01\n${SCENARIO}`,
+      1,
+    );
     const tests = findTests('x.spec.ts', "it('[GLB-12] old', () => {});");
     const text = check(e, tests, [], retired).errors.join('\n');
     expect(text).toMatch(
@@ -244,19 +278,29 @@ describe('[TLG-16] spec:check keeps an entry’s prose before its scenarios', ()
   });
 
   it('allows a second gherkin block, but not another kind of text after the first', () => {
-    const [a, b] = l1(`### SES-01 A\n${SCENARIO}\n${SCENARIO}### SES-02 B\n${SCENARIO}\n\`\`\`ts\ncode\n\`\`\`\n`);
+    const [a, b] = l1(
+      `### SES-01 A\n${SCENARIO}\n${SCENARIO}### SES-02 B\n${SCENARIO}\n\`\`\`ts\ncode\n\`\`\`\n`,
+    );
     expect(a!.proseAfterScenarios).toBeUndefined();
     expect(b!.proseAfterScenarios).toBe(17);
   });
 
   it('reports an L1 entry with text after its scenarios, with file and line', () => {
     const e = l1(`### SES-01 A\nUp: PRD-01\n${SCENARIO}\nA note.\n`);
-    const text = check([...parseSpecFile('spec/00-product.md', PRODUCT, 0), ...e], []).errors.join('\n');
-    expect(text).toMatch(/spec\/features\/s\.md:1 SES-01 has text after its first gherkin block: line 8/);
+    const text = check([...parseSpecFile('spec/00-product.md', PRODUCT, 0), ...e], []).errors.join(
+      '\n',
+    );
+    expect(text).toMatch(
+      /spec\/features\/s\.md:1 SES-01 has text after its first gherkin block: line 8/,
+    );
   });
 
   it('does not apply to contract entries', () => {
-    const e = parseSpecFile('spec/contracts/s.md', `### SES-C01 A\nUp: SES-01\n${SCENARIO}\nA note.\n`, 2);
+    const e = parseSpecFile(
+      'spec/contracts/s.md',
+      `### SES-C01 A\nUp: SES-01\n${SCENARIO}\nA note.\n`,
+      2,
+    );
     expect(check(e, []).errors.join('\n')).not.toMatch(/text after/);
   });
 });
@@ -278,7 +322,9 @@ describe('[TLG-16] spec:check flags only text outside the gherkin block', () => 
   const l1 = (body: string) => parseSpecFile('spec/features/s.md', body, 1);
 
   it('flags a Verified: or Up: line after the block', () => {
-    const [a, b] = l1(`### SES-01 A\n${SCENARIO}Verified: manual — by hand\n### SES-02 B\n${SCENARIO}Up: PRD-01\n`);
+    const [a, b] = l1(
+      `### SES-01 A\n${SCENARIO}Verified: manual — by hand\n### SES-02 B\n${SCENARIO}Up: PRD-01\n`,
+    );
     expect(a!.proseAfterScenarios).toBe(6);
     expect(b!.proseAfterScenarios).toBe(12);
   });

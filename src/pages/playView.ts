@@ -70,7 +70,9 @@ export function fiveTapsReducer(state: FiveTapsState, action: FiveTapsAction): F
 
 /** The points of each answered round: maptap's score times the round's multiplier. */
 export function roundsPoints(state: FiveTapsState): number[] {
-  return state.results.map((result, i) => roundPoints(result.maptapScore ?? 0, state.rounds[i]!.multiplier));
+  return state.results.map((result, i) =>
+    roundPoints(result.maptapScore ?? 0, state.rounds[i]!.multiplier),
+  );
 }
 
 /** The points of the answered rounds so far. */

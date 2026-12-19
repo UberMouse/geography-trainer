@@ -562,8 +562,10 @@ describe('[GLB-26, GLB-C05] ensureArea of a non-areal feature', () => {
 
 // The committed countries, as `loadCountries` builds them: topojson-client features, each with an area.
 const COUNTRIES = new Map(
-  feature(realCountries as unknown as Topology, (realCountries as unknown as Topology).objects.countries as GeometryCollection)
-    .features.map((f) => [String(f.id), ensureArea(f)] as const),
+  feature(
+    realCountries as unknown as Topology,
+    (realCountries as unknown as Topology).objects.countries as GeometryCollection,
+  ).features.map((f) => [String(f.id), ensureArea(f)] as const),
 );
 const country = (id: string): AreaFeature => {
   const f = COUNTRIES.get(id);
@@ -575,7 +577,8 @@ const country = (id: string): AreaFeature => {
  * cosines, with each edge's normal and the two vectors that test whether a point's foot is on it.
  */
 function bruteBorderKm(a: AreaFeature, b: AreaFeature): number {
-  const polygonsOf = (f: AreaFeature) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates);
+  const polygonsOf = (f: AreaFeature) =>
+    f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
   // Per edge, 15 numbers: its ends p and q, the unit normal n, then n x p and q x n.
   const edgesOf = (f: AreaFeature) => {
     const out: number[] = [];
@@ -610,7 +613,11 @@ function bruteBorderKm(a: AreaFeature, b: AreaFeature): number {
     polygonsOf(f)
       .filter((p) => p[0]?.length)
       .map((p) => p[0]![0]! as LngLat);
-  if (firstVertices(a).some((v) => geoContains(b, v)) || firstVertices(b).some((v) => geoContains(a, v))) return 0;
+  if (
+    firstVertices(a).some((v) => geoContains(b, v)) ||
+    firstVertices(b).some((v) => geoContains(a, v))
+  )
+    return 0;
 
   const x = edgesOf(a);
   const y = edgesOf(b);
@@ -642,12 +649,22 @@ function bruteBorderKm(a: AreaFeature, b: AreaFeature): number {
           const px = s * mx;
           const py = s * my;
           const pz = s * mz;
-          const onX = px * x[i + 9]! + py * x[i + 10]! + pz * x[i + 11]! >= 0 && px * x[i + 12]! + py * x[i + 13]! + pz * x[i + 14]! >= 0;
-          const onY = px * y[j + 9]! + py * y[j + 10]! + pz * y[j + 11]! >= 0 && px * y[j + 12]! + py * y[j + 13]! + pz * y[j + 14]! >= 0;
+          const onX =
+            px * x[i + 9]! + py * x[i + 10]! + pz * x[i + 11]! >= 0 &&
+            px * x[i + 12]! + py * x[i + 13]! + pz * x[i + 14]! >= 0;
+          const onY =
+            px * y[j + 9]! + py * y[j + 10]! + pz * y[j + 11]! >= 0 &&
+            px * y[j + 12]! + py * y[j + 13]! + pz * y[j + 14]! >= 0;
           if (onX && onY) return 0;
         }
       }
-      bestCos = Math.max(bestCos, cosTo(x, i, y, j), cosTo(x, i + 3, y, j), cosTo(y, j, x, i), cosTo(y, j + 3, x, i));
+      bestCos = Math.max(
+        bestCos,
+        cosTo(x, i, y, j),
+        cosTo(x, i + 3, y, j),
+        cosTo(y, j, x, i),
+        cosTo(y, j + 3, x, i),
+      );
     }
   }
   return Math.acos(Math.min(1, bestCos)) * EARTH_RADIUS_KM;
@@ -725,26 +742,74 @@ describe('[GLB-C21] borderDistanceKm', () => {
   });
 
   it('gives 0 for a shape inside another and for crossing shapes with no vertex inside the other', () => {
-    const outer = poly([[-10, -10], [-10, 10], [10, 10], [10, -10], [-10, -10]]);
-    const inner = poly([[-2, -2], [-2, 2], [2, 2], [2, -2], [-2, -2]]);
+    const outer = poly([
+      [-10, -10],
+      [-10, 10],
+      [10, 10],
+      [10, -10],
+      [-10, -10],
+    ]);
+    const inner = poly([
+      [-2, -2],
+      [-2, 2],
+      [2, 2],
+      [2, -2],
+      [-2, -2],
+    ]);
     expect(borderDistanceKm(outer, inner)).toBe(0);
-    const wide = poly([[-20, -1], [-20, 1], [20, 1], [20, -1], [-20, -1]]);
-    const tall = poly([[-1, -20], [-1, 20], [1, 20], [1, -20], [-1, -20]]);
+    const wide = poly([
+      [-20, -1],
+      [-20, 1],
+      [20, 1],
+      [20, -1],
+      [-20, -1],
+    ]);
+    const tall = poly([
+      [-1, -20],
+      [-1, 20],
+      [1, 20],
+      [1, -20],
+      [-1, -20],
+    ]);
     expect(borderDistanceKm(wide, tall)).toBe(0);
   });
 
   it('gives 0 for a sliver inside another shape whose own cap pokes out of the other cap', () => {
     // The outer square's cap is about 14.1 degrees around the origin. The sliver's vertices are
     // within it (13.1 degrees), but its cap, 9 degrees about (0, 9.4), reaches past it (18.4 > 14.1).
-    const outer = poly([[-10, -10], [-10, 10], [10, 10], [10, -10], [-10, -10]]);
-    const sliver = poly([[-9, 9], [-9, 9.8], [9, 9.8], [9, 9], [-9, 9]]);
+    const outer = poly([
+      [-10, -10],
+      [-10, 10],
+      [10, 10],
+      [10, -10],
+      [-10, -10],
+    ]);
+    const sliver = poly([
+      [-9, 9],
+      [-9, 9.8],
+      [9, 9.8],
+      [9, 9],
+      [-9, 9],
+    ]);
     expect(borderDistanceKm(outer, sliver)).toBe(0);
     expect(borderDistanceKm(sliver, outer)).toBe(0);
   });
 
   it('measures two separate squares by their nearest edges', () => {
-    const left = poly([[-5, -1], [-5, 1], [-3, 1], [-3, -1], [-5, -1]]);
-    const right = poly([[3, -1], [3, 1], [5, 1], [5, -1], [3, -1]]);
+    const left = poly([
+      [-5, -1],
+      [-5, 1],
+      [-3, 1],
+      [-3, -1],
+      [-5, -1],
+    ]);
+    const right = poly([
+      [3, -1],
+      [3, 1],
+      [5, 1],
+      [5, -1],
+      [3, -1],
+    ]);
     expect(borderDistanceKm(left, right)).toBeCloseTo(6 * KM_PER_DEG, 0);
   });
 });
@@ -787,7 +852,14 @@ describe('[GLB-18, GLB-C11] featureAt', () => {
 });
 
 describe('[GLB-C21] prepareBorders', () => {
-  const box = (lng: number) => poly([[lng, 0], [lng, 2], [lng + 2, 2], [lng + 2, 0], [lng, 0]]);
+  const box = (lng: number) =>
+    poly([
+      [lng, 0],
+      [lng, 2],
+      [lng + 2, 2],
+      [lng + 2, 0],
+      [lng, 0],
+    ]);
 
   it('changes no distance: a measure after it is the one without it', () => {
     const cold = borderDistanceKm(box(0), box(10));
@@ -796,7 +868,7 @@ describe('[GLB-C21] prepareBorders', () => {
     expect(borderDistanceKm(near, box(10))).toBe(cold);
   });
 
-  it('builds the edges once, ahead: a later measure does not read the feature\'s rings again', () => {
+  it("builds the edges once, ahead: a later measure does not read the feature's rings again", () => {
     const feature = box(0);
     const geometry = feature.geometry as { coordinates: unknown };
     const rings = geometry.coordinates;

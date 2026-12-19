@@ -5,7 +5,10 @@ import { masteredRow, progressRow, writeProgressFile } from './progressFiles';
 
 /** A progress file in which the United States and its region Texas are mastered, and nothing else is stored. */
 export async function writeMasteredTexas(path: string) {
-  await writeProgressFile(path, [masteredRow('country:united-states'), masteredRow('region:united-states.texas')]);
+  await writeProgressFile(path, [
+    masteredRow('country:united-states'),
+    masteredRow('region:united-states.texas'),
+  ]);
 }
 
 /**

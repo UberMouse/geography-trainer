@@ -206,18 +206,20 @@ export function borderLines(features: AreaFeature[]): Feature<MultiLineString>[]
   return lines;
 }
 
-const line = (id: string, source: string, colour: string, width: number, opacity = 0.85): GlobeLayer => ({
+const line = (
+  id: string,
+  source: string,
+  colour: string,
+  width: number,
+  opacity = 0.85,
+): GlobeLayer => ({
   id,
   type: 'line',
   source,
   paint: { 'line-color': colour, 'line-width': width, 'line-opacity': opacity },
 });
 
-const dot = (
-  id: string,
-  source: string,
-  colour: string | ['get', string],
-): GlobeLayer => ({
+const dot = (id: string, source: string, colour: string | ['get', string]): GlobeLayer => ({
   id,
   type: 'circle',
   source,
@@ -285,7 +287,10 @@ function highlight(target: HighlightTarget): LayerSet {
   };
 }
 
-const fillSources = new WeakMap<IdentifiedFeature[], WeakMap<Record<string, string>, GeoJsonSource>>();
+const fillSources = new WeakMap<
+  IdentifiedFeature[],
+  WeakMap<Record<string, string>, GeoJsonSource>
+>();
 
 /**
  * The fill source: each feature with its colour as a property, so one fill layer draws every one
@@ -315,7 +320,9 @@ function dotSource(dots: ProgressDot[]): GeoJsonSource {
   let source = dotSources.get(dots);
   if (!source) {
     // MapLibre drops string feature ids, so the id rides as a property.
-    source = collection(dots.map(({ id, at, colour }) => ({ ...point(at), properties: { id, colour } })));
+    source = collection(
+      dots.map(({ id, at, colour }) => ({ ...point(at), properties: { id, colour } })),
+    );
     dotSources.set(dots, source);
   }
   return source;
@@ -354,7 +361,9 @@ function progress(
         paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': fillOpacity },
       },
       line('gt-progress-borders', 'gt-progress-borders', BORDER, 1),
-      ...(emphasised ? [line('gt-progress-emphasis', 'gt-progress-emphasis', '#ffffff', 3, 1)] : []),
+      ...(emphasised
+        ? [line('gt-progress-emphasis', 'gt-progress-emphasis', '#ffffff', 3, 1)]
+        : []),
       // Above the fills and borders; absent without dots (the globe's hit test checks for it).
       ...(dots.length ? [dot(PROGRESS_DOTS_LAYER, PROGRESS_DOTS_LAYER, ['get', 'colour'])] : []),
     ],
@@ -378,15 +387,25 @@ export interface LayerMap {
  * when it is in the style. Staying layers that are not in the same order in both sets are
  * rebuilt with the rest. Sources that stay get their new data (unless it is the same object).
  */
-export function applyLayers(map: LayerMap, prev: LayerSet, next: LayerSet, beforeId?: string): void {
+export function applyLayers(
+  map: LayerMap,
+  prev: LayerSet,
+  next: LayerSet,
+  beforeId?: string,
+): void {
   const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
   const was = new Map(prev.layers.map((l) => [l.id, JSON.stringify(l)]));
   let stays = next.layers.filter((l) => was.get(l.id) === JSON.stringify(l) && map.getLayer(l.id));
   const stayIds = new Set(stays.map((l) => l.id));
-  const order = (layers: GlobeLayer[]) => layers.filter((l) => stayIds.has(l.id)).map((l) => l.id).join();
+  const order = (layers: GlobeLayer[]) =>
+    layers
+      .filter((l) => stayIds.has(l.id))
+      .map((l) => l.id)
+      .join();
   if (order(prev.layers) !== order(next.layers)) stays = [];
   const kept = new Set(stays.map((l) => l.id));
-  for (const layer of prev.layers) if (!kept.has(layer.id) && map.getLayer(layer.id)) map.removeLayer(layer.id);
+  for (const layer of prev.layers)
+    if (!kept.has(layer.id) && map.getLayer(layer.id)) map.removeLayer(layer.id);
   for (const id of Object.keys(prev.sources)) {
     if (!(id in next.sources) && map.getSource(id)) map.removeSource(id);
   }

@@ -14,7 +14,10 @@ function fnv1a32(text: string): number {
   return h;
 }
 
-export function e2ePort(root: string, env: NodeJS.ProcessEnv | Record<string, string | undefined>): number {
+export function e2ePort(
+  root: string,
+  env: NodeJS.ProcessEnv | Record<string, string | undefined>,
+): number {
   const fixed = env.E2E_PORT;
   if (fixed) return Number(fixed);
   return E2E_PORT_BASE + (fnv1a32(root) % E2E_PORT_SPAN);

@@ -22,7 +22,8 @@ interface SavedRun extends SavedSession {
   dayKey: string;
 }
 
-const isIdList = (v: unknown): v is string[] => Array.isArray(v) && v.every((id) => typeof id === 'string');
+const isIdList = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((id) => typeof id === 'string');
 
 const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
 
@@ -75,7 +76,8 @@ export function parseSavedRun(
   if (run.queue.length === 0 && run.answered === 0) return null;
   if (!isIdList(mastered) || !isIdList(testable)) return null;
   if (!mastered.every(isKnown) || !testable.every((id) => mastered.includes(id))) return null;
-  if (run.queue.length === 0 && !Object.keys(run.asks).every((id) => progress[id] !== undefined)) return null;
+  if (run.queue.length === 0 && !Object.keys(run.asks).every((id) => progress[id] !== undefined))
+    return null;
   const answerable = run.queue.every(({ itemId, rung }) => {
     if (!isKnown(itemId)) return false;
     const p = progress[itemId];
@@ -106,7 +108,10 @@ export function saveSessionRun(
   testable: readonly string[],
 ): void {
   try {
-    sessionStorage.setItem(KEY, JSON.stringify({ dayKey, run, mastered, testable } satisfies SavedRun));
+    sessionStorage.setItem(
+      KEY,
+      JSON.stringify({ dayKey, run, mastered, testable } satisfies SavedRun),
+    );
   } catch {
     // A run that cannot be saved just starts afresh after a reload.
   }
@@ -123,7 +128,9 @@ export function clearSessionRun(): void {
 /** Clears the kept run when its saved queue is empty (a summary), so the Session page builds a fresh session (PLC-C10). A run with questions left is kept. */
 export function clearFinishedSessionRun(): void {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as { run?: { queue?: unknown } } | null;
+    const saved = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as {
+      run?: { queue?: unknown };
+    } | null;
     const queue = saved?.run?.queue;
     if (Array.isArray(queue) && queue.length === 0) clearSessionRun();
   } catch {

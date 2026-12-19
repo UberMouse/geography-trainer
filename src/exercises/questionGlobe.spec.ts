@@ -251,7 +251,9 @@ describe('[EXR-09, EXR-C03] questionCamera', () => {
       [place, 3],
     ] as const) {
       expect(questionCamera(item, rung, false), `${item.id} at L${rung}`).toEqual(zoomOut);
-      expect(questionCamera(item, rung, true), `${item.id} at L${rung} opening`).toEqual({ kind: 'world' });
+      expect(questionCamera(item, rung, true), `${item.id} at L${rung} opening`).toEqual({
+        kind: 'world',
+      });
     }
   });
 
@@ -307,7 +309,10 @@ describe('[EXR-16, EXR-C03] revealCamera', () => {
 
   it('shows the whole globe for a far miss: halfway between, or on the answer when nearly opposite', () => {
     // [2, 47] to [60, 20]: about 5,300 km.
-    expect(revealCamera(place, [60, 20])).toEqual({ kind: 'world', at: midpoint([60, 20], [2, 47]) });
+    expect(revealCamera(place, [60, 20])).toEqual({
+      kind: 'world',
+      at: midpoint([60, 20], [2, 47]),
+    });
     expect(revealCamera(place, [-170, -40])).toEqual({ kind: 'world', at: [2, 47] });
   });
 });
@@ -332,9 +337,7 @@ describe('[EXR-C03] questionMarkers', () => {
   });
 
   it('[EXR-15] names the target at its answer point once answered, and nothing else', () => {
-    expect(questionMarkers(place, true)).toEqual([
-      { kind: 'name', at: [2, 47], text: 'N1' },
-    ]);
+    expect(questionMarkers(place, true)).toEqual([{ kind: 'name', at: [2, 47], text: 'N1' }]);
     expect(questionMarkers(country, true)).toEqual([
       { kind: 'name', at: answerPoint(COUNTRIES.features[0]!), text: 'Alpha' },
     ]);

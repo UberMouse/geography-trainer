@@ -47,10 +47,10 @@ export const hook = {
   minZoom: (page: Page) =>
     page.evaluate(() => (globalThis as unknown as HookWindow).__globe.minZoom()),
   jumpTo: (page: Page, at: LngLat, zoom: number) =>
-    page.evaluate(
-      ([a, z]) => (globalThis as unknown as HookWindow).__globe.jumpTo(a, z),
-      [at, zoom] as const,
-    ),
+    page.evaluate(([a, z]) => (globalThis as unknown as HookWindow).__globe.jumpTo(a, z), [
+      at,
+      zoom,
+    ] as const),
   /**
    * Centres the camera `offset` degrees of longitude west of `at` (at `zoom`), choosing the offset in
    * [0, `max`] that puts `at` at screen x = `wantedX`, and returns the offset. The whole search runs in
@@ -82,9 +82,7 @@ export const hook = {
   moving: (page: Page) =>
     page.evaluate(() => (globalThis as unknown as HookWindow).__globe.moving()),
   progress: (page: Page) =>
-    page.evaluate(
-      () => (globalThis as unknown as Partial<HookWindow>).__globe?.progress() ?? null,
-    ),
+    page.evaluate(() => (globalThis as unknown as Partial<HookWindow>).__globe?.progress() ?? null),
 };
 
 /** The page's size and how far it scrolls. */
@@ -126,7 +124,11 @@ export async function expectWorldView(page: Page) {
     .poll(async () => {
       const [lng, lat] = await hook.center(page);
       const fit = (await hook.minZoom(page)) + Math.log2(Math.cos((lat * Math.PI) / 180));
-      return Math.abs(lng) < 0.01 && Math.abs(lat - 20) < 0.01 && Math.abs((await hook.zoom(page)) - fit) < 0.02;
+      return (
+        Math.abs(lng) < 0.01 &&
+        Math.abs(lat - 20) < 0.01 &&
+        Math.abs((await hook.zoom(page)) - fit) < 0.02
+      );
     })
     .toBe(true);
 }

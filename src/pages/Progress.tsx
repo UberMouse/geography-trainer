@@ -1,13 +1,4 @@
-import {
-  Anchor,
-  Button,
-  Group,
-  List,
-  NativeSelect,
-  Stack,
-  Text,
-  Title,
-} from '@mantine/core';
+import { Anchor, Button, Group, List, NativeSelect, Stack, Text, Title } from '@mantine/core';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { tierCounts, type ItemState, type Tier } from '../engine/curriculum';
@@ -29,7 +20,6 @@ import { loadWorldData, type WorldData } from './worldData';
 const TIERS: Tier[] = ['country', 'region', 'place'];
 const LEGEND: ItemState[] = ['locked', 'new', 'learning', 'mastered'];
 
-
 /** The per-tier counts, the legend, a way to any country and the started countries, beside the globe. */
 export default function Progress() {
   usePageTitle('Progress');
@@ -37,11 +27,7 @@ export default function Progress() {
   return (
     <Stack>
       <Title order={1}>Progress</Title>
-      <Status
-        state={data}
-        retry={reload}
-        failure={WORLD_LOAD_FAILURE}
-      >
+      <Status state={data} retry={reload} failure={WORLD_LOAD_FAILURE}>
         {(loaded) => <ProgressContent data={loaded} />}
       </Status>
     </Stack>
@@ -83,7 +69,10 @@ function ProgressContent({ data }: { data: WorldData }) {
             label="Go to a country"
             value={chosen}
             onChange={(event) => setChosen(event.currentTarget.value)}
-            data={[{ value: '', label: 'Choose a country' }, ...options.map(({ id, name }) => ({ value: id, label: name }))]}
+            data={[
+              { value: '', label: 'Choose a country' },
+              ...options.map(({ id, name }) => ({ value: id, label: name })),
+            ]}
             style={{ flex: 1, minWidth: 0 }}
           />
           <Button type="submit" disabled={!chosen}>

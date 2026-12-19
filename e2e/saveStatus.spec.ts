@@ -88,5 +88,7 @@ test('[STO-03, STO-04] a failed save shows the banner on every page and prompts 
     void d.dismiss();
   });
   await page.close({ runBeforeUnload: true });
-  await expect.poll(() => ({ dialogs, closed: page.isClosed() })).toEqual({ dialogs: [], closed: true });
+  await expect
+    .poll(() => ({ dialogs, closed: page.isClosed() }))
+    .toEqual({ dialogs: [], closed: true });
 });

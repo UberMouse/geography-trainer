@@ -11,7 +11,8 @@ test.describe.configure({ timeout: 120_000 });
 
 const GAME = '/play/five-taps?seed=7';
 const question = (page: Page) => page.getByTestId('game-question');
-const header = (page: Page, round: number) => page.getByText(new RegExp(`^Round ${round} of 5 · (easy|medium|hard) · ×\\d$`));
+const header = (page: Page, round: number) =>
+  page.getByText(new RegExp(`^Round ${round} of 5 · (easy|medium|hard) · ×\\d$`));
 
 /** Starts a game and waits for its first question. */
 async function openGame(page: Page, url = GAME) {
@@ -28,7 +29,9 @@ async function playRound(page: Page, isMobile: boolean, { miss = false } = {}): 
   return Number(/= (\d+) points/.exec(text)![1]);
 }
 
-test('[GAM-01] Play lists Five Taps then Hot & Cold, each with a line on how it plays, and a button starts Five Taps', async ({ page }) => {
+test('[GAM-01] Play lists Five Taps then Hot & Cold, each with a line on how it plays, and a button starts Five Taps', async ({
+  page,
+}) => {
   await page.goto('/play');
   await expect(page.getByRole('heading', { level: 1, name: 'Play' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Five Taps', 'Hot & Cold']);
@@ -98,16 +101,20 @@ test('[GAM-04] the reveal draws the borders under it and names the country the h
   await expect(status).toContainText('Your tap: in the sea');
 });
 
-test('[GAM-03] a short tap only shows the hint to press and hold', { tag: '@mobile' }, async ({ page, isMobile }) => {
-  await openGame(page);
-  const q = await current(page, 'game-question');
-  await hook.jumpTo(page, q.answer, 6);
-  const { x, y } = await hook.project(page, q.answer);
-  if (isMobile) await page.touchscreen.tap(x, y);
-  else await page.mouse.click(x, y);
-  await expect(page.getByText(/press and hold/i)).toBeVisible();
-  await expect(page.getByTestId('reveal-km')).toHaveCount(0);
-});
+test(
+  '[GAM-03] a short tap only shows the hint to press and hold',
+  { tag: '@mobile' },
+  async ({ page, isMobile }) => {
+    await openGame(page);
+    const q = await current(page, 'game-question');
+    await hook.jumpTo(page, q.answer, 6);
+    const { x, y } = await hook.project(page, q.answer);
+    if (isMobile) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+    await expect(page.getByText(/press and hold/i)).toBeVisible();
+    await expect(page.getByTestId('reveal-km')).toHaveCount(0);
+  },
+);
 
 test('[GAM-05, GAM-04, GAM-07] five rounds end in a breakdown with the total out of 1000, and Play again starts afresh; the game leaves progress and the answer log as they were', async ({
   page,
@@ -130,13 +137,17 @@ test('[GAM-05, GAM-04, GAM-07] five rounds end in a breakdown with the total out
     );
     // Rounds 2 and 4 miss by the far side of the Earth, the rest hold on the point.
     earned.push(await playRound(page, isMobile, { miss: round % 2 === 0 }));
-    await expect(page.getByTestId('game-total')).toHaveText(String(earned.reduce((a, b) => a + b, 0)));
+    await expect(page.getByTestId('game-total')).toHaveText(
+      String(earned.reduce((a, b) => a + b, 0)),
+    );
     await next(page);
   }
   const total = earned.reduce((a, b) => a + b, 0);
   expect(earned[3]).toBeLessThan(10);
   expect(await stored(page)).toBe(before);
-  await expect(page.getByRole('heading', { level: 2, name: `Total: ${total} of 1000` })).toBeFocused();
+  await expect(
+    page.getByRole('heading', { level: 2, name: `Total: ${total} of 1000` }),
+  ).toBeFocused();
   const rows = page.getByTestId('game-round');
   await expect(rows).toHaveCount(5);
   for (let i = 0; i < 5; i++) {
@@ -206,12 +217,17 @@ test('[GAM-06] leaving by the link to Play, or by the bar, drops the game and le
 // Seed 7's round 1 is Adelaide, in South Australia (a region of Australia).
 const ADELAIDE = 'place:adelaide';
 const flagControl = (page: Page) => page.getByTestId('flag-control');
-const flagButton = (page: Page, name: string | RegExp = "I didn't know it") => page.getByRole('button', { name });
+const flagButton = (page: Page, name: string | RegExp = "I didn't know it") =>
+  page.getByRole('button', { name });
 
 /** The country and region of Adelaide mastered, so it is unlocked, and Adelaide itself as `adelaide`. */
 async function writeAdelaideUnlocked(path: string, adelaide: 'introduced' | 'new') {
   const mastered = (itemId: string) =>
-    progressRow(itemId, 3, { dueInDays: 30, l3PassDays: ['2026-01-10', '2026-01-20'], introducedAt: Date.now() - 60 * DAY });
+    progressRow(itemId, 3, {
+      dueInDays: 30,
+      l3PassDays: ['2026-01-10', '2026-01-20'],
+      introducedAt: Date.now() - 60 * DAY,
+    });
   await writeProgressFile(path, [
     mastered('country:australia'),
     mastered('region:australia.south-australia'),
@@ -221,7 +237,10 @@ async function writeAdelaideUnlocked(path: string, adelaide: 'introduced' | 'new
   ]);
 }
 
-test('[GAM-08] a locked place has its flag button aria-disabled, with what unlocks it beside it', async ({ page, isMobile }) => {
+test('[GAM-08] a locked place has its flag button aria-disabled, with what unlocks it beside it', async ({
+  page,
+  isMobile,
+}) => {
   await openGame(page);
   await expect(question(page)).toHaveAttribute('data-item-id', ADELAIDE);
   await playRound(page, isMobile);
@@ -253,10 +272,14 @@ test('[GAM-08, GRD-31, GAM-C03] flagging a started place records a miss with fla
   await expect(flagButton(page, 'Flagged for study')).toBeFocused();
   await expect(header(page, 1)).toBeVisible();
   await expect(flagButton(page, 'Flagged for study')).toHaveAttribute('aria-disabled', 'true');
-  await expect(flagControl(page).getByRole('status')).toHaveText('It comes back for review in 2 hours.');
+  await expect(flagControl(page).getByRole('status')).toHaveText(
+    'It comes back for review in 2 hours.',
+  );
 
   await expect
-    .poll(async () => JSON.parse(await stored(page)).answers.filter((a: { flag?: boolean }) => a.flag))
+    .poll(async () =>
+      JSON.parse(await stored(page)).answers.filter((a: { flag?: boolean }) => a.flag),
+    )
     .toMatchObject([{ itemId: ADELAIDE, rung: 1, rating: 1, correct: false, flag: true }]);
   const rows = JSON.parse(await stored(page));
   expect(rows.answers).toHaveLength(1);
@@ -270,7 +293,10 @@ test('[GAM-08, GRD-31, GAM-C03] flagging a started place records a miss with fla
   }
   const rounds = page.getByTestId('game-round');
   await expect(rounds).toHaveCount(5);
-  await expect(rounds.nth(0).getByRole('button', { name: 'Flagged for study' })).toHaveAttribute('aria-disabled', 'true');
+  await expect(rounds.nth(0).getByRole('button', { name: 'Flagged for study' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
   await expect(rounds.nth(0)).toContainText('It comes back for review in 2 hours.');
   // Every row of the breakdown has its own flag control.
   await expect(page.getByTestId('flag-control')).toHaveCount(5);
@@ -293,11 +319,18 @@ test('[GAM-08, CUR-27, SES-33] flagging an unlocked new place saves no answer an
   await expect(flagControl(page)).toContainText("It's next among your new items.");
 
   await expect
-    .poll(async () => JSON.parse(await stored(page)).progress.find((r: { itemId: string }) => r.itemId === ADELAIDE)?.flaggedAt)
+    .poll(
+      async () =>
+        JSON.parse(await stored(page)).progress.find(
+          (r: { itemId: string }) => r.itemId === ADELAIDE,
+        )?.flaggedAt,
+    )
     .toBeGreaterThan(0);
   const rows = JSON.parse(await stored(page));
   expect(rows.answers).toEqual([]);
-  expect(rows.progress.find((r: { itemId: string }) => r.itemId === ADELAIDE).introducedAt).toBeNull();
+  expect(
+    rows.progress.find((r: { itemId: string }) => r.itemId === ADELAIDE).introducedAt,
+  ).toBeNull();
 
   await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
   await page.getByRole('link', { name: /^Start \(/ }).click(WAIT);
@@ -308,28 +341,32 @@ test('[GAM-08, CUR-27, SES-33] flagging an unlocked new place saves no answer an
 test.describe('[GAM-09] the flag fits a phone', { tag: '@mobile' }, () => {
   test.use({ viewport: { width: 360, height: 780 } });
 
-  test('a reveal with a locked place and the breakdown stay within the column and do not scroll sideways', { tag: '@mobile' }, async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(!isMobile, 'phone width only');
-    await openGame(page);
-    const within = async (label: string) => {
-      const column = (await page.getByTestId('column').boundingBox())!;
-      for (const control of await flagControl(page).all()) {
-        const box = (await control.boundingBox())!;
-        expect(box.x, label).toBeGreaterThanOrEqual(column.x - 0.5);
-        expect(box.x + box.width, label).toBeLessThanOrEqual(column.x + column.width - 16 + 0.5);
+  test(
+    'a reveal with a locked place and the breakdown stay within the column and do not scroll sideways',
+    { tag: '@mobile' },
+    async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'phone width only');
+      await openGame(page);
+      const within = async (label: string) => {
+        const column = (await page.getByTestId('column').boundingBox())!;
+        for (const control of await flagControl(page).all()) {
+          const box = (await control.boundingBox())!;
+          expect(box.x, label).toBeGreaterThanOrEqual(column.x - 0.5);
+          expect(box.x + box.width, label).toBeLessThanOrEqual(column.x + column.width - 16 + 0.5);
+        }
+        expect(
+          await page.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth),
+          label,
+        ).toBe(true);
+      };
+      for (let round = 1; round <= 5; round++) {
+        await playRound(page, isMobile);
+        await expect(flagControl(page)).toBeVisible();
+        await within(`reveal ${round}`);
+        await next(page);
       }
-      expect(await page.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth), label).toBe(true);
-    };
-    for (let round = 1; round <= 5; round++) {
-      await playRound(page, isMobile);
-      await expect(flagControl(page)).toBeVisible();
-      await within(`reveal ${round}`);
-      await next(page);
-    }
-    await expect(page.getByTestId('game-round')).toHaveCount(5);
-    await within('breakdown');
-  });
+      await expect(page.getByTestId('game-round')).toHaveCount(5);
+      await within('breakdown');
+    },
+  );
 });

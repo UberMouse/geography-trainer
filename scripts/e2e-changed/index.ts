@@ -7,7 +7,15 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { changedLines, grepFor, needsLines, needsText, selectE2e, type ChangedFile, type Selection } from './select';
+import {
+  changedLines,
+  grepFor,
+  needsLines,
+  needsText,
+  selectE2e,
+  type ChangedFile,
+  type Selection,
+} from './select';
 
 // The data files are single lines over 1 MB: never let a diff's size be what fails the gate.
 const git = (...args: string[]) =>
@@ -31,7 +39,9 @@ function select(): Selection {
   const changes: ChangedFile[] = [
     ...tracked.map((file): ChangedFile => {
       if (!existsSync(join(root, file))) return { file, lines: [], text: null };
-      const lines = needsLines(file) ? changedLines(git('diff', '-U0', '--no-renames', base, '--', file)) : [];
+      const lines = needsLines(file)
+        ? changedLines(git('diff', '-U0', '--no-renames', base, '--', file))
+        : [];
       return { file, lines, text: read(file) };
     }),
     ...untracked.map((file): ChangedFile => ({ file, lines: 'all', text: read(file) })),

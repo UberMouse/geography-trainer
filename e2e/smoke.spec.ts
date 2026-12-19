@@ -17,4 +17,3 @@ test('[SHL-04] unknown paths redirect to home', { tag: '@smoke' }, async ({ page
   await page.goto('/no-such-page');
   await expect(page).toHaveURL('/');
 });
-

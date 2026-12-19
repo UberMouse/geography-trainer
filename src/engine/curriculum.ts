@@ -70,7 +70,8 @@ export const nameItemId = (id: string): ItemId => `name:${id}`;
 const NAME_PREFIX = 'name:';
 export const isNameItemId = (id: string): boolean => id.startsWith(NAME_PREFIX);
 /** The country item id of a name item id: `name:fr` -> `country:fr`. */
-export const nameCountryId = (nameId: string): ItemId => countryItemId(nameId.slice(NAME_PREFIX.length));
+export const nameCountryId = (nameId: string): ItemId =>
+  countryItemId(nameId.slice(NAME_PREFIX.length));
 
 const TIERS: Readonly<Record<Tier, true>> = { country: true, region: true, place: true };
 const isTier = (s: string): s is Tier => Object.hasOwn(TIERS, s);
@@ -87,7 +88,9 @@ export function itemKey(id: string): string {
 }
 
 /** An item while the tree is being built: `children` and `difficulty` still change. */
-type DraftItem = { -readonly [K in keyof CurriculumItem]: CurriculumItem[K] } & { children: string[] };
+type DraftItem = { -readonly [K in keyof CurriculumItem]: CurriculumItem[K] } & {
+  children: string[];
+};
 
 /** What banding needs of an item's places: how many and their mean level. */
 export interface PlaceStats {
@@ -108,7 +111,9 @@ export function bandDifficulty(stats: ReadonlyMap<string, PlaceStats>): Map<stri
     else ranked.push({ id, score: -Math.log(count) + DIFFICULTY_MEAN_LEVEL_WEIGHT * meanLevel });
   }
   ranked.sort((a, b) => a.score - b.score || compareIds(a.id, b.id));
-  ranked.forEach(({ id }, i) => out.set(id, 1 + Math.floor((i * DIFFICULTY_LEVELS) / ranked.length)));
+  ranked.forEach(({ id }, i) =>
+    out.set(id, 1 + Math.floor((i * DIFFICULTY_LEVELS) / ranked.length)),
+  );
   return out;
 }
 
@@ -116,7 +121,9 @@ const RAD = Math.PI / 180;
 
 /** The spherical mean of `[lng, lat]` points (so a group across the antimeridian stays together);
  * null for none. */
-function sphericalMean(points: readonly (readonly [number, number])[]): readonly [number, number] | null {
+function sphericalMean(
+  points: readonly (readonly [number, number])[],
+): readonly [number, number] | null {
   if (points.length === 0) return null;
   let x = 0;
   let y = 0;
@@ -146,7 +153,9 @@ export function curriculumRegions(
   }
   return countries
     .filter((c) => c.hasRegions)
-    .flatMap((c) => [...new Set([...(named.get(c.id) ?? []), ...c.regions])].map((id) => ({ id, country: c.id })));
+    .flatMap((c) =>
+      [...new Set([...(named.get(c.id) ?? []), ...c.regions])].map((id) => ({ id, country: c.id })),
+    );
 }
 
 /** Throws on a duplicate country, region or place id, an unknown country, or a place without its region.
@@ -165,7 +174,15 @@ export function buildCurriculum(
   for (const c of countries) {
     const id = countryItemId(c.id);
     if (items.has(id)) throw new Error(`Duplicate country id ${c.id}`);
-    items.set(id, { id, tier: 'country', parent: null, children: [], countryId: id, difficulty: Infinity, center: null });
+    items.set(id, {
+      id,
+      tier: 'country',
+      parent: null,
+      children: [],
+      countryId: id,
+      difficulty: Infinity,
+      center: null,
+    });
     countryPlaceCount.set(id, 0);
     hasRegions.set(id, c.hasRegions);
   }
@@ -192,16 +209,28 @@ export function buildCurriculum(
     let parent = country;
     if (hasRegions.get(countryId)) {
       const region = p.region === null ? undefined : items.get(regionItemId(p.region));
-      if (!region) throw new Error(`Place ${p.id} has no known region in regions-tier country ${p.country}`);
+      if (!region)
+        throw new Error(`Place ${p.id} has no known region in regions-tier country ${p.country}`);
       if (region.countryId !== countryId) {
-        throw new Error(`Place ${p.id} names region ${p.region} of a country other than ${p.country}`);
+        throw new Error(
+          `Place ${p.id} names region ${p.region} of a country other than ${p.country}`,
+        );
       }
       parent = region;
     }
     const id = placeItemId(p.id);
     if (items.has(id)) throw new Error(`Duplicate place id ${p.id}`);
     const center = [p.lng, p.lat] as const;
-    items.set(id, { id, tier: 'place', parent: parent.id, children: [], countryId, difficulty: p.level, center, place: p });
+    items.set(id, {
+      id,
+      tier: 'place',
+      parent: parent.id,
+      children: [],
+      countryId,
+      difficulty: p.level,
+      center,
+      place: p,
+    });
     parent.children.push(id);
     countryPlaceCount.set(countryId, (countryPlaceCount.get(countryId) ?? 0) + 1);
     for (const owner of new Set([country, parent])) {
@@ -258,11 +287,7 @@ export function masteredCountryCount(curriculum: Curriculum, progress: ProgressM
 }
 
 /** `masteredCountryCount`, counted on the first call and reused after; `given` when passed. */
-function countOnce(
-  curriculum: Curriculum,
-  progress: ProgressMap,
-  given?: number,
-): () => number {
+function countOnce(curriculum: Curriculum, progress: ProgressMap, given?: number): () => number {
   let count = given;
   return () => (count ??= masteredCountryCount(curriculum, progress));
 }
@@ -275,7 +300,8 @@ const earlyCountries = new WeakMap<Curriculum, ReadonlySet<string>>();
  * places fill the remaining ranks by id, so a small fixture makes every country early (real data
  * never does). Throws for an id that is not a country item. */
 export function isEarlyCountry(curriculum: Curriculum, countryItemId: string): boolean {
-  if (curriculum.items.get(countryItemId)?.tier !== 'country') throw new Error(`Not a country item ${countryItemId}`);
+  if (curriculum.items.get(countryItemId)?.tier !== 'country')
+    throw new Error(`Not a country item ${countryItemId}`);
   let early = earlyCountries.get(curriculum);
   if (!early) {
     const count = (id: string) => curriculum.countryPlaceCount.get(id) ?? 0;
@@ -339,7 +365,11 @@ interface UnlockContext {
   regionsMastered: (countryItemId: string) => boolean;
 }
 
-function unlockContext(curriculum: Curriculum, progress: ProgressMap, masteredCountries?: number): UnlockContext {
+function unlockContext(
+  curriculum: Curriculum,
+  progress: ProgressMap,
+  masteredCountries?: number,
+): UnlockContext {
   const regionsMastered = new Map<string, boolean>();
   return {
     masteredCountries: countOnce(curriculum, progress, masteredCountries),
@@ -406,7 +436,8 @@ export function unlockedItems(
 
 function compareNew(curriculum: Curriculum, progress: ProgressMap) {
   const orderOf = (item: CurriculumItem) =>
-    item.tier === 'country' || (item.tier === 'region' && isEarlyCountry(curriculum, item.countryId))
+    item.tier === 'country' ||
+    (item.tier === 'region' && isEarlyCountry(curriculum, item.countryId))
       ? item.difficulty
       : item.difficulty + DEEPER_TIER_ORDER_OFFSET;
   return (a: CurriculumItem, b: CurriculumItem): number => {
@@ -494,7 +525,12 @@ export function itemState(
   masteredCountries?: number,
 ): ItemState {
   const item = itemOrThrow(curriculum, itemId);
-  return stateOf(curriculum, item, progress, unlockContext(curriculum, progress, masteredCountries));
+  return stateOf(
+    curriculum,
+    item,
+    progress,
+    unlockContext(curriculum, progress, masteredCountries),
+  );
 }
 
 /** `itemState` of each id, in order, working out what they share of the progress (the mastered
@@ -533,7 +569,8 @@ export function subtreeProgress(
 }
 
 /** `mastered / total`, 0 for an empty subtree. */
-export const masteredShare = (s: SubtreeProgress): number => (s.total === 0 ? 0 : s.mastered / s.total);
+export const masteredShare = (s: SubtreeProgress): number =>
+  s.total === 0 ? 0 : s.mastered / s.total;
 
 /** Per-tier totals over the curriculum's items, name items skipped; progress rows for other ids are ignored. */
 export function tierCounts(curriculum: Curriculum, progress: ProgressMap): Record<Tier, TierCount> {

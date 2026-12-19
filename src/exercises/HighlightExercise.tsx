@@ -29,7 +29,14 @@ const LOOK = {
  * click. The reveal marks the right option and a wrong choice, and the options are then
  * aria-disabled (still focusable; a click is ignored).
  */
-export default function HighlightExercise({ item, seed, onAnswer, onNext, opening, note }: ExerciseViewProps) {
+export default function HighlightExercise({
+  item,
+  seed,
+  onAnswer,
+  onNext,
+  opening,
+  note,
+}: ExerciseViewProps) {
   const [choices] = useState(() => buildChoices(item, mulberry32(seed)));
   const [chosen, setChosen] = useState<string | null>(null);
   const { result, answer } = useQuestion(onAnswer);

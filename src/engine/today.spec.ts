@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { DAILY_NEW_CAP } from './config';
 import { buildCurriculum } from './curriculum';
 import { buildSession, dueQuestions } from './session';
-import { applyAnswer, applyNameAnswer, createProgress, localDayKey, type ItemProgress } from './srs';
+import {
+  applyAnswer,
+  applyNameAnswer,
+  createProgress,
+  localDayKey,
+  type ItemProgress,
+} from './srs';
 import { introducedToday, todayNumbers } from './today';
 import type { Country, Place } from './types';
 
@@ -90,7 +96,13 @@ describe('today', () => {
 
   it('[SES-09] does not count an item answered under 2 hours ago as due, though its card is', () => {
     const anHourAgo = new Date(NOW.getTime() - 3_600_000);
-    const missed = applyAnswer(createProgress(cid(0), anHourAgo), 1, Rating.Again, anHourAgo, localDayKey(anHourAgo, 0));
+    const missed = applyAnswer(
+      createProgress(cid(0), anHourAgo),
+      1,
+      Rating.Again,
+      anHourAgo,
+      localDayKey(anHourAgo, 0),
+    );
     expect(missed.cards[1]!.due).toBeLessThan(NOW.getTime());
     const progress = { [cid(0)]: missed };
     const t = todayNumbers(cur, progress, NOW, 0);
@@ -146,7 +158,13 @@ describe('[SES-09] today across tiers', () => {
   const NOW = new Date('2026-03-10T12:00:00Z');
   const cs: Country[] = [
     { id: 'rc', name: 'rc', places: 2, hasRegions: true, regions: [] },
-    ...[0, 1, 2].map((i) => ({ id: `s${i}`, name: `s${i}`, places: 1, hasRegions: false, regions: [] })),
+    ...[0, 1, 2].map((i) => ({
+      id: `s${i}`,
+      name: `s${i}`,
+      places: 1,
+      hasRegions: false,
+      regions: [],
+    })),
   ];
   const place = (id: string, country: string, region: string | null): Place => ({
     id,
@@ -209,7 +227,13 @@ describe("[SES-09, SES-C03] name cards in today's numbers", () => {
     expect(t.learned).toBe(1);
     expect(t.learning).toBe(0);
     // The cap is wide, so the new name card is in the session, and counted in its length.
-    const session = buildSession({ curriculum: cur, progress: base, now: NOW, introducedToday: 0, dailyCap: 40 });
+    const session = buildSession({
+      curriculum: cur,
+      progress: base,
+      now: NOW,
+      introducedToday: 0,
+      dailyCap: 40,
+    });
     expect(session.map((q) => q.itemId)).toContain('name:c0');
     expect(t.sessionLength).toBe(session.length);
   });
@@ -217,11 +241,24 @@ describe("[SES-09, SES-C03] name cards in today's numbers", () => {
   it('[SES-09, SES-C03] counts a country and its name card both due once, as a session asks only one', () => {
     const at = new Date(NOW.getTime() - 30 * DAY);
     const country = { ...answered(cid(0), at), l3PassDays: ['2026-01-01', '2026-01-02'] };
-    const progress = { [cid(0)]: country, 'name:c0': applyNameAnswer(createProgress('name:c0', at), Rating.Good, at) };
+    const progress = {
+      [cid(0)]: country,
+      'name:c0': applyNameAnswer(createProgress('name:c0', at), Rating.Good, at),
+    };
     const t = todayNumbers(cur, progress, NOW, 0, 0);
-    expect(dueQuestions({ curriculum: cur, progress, now: NOW }).map((q) => q.itemId).sort()).toEqual([cid(0), 'name:c0']);
+    expect(
+      dueQuestions({ curriculum: cur, progress, now: NOW })
+        .map((q) => q.itemId)
+        .sort(),
+    ).toEqual([cid(0), 'name:c0']);
     expect(t.due).toBe(1);
-    const session = buildSession({ curriculum: cur, progress, now: NOW, introducedToday: 0, dailyCap: 0 });
+    const session = buildSession({
+      curriculum: cur,
+      progress,
+      now: NOW,
+      introducedToday: 0,
+      dailyCap: 0,
+    });
     expect(session).toHaveLength(t.due);
   });
 

@@ -78,7 +78,8 @@ function osaDistance(a: string, b: string): number {
     for (let j = 1; j <= b.length; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
       let best = Math.min(at(i - 1, j) + 1, at(i, j - 1) + 1, at(i - 1, j - 1) + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) best = Math.min(best, at(i - 2, j - 2) + 1);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+        best = Math.min(best, at(i - 2, j - 2) + 1);
       d[i * w + j] = best;
     }
   }
@@ -87,7 +88,10 @@ function osaDistance(a: string, b: string): number {
 
 /** A country's normalized forms: its name, its name without a trailing bracket, and its aliases. */
 function formsOf(id: string, name: string): Set<string> {
-  const forms = new Set([normalizeName(name), normalizeName(name.replace(/\s*\([^()]*\)\s*$/, ''))]);
+  const forms = new Set([
+    normalizeName(name),
+    normalizeName(name.replace(/\s*\([^()]*\)\s*$/, '')),
+  ]);
   for (const alias of COUNTRY_ALIASES[id] ?? []) forms.add(normalizeName(alias));
   forms.delete('');
   return forms;
@@ -97,7 +101,10 @@ function formsOf(id: string, name: string): Set<string> {
  * What a typed name means: nothing, one country exactly, the countries a shared name (`SHARED_NAMES`)
  * names, up to `MATCH_MAX_SUGGESTIONS` nearby countries to offer back, or nothing. Throws when two countries share an exact form.
  */
-export function matchCountryName(text: string, countries: readonly { id: string; name: string }[]): NameMatch {
+export function matchCountryName(
+  text: string,
+  countries: readonly { id: string; name: string }[],
+): NameMatch {
   const owner = new Map<string, string>();
   const forms = countries.map((c) => {
     const own = formsOf(c.id, c.name);

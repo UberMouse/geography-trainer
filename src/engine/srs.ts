@@ -4,7 +4,15 @@
 // counted misses in a row drop one; an answer counts only at least ANSWER_GAP_MS after the last.
 // Progress is plain JSON-serialisable data; every function returns new data and never mutates.
 
-import { createEmptyCard, fsrs, generatorParameters, Rating, State, type Card, type Grade } from 'ts-fsrs';
+import {
+  createEmptyCard,
+  fsrs,
+  generatorParameters,
+  Rating,
+  State,
+  type Card,
+  type Grade,
+} from 'ts-fsrs';
 import {
   ANSWER_GAP_MS,
   LADDER_CLIMB_PASSES,
@@ -81,12 +89,7 @@ export type ProgressMap = Readonly<Record<string, ItemProgress>>;
  * not known). `close` and `untestedAtOrBelow` skip ahead to L2.
  */
 export type PlacementOutcome =
-  | 'passed'
-  | 'close'
-  | 'failed'
-  | 'likelyKnown'
-  | 'aboveEstimate'
-  | 'untestedAtOrBelow';
+  'passed' | 'close' | 'failed' | 'likelyKnown' | 'aboveEstimate' | 'untestedAtOrBelow';
 
 export const MS_PER_DAY = 86_400_000;
 
@@ -95,12 +98,20 @@ const scheduler = fsrs(generatorParameters({ enable_fuzz: false }));
 
 function toStored(card: Card): StoredCard {
   const { last_review, due, ...rest } = card;
-  return { ...rest, due: due.getTime(), ...(last_review ? { last_review: last_review.getTime() } : {}) };
+  return {
+    ...rest,
+    due: due.getTime(),
+    ...(last_review ? { last_review: last_review.getTime() } : {}),
+  };
 }
 
 function fromStored(card: StoredCard): Card {
   const { last_review, due, ...rest } = card;
-  return { ...rest, due: new Date(due), ...(last_review === undefined ? {} : { last_review: new Date(last_review) }) };
+  return {
+    ...rest,
+    due: new Date(due),
+    ...(last_review === undefined ? {} : { last_review: new Date(last_review) }),
+  };
 }
 
 function newCard(now: Date): StoredCard {
@@ -140,7 +151,10 @@ export function applyAnswer(
   const card = progress.cards[rung];
   if (!card) throw new Error(`No card for rung ${rung}`);
 
-  const cards = { ...progress.cards, [rung]: toStored(scheduler.next(fromStored(card), now, rating).card) };
+  const cards = {
+    ...progress.cards,
+    [rung]: toStored(scheduler.next(fromStored(card), now, rating).card),
+  };
 
   let l3PassDays = progress.l3PassDays;
   if (rung === 3 && progress.rung === 3 && isPass(rating) && !l3PassDays.includes(dayKey)) {
@@ -150,7 +164,8 @@ export function applyAnswer(
   const introducedAt = isIntroduced(progress) ? progress.introducedAt : now.getTime();
   const answered = { ...progress, cards, l3PassDays, introducedAt };
   // `l3Relearn` is written only when true: an imported `false` is dropped, a pass at L3 clears it.
-  if (answered.l3Relearn !== true || (rung === 3 && progress.rung === 3 && isPass(rating))) delete answered.l3Relearn;
+  if (answered.l3Relearn !== true || (rung === 3 && progress.rung === 3 && isPass(rating)))
+    delete answered.l3Relearn;
   if (!isCounted(progress, rung, now)) return answered;
 
   let { rung: current, highestRung, inL3Lapse } = progress;
@@ -175,7 +190,11 @@ export function applyAnswer(
   const target = cards[current];
   // Stepping down to a rung with an old card: make it due now, keeping its FSRS state; `nextDue`
   // still holds the item ANSWER_GAP_MS after the drop.
-  cards[current] = target ? (current < rung ? { ...target, due: now.getTime() } : target) : newCard(now);
+  cards[current] = target
+    ? current < rung
+      ? { ...target, due: now.getTime() }
+      : target
+    : newCard(now);
   return {
     ...answered,
     rung: current,
@@ -207,13 +226,17 @@ export function applyNameAnswer(progress: ItemProgress, rating: Grade, now: Date
  * Again at the item's rung (GRD-31).
  */
 export function flagNew(progress: ItemProgress, now: Date): ItemProgress {
-  if (isIntroduced(progress)) throw new Error(`${progress.itemId} is introduced: flag it with an Again answer`);
+  if (isIntroduced(progress))
+    throw new Error(`${progress.itemId} is introduced: flag it with an Again answer`);
   return { ...progress, flaggedAt: now.getTime() };
 }
 
 /** An answer counts on the ladder when it is at the item's rung, ANSWER_GAP_MS or more after its last counted answer. */
 function isCounted(progress: ItemProgress, rung: Rung, now: Date): boolean {
-  return rung === progress.rung && (!progress.ladder || now.getTime() - progress.ladder.at >= ANSWER_GAP_MS);
+  return (
+    rung === progress.rung &&
+    (!progress.ladder || now.getTime() - progress.ladder.at >= ANSWER_GAP_MS)
+  );
 }
 
 /**
@@ -344,7 +367,10 @@ export function seedFromPlacement(
 ): ItemProgress {
   const base = createProgress(itemId, now);
   const review = (dueMs: number): StoredCard => {
-    const days = Math.max(PLACEMENT_SEED_STABILITY_DAYS, Math.round((dueMs - now.getTime()) / MS_PER_DAY));
+    const days = Math.max(
+      PLACEMENT_SEED_STABILITY_DAYS,
+      Math.round((dueMs - now.getTime()) / MS_PER_DAY),
+    );
     // ts-fsrs's initial difficulty for a first Good.
     const initial = scheduler.next(createEmptyCard(now), now, Rating.Good).card;
     return {
@@ -368,9 +394,20 @@ export function seedFromPlacement(
     case 'untestedAtOrBelow':
       return { ...base, rung: 2, highestRung: 2, cards: { 2: newCard(now) } };
     case 'passed':
-      return { ...base, rung: 3, highestRung: 3, cards: { 3: review(defaultDue) }, l3PassDays: [dayKey] };
+      return {
+        ...base,
+        rung: 3,
+        highestRung: 3,
+        cards: { 3: review(defaultDue) },
+        l3PassDays: [dayKey],
+      };
     case 'likelyKnown':
-      return { ...base, rung: 3, highestRung: 3, cards: { 3: review(due?.getTime() ?? defaultDue) },
-        l3PassDays: [dayKey] };
+      return {
+        ...base,
+        rung: 3,
+        highestRung: 3,
+        cards: { 3: review(due?.getTime() ?? defaultDue) },
+        l3PassDays: [dayKey],
+      };
   }
 }

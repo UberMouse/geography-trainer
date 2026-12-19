@@ -28,9 +28,12 @@ function planarKm2(geometry: Polygon | MultiPolygon): number {
 export function checkHitOverlaps(countries: Topology, maxKm2: number): string[] {
   const polygons = [...featuresById(countries, 'countries')]
     .filter(([, f]) => f.geometry?.type === 'Polygon' || f.geometry?.type === 'MultiPolygon')
-    .map(([id, f]) => ({ type: 'Feature', id, properties: {}, geometry: f.geometry }) as AreaFeature & {
-      id: string;
-    });
+    .map(
+      ([id, f]) =>
+        ({ type: 'Feature', id, properties: {}, geometry: f.geometry }) as AreaFeature & {
+          id: string;
+        },
+    );
   const box = new Map(polygons.map((f) => [f, geoBounds(f)]));
   type Country = (typeof polygons)[number];
   const meets = (a: Country, b: Country) => {

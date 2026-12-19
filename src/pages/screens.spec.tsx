@@ -113,7 +113,9 @@ describe('[SCR-27, SCR-28] the Credits page', () => {
     expect(html).toContain('href="https://www.naturalearthdata.com"');
     expect(html).toContain('public domain');
     expect(html).toContain('href="https://s2maps.eu"');
-    expect(html).toContain('by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025)');
+    expect(html).toContain(
+      'by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025)',
+    );
   });
 
   it('links every runtime library with its licence', () => {

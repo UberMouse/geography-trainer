@@ -1,7 +1,14 @@
 import 'fake-indexeddb/auto';
 import { Rating, S_MIN } from 'ts-fsrs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyAnswer, applyNameAnswer, createProgress, localDayKey, seedFromPlacement, type ItemProgress } from '../engine/srs';
+import {
+  applyAnswer,
+  applyNameAnswer,
+  createProgress,
+  localDayKey,
+  seedFromPlacement,
+  type ItemProgress,
+} from '../engine/srs';
 import type { NewAnswer } from './db';
 import { startedByTier, validateProgressFile } from './progressFile';
 import { createRepo, type ProgressRepo } from './repo';
@@ -17,7 +24,16 @@ function answered(itemId: string, rating: 1 | 2 | 3 | 4 = Rating.Good): ItemProg
 }
 
 function answerRow(itemId: string, extra: Partial<NewAnswer> = {}): NewAnswer {
-  return { itemId, rung: 1, rating: 3, correct: true, timeMs: 1200, at: NOW.getTime(), dayKey: '2026-03-04', ...extra };
+  return {
+    itemId,
+    rung: 1,
+    rating: 3,
+    correct: true,
+    timeMs: 1200,
+    at: NOW.getTime(),
+    dayKey: '2026-03-04',
+    ...extra,
+  };
 }
 
 let repo: ProgressRepo;
@@ -37,12 +53,25 @@ afterEach(() => repo.close());
 async function seed() {
   const a = answered('country:france');
   let b = answered('country:peru');
-  const ratings = [Rating.Good, Rating.Good, Rating.Good, Rating.Good, Rating.Again, Rating.Again] as const;
+  const ratings = [
+    Rating.Good,
+    Rating.Good,
+    Rating.Good,
+    Rating.Good,
+    Rating.Again,
+    Rating.Again,
+  ] as const;
   ratings.forEach((rating, i) => {
     b = applyAnswer(b, b.rung, rating, new Date(NOW.getTime() + (i + 1) * 3 * HOUR), '2026-03-04');
   });
-  await repo.recordAnswer({ progress: a, answer: answerRow(a.itemId, { km: 12.5, maptapScore: 99 }) });
-  await repo.recordAnswer({ progress: b, answer: answerRow(b.itemId, { rung: 2, correct: false, rating: 1 }) });
+  await repo.recordAnswer({
+    progress: a,
+    answer: answerRow(a.itemId, { km: 12.5, maptapScore: 99 }),
+  });
+  await repo.recordAnswer({
+    progress: b,
+    answer: answerRow(b.itemId, { rung: 2, correct: false, rating: 1 }),
+  });
   await repo.recordAnswer({ progress: b, answer: answerRow(b.itemId) });
 }
 
@@ -76,8 +105,18 @@ describe('[STO-C08] export and import', () => {
     expect(before.format).toBe('geography-trainer-progress');
     expect(before.version).toBe(3);
     expect(before.placementsDone).toEqual([]);
-    expect(before.progress[1]).toMatchObject({ rung: 2, highestRung: 3, l3PassDays: ['2026-03-04'], inL3Lapse: true });
-    expect(before.progress[0]?.ladder).toEqual({ at: NOW.getTime(), passes: 1, easy: 0, misses: 0 });
+    expect(before.progress[1]).toMatchObject({
+      rung: 2,
+      highestRung: 3,
+      l3PassDays: ['2026-03-04'],
+      inL3Lapse: true,
+    });
+    expect(before.progress[0]?.ladder).toEqual({
+      at: NOW.getTime(),
+      passes: 1,
+      easy: 0,
+      misses: 0,
+    });
     expect(before.exportedAt).toBe(NOW.toISOString());
     expect(before.progress).toHaveLength(2);
     expect(before.answers).toHaveLength(3);
@@ -95,7 +134,10 @@ describe('[STO-C08] export and import', () => {
   it('[STO-08, STO-10, GRD-28] round-trips l3Relearn, and accepts a row without it', async () => {
     const withIt = { ...answered('country:peru'), l3Relearn: true };
     await repo.recordAnswer({ progress: withIt, answer: answerRow('country:peru') });
-    await repo.recordAnswer({ progress: answered('country:france'), answer: answerRow('country:france') });
+    await repo.recordAnswer({
+      progress: answered('country:france'),
+      answer: answerRow('country:france'),
+    });
     const before = await repo.exportProgress(NOW);
     repo.close();
     repo = createRepo(`test-relearn-${counter}`);
@@ -118,7 +160,10 @@ describe('[STO-C08] export and import', () => {
     const after = await repo.exportProgress(NOW);
     expect(after.progress).toEqual([stranger]);
     expect(after.answers).toEqual(replacement.answers);
-    await repo.recordAnswer({ progress: answered('country:peru'), answer: answerRow('country:peru') });
+    await repo.recordAnswer({
+      progress: answered('country:peru'),
+      answer: answerRow('country:peru'),
+    });
     expect((await repo.exportProgress(NOW)).answers.map((row) => row.id)).toEqual([41, 42]);
   });
 });
@@ -185,23 +230,47 @@ describe('[STO-10, STO-C04] import rejection leaves the database unchanged', () 
   const cases: [string, Mutate, RegExp][] = [
     ['a wrong format', (f) => (f.format = 'other'), /format/],
     ['an unsupported version', (f) => (f.version = 4), /^Unsupported version: 4$/],
-    ['a version-2 file', (f) => (f.version = 2), /older version of Geography Trainer \(version 2\), before the exercise ladder changed/],
+    [
+      'a version-2 file',
+      (f) => (f.version = 2),
+      /older version of Geography Trainer \(version 2\), before the exercise ladder changed/,
+    ],
     ['a non-array progress', (f) => (f.progress = {}), /progress is not an array/],
     ['a non-array answers', (f) => (f.answers = 'x'), /answers is not an array/],
     ['a progress row without itemId', (f) => delete f.progress[0].itemId, /itemId/],
     ['a progress rung of 4', (f) => (f.progress[0].rung = 4), /progress\[0\]\.rung is not 1-3/],
-    ['a progress highestRung of 4', (f) => (f.progress[0].highestRung = 4), /progress\[0\]\.highestRung is not 1-3/],
-    ['a card key of 4', (f) => (f.progress[0].cards[4] = f.progress[0].cards[1]), /progress\[0\]\.cards has the key "4"/],
+    [
+      'a progress highestRung of 4',
+      (f) => (f.progress[0].highestRung = 4),
+      /progress\[0\]\.highestRung is not 1-3/,
+    ],
+    [
+      'a card key of 4',
+      (f) => (f.progress[0].cards[4] = f.progress[0].cards[1]),
+      /progress\[0\]\.cards has the key "4"/,
+    ],
     ['a progress highestRung of 0', (f) => (f.progress[0].highestRung = 0), /highestRung/],
     ['a non-object cards', (f) => (f.progress[0].cards = []), /cards/],
     ['a card key of 7', (f) => (f.progress[0].cards[7] = f.progress[0].cards[1]), /cards/],
     ['a card with a string due', (f) => (f.progress[0].cards[1].due = '2026'), /due/],
     ['a card without reps', (f) => delete f.progress[0].cards[1].reps, /reps/],
-    ['a card with a string last_review', (f) => (f.progress[0].cards[1].last_review = 'x'), /last_review/],
-    ['no card for the rung', (f) => ((f.progress[0].rung = 3), (f.progress[0].highestRung = 3)), /no card for its rung/],
+    [
+      'a card with a string last_review',
+      (f) => (f.progress[0].cards[1].last_review = 'x'),
+      /last_review/,
+    ],
+    [
+      'no card for the rung',
+      (f) => ((f.progress[0].rung = 3), (f.progress[0].highestRung = 3)),
+      /no card for its rung/,
+    ],
     ['l3PassDays holding a number', (f) => (f.progress[0].l3PassDays = [1]), /l3PassDays/],
     ['a non-boolean inL3Lapse', (f) => (f.progress[0].inL3Lapse = 0), /inL3Lapse/],
-    ['a non-boolean l3Relearn', (f) => (f.progress[0].l3Relearn = 1), /progress\[0\]\.l3Relearn is not a boolean/],
+    [
+      'a non-boolean l3Relearn',
+      (f) => (f.progress[0].l3Relearn = 1),
+      /progress\[0\]\.l3Relearn is not a boolean/,
+    ],
     ['an undefined introducedAt', (f) => delete f.progress[0].introducedAt, /introducedAt/],
     ['an exportedAt that is not a date', (f) => (f.exportedAt = 'yesterday'), /exportedAt/],
     [
@@ -213,7 +282,11 @@ describe('[STO-10, STO-C04] import rejection leaves the database unchanged', () 
       ),
       /rung is above its highestRung/,
     ],
-    ['a card key of "01"', (f) => (f.progress[0].cards['01'] = f.progress[0].cards[1]), /cards has the key "01"/],
+    [
+      'a card key of "01"',
+      (f) => (f.progress[0].cards['01'] = f.progress[0].cards[1]),
+      /cards has the key "01"/,
+    ],
     ['l3PassDays that is not a date', (f) => (f.progress[0].l3PassDays = ['today']), /l3PassDays/],
     [
       'l3PassDays with a repeated day',
@@ -222,8 +295,16 @@ describe('[STO-10, STO-C04] import rejection leaves the database unchanged', () 
     ],
     ['a fractional reps', (f) => (f.progress[0].cards[1].reps = 1.5), /reps/],
     ['a negative lapses', (f) => (f.progress[0].cards[1].lapses = -1), /lapses/],
-    ['a fractional scheduled_days', (f) => (f.progress[0].cards[1].scheduled_days = 0.5), /scheduled_days/],
-    ['a fractional learning_steps', (f) => (f.progress[0].cards[1].learning_steps = 0.5), /learning_steps/],
+    [
+      'a fractional scheduled_days',
+      (f) => (f.progress[0].cards[1].scheduled_days = 0.5),
+      /scheduled_days/,
+    ],
+    [
+      'a fractional learning_steps',
+      (f) => (f.progress[0].cards[1].learning_steps = 0.5),
+      /learning_steps/,
+    ],
     ['a card state of 4', (f) => (f.progress[0].cards[1].state = 4), /state/],
     ['an answer id of 0', (f) => (f.answers[0].id = 0), /answers\[0\]\.id/],
     ['a fractional answer id', (f) => (f.answers[0].id = 1.5), /answers\[0\]\.id/],
@@ -239,11 +320,17 @@ describe('[STO-10, STO-C04] import rejection leaves the database unchanged', () 
     ['a missing dayKey', (f) => delete f.answers[0].dayKey, /dayKey/],
     ['an answer dayKey of "yesterday"', (f) => (f.answers[0].dayKey = 'yesterday'), /dayKey/],
     ['an answer dayKey of 2026-13-45', (f) => (f.answers[0].dayKey = '2026-13-45'), /dayKey/],
-    ['l3PassDays with an impossible date', (f) => (f.progress[0].l3PassDays = ['2026-02-30']), /l3PassDays/],
+    [
+      'l3PassDays with an impossible date',
+      (f) => (f.progress[0].l3PassDays = ['2026-02-30']),
+      /l3PassDays/,
+    ],
     [
       'l3PassDays with days at highestRung 2',
       (f) => (
-        (f.progress[1].rung = 2), (f.progress[1].highestRung = 2), delete f.progress[1].cards[3]
+        (f.progress[1].rung = 2),
+        (f.progress[1].highestRung = 2),
+        delete f.progress[1].cards[3]
       ),
       /progress\[1\]\.l3PassDays has days but highestRung is not 3/,
     ],
@@ -254,34 +341,86 @@ describe('[STO-10, STO-C04] import rejection leaves the database unchanged', () 
     ['an answer flag of 1', (f) => (f.answers[0].flag = 1), /answers\[0\]\.flag/],
     ['an introducedAt of 1e20', (f) => (f.progress[0].introducedAt = 1e20), /introducedAt/],
     ['a card due of 1e20', (f) => (f.progress[0].cards[1].due = 1e20), /due/],
-    ['a card last_review of 1e300', (f) => (f.progress[0].cards[1].last_review = 1e300), /last_review/],
+    [
+      'a card last_review of 1e300',
+      (f) => (f.progress[0].cards[1].last_review = 1e300),
+      /last_review/,
+    ],
     ['an answer at of 1e20', (f) => (f.answers[0].at = 1e20), /answers\[0\]\.at/],
     ['an answer at of 1.5', (f) => (f.answers[0].at = 1.5), /answers\[0\]\.at/],
     ['an answer id of 2^53-1', (f) => (f.answers[0].id = 2 ** 53 - 1), /answers\[0\]\.id/],
     ['an answer id of 2^52+1', (f) => (f.answers[0].id = 2 ** 52 + 1), /answers\[0\]\.id/],
     ['an introducedAt of 8.64e15', (f) => (f.progress[0].introducedAt = 8.64e15), /introducedAt/],
     ['a negative introducedAt', (f) => (f.progress[0].introducedAt = -1), /introducedAt/],
-    ['an exportedAt past year 9999', (f) => (f.exportedAt = '+275760-09-13T00:00:00.000Z'), /exportedAt/],
+    [
+      'an exportedAt past year 9999',
+      (f) => (f.exportedAt = '+275760-09-13T00:00:00.000Z'),
+      /exportedAt/,
+    ],
     ['an answer id past 2^53', (f) => (f.answers[0].id = 2 ** 53 + 2), /answers\[0\]\.id/],
-    ['a zero stability on a non-New card', (f) => (f.progress[0].cards[1].stability = 0), /memory state/],
+    [
+      'a zero stability on a non-New card',
+      (f) => (f.progress[0].cards[1].stability = 0),
+      /memory state/,
+    ],
     ['a negative stability', (f) => (f.progress[0].cards[1].stability = -3), /memory state/],
     ['a difficulty of -50', (f) => (f.progress[0].cards[1].difficulty = -50), /memory state/],
-    ['a null ladder', (f) => (f.progress[0].ladder = null), /progress\[0\]\.ladder is not an object/],
-    ['a ladder that is a list', (f) => (f.progress[0].ladder = []), /progress\[0\]\.ladder is not an object/],
-    ['a ladder with a string at', (f) => (f.progress[0].ladder.at = 'now'), /progress\[0\]\.ladder\.at/],
+    [
+      'a null ladder',
+      (f) => (f.progress[0].ladder = null),
+      /progress\[0\]\.ladder is not an object/,
+    ],
+    [
+      'a ladder that is a list',
+      (f) => (f.progress[0].ladder = []),
+      /progress\[0\]\.ladder is not an object/,
+    ],
+    [
+      'a ladder with a string at',
+      (f) => (f.progress[0].ladder.at = 'now'),
+      /progress\[0\]\.ladder\.at/,
+    ],
     ['a ladder at of 1e20', (f) => (f.progress[0].ladder.at = 1e20), /progress\[0\]\.ladder\.at/],
-    ['a ladder without passes', (f) => delete f.progress[0].ladder.passes, /progress\[0\]\.ladder\.passes/],
-    ['a fractional ladder passes', (f) => (f.progress[0].ladder.passes = 0.5), /progress\[0\]\.ladder\.passes/],
-    ['a negative ladder easy', (f) => (f.progress[0].ladder.easy = -1), /progress\[0\]\.ladder\.easy/],
-    ['a string ladder misses', (f) => (f.progress[0].ladder.misses = '0'), /progress\[0\]\.ladder\.misses/],
-    ['ladder passes that would have climbed', (f) => (f.progress[0].ladder.passes = 2), /progress\[0\]\.ladder\.passes/],
+    [
+      'a ladder without passes',
+      (f) => delete f.progress[0].ladder.passes,
+      /progress\[0\]\.ladder\.passes/,
+    ],
+    [
+      'a fractional ladder passes',
+      (f) => (f.progress[0].ladder.passes = 0.5),
+      /progress\[0\]\.ladder\.passes/,
+    ],
+    [
+      'a negative ladder easy',
+      (f) => (f.progress[0].ladder.easy = -1),
+      /progress\[0\]\.ladder\.easy/,
+    ],
+    [
+      'a string ladder misses',
+      (f) => (f.progress[0].ladder.misses = '0'),
+      /progress\[0\]\.ladder\.misses/,
+    ],
+    [
+      'ladder passes that would have climbed',
+      (f) => (f.progress[0].ladder.passes = 2),
+      /progress\[0\]\.ladder\.passes/,
+    ],
     [
       'ladder misses that would have dropped',
       (f) => ((f.progress[0].ladder.passes = 0), (f.progress[0].ladder.misses = 2)),
       /progress\[0\]\.ladder\.misses/,
     ],
-    ['ladder easy above its passes', (f) => (f.progress[0].ladder.easy = 2), /progress\[0\]\.ladder\.easy/],
-    ['a ladder with passes and misses', (f) => (f.progress[0].ladder.misses = 1), /progress\[0\]\.ladder/],
+    [
+      'ladder easy above its passes',
+      (f) => (f.progress[0].ladder.easy = 2),
+      /progress\[0\]\.ladder\.easy/,
+    ],
+    [
+      'a ladder with passes and misses',
+      (f) => (f.progress[0].ladder.misses = 1),
+      /progress\[0\]\.ladder/,
+    ],
     ['a duplicate progress itemId', (f) => f.progress.push({ ...f.progress[0] }), /progress rows/],
     ['a duplicate answer id', (f) => f.answers.push({ ...f.answers[0] }), /answer rows/],
   ];
@@ -314,11 +453,19 @@ describe('[STO-22, STO-C04, STO-C01] progress from before ladder counts', () => 
     file.progress = file.progress.map(withoutLadder);
     await repo.importProgress(file);
     const loaded = await repo.loadProgress();
-    expect(loaded).toEqual(Object.fromEntries(file.progress.map((p: ItemProgress) => [p.itemId, p])));
+    expect(loaded).toEqual(
+      Object.fromEntries(file.progress.map((p: ItemProgress) => [p.itemId, p])),
+    );
     const france = loaded['country:france']!;
     expect(france.ladder).toBeUndefined();
     // An empty run: a pass a minute later is counted, the first of a new run.
-    const next = applyAnswer(france, 1, Rating.Good, new Date(NOW.getTime() + 60_000), '2026-03-04');
+    const next = applyAnswer(
+      france,
+      1,
+      Rating.Good,
+      new Date(NOW.getTime() + 60_000),
+      '2026-03-04',
+    );
     expect(next.ladder).toEqual({ at: NOW.getTime() + 60_000, passes: 1, easy: 0, misses: 0 });
   });
 
@@ -327,7 +474,13 @@ describe('[STO-22, STO-C04, STO-C01] progress from before ladder counts', () => 
     await repo.recordAnswer({ progress: old, answer: answerRow(old.itemId) });
     const loaded = await repo.loadProgress();
     expect(loaded).toEqual({ 'country:france': old });
-    const next = applyAnswer(loaded['country:france']!, 1, Rating.Good, new Date(NOW.getTime() + 60_000), '2026-03-04');
+    const next = applyAnswer(
+      loaded['country:france']!,
+      1,
+      Rating.Good,
+      new Date(NOW.getTime() + 60_000),
+      '2026-03-04',
+    );
     expect(next).toMatchObject({ rung: 1, ladder: { at: NOW.getTime() + 60_000, passes: 1 } });
   });
 });
@@ -349,7 +502,9 @@ describe('[STO-13, STO-C04] validated boundary cards', () => {
     };
     const { progress } = validateProgressFile(JSON.parse(JSON.stringify(file)));
     for (const row of progress) {
-      expect(() => applyAnswer(row, row.rung, Rating.Good, new Date(NOW.getTime() + 1000), '2026-03-04')).not.toThrow();
+      expect(() =>
+        applyAnswer(row, row.rung, Rating.Good, new Date(NOW.getTime() + 1000), '2026-03-04'),
+      ).not.toThrow();
     }
   });
 });
@@ -381,7 +536,11 @@ describe('[STO-06, STO-C08] seedProgress', () => {
   it('adds rows and leaves a stored row untouched', async () => {
     const stored = answered('country:france');
     await repo.recordAnswer({ progress: stored, answer: answerRow(stored.itemId) });
-    const rows = [createProgress('country:france', NOW), createProgress('country:peru', NOW), answered('country:chad')];
+    const rows = [
+      createProgress('country:france', NOW),
+      createProgress('country:peru', NOW),
+      answered('country:chad'),
+    ];
     await repo.seedProgress(rows);
     expect(await repo.loadProgress()).toEqual({
       'country:france': stored,
@@ -433,13 +592,25 @@ const DAY_MS = 86_400_000;
 
 /** A likely-known seed as saved before it credited its test day: no pass day. */
 function oldLikelyKnown(itemId: string): ItemProgress {
-  const seed = seedFromPlacement(itemId, 'likelyKnown', NOW, '1999-01-01', new Date(NOW.getTime() + 5 * DAY_MS));
+  const seed = seedFromPlacement(
+    itemId,
+    'likelyKnown',
+    NOW,
+    '1999-01-01',
+    new Date(NOW.getTime() + 5 * DAY_MS),
+  );
   return { ...seed, l3PassDays: [] };
 }
 
 /** That seed after its first answer, three days on. */
 function answeredOldSeed(itemId: string): ItemProgress {
-  return applyAnswer(oldLikelyKnown(itemId), 3, Rating.Again, new Date(NOW.getTime() + 3 * DAY_MS), '2026-03-07');
+  return applyAnswer(
+    oldLikelyKnown(itemId),
+    3,
+    Rating.Again,
+    new Date(NOW.getTime() + 3 * DAY_MS),
+    '2026-03-07',
+  );
 }
 
 describe('[STO-21, STO-C13] creditSavedSeed', () => {
@@ -468,7 +639,10 @@ describe('[STO-21, STO-C01] the version-3 upgrade', () => {
       seedFromPlacement('country:peru', 'passed', NOW, '2026-03-04'),
       createProgress('country:mali', NOW),
     ];
-    const answers = [{ id: 1, ...answerRow('country:france', { km: 4 }) }, { id: 2, ...answerRow('country:peru') }];
+    const answers = [
+      { id: 1, ...answerRow('country:france', { km: 4 }) },
+      { id: 2, ...answerRow('country:peru') },
+    ];
     const old = new Dexie(name);
     old.version(2).stores({ progress: 'itemId', answers: '++id', meta: 'key' });
     await old.table('progress').bulkAdd([seedRow, answeredSeed, ...others]);
@@ -545,7 +719,10 @@ describe('[STO-06, STO-C08] finishPlacement', () => {
     const stored = answered('country:france');
     await repo.recordAnswer({ progress: stored, answer: answerRow(stored.itemId) });
     const fresh = createProgress('country:peru', NOW);
-    await repo.finishPlacement(placementKey('countries'), [createProgress('country:france', NOW), fresh]);
+    await repo.finishPlacement(placementKey('countries'), [
+      createProgress('country:france', NOW),
+      fresh,
+    ]);
     expect(await repo.loadProgress()).toEqual({ 'country:france': stored, 'country:peru': fresh });
     expect(await repo.loadFinishedTests()).toEqual(['placement:countries']);
   });
@@ -566,9 +743,9 @@ describe('[STO-06, STO-C08] finishPlacement', () => {
     while (!Object.hasOwn(tableClass, 'put')) tableClass = Object.getPrototypeOf(tableClass);
     const put = vi.spyOn(tableClass, 'put').mockRejectedValueOnce(new Error('disk full'));
     try {
-      await expect(repo.finishPlacement(placementKey('countries'), [createProgress('country:peru', NOW)])).rejects.toThrow(
-        'disk full',
-      );
+      await expect(
+        repo.finishPlacement(placementKey('countries'), [createProgress('country:peru', NOW)]),
+      ).rejects.toThrow('disk full');
     } finally {
       put.mockRestore();
       probe.close();
@@ -578,9 +755,9 @@ describe('[STO-06, STO-C08] finishPlacement', () => {
   });
 
   it('rejects a malformed key without writing', async () => {
-    await expect(repo.finishPlacement('placement:place:paris', [createProgress('country:peru', NOW)])).rejects.toThrow(
-      /placement key/,
-    );
+    await expect(
+      repo.finishPlacement('placement:place:paris', [createProgress('country:peru', NOW)]),
+    ).rejects.toThrow(/placement key/);
     expect(await repo.loadProgress()).toEqual({});
   });
 
@@ -588,7 +765,10 @@ describe('[STO-06, STO-C08] finishPlacement', () => {
     await repo.finishPlacement(placementKey('region:us.tx'), []);
     await repo.finishPlacement(placementKey('country:peru'), []);
     await repo.finishPlacement(placementKey('country:peru'), []);
-    expect(await repo.loadFinishedTests()).toEqual(['placement:country:peru', 'placement:region:us.tx']);
+    expect(await repo.loadFinishedTests()).toEqual([
+      'placement:country:peru',
+      'placement:region:us.tx',
+    ]);
   });
 });
 
@@ -629,15 +809,25 @@ describe('[STO-C03] export version 3 and import', () => {
     expect(await repo.exportProgress(NOW)).toEqual(before);
   });
 
-  it.each([1, 2])('[STO-11] rejects a version-%i file, leaving the data unchanged', async (version) => {
-    await seed();
-    const good = await repo.exportProgress(NOW);
-    const old = { format: 'geography-trainer-progress', version, exportedAt: NOW.toISOString(), progress: [answered('country:chad')], answers: [], placementsDone: [] };
-    await expect(repo.importProgress(old)).rejects.toThrow(
-      `This file is from an older version of Geography Trainer (version ${version}), before the exercise ladder changed, and can't be imported.`,
-    );
-    expect(await repo.exportProgress(NOW)).toEqual(good);
-  });
+  it.each([1, 2])(
+    '[STO-11] rejects a version-%i file, leaving the data unchanged',
+    async (version) => {
+      await seed();
+      const good = await repo.exportProgress(NOW);
+      const old = {
+        format: 'geography-trainer-progress',
+        version,
+        exportedAt: NOW.toISOString(),
+        progress: [answered('country:chad')],
+        answers: [],
+        placementsDone: [],
+      };
+      await expect(repo.importProgress(old)).rejects.toThrow(
+        `This file is from an older version of Geography Trainer (version ${version}), before the exercise ladder changed, and can't be imported.`,
+      );
+      expect(await repo.exportProgress(NOW)).toEqual(good);
+    },
+  );
 
   it('[STO-C04] accepts an answer rated 4 (Easy)', async () => {
     await seed();
@@ -655,13 +845,16 @@ describe('[STO-C03] export version 3 and import', () => {
     ['holding an empty region part', ['placement:region:us.']],
     ['holding an empty country id', ['placement:country:']],
     ['holding a duplicate', ['placement:countries', 'placement:countries']],
-  ])('[STO-10, STO-C04] rejects a version-3 file whose placementsDone is %s, leaving the data unchanged', async (_, value) => {
-    await seed();
-    const file = JSON.parse(JSON.stringify(await repo.exportProgress(NOW)));
-    file.placementsDone = value;
-    await expect(repo.importProgress(file)).rejects.toThrow(/placement/);
-    expect((await repo.exportProgress(NOW)).progress).toHaveLength(2);
-  });
+  ])(
+    '[STO-10, STO-C04] rejects a version-3 file whose placementsDone is %s, leaving the data unchanged',
+    async (_, value) => {
+      await seed();
+      const file = JSON.parse(JSON.stringify(await repo.exportProgress(NOW)));
+      file.placementsDone = value;
+      await expect(repo.importProgress(file)).rejects.toThrow(/placement/);
+      expect((await repo.exportProgress(NOW)).progress).toHaveLength(2);
+    },
+  );
 });
 
 describe('[STO-23, STO-10, STO-C04] name cards in the progress file', () => {
@@ -670,13 +863,22 @@ describe('[STO-23, STO-10, STO-C04] name cards in the progress file', () => {
 
   /** A repo with France and its name card, each answered once; the answers carry a name answer at rung 1. */
   async function seedNames() {
-    await repo.recordAnswer({ progress: answered('country:france'), answer: answerRow('country:france') });
-    await repo.recordAnswer({ progress: nameCard('france'), answer: answerRow('name:france', { timeMs: 6000 }) });
+    await repo.recordAnswer({
+      progress: answered('country:france'),
+      answer: answerRow('country:france'),
+    });
+    await repo.recordAnswer({
+      progress: nameCard('france'),
+      answer: answerRow('name:france', { timeMs: 6000 }),
+    });
   }
 
   it('[STO-23] round-trips a name card and its answers, the file version unchanged', async () => {
     await seedNames();
-    await repo.recordAnswer({ progress: nameCard('france', Rating.Easy), answer: answerRow('name:france', { rating: 4 }) });
+    await repo.recordAnswer({
+      progress: nameCard('france', Rating.Easy),
+      answer: answerRow('name:france', { rating: 4 }),
+    });
     const before = await repo.exportProgress(NOW);
     expect(before.version).toBe(3);
     expect(before.progress.map((p) => p.itemId)).toEqual(['country:france', 'name:france']);
@@ -689,7 +891,10 @@ describe('[STO-23, STO-10, STO-C04] name cards in the progress file', () => {
   });
 
   it('[STO-23] imports a file from before name cards', async () => {
-    await repo.recordAnswer({ progress: answered('country:france'), answer: answerRow('country:france') });
+    await repo.recordAnswer({
+      progress: answered('country:france'),
+      answer: answerRow('country:france'),
+    });
     const file = JSON.parse(JSON.stringify(await repo.exportProgress(NOW)));
     expect(file.progress.some((p: { itemId: string }) => p.itemId.startsWith('name:'))).toBe(false);
     expect(() => validateProgressFile(file)).not.toThrow();
@@ -708,30 +913,53 @@ describe('[STO-23, STO-10, STO-C04] name cards in the progress file', () => {
   const cases: [string, Mutate, RegExp][] = [
     [
       'a name card at rung 2',
-      (f) => ((f.progress[1].rung = 2), (f.progress[1].highestRung = 2), (f.progress[1].cards[2] = f.progress[1].cards[1])),
+      (f) => (
+        (f.progress[1].rung = 2),
+        (f.progress[1].highestRung = 2),
+        (f.progress[1].cards[2] = f.progress[1].cards[1])
+      ),
       /progress\[1\]\.rung is not 1/,
     ],
-    ['a name card with highestRung 3', (f) => (f.progress[1].highestRung = 3), /progress\[1\]\.highestRung is not 1/],
-    ['a name card with a card for rung 2', (f) => (f.progress[1].cards[2] = f.progress[1].cards[1]), /progress\[1\]\.cards/],
-    ['a name card with pass days', (f) => (f.progress[1].l3PassDays = ['2026-03-01']), /progress\[1\]\.l3PassDays/],
+    [
+      'a name card with highestRung 3',
+      (f) => (f.progress[1].highestRung = 3),
+      /progress\[1\]\.highestRung is not 1/,
+    ],
+    [
+      'a name card with a card for rung 2',
+      (f) => (f.progress[1].cards[2] = f.progress[1].cards[1]),
+      /progress\[1\]\.cards/,
+    ],
+    [
+      'a name card with pass days',
+      (f) => (f.progress[1].l3PassDays = ['2026-03-01']),
+      /progress\[1\]\.l3PassDays/,
+    ],
     ['a name card in a lapse', (f) => (f.progress[1].inL3Lapse = true), /progress\[1\]\.inL3Lapse/],
     [
       'a name card with a ladder',
       (f) => (f.progress[1].ladder = { at: NOW.getTime(), passes: 0, easy: 0, misses: 0 }),
       /progress\[1\]\.ladder/,
     ],
-    ['a name card with l3Relearn', (f) => (f.progress[1].l3Relearn = true), /progress\[1\]\.l3Relearn/],
+    [
+      'a name card with l3Relearn',
+      (f) => (f.progress[1].l3Relearn = true),
+      /progress\[1\]\.l3Relearn/,
+    ],
     ['a name answer at rung 2', (f) => (f.answers[1].rung = 2), /answers\[1\]\.rung is not 1/],
   ];
 
-  it.each(cases)('[STO-10] rejects %s, leaving the database unchanged', async (_name, mutate, message) => {
-    await seedNames();
-    const good = await repo.exportProgress(NOW);
-    const bad = JSON.parse(JSON.stringify(good));
-    mutate(bad);
-    await expect(repo.importProgress(bad)).rejects.toThrow(message);
-    expect(await repo.exportProgress(NOW)).toEqual(good);
-  });
+  it.each(cases)(
+    '[STO-10] rejects %s, leaving the database unchanged',
+    async (_name, mutate, message) => {
+      await seedNames();
+      const good = await repo.exportProgress(NOW);
+      const bad = JSON.parse(JSON.stringify(good));
+      mutate(bad);
+      await expect(repo.importProgress(bad)).rejects.toThrow(message);
+      expect(await repo.exportProgress(NOW)).toEqual(good);
+    },
+  );
 
   it('[STO-10] still accepts the same rows on a country item', async () => {
     await seedNames();

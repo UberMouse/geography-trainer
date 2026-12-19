@@ -56,7 +56,16 @@ export interface PlacementRunProps {
 const dayKeyOf = (now: Date) => localDayKey(now, -now.getTimezoneOffset());
 
 /** One placement test over `pool`: the question loop, saving, and the result screen. */
-export default function PlacementRun({ pool, items, progress, tier, heading, scope, scopeName, back }: PlacementRunProps) {
+export default function PlacementRun({
+  pool,
+  items,
+  progress,
+  tier,
+  heading,
+  scope,
+  scopeName,
+  back,
+}: PlacementRunProps) {
   const [{ phase, failedSaves }, dispatch] = useReducer(placementRunReducer, undefined, () =>
     initialPlacementRunState(nextQuestion(startPlacement(pool, Math.random), Math.random)),
   );
@@ -65,7 +74,8 @@ export default function PlacementRun({ pool, items, progress, tier, heading, sco
   const finishedRef = useRef(false);
   const saveFailure = saveFailureText(failedSaves);
   // How many questions came before the one on screen: unchanged while its reveal shows.
-  const position = phase.kind === 'asking' || phase.kind === 'revealed' ? phase.state.answers.length : 0;
+  const position =
+    phase.kind === 'asking' || phase.kind === 'revealed' ? phase.state.answers.length : 0;
   const { questionRef, endRef } = useFocusOnChange(position, phase.kind === 'ended');
 
   // The phase is already 'saving' when a test ends and when a retry starts.
@@ -137,13 +147,19 @@ export default function PlacementRun({ pool, items, progress, tier, heading, sco
     // A pass or a close miss is stored at once, so quitting partway keeps it.
     const now = new Date();
     const outcome = earned === 1 ? 'passed' : 'close';
-    progressStore.seedProgress([seedFromPlacement(question.itemId, outcome, now, dayKeyOf(now))]).then(
-      () => undefined,
-      (error: unknown) => {
-        console.error('[placement] could not save answer', question.itemId, error);
-        dispatch({ type: 'answerSaveFailed', itemId: question.itemId, message: errorMessage(error) });
-      },
-    );
+    progressStore
+      .seedProgress([seedFromPlacement(question.itemId, outcome, now, dayKeyOf(now))])
+      .then(
+        () => undefined,
+        (error: unknown) => {
+          console.error('[placement] could not save answer', question.itemId, error);
+          dispatch({
+            type: 'answerSaveFailed',
+            itemId: question.itemId,
+            message: errorMessage(error),
+          });
+        },
+      );
   };
 
   const onNext = () => {
@@ -203,7 +219,15 @@ interface PlacementDoneProps {
 }
 
 /** The result screen: the estimate, how saving is going (with Try again), and the way on. */
-function PlacementDone({ heading, result, saving, tier, back, endRef, onRetry }: PlacementDoneProps) {
+function PlacementDone({
+  heading,
+  result,
+  saving,
+  tier,
+  back,
+  endRef,
+  onRetry,
+}: PlacementDoneProps) {
   let body: ReactNode;
   if (saving.status === 'saving') body = <Text>Saving your results…</Text>;
   else if (saving.status === 'failed') {

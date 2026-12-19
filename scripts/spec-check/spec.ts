@@ -140,7 +140,8 @@ export function parseSpecFile(file: string, text: string, tier: Tier): SpecEntry
   /** Whether the current entry's first gherkin block has closed. */
   let blockDone = false;
   const prose = (line: number) => {
-    if (current && blockDone && current.proseAfterScenarios === undefined) current.proseAfterScenarios = line;
+    if (current && blockDone && current.proseAfterScenarios === undefined)
+      current.proseAfterScenarios = line;
   };
 
   lines.forEach((raw, i) => {
@@ -165,7 +166,15 @@ export function parseSpecFile(file: string, text: string, tier: Tier): SpecEntry
       const level = heading[1]!.length;
       const m = HEADING.exec(line);
       if (m) {
-        current = { id: m[1]!, tier, title: (m[2] ?? '').trim(), file, line: i + 1, up: [], hasScenario: false };
+        current = {
+          id: m[1]!,
+          tier,
+          title: (m[2] ?? '').trim(),
+          file,
+          line: i + 1,
+          up: [],
+          hasScenario: false,
+        };
         currentLevel = level;
         blockDone = false;
         entries.push(current);

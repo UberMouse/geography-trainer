@@ -90,35 +90,39 @@ function arcMidpoint(a: LngLat, b: LngLat): LngLat {
 }
 
 test.describe('L1 highlighted → name', () => {
-  test('[EXR-01, EXR-06, EXR-08, EXR-15, EXR-16] choosing the item is correct, and the globe then names it without moving', { tag: '@smoke' }, async ({
+  test(
+    '[EXR-01, EXR-06, EXR-08, EXR-15, EXR-16] choosing the item is correct, and the globe then names it without moving',
+    { tag: '@smoke' },
+    async ({ page }) => {
+      await openExercise(page, 'item=country:france&rung=1');
+      await expect(page.getByText('Which country is highlighted?')).toBeVisible();
+      await expect(mode(page)).toHaveAttribute('data-mode', 'highlight');
+      await expect(options(page)).toHaveCount(4);
+      // The one status region is there, empty, before the answer, so the verdict is announced.
+      await expect(verdict(page)).toHaveCount(1);
+      await expect(verdict(page)).toBeEmpty();
+      // The camera centres France among its neighbours.
+      const before = await settled(page);
+      expect(near(before.center, await itemAnswer(page), 5)).toBe(true);
+      expect(await hook.markers(page)).toEqual([]);
+
+      await option(page, 'France').click();
+      await expect(verdict(page)).toHaveText(/^Correct/);
+      await expect(option(page, 'France')).toHaveAttribute('data-mark', 'correct');
+      await expect(page.getByTestId('last-correct')).toHaveText('true');
+      await expect
+        .poll(() => hook.markers(page))
+        .toEqual([expect.objectContaining({ kind: 'name', text: 'France' })]);
+      await expect.poll(() => hook.layerIds(page)).toContain('gt-reveal-target-line');
+      expect(await hook.layerIds(page)).toContain('gt-highlight-fill');
+      expect(await hook.layerIds(page)).not.toContain('gt-reveal-path');
+      expect(await settled(page)).toEqual(before);
+    },
+  );
+
+  test('[EXR-06, EXR-13] choosing another option is incorrect and marks the item', async ({
     page,
   }) => {
-    await openExercise(page, 'item=country:france&rung=1');
-    await expect(page.getByText('Which country is highlighted?')).toBeVisible();
-    await expect(mode(page)).toHaveAttribute('data-mode', 'highlight');
-    await expect(options(page)).toHaveCount(4);
-    // The one status region is there, empty, before the answer, so the verdict is announced.
-    await expect(verdict(page)).toHaveCount(1);
-    await expect(verdict(page)).toBeEmpty();
-    // The camera centres France among its neighbours.
-    const before = await settled(page);
-    expect(near(before.center, await itemAnswer(page), 5)).toBe(true);
-    expect(await hook.markers(page)).toEqual([]);
-
-    await option(page, 'France').click();
-    await expect(verdict(page)).toHaveText(/^Correct/);
-    await expect(option(page, 'France')).toHaveAttribute('data-mark', 'correct');
-    await expect(page.getByTestId('last-correct')).toHaveText('true');
-    await expect
-      .poll(() => hook.markers(page))
-      .toEqual([expect.objectContaining({ kind: 'name', text: 'France' })]);
-    await expect.poll(() => hook.layerIds(page)).toContain('gt-reveal-target-line');
-    expect(await hook.layerIds(page)).toContain('gt-highlight-fill');
-    expect(await hook.layerIds(page)).not.toContain('gt-reveal-path');
-    expect(await settled(page)).toEqual(before);
-  });
-
-  test('[EXR-06, EXR-13] choosing another option is incorrect and marks the item', async ({ page }) => {
     await openExercise(page, 'item=country:france&rung=1');
     const wrong: Locator = options(page)
       .filter({ hasNotText: /^France$/ })
@@ -246,7 +250,9 @@ test.describe('L1 highlighted → name', () => {
   }
 
   for (const item of ['country:saba']) {
-    test(`[EXR-09] a point-only item (${item}): the camera flies to its neighbourhood`, async ({ page }) => {
+    test(`[EXR-09] a point-only item (${item}): the camera flies to its neighbourhood`, async ({
+      page,
+    }) => {
       await openExercise(page, `item=${item}&rung=1`);
       await expect(options(page).first()).toBeVisible();
       const view = await settled(page);
@@ -262,7 +268,9 @@ test.describe('L1 highlighted → name', () => {
     await option(page, 'Bermuda (UK)').click();
     await expect(verdict(page)).toHaveText(/^Correct/);
     await expect
-      .poll(async () => (await hook.markers(page)).filter((m) => m.kind === 'name').map((m) => m.text))
+      .poll(async () =>
+        (await hook.markers(page)).filter((m) => m.kind === 'name').map((m) => m.text),
+      )
       .toEqual(['Bermuda (UK)']);
 
     await openExercise(page, 'item=country:united-kingdom&rung=1');
@@ -271,30 +279,31 @@ test.describe('L1 highlighted → name', () => {
 });
 
 test.describe('L2 and L3 name → tap', () => {
-  test('[EXR-01, EXR-07, EXR-14, EXR-15] L3: a hold on the answer point is correct with maptap 100', { tag: ['@smoke', '@mobile'] }, async ({
-    page,
-    isMobile,
-  }) => {
-    await openExercise(page, 'item=country:france&rung=3');
-    await expect(mode(page)).toHaveAttribute('data-mode', 'bare');
-    // No Confirm button and no marker while unanswered: the hold alone answers.
-    await expect(confirm(page)).toHaveCount(0);
-    expect(await hook.markers(page)).toEqual([]);
-    const answer = await itemAnswer(page);
-    await holdGlobe(page, isMobile, answer);
-    await expect(verdict(page)).toHaveText(/^Correct/);
-    await expect(confirm(page)).toHaveCount(0);
-    await expect(page.getByTestId('reveal-km')).toHaveText('inside the border');
-    await expect(page.getByTestId('reveal-score')).toHaveText('100');
-    await expect(page.getByTestId('last-score')).toHaveText('100');
-    // The reveal: the tap and answer pins, the target's name, and the outline and path.
-    await expect
-      .poll(async () => (await hook.markers(page)).map((m) => `${m.kind}:${m.text}`).sort())
-      .toEqual(['name:France', 'reveal:', 'reveal:']);
-    expect(await hook.layerIds(page)).toEqual(
-      expect.arrayContaining(['gt-reveal-target-line', 'gt-reveal-path']),
-    );
-  });
+  test(
+    '[EXR-01, EXR-07, EXR-14, EXR-15] L3: a hold on the answer point is correct with maptap 100',
+    { tag: ['@smoke', '@mobile'] },
+    async ({ page, isMobile }) => {
+      await openExercise(page, 'item=country:france&rung=3');
+      await expect(mode(page)).toHaveAttribute('data-mode', 'bare');
+      // No Confirm button and no marker while unanswered: the hold alone answers.
+      await expect(confirm(page)).toHaveCount(0);
+      expect(await hook.markers(page)).toEqual([]);
+      const answer = await itemAnswer(page);
+      await holdGlobe(page, isMobile, answer);
+      await expect(verdict(page)).toHaveText(/^Correct/);
+      await expect(confirm(page)).toHaveCount(0);
+      await expect(page.getByTestId('reveal-km')).toHaveText('inside the border');
+      await expect(page.getByTestId('reveal-score')).toHaveText('100');
+      await expect(page.getByTestId('last-score')).toHaveText('100');
+      // The reveal: the tap and answer pins, the target's name, and the outline and path.
+      await expect
+        .poll(async () => (await hook.markers(page)).map((m) => `${m.kind}:${m.text}`).sort())
+        .toEqual(['name:France', 'reveal:', 'reveal:']);
+      expect(await hook.layerIds(page)).toEqual(
+        expect.arrayContaining(['gt-reveal-target-line', 'gt-reveal-path']),
+      );
+    },
+  );
 
   test('[EXR-01, EXR-13, EXR-16] L2: a far hold on the bordered globe is incorrect; the reveal shows the whole globe on the answer', async ({
     page,
@@ -336,60 +345,67 @@ test.describe('L2 and L3 name → tap', () => {
     }
   });
 
-  test('[GLB-C10] a long name at the answer stays inside the globe on a phone', { tag: '@mobile' }, async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(!isMobile, 'phone width only');
-    await openExercise(page, 'item=country:united-kingdom&rung=2');
-    // West Africa: a miss, so the reveal has the tap and the answer to frame.
-    await holdGlobe(page, isMobile, [-15, 15]);
-    await expect(verdict(page)).toHaveText(/^Incorrect/, WAIT);
-    // The verdict is in and the name marker with it, whether or not the reveal flies. Let any flight
-    // end, then put the answer where the worst framed point sits: REVEAL_PADDING inside the right edge.
-    await settled(page);
-    const answer = await itemAnswer(page);
-    const slot = page.getByTestId('globe-slot');
-    const area = (await slot.boundingBox())!;
-    const wanted = area.x + area.width - REVEAL_PADDING;
-    await hook.placeAtX(page, answer, 4, wanted, 40);
-    const placed = (await hook.project(page, answer)).x;
-    expect(Math.abs(placed - wanted), 'the answer is placed REVEAL_PADDING inside the right edge').toBeLessThan(2);
-    // The marker follows the camera: once it stops moving, the name is measured.
-    await settled(page);
-    expect(Math.abs((await hook.project(page, answer)).x - wanted), 'the camera stayed where it was put').toBeLessThan(2);
-    const name = slot.getByText('United Kingdom (Gibraltar and the Cyprus bases)');
-    await expect(name).toBeVisible();
-    // The marker is moved on a render frame after the camera stops: poll its box, not read it once.
-    await expect
-      .poll(async () => {
-        const box = await name.boundingBox();
-        return box !== null && box.x >= area.x && box.x + box.width <= area.x + area.width;
-      })
-      .toBe(true);
-  });
+  test(
+    '[GLB-C10] a long name at the answer stays inside the globe on a phone',
+    { tag: '@mobile' },
+    async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'phone width only');
+      await openExercise(page, 'item=country:united-kingdom&rung=2');
+      // West Africa: a miss, so the reveal has the tap and the answer to frame.
+      await holdGlobe(page, isMobile, [-15, 15]);
+      await expect(verdict(page)).toHaveText(/^Incorrect/, WAIT);
+      // The verdict is in and the name marker with it, whether or not the reveal flies. Let any flight
+      // end, then put the answer where the worst framed point sits: REVEAL_PADDING inside the right edge.
+      await settled(page);
+      const answer = await itemAnswer(page);
+      const slot = page.getByTestId('globe-slot');
+      const area = (await slot.boundingBox())!;
+      const wanted = area.x + area.width - REVEAL_PADDING;
+      await hook.placeAtX(page, answer, 4, wanted, 40);
+      const placed = (await hook.project(page, answer)).x;
+      expect(
+        Math.abs(placed - wanted),
+        'the answer is placed REVEAL_PADDING inside the right edge',
+      ).toBeLessThan(2);
+      // The marker follows the camera: once it stops moving, the name is measured.
+      await settled(page);
+      expect(
+        Math.abs((await hook.project(page, answer)).x - wanted),
+        'the camera stayed where it was put',
+      ).toBeLessThan(2);
+      const name = slot.getByText('United Kingdom (Gibraltar and the Cyprus bases)');
+      await expect(name).toBeVisible();
+      // The marker is moved on a render frame after the camera stops: poll its box, not read it once.
+      await expect
+        .poll(async () => {
+          const box = await name.boundingBox();
+          return box !== null && box.x >= area.x && box.x + box.width <= area.x + area.width;
+        })
+        .toBe(true);
+    },
+  );
 
-  test('[EXR-C03, EXR-16] L2: a drag made after the hold answered, released, still lets the reveal fly, which then frames the tap and the country', { tag: '@mobile' }, async ({
-    page,
-    isMobile,
-  }) => {
-    await openExercise(page, 'item=country:france&rung=2');
-    const moscow: LngLat = [37.6, 55.75];
-    await hook.jumpTo(page, moscow, AIM_ZOOM);
-    const { x, y } = await hook.project(page, moscow);
-    const finger = await pointer(page, isMobile);
-    await finger.down(x, y);
-    await expect(ring(page)).toBeAttached();
-    await expect(verdict(page)).toHaveText(/^Incorrect · it is /, { timeout: 10_000 });
-    // Still pressing: a drag past the slop whose release arrives before MapLibre has drawn it.
-    const away = x > page.viewportSize()!.width / 2 ? -1 : 1;
-    const [toX, toY] = [x + away * 100, y + 30];
-    if (isMobile) {
-      await finger.moveTo(toX, toY);
-      await finger.up();
-    } else {
-      // The move and the release in one task, so no render frame comes between them.
-      await page.evaluate(`(() => {
+  test(
+    '[EXR-C03, EXR-16] L2: a drag made after the hold answered, released, still lets the reveal fly, which then frames the tap and the country',
+    { tag: '@mobile' },
+    async ({ page, isMobile }) => {
+      await openExercise(page, 'item=country:france&rung=2');
+      const moscow: LngLat = [37.6, 55.75];
+      await hook.jumpTo(page, moscow, AIM_ZOOM);
+      const { x, y } = await hook.project(page, moscow);
+      const finger = await pointer(page, isMobile);
+      await finger.down(x, y);
+      await expect(ring(page)).toBeAttached();
+      await expect(verdict(page)).toHaveText(/^Incorrect · it is /, { timeout: 10_000 });
+      // Still pressing: a drag past the slop whose release arrives before MapLibre has drawn it.
+      const away = x > page.viewportSize()!.width / 2 ? -1 : 1;
+      const [toX, toY] = [x + away * 100, y + 30];
+      if (isMobile) {
+        await finger.moveTo(toX, toY);
+        await finger.up();
+      } else {
+        // The move and the release in one task, so no render frame comes between them.
+        await page.evaluate(`(() => {
         const target = document.elementFromPoint(${toX}, ${toY});
         const at = { clientX: ${toX}, clientY: ${toY}, bubbles: true, pointerId: 1 };
         target.dispatchEvent(new PointerEvent('pointermove', { ...at, buttons: 1 }));
@@ -397,21 +413,24 @@ test.describe('L2 and L3 name → tap', () => {
         target.dispatchEvent(new PointerEvent('pointerup', { ...at, buttons: 0 }));
         target.dispatchEvent(new MouseEvent('mouseup', { ...at, buttons: 0 }));
       })()`);
-    }
-    // The drag alone moves the centre about a degree; only the reveal's flight takes it far off.
-    await expect.poll(async () => near(await hook.center(page), moscow, 10), { timeout: 15_000 }).toBe(false);
-    const view = await settled(page);
-    expect(near(view.center, moscow, 10)).toBe(false);
-    expect(near(view.center, await itemAnswer(page), 10)).toBe(false);
-    const slot = (await page.getByTestId('globe-slot').boundingBox())!;
-    for (const at of [moscow, await itemAnswer(page)]) {
-      const p = await hook.project(page, at);
-      expect(p.x).toBeGreaterThan(slot.x);
-      expect(p.x).toBeLessThan(slot.x + slot.width);
-      expect(p.y).toBeGreaterThan(slot.y);
-      expect(p.y).toBeLessThan(slot.y + slot.height);
-    }
-  });
+      }
+      // The drag alone moves the centre about a degree; only the reveal's flight takes it far off.
+      await expect
+        .poll(async () => near(await hook.center(page), moscow, 10), { timeout: 15_000 })
+        .toBe(false);
+      const view = await settled(page);
+      expect(near(view.center, moscow, 10)).toBe(false);
+      expect(near(view.center, await itemAnswer(page), 10)).toBe(false);
+      const slot = (await page.getByTestId('globe-slot').boundingBox())!;
+      for (const at of [moscow, await itemAnswer(page)]) {
+        const p = await hook.project(page, at);
+        expect(p.x).toBeGreaterThan(slot.x);
+        expect(p.x).toBeLessThan(slot.x + slot.width);
+        expect(p.y).toBeGreaterThan(slot.y);
+        expect(p.y).toBeLessThan(slot.y + slot.height);
+      }
+    },
+  );
 
   test('[EXR-07, EXR-15] holds and taps after the answer are ignored, with no ring or hint left', async ({
     page,
@@ -464,7 +483,10 @@ test.describe('L2 and L3 name → tap', () => {
     await expect(verdict(page)).toBeEmpty();
   });
 
-  test('[EXR-17, EXR-C07] Next starts a fresh question with no hint', async ({ page, isMobile }) => {
+  test('[EXR-17, EXR-C07] Next starts a fresh question with no hint', async ({
+    page,
+    isMobile,
+  }) => {
     await openExercise(page, 'item=country:france&rung=3');
     await tapGlobe(page, isMobile, [10, 50]);
     await holdGlobe(page, isMobile, [-150, -40]);
@@ -496,12 +518,16 @@ test.describe('L2 and L3 name → tap', () => {
       isMobile,
     }) => {
       await answeredWithFocusOffNext(page, isMobile);
-      const scrollY = await page.evaluate(() => (globalThis as unknown as { scrollY: number }).scrollY);
+      const scrollY = await page.evaluate(
+        () => (globalThis as unknown as { scrollY: number }).scrollY,
+      );
       await page.keyboard.press(key);
       await expect(page.getByTestId('item-id')).not.toHaveText('country:france');
       await expect(verdict(page)).toBeEmpty();
       // Space would scroll the page if its default were not prevented.
-      expect(await page.evaluate(() => (globalThis as unknown as { scrollY: number }).scrollY)).toBe(scrollY);
+      expect(
+        await page.evaluate(() => (globalThis as unknown as { scrollY: number }).scrollY),
+      ).toBe(scrollY);
     });
   }
 
@@ -610,7 +636,9 @@ test.describe('L2 and L3 name → tap', () => {
     await holdGlobe(page, isMobile, [-150, -40]);
     await expect(verdict(page)).toHaveText(/^Incorrect · it is Bretagne, France/);
     await expect
-      .poll(async () => (await hook.markers(page)).filter((m) => m.kind === 'name').map((m) => m.text))
+      .poll(async () =>
+        (await hook.markers(page)).filter((m) => m.kind === 'name').map((m) => m.text),
+      )
       .toEqual(['Bretagne']);
   });
 
@@ -638,7 +666,9 @@ test.describe('L2 and L3 name → tap', () => {
     expect(near(view.center, [2, 46.5], 3)).toBe(true);
   });
 
-  test('[EXR-02, EXR-09] L2 region: the camera fits its country, whose region borders show', async ({ page }) => {
+  test('[EXR-02, EXR-09] L2 region: the camera fits its country, whose region borders show', async ({
+    page,
+  }) => {
     await openExercise(page, 'item=region:france.bretagne&rung=2');
     await expect(mode(page)).toHaveAttribute('data-mode', 'regionBorders');
     await expect.poll(() => hook.layerIds(page)).toContain('gt-region-borders');
@@ -742,7 +772,9 @@ test.describe('L2 and L3 name → tap', () => {
     expect(view.zoom).toBeLessThanOrEqual((await continentZoom(page, view.center[1])) + 0.1);
   });
 
-  test('[EXR-10, GLB-20, GLB-C13] L3: a view as wide as the continent view or wider does not move', async ({ page }) => {
+  test('[EXR-10, GLB-20, GLB-C13] L3: a view as wide as the continent view or wider does not move', async ({
+    page,
+  }) => {
     await openExercise(page, 'item=place:honolulu_hawaii&rung=1');
     await settled(page);
     await hook.jumpTo(page, [10, 20], await hook.minZoom(page));

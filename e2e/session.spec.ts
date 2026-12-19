@@ -44,7 +44,8 @@ test('[SES-10] from Home, each question shows its rung on the globe, with the re
   // The three due items lead, most overdue first (L1, L2, L3), and nothing else is new today.
   for (let i = 0; i < 3; i++) {
     const q = await current(page);
-    if (q.rung === 1 || q.rung === 3) await expect(mode(page)).toHaveAttribute('data-mode', MODE[q.rung]);
+    if (q.rung === 1 || q.rung === 3)
+      await expect(mode(page)).toHaveAttribute('data-mode', MODE[q.rung]);
     else await expect(mode(page)).toHaveAttribute('data-mode', /^(countryBorders|regionBorders)$/);
     // The target is not named on the globe before the answer.
     expect((await hook.markers(page)).filter((m) => m.kind === 'name')).toEqual([]);
@@ -52,7 +53,9 @@ test('[SES-10] from Home, each question shows its rung on the globe, with the re
     await expect(page.getByRole('status')).toHaveText(/^Correct/);
     if (q.rung > 1) {
       // A tap at the answer point is inside the target's polygon (or on the place).
-      await expect(page.getByTestId('reveal-km')).toHaveText(/^(inside the border|\d[\d.,]* km (away|outside the border))$/);
+      await expect(page.getByTestId('reveal-km')).toHaveText(
+        /^(inside the border|\d[\d.,]* km (away|outside the border))$/,
+      );
       await expect(page.getByTestId('reveal-score')).toHaveText(/^\d+$/);
       if (q.itemId.startsWith('country:')) {
         await expect(page.getByTestId('reveal-km')).toHaveText('inside the border');
@@ -83,7 +86,10 @@ test('[SES-11] a missed L1 review is not asked again: Next ends the session, wit
   expect(q).toMatchObject({ itemId: 'country:argentina', rung: 1 });
   const names = await options(page).allInnerTexts();
   const wrong = names.find((name) => name.trim() !== q.name)!;
-  await page.getByRole('group', { name: 'Options' }).getByRole('button', { name: wrong, exact: true }).click();
+  await page
+    .getByRole('group', { name: 'Options' })
+    .getByRole('button', { name: wrong, exact: true })
+    .click();
   await expect(page.getByRole('status')).toHaveText(/^Incorrect/);
   await next(page);
   await expect(summary(page)).toHaveText(sessionDoneText(0, 1), WAIT);
@@ -167,7 +173,10 @@ test('[SES-25, SES-22, SES-C05] a reload on the summary keeps its unlock line an
   await expect(page.getByText(EVERYTHING_TODAY_TEXT)).toBeVisible();
 });
 
-test('[SES-10, EXR-C07] a missed tap is incorrect, with its km and a low score, and its reveal draws no country borders and names no country', async ({ page, isMobile }, testInfo) => {
+test('[SES-10, EXR-C07] a missed tap is incorrect, with its km and a low score, and its reveal draws no country borders and names no country', async ({
+  page,
+  isMobile,
+}, testInfo) => {
   const file = testInfo.outputPath('one-country-due-at-l3.json');
   await writeOneCountryDueAtL3(file);
   await startWithProgress(page, file);
@@ -176,9 +185,9 @@ test('[SES-10, EXR-C07] a missed tap is incorrect, with its km and a low score, 
   expect(q).toMatchObject({ itemId: 'country:argentina', rung: 3 });
   await answer(page, isMobile, q, { miss: true });
   await expect(page.getByRole('status')).toHaveText(/^Incorrect · it is /);
-  expect(Number((await page.getByTestId('reveal-km').innerText()).replace(/[^\d.]/g, ''))).toBeGreaterThan(
-    10_000,
-  );
+  expect(
+    Number((await page.getByTestId('reveal-km').innerText()).replace(/[^\d.]/g, '')),
+  ).toBeGreaterThan(10_000);
   await expect(page.getByTestId('reveal-score')).toHaveText(/^\d$/);
   await expect(page.getByText('Your tap:')).toHaveCount(0);
   expect(await hook.layerIds(page)).not.toContain('gt-country-borders');
@@ -218,7 +227,10 @@ test('[EXR-17, EXR-C07] Space on the last answer moves into the summary, and the
   await expect(page).toHaveURL(/\/session$/);
 });
 
-test('[SES-24, SES-18] test-out opens from the link on the session summary', async ({ page, isMobile }, testInfo) => {
+test('[SES-24, SES-18] test-out opens from the link on the session summary', async ({
+  page,
+  isMobile,
+}, testInfo) => {
   const file = testInfo.outputPath('us-one-pass-from-mastery.json');
   await writeUnitedStatesOnePassFromMastery(file);
   await startWithProgress(page, file);
@@ -258,7 +270,9 @@ test('[PLC-20, SES-27] studying after a test-out opened from a summary builds a 
   await page.getByRole('button', { name: 'Finish now' }).click();
   await page.getByRole('link', { name: 'Start studying' }).click(WAIT);
   await expect(page).toHaveURL(/\/session$/);
-  await expect(question(page).or(page.getByText('There is nothing to study right now.'))).toBeVisible(WAIT);
+  await expect(
+    question(page).or(page.getByText('There is nothing to study right now.')),
+  ).toBeVisible(WAIT);
   await expect(summary(page)).toHaveCount(0);
 });
 
@@ -293,28 +307,31 @@ test('[SES-23, SES-C05, SES-C07] a country mastered behind a shut gate gets its 
   ).toBeVisible();
 });
 
-test('[SES-19] at phone width, all 4 options of an L1 question show without scrolling', { tag: '@mobile' }, async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(!isMobile, 'phone width only');
-  await page.goto('/session');
-  const q = await current(page);
-  expect(q.rung).toBe(1);
-  await expect(options(page)).toHaveCount(4);
-  const vp = await viewport(page);
-  expect(vp.scrollWidth).toBeLessThanOrEqual(vp.width);
-  const column = page.getByTestId('column');
-  expect(await column.evaluate((el) => el.scrollTop)).toBe(0);
-  const columnBox = (await column.boundingBox())!;
-  const barBox = (await appBar(page).boundingBox())!;
-  for (const option of await options(page).all()) {
-    const box = (await option.boundingBox())!;
-    expect(box.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
-    expect(box.y + box.height).toBeLessThanOrEqual(Math.min(vp.height, columnBox.y + columnBox.height));
-    expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
-  }
-});
+test(
+  '[SES-19] at phone width, all 4 options of an L1 question show without scrolling',
+  { tag: '@mobile' },
+  async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'phone width only');
+    await page.goto('/session');
+    const q = await current(page);
+    expect(q.rung).toBe(1);
+    await expect(options(page)).toHaveCount(4);
+    const vp = await viewport(page);
+    expect(vp.scrollWidth).toBeLessThanOrEqual(vp.width);
+    const column = page.getByTestId('column');
+    expect(await column.evaluate((el) => el.scrollTop)).toBe(0);
+    const columnBox = (await column.boundingBox())!;
+    const barBox = (await appBar(page).boundingBox())!;
+    for (const option of await options(page).all()) {
+      const box = (await option.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
+      expect(box.y + box.height).toBeLessThanOrEqual(
+        Math.min(vp.height, columnBox.y + columnBox.height),
+      );
+      expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
+    }
+  },
+);
 
 test('[SES-20] without WebGL an L1 question can still be answered', async ({ page }) => {
   await disableWebgl(page);
@@ -336,14 +353,18 @@ test('[SES-20] without WebGL an L1 question can still be answered', async ({ pag
 
 const counter = (page: Page) => page.getByText(/^Question \d+ · \d+ of \d+ done$/);
 
-test('[SES-18] Next moves focus to the new question', { tag: '@smoke' }, async ({ page, isMobile }) => {
-  await page.goto('/');
-  await page.getByRole('link', { name: /^Start/ }).click();
-  await answer(page, isMobile, await current(page));
-  await next(page);
-  await expect(question(page)).toBeFocused();
-  await expect(counter(page)).toHaveText(/^Question 2 · /, WAIT);
-});
+test(
+  '[SES-18] Next moves focus to the new question',
+  { tag: '@smoke' },
+  async ({ page, isMobile }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: /^Start/ }).click();
+    await answer(page, isMobile, await current(page));
+    await next(page);
+    await expect(question(page)).toBeFocused();
+    await expect(counter(page)).toHaveText(/^Question 2 · /, WAIT);
+  },
+);
 
 const left = (page: Page) => page.getByRole('link', { name: /^Continue \(\d+ left\)$/ });
 
@@ -374,21 +395,23 @@ test("[SES-27, SES-28, SCR-03, SCR-C06, SHL-06] leaving after 1 answer by its Ba
   expect(await current(page)).toEqual(before);
 });
 
-test('[SES-28, SES-27, SES-C05] quitting a new session before answering keeps it: Home offers Continue, at question 1', { tag: '@nogl' }, async ({
-  page,
-}) => {
-  await page.goto('/session');
-  await expect(counter(page)).toHaveText(/^Question 1 · /, WAIT);
-  const header = (await counter(page).textContent())!;
-  const before = await current(page);
-  await page.getByRole('link', { name: 'Back to Home' }).click();
-  await expect(left(page)).toBeVisible(WAIT);
-  await expect(page.getByRole('link', { name: /^Start/ })).toHaveCount(0);
+test(
+  '[SES-28, SES-27, SES-C05] quitting a new session before answering keeps it: Home offers Continue, at question 1',
+  { tag: '@nogl' },
+  async ({ page }) => {
+    await page.goto('/session');
+    await expect(counter(page)).toHaveText(/^Question 1 · /, WAIT);
+    const header = (await counter(page).textContent())!;
+    const before = await current(page);
+    await page.getByRole('link', { name: 'Back to Home' }).click();
+    await expect(left(page)).toBeVisible(WAIT);
+    await expect(page.getByRole('link', { name: /^Start/ })).toHaveCount(0);
 
-  await left(page).click();
-  await expect(counter(page)).toHaveText(header, WAIT);
-  expect(await current(page)).toEqual(before);
-});
+    await left(page).click();
+    await expect(counter(page)).toHaveText(header, WAIT);
+    expect(await current(page)).toEqual(before);
+  },
+);
 
 test('[STO-14, SES-27] resetting progress drops the kept session, so Home offers Start again', async ({
   page,
@@ -449,25 +472,27 @@ test('[SES-27, SES-28] leaving on a reveal leaves no ring or reveal on the globe
   expect((await current(page)).itemId).not.toBe(q.itemId);
 });
 
-test('[SES-27, SCR-03] leaving on a summary keeps it, with its unlock line and Test out link', { tag: '@nogl' }, async ({
-  page,
-}, testInfo) => {
-  const file = testInfo.outputPath('us-mastered-finished-session.json');
-  await writeMasteredUnitedStatesFinishedSession(file);
-  await startWithProgress(page, file);
-  await seedFinishedSessionRun(page);
-  await page.goto('/session');
-  await expect(summary(page)).toHaveText(sessionDoneText(4, 4), WAIT);
-  await page.getByRole('link', { name: 'Back to Home' }).click();
-  // Nothing is left to ask, so Home offers no Continue (SCR-03); the kept summary is still there.
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText('nothing to study right now')).toBeVisible(WAIT);
-  await expect(left(page)).toHaveCount(0);
-  await page.goBack();
-  await expect(summary(page)).toHaveText(sessionDoneText(4, 4), WAIT);
-  await expect(page.getByText("Unlocked: United States's regions")).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Test out' })).toBeVisible();
-});
+test(
+  '[SES-27, SCR-03] leaving on a summary keeps it, with its unlock line and Test out link',
+  { tag: '@nogl' },
+  async ({ page }, testInfo) => {
+    const file = testInfo.outputPath('us-mastered-finished-session.json');
+    await writeMasteredUnitedStatesFinishedSession(file);
+    await startWithProgress(page, file);
+    await seedFinishedSessionRun(page);
+    await page.goto('/session');
+    await expect(summary(page)).toHaveText(sessionDoneText(4, 4), WAIT);
+    await page.getByRole('link', { name: 'Back to Home' }).click();
+    // Nothing is left to ask, so Home offers no Continue (SCR-03); the kept summary is still there.
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByText('nothing to study right now')).toBeVisible(WAIT);
+    await expect(left(page)).toHaveCount(0);
+    await page.goBack();
+    await expect(summary(page)).toHaveText(sessionDoneText(4, 4), WAIT);
+    await expect(page.getByText("Unlocked: United States's regions")).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Test out' })).toBeVisible();
+  },
+);
 
 test('[SES-27, SCR-03] a kept session from another day is not offered: Home shows Start, and a fresh session starts', async ({
   page,
@@ -581,16 +606,20 @@ test('[SES-27, SES-C05] a summary reopened after its test-out was finished shows
   await expect(page.getByRole('link', { name: 'Test out' })).toHaveCount(0);
 });
 
-test('[SES-21] a session whose data fails to load offers Retry, which starts it', { tag: '@nogl' }, async ({ page }) => {
-  const route = '**/data/places.json';
-  await page.route(route, (r) => r.fulfill({ status: 500, body: '' }));
-  await page.goto('/session');
-  const alert = page.getByRole('alert').filter({ hasText: /Could not load/ });
-  await expect(alert).toBeVisible(WAIT);
-  await page.unroute(route);
-  await alert.getByRole('button', { name: 'Retry' }).click();
-  await expect(question(page)).toBeVisible(WAIT);
-});
+test(
+  '[SES-21] a session whose data fails to load offers Retry, which starts it',
+  { tag: '@nogl' },
+  async ({ page }) => {
+    const route = '**/data/places.json';
+    await page.route(route, (r) => r.fulfill({ status: 500, body: '' }));
+    await page.goto('/session');
+    const alert = page.getByRole('alert').filter({ hasText: /Could not load/ });
+    await expect(alert).toBeVisible(WAIT);
+    await page.unroute(route);
+    await alert.getByRole('button', { name: 'Retry' }).click();
+    await expect(question(page)).toBeVisible(WAIT);
+  },
+);
 
 test('[SES-25, SES-31, SES-C05] a reload on the last summary of the day keeps its unlock and name lines and Test out link, reload after reload', async ({
   page,
@@ -714,7 +743,9 @@ test.describe('name questions', () => {
     await expect(summary(page)).toHaveText(sessionDoneText(2, 3), WAIT);
   });
 
-  test('[EXR-29] a wrong pick names the country asked and the one the learner named', async ({ page }, testInfo) => {
+  test('[EXR-29] a wrong pick names the country asked and the one the learner named', async ({
+    page,
+  }, testInfo) => {
     const file = testInfo.outputPath('name-card.json');
     await writeDueNameCards(file, ['namibia']);
     await startWithProgress(page, file);
@@ -729,7 +760,9 @@ test.describe('name questions', () => {
     await expect(didYouMean(page).first()).toBeDisabled();
   });
 
-  test('[EXR-30] an Enter held past the answer does not press Next; a fresh Enter does', async ({ page }, testInfo) => {
+  test('[EXR-30] an Enter held past the answer does not press Next; a fresh Enter does', async ({
+    page,
+  }, testInfo) => {
     const file = testInfo.outputPath('name-cards-two.json');
     await writeDueNameCards(file, ['namibia', 'togo']);
     await startWithProgress(page, file);
@@ -749,7 +782,9 @@ test.describe('name questions', () => {
     await expect.poll(async () => (await current(page)).itemId).toBe('name:togo');
   });
 
-  test('[SES-32] a reload with a name question next asks the same one', async ({ page }, testInfo) => {
+  test('[SES-32] a reload with a name question next asks the same one', async ({
+    page,
+  }, testInfo) => {
     const file = testInfo.outputPath('name-cards-reload.json');
     await writeDueNameCards(file, ['namibia', 'togo']);
     await startWithProgress(page, file);
@@ -765,33 +800,34 @@ test.describe('name questions', () => {
     await expect(mode(page)).toHaveAttribute('data-mode', 'highlight');
   });
 
-  test('[EXR-32] at phone width a name question and three suggestions fit the panel', { tag: '@mobile' }, async ({
-    page,
-    isMobile,
-  }, testInfo) => {
-    test.skip(!isMobile, 'phone width only');
-    const file = testInfo.outputPath('name-card-phone.json');
-    await writeDueNameCards(file, ['namibia']);
-    await startWithProgress(page, file);
-    await page.getByRole('link', { name: /^Start/ }).click();
-    await current(page);
-    await nameField(page).fill('nambia');
-    await nameField(page).press('Enter');
-    await expect(didYouMean(page)).toHaveCount(3);
-    const vp = await viewport(page);
-    expect(vp.scrollWidth).toBeLessThanOrEqual(vp.width);
-    const panel = (await page.getByTestId('session-question').boundingBox())!;
-    const parts = [
-      nameField(page),
-      page.getByRole('button', { name: 'Submit' }),
-      page.getByRole('button', { name: "I don't know" }),
-      ...(await didYouMean(page).all()),
-    ];
-    for (const part of parts) {
-      const box = (await part.boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(panel.x);
-      expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width);
-      expect(box.x + box.width).toBeLessThanOrEqual(vp.width - 16);
-    }
-  });
+  test(
+    '[EXR-32] at phone width a name question and three suggestions fit the panel',
+    { tag: '@mobile' },
+    async ({ page, isMobile }, testInfo) => {
+      test.skip(!isMobile, 'phone width only');
+      const file = testInfo.outputPath('name-card-phone.json');
+      await writeDueNameCards(file, ['namibia']);
+      await startWithProgress(page, file);
+      await page.getByRole('link', { name: /^Start/ }).click();
+      await current(page);
+      await nameField(page).fill('nambia');
+      await nameField(page).press('Enter');
+      await expect(didYouMean(page)).toHaveCount(3);
+      const vp = await viewport(page);
+      expect(vp.scrollWidth).toBeLessThanOrEqual(vp.width);
+      const panel = (await page.getByTestId('session-question').boundingBox())!;
+      const parts = [
+        nameField(page),
+        page.getByRole('button', { name: 'Submit' }),
+        page.getByRole('button', { name: "I don't know" }),
+        ...(await didYouMean(page).all()),
+      ];
+      for (const part of parts) {
+        const box = (await part.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(panel.x);
+        expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width);
+        expect(box.x + box.width).toBeLessThanOrEqual(vp.width - 16);
+      }
+    },
+  );
 });

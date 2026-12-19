@@ -17,7 +17,9 @@ async function openExercises(page: Page, query = '') {
   await globeHooked(page);
 }
 
-test('[SCR-30, SCR-C13] the playground opens on the Exercises tab, at France on L1', async ({ page }) => {
+test('[SCR-30, SCR-C13] the playground opens on the Exercises tab, at France on L1', async ({
+  page,
+}) => {
   await openExercises(page);
   await expect(exercisesTab(page)).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId('item-id')).toHaveText('country:france');
@@ -52,12 +54,18 @@ test('[SCR-30, SCR-C13, EXR-27] rung=name asks a country its name question, and 
   await expect(page.getByRole('textbox', { name: 'Country name' })).toHaveCount(0);
 });
 
-test('[SCR-30, SCR-C13] an unknown item is named, with a way back to France', { tag: '@nogl' }, async ({ page }) => {
-  await page.goto('/playground?item=country:atlantis');
-  await expect(page.getByTestId('column').getByRole('alert')).toContainText('country:atlantis', { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Show country:france' }).click();
-  await expect(page.getByTestId('item-id')).toHaveText('country:france', { timeout: 30_000 });
-});
+test(
+  '[SCR-30, SCR-C13] an unknown item is named, with a way back to France',
+  { tag: '@nogl' },
+  async ({ page }) => {
+    await page.goto('/playground?item=country:atlantis');
+    await expect(page.getByTestId('column').getByRole('alert')).toContainText('country:atlantis', {
+      timeout: 30_000,
+    });
+    await page.getByRole('button', { name: 'Show country:france' }).click();
+    await expect(page.getByTestId('item-id')).toHaveText('country:france', { timeout: 30_000 });
+  },
+);
 
 test('[SCR-30] an answer fills the last result', async ({ page }) => {
   await openExercises(page);
@@ -69,7 +77,9 @@ test('[SCR-30] an answer fills the last result', async ({ page }) => {
 
 test('[SCR-31, SCR-C13] the Globe tab puts the globe in each mode it picks', async ({ page }) => {
   await page.goto('/playground?mode=globe');
-  await expect(page.getByRole('heading', { name: 'Globe playground' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Globe playground' })).toBeVisible({
+    timeout: 30_000,
+  });
   await globeHooked(page);
   const globe = mode(page);
   await expect(globe).toHaveAttribute('data-mode', 'countryBorders');
@@ -95,14 +105,18 @@ test('[SCR-31, SCR-C13] the Globe tab puts the globe in each mode it picks', asy
   await expect(page.getByTestId('item-id')).toBeVisible({ timeout: 30_000 });
 });
 
-test('[SCR-25, SCR-C11] a failed load shows an error whose Retry loads again', { tag: '@nogl' }, async ({ page }) => {
-  let fail = true;
-  await page.route('**/data/countries.topo.json', (route) =>
-    fail ? route.fulfill({ status: 500, body: '' }) : route.continue(),
-  );
-  await page.goto('/playground');
-  await expect(page.getByTestId('column').getByRole('alert')).toContainText('HTTP 500');
-  fail = false;
-  await page.getByRole('button', { name: 'Retry' }).click();
-  await expect(page.getByTestId('item-id')).toBeVisible({ timeout: 30_000 });
-});
+test(
+  '[SCR-25, SCR-C11] a failed load shows an error whose Retry loads again',
+  { tag: '@nogl' },
+  async ({ page }) => {
+    let fail = true;
+    await page.route('**/data/countries.topo.json', (route) =>
+      fail ? route.fulfill({ status: 500, body: '' }) : route.continue(),
+    );
+    await page.goto('/playground');
+    await expect(page.getByTestId('column').getByRole('alert')).toContainText('HTTP 500');
+    fail = false;
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.getByTestId('item-id')).toBeVisible({ timeout: 30_000 });
+  },
+);

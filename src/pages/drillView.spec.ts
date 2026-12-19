@@ -14,7 +14,15 @@ import { earlyCountries, gateFillers, withFillersMastered } from '../engine/gate
 import type { Country, Place } from '../engine/types';
 import type { AreaFeature } from '../maps/geo';
 import type { CountryFeature, RegionFeature, RegionsData } from '../data/loaders';
-import { childRows, drillGlobe, itemNames, noChildrenText, resolveDrillRoute, sortOffMap, splitByFrame } from './drillView';
+import {
+  childRows,
+  drillGlobe,
+  itemNames,
+  noChildrenText,
+  resolveDrillRoute,
+  sortOffMap,
+  splitByFrame,
+} from './drillView';
 import { drillMode } from './progressGlobe';
 import { PROGRESS_COLOURS, itemLook } from './progressView';
 import { showsTestOutLink, testOutLabel, testOutPath } from './testOutView';
@@ -50,11 +58,10 @@ const regions = [
 // so are the early countries (CUR-21), so that France, Germany and Singapore each keep a gate.
 const fillers = gateFillers();
 const early = earlyCountries(3);
-const curriculum = buildCurriculum(
-  [...countries, ...early.countries, ...fillers],
-  regions,
-  [...places, ...early.places],
-);
+const curriculum = buildCurriculum([...countries, ...early.countries, ...fillers], regions, [
+  ...places,
+  ...early.places,
+]);
 
 // Mastered: L3 passed on two different days.
 const mastered = (itemId: string): ItemProgress =>
@@ -90,7 +97,11 @@ describe('[SCR-13, SCR-C09] resolveDrillRoute', () => {
   });
 
   it('resolves a region of the country by its full id', () => {
-    expect(resolve('fr', 'fr.idf')).toEqual({ kind: 'region', countryId: 'fr', regionId: 'fr.idf' });
+    expect(resolve('fr', 'fr.idf')).toEqual({
+      kind: 'region',
+      countryId: 'fr',
+      regionId: 'fr.idf',
+    });
   });
 
   it('sends a region of another country back to the country', () => {
@@ -192,7 +203,11 @@ describe('[SCR-14, SCR-C09] childRows', () => {
     const sg = countryItemId('sg');
     const rows = childRows(curriculum, {}, sg, new Map([[sg, 'Singapore']]));
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ tier: 'place', state: 'locked', unlockText: gateText('Singapore', 0) });
+    expect(rows[0]).toMatchObject({
+      tier: 'place',
+      state: 'locked',
+      unlockText: gateText('Singapore', 0),
+    });
     const open = childRows(curriculum, opened({ [sg]: mastered(sg) }), sg, new Map());
     expect(open[0]).toMatchObject({ state: 'new', unlockText: null });
   });
@@ -271,7 +286,13 @@ describe('[SCR-15, SCR-16, SCR-17] drillGlobe', () => {
     features: [region('xx.near', 'Near', 4, 4), region('xx.far', 'Far', -150, 60)],
     regions: [],
   };
-  const at = (id: string, country: string, region: string | null, lng: number, lat: number): Place => ({
+  const at = (
+    id: string,
+    country: string,
+    region: string | null,
+    lng: number,
+    lat: number,
+  ): Place => ({
     ...place(id, country, region),
     lng,
     lat,
@@ -329,7 +350,11 @@ describe('[SCR-16, SCR-C09] sortOffMap', () => {
       { id: 'a', name: 'Alaska', isRegion: true },
       { id: 'c', name: 'Gibraltar', isRegion: false },
     ];
-    expect(sortOffMap(entries).map((e) => e.name)).toEqual(['Alaska', 'Gibraltar', 'Navassa Island']);
+    expect(sortOffMap(entries).map((e) => e.name)).toEqual([
+      'Alaska',
+      'Gibraltar',
+      'Navassa Island',
+    ]);
     expect(entries[0]?.name).toBe('Navassa Island');
   });
 });
@@ -371,7 +396,13 @@ describe('[SCR-18, SCR-C09] the test-out link', () => {
 describe('[SCR-13, SCR-14, SCR-15, SCR-C08, SCR-C09] a region with no places', () => {
   // China, a gated country (the early countries hold more places), with Guangdong and Beijing
   // holding places and Wan Chai none (CUR-23).
-  const cnCountry: Country = { id: 'cn', name: 'China', places: 2, hasRegions: true, regions: ['cn.wc'] };
+  const cnCountry: Country = {
+    id: 'cn',
+    name: 'China',
+    places: 2,
+    hasRegions: true,
+    regions: ['cn.wc'],
+  };
   const cnPlaces = [place('canton', 'cn', 'cn.gd'), place('peking', 'cn', 'cn.bj')];
   const cn = buildCurriculum(
     [cnCountry, ...early.countries, ...fillers],
@@ -412,11 +443,18 @@ describe('[SCR-13, SCR-14, SCR-15, SCR-C08, SCR-C09] a region with no places', (
   });
 
   it('is listed under its country, with a link', () => {
-    expect(rowOf({}, wc)).toMatchObject({ name: 'Wan Chai', tier: 'region', href: '/progress/cn/cn.wc' });
+    expect(rowOf({}, wc)).toMatchObject({
+      name: 'Wan Chai',
+      tier: 'region',
+      href: '/progress/cn/cn.wc',
+    });
   });
 
   it('names the country while it is not mastered, and the gate while it is shut', () => {
-    expect(rowOf(opened({}), wc)).toMatchObject({ state: 'locked', unlockText: 'Master China to unlock' });
+    expect(rowOf(opened({}), wc)).toMatchObject({
+      state: 'locked',
+      unlockText: 'Master China to unlock',
+    });
     expect(rowOf({ [china]: mastered(china) }, wc)).toMatchObject({
       state: 'locked',
       unlockText: "Opens once you've mastered 150 countries, 1 so far",
@@ -437,13 +475,21 @@ describe('[SCR-13, SCR-14, SCR-15, SCR-C08, SCR-C09] a region with no places', (
       state: 'new',
       unlockText: null,
     });
-    expect(rowOf({ ...progress, [wc]: answered(wc) }, wc)).toMatchObject({ state: 'learning', unlockText: null });
+    expect(rowOf({ ...progress, [wc]: answered(wc) }, wc)).toMatchObject({
+      state: 'learning',
+      unlockText: null,
+    });
   });
 
   it('fills every region of the country on its globe, the one with no places too', () => {
     const progress = opened({ [china]: mastered(china) });
     const features = [gd, bj, wc].map((id) => ({ ...regionFeature, id: itemKey(id) }));
-    const mode = drillMode(features, (id) => itemLook(cn, progress, regionItemId(id)).fill, [], () => null);
+    const mode = drillMode(
+      features,
+      (id) => itemLook(cn, progress, regionItemId(id)).fill,
+      [],
+      () => null,
+    );
     expect(mode.kind === 'progress' && mode.fills).toEqual({
       'cn.gd': PROGRESS_COLOURS.new,
       'cn.bj': PROGRESS_COLOURS.new,

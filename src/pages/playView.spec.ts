@@ -30,7 +30,10 @@ import {
   roundsPoints,
 } from './playView';
 
-const rounds: FiveTapsRound[] = FIVE_TAPS_ROUNDS.map((round, i) => ({ itemId: `place:p${i}`, ...round }));
+const rounds: FiveTapsRound[] = FIVE_TAPS_ROUNDS.map((round, i) => ({
+  itemId: `place:p${i}`,
+  ...round,
+}));
 const tap = (maptapScore: number): ExerciseResult => ({
   rating: Rating.Good,
   correct: true,
@@ -128,7 +131,7 @@ describe('[GAM-C04] the dev seed', () => {
   });
 });
 
-describe('[GAM-C03, GAM-08, GRD-31] flagging a round\'s place', () => {
+describe("[GAM-C03, GAM-08, GRD-31] flagging a round's place", () => {
   const HOUR = 3_600_000;
   const DAY = 24 * HOUR;
   const early = earlyCountries(2);
@@ -136,27 +139,54 @@ describe('[GAM-C03, GAM-08, GRD-31] flagging a round\'s place', () => {
   const country = countryItemId('early-0');
   const placeId = placeItemId('early-0-0');
   const names = new Map([[country, 'Early Zero']]);
-  const result = { rating: Rating.Good, correct: true, timeMs: 4321, km: 77, maptapScore: 93 } as ExerciseResult;
+  const result = {
+    rating: Rating.Good,
+    correct: true,
+    timeMs: 4321,
+    km: 77,
+    maptapScore: 93,
+  } as ExerciseResult;
   const at = (time: string) => new Date(`2026-03-10T${time}:00Z`);
-  const flag = (before: ItemProgress | undefined, when: Date) => flagEntry(before, placeId, result, when, 0);
+  const flag = (before: ItemProgress | undefined, when: Date) =>
+    flagEntry(before, placeId, result, when, 0);
   const masteredCountry: ItemProgress = {
     ...createProgress(country, at('09:00')),
     rung: 3,
     highestRung: 3,
     l3PassDays: ['2026-01-10', '2026-01-20'],
     introducedAt: 1,
-    cards: { 3: { due: at('09:00').getTime() + 30 * DAY, stability: 30, difficulty: 5, scheduled_days: 30, learning_steps: 0, reps: 4, lapses: 0, state: 2, last_review: at('09:00').getTime() - DAY } },
+    cards: {
+      3: {
+        due: at('09:00').getTime() + 30 * DAY,
+        stability: 30,
+        difficulty: 5,
+        scheduled_days: 30,
+        learning_steps: 0,
+        reps: 4,
+        lapses: 0,
+        state: 2,
+        last_review: at('09:00').getTime() - DAY,
+      },
+    },
   };
   /** An introduced place at `rung`, last answered yesterday, with `run` as its run of counted answers. */
   const introduced = (rung: Rung, run: { passes: number; misses: number } | null): ItemProgress => {
-    const base = applyAnswer(createProgress(placeId, at('10:00')), 1, Rating.Good, new Date(at('10:00').getTime() - DAY), '2026-03-09');
+    const base = applyAnswer(
+      createProgress(placeId, at('10:00')),
+      1,
+      Rating.Good,
+      new Date(at('10:00').getTime() - DAY),
+      '2026-03-09',
+    );
     const card = base.cards[1]!;
     return {
       ...base,
       rung,
       highestRung: rung,
       cards: { [rung]: card },
-      ...(run ? { ladder: { at: at('10:00').getTime() - DAY, easy: 0, ...run } } : { ladder: undefined }),
+      ...(run
+        ? { ladder: { at: at('10:00').getTime() - DAY, easy: 0, ...run } }
+        : { ladder: undefined }),
     } as ItemProgress;
   };
 
@@ -171,8 +201,17 @@ describe('[GAM-C03, GAM-08, GRD-31] flagging a round\'s place', () => {
     it('[GAM-08] is review for an introduced place and new for one never answered, once unlocked', () => {
       const open = { [country]: masteredCountry };
       expect(flagStatus(curriculum, open, placeId, names)).toEqual({ kind: 'new' });
-      expect(flagStatus(curriculum, { ...open, [placeId]: createProgress(placeId, at('10:00')) }, placeId, names)).toEqual({ kind: 'new' });
-      expect(flagStatus(curriculum, { ...open, [placeId]: introduced(1, null) }, placeId, names)).toEqual({ kind: 'review' });
+      expect(
+        flagStatus(
+          curriculum,
+          { ...open, [placeId]: createProgress(placeId, at('10:00')) },
+          placeId,
+          names,
+        ),
+      ).toEqual({ kind: 'new' });
+      expect(
+        flagStatus(curriculum, { ...open, [placeId]: introduced(1, null) }, placeId, names),
+      ).toEqual({ kind: 'review' });
     });
   });
 
@@ -183,27 +222,30 @@ describe('[GAM-C03, GAM-08, GRD-31] flagging a round\'s place', () => {
       [2, { passes: 0, misses: 1 }, 1],
       [3, null, 3],
       [3, { passes: 0, misses: 1 }, 2],
-    ] as const)('[GRD-31] an introduced place at L%i, run %j, is rated Again, counted, and at L%i', (rung, run, to) => {
-      const before = introduced(rung, run);
-      const { after, entry } = flag(before, at('10:00'));
-      expect(after.rung).toBe(to);
-      expect(after.ladder?.at).toBe(at('10:00').getTime());
-      expect(after.ladder?.passes).toBe(0);
-      expect(after.introducedAt).toBe(before.introducedAt);
-      expect(entry.progress).toBe(after);
-      expect(entry.answer).toEqual({
-        itemId: placeId,
-        rung,
-        rating: Rating.Again,
-        correct: false,
-        timeMs: 4321,
-        km: 77,
-        maptapScore: 93,
-        at: at('10:00').getTime(),
-        dayKey: localDayKey(at('10:00'), 0),
-        flag: true,
-      });
-    });
+    ] as const)(
+      '[GRD-31] an introduced place at L%i, run %j, is rated Again, counted, and at L%i',
+      (rung, run, to) => {
+        const before = introduced(rung, run);
+        const { after, entry } = flag(before, at('10:00'));
+        expect(after.rung).toBe(to);
+        expect(after.ladder?.at).toBe(at('10:00').getTime());
+        expect(after.ladder?.passes).toBe(0);
+        expect(after.introducedAt).toBe(before.introducedAt);
+        expect(entry.progress).toBe(after);
+        expect(entry.answer).toEqual({
+          itemId: placeId,
+          rung,
+          rating: Rating.Again,
+          correct: false,
+          timeMs: 4321,
+          km: 77,
+          maptapScore: 93,
+          at: at('10:00').getTime(),
+          dayKey: localDayKey(at('10:00'), 0),
+          flag: true,
+        });
+      },
+    );
 
     it('[GRD-31] is next due 2 hours after the flag, at its current rung', () => {
       const { after } = flag(introduced(2, null), at('10:00'));
@@ -232,7 +274,12 @@ describe('[GAM-C03, GAM-08, GRD-31] flagging a round\'s place', () => {
     });
 
     it('[GRD-31] a placement review seed never answered is no longer mastered once flagged', () => {
-      const seed = seedFromPlacement(placeId, 'passed', new Date(at('10:00').getTime() - DAY), '2026-03-09');
+      const seed = seedFromPlacement(
+        placeId,
+        'passed',
+        new Date(at('10:00').getTime() - DAY),
+        '2026-03-09',
+      );
       expect(isMastered(seed)).toBe(true);
       expect(isMastered(flag(seed, at('10:00')).after)).toBe(false);
     });
@@ -246,12 +293,19 @@ describe('[GAM-C03, GAM-08, GRD-31] flagging a round\'s place', () => {
 
     it('[GAM-C03, GAM-17] a country is never locked: review once started, else new', () => {
       expect(flagStatus(curriculum, {}, country, names)).toEqual({ kind: 'new' });
-      expect(flagStatus(curriculum, { [country]: createProgress(country, at('10:00')) }, country, names)).toEqual({ kind: 'new' });
-      expect(flagStatus(curriculum, { [country]: masteredCountry }, country, names)).toEqual({ kind: 'review' });
+      expect(
+        flagStatus(curriculum, { [country]: createProgress(country, at('10:00')) }, country, names),
+      ).toEqual({ kind: 'new' });
+      expect(flagStatus(curriculum, { [country]: masteredCountry }, country, names)).toEqual({
+        kind: 'review',
+      });
     });
 
     it('[GAM-C03, GAM-17] Hot & Cold flags with timeMs 0 and no km or maptap score', () => {
-      const started = { ...masteredCountry, cards: { 3: { ...masteredCountry.cards[3]!, last_review: at('09:00').getTime() - DAY } } };
+      const started = {
+        ...masteredCountry,
+        cards: { 3: { ...masteredCountry.cards[3]!, last_review: at('09:00').getTime() - DAY } },
+      };
       const { entry } = flagEntry(started, country, { timeMs: 0 }, at('10:00'), 0);
       expect(entry.answer).toEqual({
         itemId: country,

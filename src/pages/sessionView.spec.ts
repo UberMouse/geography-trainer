@@ -76,7 +76,10 @@ describe('the full tree', () => {
     type: 'city',
     level: 1,
   });
-  const places = [place('paris', 'fr', 'fr.idf'), place('brest', 'fr', 'fr.bre'), place('tokyo', 'jp', null),
+  const places = [
+    place('paris', 'fr', 'fr.idf'),
+    place('brest', 'fr', 'fr.bre'),
+    place('tokyo', 'jp', null),
     place('arlon', 'be', 'be.lux'),
     place('lux-city', 'lu', null),
   ];
@@ -86,7 +89,11 @@ describe('the full tree', () => {
   const early = earlyCountries(3);
   const curriculum = buildCurriculum(
     [...countries, ...early.countries, ...fillers],
-    [{ id: 'fr.idf', country: 'fr' }, { id: 'fr.bre', country: 'fr' }, { id: 'be.lux', country: 'be' }],
+    [
+      { id: 'fr.idf', country: 'fr' },
+      { id: 'fr.bre', country: 'fr' },
+      { id: 'be.lux', country: 'be' },
+    ],
     [...places, ...early.places],
   );
   const open = withFillersMastered({}, mastered('country:filler'), fillers);
@@ -128,7 +135,9 @@ describe('the full tree', () => {
 
   describe('[SES-23, SES-C07] unlockLines', () => {
     it('says regions for a regions-tier country, places for the rest and a region', () => {
-      expect(unlockLines(curriculum, open, ['country:fr', 'country:jp', 'region:fr.bre'], nameOf)).toEqual([
+      expect(
+        unlockLines(curriculum, open, ['country:fr', 'country:jp', 'region:fr.bre'], nameOf),
+      ).toEqual([
         { id: 'country:fr', text: "Unlocked: France's regions" },
         { id: 'country:jp', text: "Unlocked: Japan's places" },
         { id: 'region:fr.bre', text: "Unlocked: Brittany's places (France)" },
@@ -144,9 +153,14 @@ describe('the full tree', () => {
     });
 
     it('lists an item mastered twice once and skips items that unlock nothing', () => {
-      expect(unlockLines(curriculum, open, ['country:jp', 'place:tokyo', 'country:xx', 'country:jp'], nameOf)).toEqual([
-        { id: 'country:jp', text: "Unlocked: Japan's places" },
-      ]);
+      expect(
+        unlockLines(
+          curriculum,
+          open,
+          ['country:jp', 'place:tokyo', 'country:xx', 'country:jp'],
+          nameOf,
+        ),
+      ).toEqual([{ id: 'country:jp', text: "Unlocked: Japan's places" }]);
     });
 
     it('is empty when nothing was mastered', () => {
@@ -154,14 +168,27 @@ describe('the full tree', () => {
     });
 
     it('names the gate for a country whose gate is still shut, with no test-out', () => {
-      const progress = { 'country:fr': mastered('country:fr'), 'country:jp': mastered('country:jp') };
-      expect(unlockLines(curriculum, progress, ['country:fr', 'country:jp', 'region:fr.bre'], nameOf)).toEqual([
-        { id: 'country:fr', text: "France: its regions open once you've mastered 150 countries (2 so far)" },
-        { id: 'country:jp', text: "Japan: its places open once you've mastered 150 countries (2 so far)" },
+      const progress = {
+        'country:fr': mastered('country:fr'),
+        'country:jp': mastered('country:jp'),
+      };
+      expect(
+        unlockLines(curriculum, progress, ['country:fr', 'country:jp', 'region:fr.bre'], nameOf),
+      ).toEqual([
+        {
+          id: 'country:fr',
+          text: "France: its regions open once you've mastered 150 countries (2 so far)",
+        },
+        {
+          id: 'country:jp',
+          text: "Japan: its places open once you've mastered 150 countries (2 so far)",
+        },
         { id: 'region:fr.bre', text: "Unlocked: Brittany's places (France)" },
       ]);
       expect(showsTestOutLink(curriculum, progress, new Set(), 'country:fr')).toBe(false);
-      expect(showsTestOutLink(curriculum, { ...open, ...progress }, new Set(), 'country:fr')).toBe(true);
+      expect(showsTestOutLink(curriculum, { ...open, ...progress }, new Set(), 'country:fr')).toBe(
+        true,
+      );
     });
 
     describe('a country with regions that hold no places', () => {
@@ -181,8 +208,13 @@ describe('the full tree', () => {
 
       it('says the last region with places to be mastered also opened them, once', () => {
         const progress = { ...open, ...done('country:fr', 'region:fr.idf', 'region:fr.bre') };
-        expect(unlockLines(withCrozet, progress, ['region:fr.bre', 'region:fr.idf'], named)).toEqual([
-          { id: 'region:fr.bre', text: "Unlocked: Brittany's places (France), and France's regions with no places" },
+        expect(
+          unlockLines(withCrozet, progress, ['region:fr.bre', 'region:fr.idf'], named),
+        ).toEqual([
+          {
+            id: 'region:fr.bre',
+            text: "Unlocked: Brittany's places (France), and France's regions with no places",
+          },
           { id: 'region:fr.idf', text: "Unlocked: Ile-de-France's places (France)" },
         ]);
       });
@@ -219,16 +251,19 @@ describe('the full tree', () => {
 });
 
 describe('[SES-31, SES-C07] nameLines', () => {
-  const nameOf = (id: string) => ({ 'country:fr': 'France', 'country:pe': 'Peru', 'country:jp': 'Japan' })[id] ?? id;
+  const nameOf = (id: string) =>
+    ({ 'country:fr': 'France', 'country:pe': 'Peru', 'country:jp': 'Japan' })[id] ?? id;
 
   it('names the countries mastered, in answer order, once each', () => {
     expect(nameLines(['country:fr', 'country:pe'], nameOf)).toEqual([
       { id: 'names', text: 'France and Peru can now be named from the globe.' },
     ]);
-    expect(nameLines(['country:pe', 'country:fr', 'country:pe', 'country:jp'], nameOf)[0]?.text).toBe(
-      'Peru, France and Japan can now be named from the globe.',
+    expect(
+      nameLines(['country:pe', 'country:fr', 'country:pe', 'country:jp'], nameOf)[0]?.text,
+    ).toBe('Peru, France and Japan can now be named from the globe.');
+    expect(nameLines(['country:fr'], nameOf)[0]?.text).toBe(
+      'France can now be named from the globe.',
     );
-    expect(nameLines(['country:fr'], nameOf)[0]?.text).toBe('France can now be named from the globe.');
   });
 
   it('leaves out regions and places, and says nothing when no country was mastered', () => {
@@ -278,25 +313,35 @@ describe('[SES-23, SES-C07] gateOpenedLines', () => {
       mastered('country:filler'),
       fillers.slice(0, n),
     );
-  const fillerIds = (from: number, to: number) => fillers.slice(from, to).map((f) => `country:${f.id}`);
+  const fillerIds = (from: number, to: number) =>
+    fillers.slice(from, to).map((f) => `country:${f.id}`);
 
   it('names 60 when the session brings the count from below 60 to 60', () => {
     expect(gateOpenedLines(curriculum, progressWith(58), ['country:big', 'place:b0'])).toEqual([
-      { id: 'gate:60', text: "You've mastered 60 countries: regions and places are open for 1 of them", opened: 1 },
+      {
+        id: 'gate:60',
+        text: "You've mastered 60 countries: regions and places are open for 1 of them",
+        opened: 1,
+      },
     ]);
   });
 
   it('names 150 when the session brings the count from below 150 to 150 or more', () => {
-    expect(gateOpenedLines(curriculum, progressWith(149), ['country:small', ...fillerIds(147, 149)])).toEqual([
-      { id: 'gate:150', text: "You've mastered 150 countries: regions and places are open for 1 of them", opened: 1 },
+    expect(
+      gateOpenedLines(curriculum, progressWith(149), ['country:small', ...fillerIds(147, 149)]),
+    ).toEqual([
+      {
+        id: 'gate:150',
+        text: "You've mastered 150 countries: regions and places are open for 1 of them",
+        opened: 1,
+      },
     ]);
   });
 
   it('gives both lines, 60 then 150, for a session that crosses both', () => {
-    expect(gateOpenedLines(curriculum, progressWith(148), fillerIds(0, 148)).map((l) => l.id)).toEqual([
-      'gate:60',
-      'gate:150',
-    ]);
+    expect(
+      gateOpenedLines(curriculum, progressWith(148), fillerIds(0, 148)).map((l) => l.id),
+    ).toEqual(['gate:60', 'gate:150']);
   });
 
   it('counts every mastered country of the wave with children', () => {
@@ -310,7 +355,11 @@ describe('[SES-23, SES-C07] gateOpenedLines', () => {
       fillers.slice(0, 57),
     );
     expect(gateOpenedLines(curriculum, progress, ['country:big'])).toEqual([
-      { id: 'gate:60', text: "You've mastered 60 countries: regions and places are open for 2 of them", opened: 2 },
+      {
+        id: 'gate:60',
+        text: "You've mastered 60 countries: regions and places are open for 2 of them",
+        opened: 2,
+      },
     ]);
   });
 
@@ -344,7 +393,9 @@ describe('[SES-23, SES-C07] gateOpenedLines', () => {
   it('gives no line for a session that crosses no gate, and counts a repeated id once', () => {
     expect(gateOpenedLines(curriculum, progressWith(59), ['country:small'])).toEqual([]);
     expect(gateOpenedLines(curriculum, progressWith(56), ['country:big'])).toEqual([]);
-    expect(gateOpenedLines(curriculum, progressWith(58), ['country:big', 'country:big', 'place:b0'])).toHaveLength(1);
+    expect(
+      gateOpenedLines(curriculum, progressWith(58), ['country:big', 'country:big', 'place:b0']),
+    ).toHaveLength(1);
     expect(gateOpenedLines(curriculum, progressWith(58), [])).toEqual([]);
   });
 });
@@ -358,7 +409,13 @@ describe('[SES-23, SES-C05, SES-C07] withGateRecheck', () => {
 
   it('adds only country ids, after the testable ones, in mastered order and once each', () => {
     const mastery = {
-      mastered: ['country:peru', 'region:fr.bre', 'country:chile', 'country:japan', 'country:chile'],
+      mastered: [
+        'country:peru',
+        'region:fr.bre',
+        'country:chile',
+        'country:japan',
+        'country:chile',
+      ],
       testable: ['region:fr.bre'],
     };
     expect(withGateRecheck(mastery, (id) => id !== 'country:japan')).toEqual({
@@ -415,7 +472,10 @@ describe('[SES-25, SES-C07] withMastered', () => {
   it('adds the item in answer order, to testable only when it can be tested out of', () => {
     const start = { mastered: ['country:france'], testable: ['country:france'] };
     const peru = withMastered(start, 'country:peru', false);
-    expect(peru).toEqual({ mastered: ['country:france', 'country:peru'], testable: ['country:france'] });
+    expect(peru).toEqual({
+      mastered: ['country:france', 'country:peru'],
+      testable: ['country:france'],
+    });
     expect(withMastered(peru, 'country:chile', true)).toEqual({
       mastered: ['country:france', 'country:peru', 'country:chile'],
       testable: ['country:france', 'country:chile'],
@@ -463,7 +523,13 @@ describe('[SES-10, SES-11] a fresh learner answering correctly and unhurried', (
       asked.add(question.rung);
       // A correct L1 answer slower than MC_FAST_MS (Good); a correct tap inside the border (Good).
       const rating = question.rung === 1 ? gradeMultipleChoice(true, MC_FAST_MS + 1) : Rating.Good;
-      const { after } = answerEntry(progress[question.itemId], question, { rating, correct: true, timeMs: MC_FAST_MS + 1 }, now, 0);
+      const { after } = answerEntry(
+        progress[question.itemId],
+        question,
+        { rating, correct: true, timeMs: MC_FAST_MS + 1 },
+        now,
+        0,
+      );
       progress[question.itemId] = after;
       run = answerCurrent(run, { correct: true });
     }
@@ -486,13 +552,34 @@ describe('[SES-10, SES-13, SES-15] sessionPageReducer', () => {
   const run = initial.run;
 
   it('starts a new session on a fresh run with empty mastery, and a resumed one on its run and mastery', () => {
-    expect(initial).toEqual({ run, answeredRun: null, recordFailed: false, mastery: { mastered: [], testable: [] }, progress: {} });
-    const resumed = initialSessionPageState({ run: other, mastered: ['a'], testable: ['b'] }, questions(3), progress);
-    expect(resumed).toEqual({ run: other, answeredRun: null, recordFailed: false, mastery: { mastered: ['a'], testable: ['b'] }, progress });
+    expect(initial).toEqual({
+      run,
+      answeredRun: null,
+      recordFailed: false,
+      mastery: { mastered: [], testable: [] },
+      progress: {},
+    });
+    const resumed = initialSessionPageState(
+      { run: other, mastered: ['a'], testable: ['b'] },
+      questions(3),
+      progress,
+    );
+    expect(resumed).toEqual({
+      run: other,
+      answeredRun: null,
+      recordFailed: false,
+      mastery: { mastered: ['a'], testable: ['b'] },
+      progress,
+    });
   });
 
   it('answered sets the progress, the mastery and the answered run, and keeps the run', () => {
-    const state = sessionPageReducer(initial, { type: 'answered', progress, mastery, answeredRun: other });
+    const state = sessionPageReducer(initial, {
+      type: 'answered',
+      progress,
+      mastery,
+      answeredRun: other,
+    });
     expect(state.progress).toBe(progress);
     expect(state.mastery).toBe(mastery);
     expect(state.answeredRun).toBe(other);
@@ -538,7 +625,9 @@ describe('[SES-25, SES-23, SES-C07] masteryAfterAnswer', () => {
       mastered: ['country:france', 'country:peru'],
       testable: ['country:france', 'country:peru'],
     });
-    expect(masteryAfterAnswer(start, 'country:peru', undefined, done, (id) => id !== 'country:peru')).toEqual({
+    expect(
+      masteryAfterAnswer(start, 'country:peru', undefined, done, (id) => id !== 'country:peru'),
+    ).toEqual({
       mastered: ['country:france', 'country:peru'],
       testable: ['country:france'],
     });
@@ -551,7 +640,9 @@ describe('[SES-25, SES-23, SES-C07] masteryAfterAnswer', () => {
 
   it('rechecks the gate: a country mastered earlier becomes testable once it can be', () => {
     const shut = { mastered: ['country:france'], testable: [] };
-    expect(masteryAfterAnswer(shut, 'country:peru', undefined, fresh, (id) => id === 'country:france')).toEqual({
+    expect(
+      masteryAfterAnswer(shut, 'country:peru', undefined, fresh, (id) => id === 'country:france'),
+    ).toEqual({
       mastered: ['country:france'],
       testable: ['country:france'],
     });
@@ -568,6 +659,9 @@ describe('[SES-25, SES-23, SES-C07] masteryAfterAnswer', () => {
     const thrown = masteryAfterAnswer(start, 'country:peru', fresh, done, () => {
       throw new Error('no');
     });
-    expect(thrown).toEqual({ mastered: ['country:france', 'country:peru'], testable: ['country:france'] });
+    expect(thrown).toEqual({
+      mastered: ['country:france', 'country:peru'],
+      testable: ['country:france'],
+    });
   });
 });

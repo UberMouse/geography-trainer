@@ -63,7 +63,13 @@ interface TestOutData {
   items: ReadonlyMap<string, ExerciseItem>;
 }
 
-function Loaded({ world, route }: { world: WorldData; route: Extract<TestOutRoute, { kind: 'run' }> }) {
+function Loaded({
+  world,
+  route,
+}: {
+  world: WorldData;
+  route: Extract<TestOutRoute, { kind: 'run' }>;
+}) {
   const { itemId, countryId } = route;
   const [data, reload] = useLoaded(`test-out:${itemId}`, async (): Promise<TestOutData> => {
     const { countries, places, progress, curriculum } = world;
@@ -74,9 +80,10 @@ function Loaded({ world, route }: { world: WorldData; route: Extract<TestOutRout
     const items = new Map(
       pool.map((p) => [p.itemId, buildExerciseItem(p.itemId, { countries, places, regions })]),
     );
-    const name = itemTier(itemId) === 'region'
-      ? (regions?.regions.find((r) => regionItemId(r.id) === itemId)?.name ?? itemId)
-      : (countries.countries.find((c) => c.id === countryId)?.name ?? countryId);
+    const name =
+      itemTier(itemId) === 'region'
+        ? (regions?.regions.find((r) => regionItemId(r.id) === itemId)?.name ?? itemId)
+        : (countries.countries.find((c) => c.id === countryId)?.name ?? countryId);
     return { name, pool, items };
   });
   return (

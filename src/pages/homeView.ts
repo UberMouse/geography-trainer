@@ -12,7 +12,8 @@ import { COUNTRIES_SCOPE, placementKey } from '../storage/placementKeys';
  * placement seed alone is not studied) and some country is left to place.
  */
 export const offersPlacement = (curriculum: Curriculum, progress: ProgressMap): boolean =>
-  !Object.values(progress).some(isStudied) && placementPool(curriculum, progress, 'countries').length > 0;
+  !Object.values(progress).some(isStudied) &&
+  placementPool(curriculum, progress, 'countries').length > 0;
 
 /**
  * Whether Home shows the placement offer: `offersPlacement` holds and the countries test has no

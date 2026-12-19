@@ -66,13 +66,19 @@ describe('[TLG-08] verify runs the e2e tests for the change', () => {
   });
 
   it('picks the spec entries the changed lines sit in', () => {
-    expect(selectE2e([edit('spec/features/session.md', [3], SPEC)])).toEqual({ all: false, ids: ['SES-10'] });
+    expect(selectE2e([edit('spec/features/session.md', [3], SPEC)])).toEqual({
+      all: false,
+      ids: ['SES-10'],
+    });
     expect(selectE2e([edit('spec/features/session.md', [9, 16], SPEC)])).toEqual({
       all: false,
       ids: ['SES-10', 'SES-11'],
     });
     // A line above the first entry is in none.
-    expect(selectE2e([edit('spec/features/session.md', [1], SPEC)])).toEqual({ all: false, ids: [] });
+    expect(selectE2e([edit('spec/features/session.md', [1], SPEC)])).toEqual({
+      all: false,
+      ids: [],
+    });
   });
 
   it('picks every entry of a new spec file', () => {

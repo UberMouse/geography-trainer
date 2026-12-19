@@ -2,16 +2,30 @@ import { describe, expect, it } from 'vitest';
 import realCountries from '../../public/data/countries.topo.json';
 import { countryDisplayName, type CountryProps } from '../data/loaders';
 import { countryItemId } from './curriculum';
-import { COUNTRY_ALIASES, MATCH_MAX_SUGGESTIONS, matchCountryName, normalizeName, SHARED_NAMES } from './countryNames';
+import {
+  COUNTRY_ALIASES,
+  MATCH_MAX_SUGGESTIONS,
+  matchCountryName,
+  normalizeName,
+  SHARED_NAMES,
+} from './countryNames';
 
 // The committed countries, named as `loadCountries` names them (STO-C10), under their item ids.
 const COUNTRIES = (
-  realCountries as unknown as { objects: { countries: { geometries: { id: string; properties: CountryProps }[] } } }
-).objects.countries.geometries.map((g) => ({ id: countryItemId(g.id), name: countryDisplayName(g.properties) }));
+  realCountries as unknown as {
+    objects: { countries: { geometries: { id: string; properties: CountryProps }[] } };
+  }
+).objects.countries.geometries.map((g) => ({
+  id: countryItemId(g.id),
+  name: countryDisplayName(g.properties),
+}));
 
 const match = (text: string) => matchCountryName(text, COUNTRIES);
 const exact = (id: string) => ({ kind: 'exact', countryId: `country:${id}` });
-const suggest = (...ids: string[]) => ({ kind: 'suggest', countryIds: ids.map((i) => `country:${i}`) });
+const suggest = (...ids: string[]) => ({
+  kind: 'suggest',
+  countryIds: ids.map((i) => `country:${i}`),
+});
 
 describe('[EXR-26] what typed text matches', () => {
   it.each([
@@ -77,9 +91,11 @@ describe('[EXR-C10] matchCountryName', () => {
   it('lists only countries in the committed data under keys that are no country form', () => {
     const ids = new Set<string>(COUNTRIES.map((c) => c.id));
     const forms = new Set(
-      COUNTRIES.flatMap((c) => [c.name, c.name.replace(/\s*\([^()]*\)\s*$/, ''), ...(COUNTRY_ALIASES[c.id] ?? [])]).map(
-        normalizeName,
-      ),
+      COUNTRIES.flatMap((c) => [
+        c.name,
+        c.name.replace(/\s*\([^()]*\)\s*$/, ''),
+        ...(COUNTRY_ALIASES[c.id] ?? []),
+      ]).map(normalizeName),
     );
     for (const [key, listed] of Object.entries(SHARED_NAMES)) {
       expect(forms.has(normalizeName(key)), key).toBe(false);
@@ -88,7 +104,8 @@ describe('[EXR-C10] matchCountryName', () => {
   });
 
   it('is exact for every country by its own display name', () => {
-    for (const c of COUNTRIES) expect(match(c.name), c.name).toEqual({ kind: 'exact', countryId: c.id });
+    for (const c of COUNTRIES)
+      expect(match(c.name), c.name).toEqual({ kind: 'exact', countryId: c.id });
   });
 
   it('allows no edits under 4 letters, one under 8 and two from 8', () => {
@@ -105,12 +122,18 @@ describe('[EXR-C10] matchCountryName', () => {
   });
 
   it('counts an adjacent swap as one edit', () => {
-    expect(matchCountryName('abdc', [{ id: 'a', name: 'Abcd' }])).toEqual({ kind: 'suggest', countryIds: ['a'] });
+    expect(matchCountryName('abdc', [{ id: 'a', name: 'Abcd' }])).toEqual({
+      kind: 'suggest',
+      countryIds: ['a'],
+    });
   });
 
   it('offers at most three, sorted by name', () => {
     const five = ['Malb', 'Mala', 'Male', 'Malc', 'Mald'].map((name) => ({ id: name, name }));
-    expect(matchCountryName('Malz', five)).toEqual({ kind: 'suggest', countryIds: ['Mala', 'Malb', 'Malc'] });
+    expect(matchCountryName('Malz', five)).toEqual({
+      kind: 'suggest',
+      countryIds: ['Mala', 'Malb', 'Malc'],
+    });
   });
 
   it('throws, naming the form, when two countries share one', () => {

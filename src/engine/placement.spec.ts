@@ -11,7 +11,13 @@ import {
 } from './config';
 import * as config from './config';
 import { buildCurriculum, type Curriculum } from './curriculum';
-import { applyAnswer, createProgress, localDayKey, seedFromPlacement, type ItemProgress } from './srs';
+import {
+  applyAnswer,
+  createProgress,
+  localDayKey,
+  seedFromPlacement,
+  type ItemProgress,
+} from './srs';
 import type { Country, Place, Region } from './types';
 import { earlyCountries, gateFillers, withFillersMastered } from './gateFixtures';
 import {
@@ -55,7 +61,11 @@ const makeItems = (perLevel: number): PlacementItem[] =>
   }));
 
 /** Runs the test to the end; `credit(level)` is what the learner earns at that level. */
-function run(items: PlacementItem[], seed: number, credit: (level: number, rng: () => number) => PlacementCredit) {
+function run(
+  items: PlacementItem[],
+  seed: number,
+  credit: (level: number, rng: () => number) => PlacementCredit,
+) {
   const rng = mulberry32(seed);
   const learner = mulberry32(seed * 7919 + 1);
   let state: PlacementState = startPlacement(items, rng);
@@ -69,11 +79,16 @@ function run(items: PlacementItem[], seed: number, credit: (level: number, rng: 
 }
 
 /** A learner who knows everything up to `k` and nothing above. */
-const upTo = (k: number) => (level: number): PlacementCredit => (level <= k ? 1 : 0);
+const upTo =
+  (k: number) =>
+  (level: number): PlacementCredit =>
+    level <= k ? 1 : 0;
 
 /** A learner of true ability `k` who passes with the model's own probability. */
-const noisy = (k: number) => (level: number, rng: () => number): PlacementCredit =>
-  rng() < knowProbability(k, level) ? 1 : 0;
+const noisy =
+  (k: number) =>
+  (level: number, rng: () => number): PlacementCredit =>
+    rng() < knowProbability(k, level) ? 1 : 0;
 
 describe('placement ability estimate', () => {
   for (const k of [2, 4, 6]) {
@@ -108,9 +123,15 @@ describe('placement ability estimate', () => {
     for (const seed of [1, 2, 3, 4]) {
       const { result } = run(makeItems(25), seed, credit);
       expect(result.estimate, `seed=${seed}`).toBeGreaterThanOrEqual(3);
-      const easiest = makeItems(25).filter((i) => i.level === 1 && result.outcomes[i.itemId] !== 'passed');
+      const easiest = makeItems(25).filter(
+        (i) => i.level === 1 && result.outcomes[i.itemId] !== 'passed',
+      );
       // Untested level-1 items are very likely known: confirmed in review, not taught from L1.
-      expect(easiest.every((i) => ['likelyKnown', 'untestedAtOrBelow', 'close'].includes(result.outcomes[i.itemId]!))).toBe(true);
+      expect(
+        easiest.every((i) =>
+          ['likelyKnown', 'untestedAtOrBelow', 'close'].includes(result.outcomes[i.itemId]!),
+        ),
+      ).toBe(true);
     }
   });
 
@@ -154,7 +175,9 @@ describe('placement ability estimate', () => {
   });
 
   it('[PLC-11] stops early once confident, and at the question limit otherwise', () => {
-    const lengths = [1, 2, 3, 4, 5, 6].map((seed) => run(makeItems(25), seed, upTo(5)).asked.length);
+    const lengths = [1, 2, 3, 4, 5, 6].map(
+      (seed) => run(makeItems(25), seed, upTo(5)).asked.length,
+    );
     expect(Math.min(...lengths)).toBeLessThan(PLACEMENT_MAX_QUESTIONS);
     expect(Math.max(...lengths)).toBeLessThanOrEqual(PLACEMENT_MAX_QUESTIONS);
   });
@@ -251,7 +274,8 @@ describe('placement ability estimate', () => {
     for (const item of items) {
       const outcome = outcomes[item.itemId]!;
       const c = credits[item.itemId];
-      if (c !== undefined) expect(outcome).toBe(c === 1 ? 'passed' : c === 0.5 ? 'close' : 'failed');
+      if (c !== undefined)
+        expect(outcome).toBe(c === 1 ? 'passed' : c === 0.5 ? 'close' : 'failed');
       else if (item.level === 1) expect(outcome).toBe('likelyKnown');
       else if (item.level === 8) expect(outcome).toBe('aboveEstimate');
       expect(outcome === 'likelyKnown').toBe(confidence[item.itemId] !== undefined);
@@ -293,7 +317,10 @@ describe('placement ability estimate', () => {
     expect(state.answers.length).toBeLessThan(PLACEMENT_MIN_TO_PLACE);
     const { estimate, outcomes } = finishPlacement(state);
     expect(estimate).toBe(0);
-    const counts = Object.values(outcomes).reduce<Record<string, number>>((m, o) => ({ ...m, [o]: (m[o] ?? 0) + 1 }), {});
+    const counts = Object.values(outcomes).reduce<Record<string, number>>(
+      (m, o) => ({ ...m, [o]: (m[o] ?? 0) + 1 }),
+      {},
+    );
     expect(counts).toEqual({ passed: 2, close: 1, aboveEstimate: 48 - 3 });
   });
 
@@ -366,7 +393,13 @@ function mastered(itemId: string): ItemProgress {
   return p;
 }
 
-const country = (id: string, hasRegions: boolean): Country => ({ id, name: id, places: 1, hasRegions, regions: [] });
+const country = (id: string, hasRegions: boolean): Country => ({
+  id,
+  name: id,
+  places: 1,
+  hasRegions,
+  regions: [],
+});
 const region = (id: string, c: string): Region => ({ id, name: id, country: c, places: 1 });
 const place = (id: string, c: string, r: string | null, level: number): Place => ({
   id,
@@ -431,7 +464,10 @@ describe('[PLC-C07] placementPool', () => {
   });
 
   it('[PLC-02] a regionless country lists its places, and a region its places', () => {
-    expect(placementPool(c, {}, 'country:tuvalu').map((i) => i.itemId)).toEqual(['place:funafuti', 'place:vaitupu']);
+    expect(placementPool(c, {}, 'country:tuvalu').map((i) => i.itemId)).toEqual([
+      'place:funafuti',
+      'place:vaitupu',
+    ]);
     expect(placementPool(c, {}, 'region:france.bretagne')).toEqual([
       { itemId: 'place:rennes', level: 2, area: 'africa' },
       { itemId: 'place:brest', level: 3, area: 'africa' },
@@ -513,7 +549,14 @@ describe('[PLC-24] isStudied', () => {
   const DAY = '2026-03-04';
   it('is false for a fresh row and for every placement seed', () => {
     expect(isStudied(createProgress('country:a', T0))).toBe(false);
-    for (const outcome of ['passed', 'close', 'likelyKnown', 'untestedAtOrBelow', 'failed', 'aboveEstimate'] as const) {
+    for (const outcome of [
+      'passed',
+      'close',
+      'likelyKnown',
+      'untestedAtOrBelow',
+      'failed',
+      'aboveEstimate',
+    ] as const) {
       expect(isStudied(seedFromPlacement('country:a', outcome, T0, DAY))).toBe(false);
     }
   });
@@ -542,7 +585,7 @@ describe('[PLC-24, PLC-C07] canTestOut', () => {
     fillers,
   );
 
-  it("[SCR-18] is false for a mastered country whose gate is shut, and the gate does not hold a region", () => {
+  it('[SCR-18] is false for a mastered country whose gate is shut, and the gate does not hold a region', () => {
     const shut = { 'country:france': mastered('country:france') };
     expect(canTestOut(c, shut, 'country:france')).toBe(false);
     const bretagne = { ...shut, 'region:france.bretagne': mastered('region:france.bretagne') };
@@ -565,26 +608,43 @@ describe('[PLC-24, PLC-C07] canTestOut', () => {
   });
 
   it('is false once a child has been studied', () => {
-    const studied = applyAnswer(createProgress('region:france.corse', T0), 1, Rating.Good, T0, '2026-03-04');
+    const studied = applyAnswer(
+      createProgress('region:france.corse', T0),
+      1,
+      Rating.Good,
+      T0,
+      '2026-03-04',
+    );
     expect(studied.introducedAt).not.toBeNull();
-    expect(canTestOut(c, { ...masteredFrance, 'region:france.corse': studied }, 'country:france')).toBe(false);
+    expect(
+      canTestOut(c, { ...masteredFrance, 'region:france.corse': studied }, 'country:france'),
+    ).toBe(false);
   });
 
   it('is false once a passed-seed child has been studied', () => {
     const seed = seedFromPlacement('region:france.corse', 'passed', T0, '2026-03-04');
     const studied = applyAnswer(seed, 3, Rating.Good, T0, '2026-03-04');
-    expect(canTestOut(c, { ...masteredFrance, 'region:france.corse': studied }, 'country:france')).toBe(false);
+    expect(
+      canTestOut(c, { ...masteredFrance, 'region:france.corse': studied }, 'country:france'),
+    ).toBe(false);
   });
 
   it('stays true when a child has only a placement seed and another has no row', () => {
     const seed = seedFromPlacement('region:france.corse', 'passed', T0, '2026-03-04');
-    expect(canTestOut(c, { ...masteredFrance, 'region:france.corse': seed }, 'country:france')).toBe(true);
+    expect(
+      canTestOut(c, { ...masteredFrance, 'region:france.corse': seed }, 'country:france'),
+    ).toBe(true);
   });
 
   it('is false once every child has a row', () => {
     const seeds = {
       'region:france.corse': seedFromPlacement('region:france.corse', 'passed', T0, '2026-03-04'),
-      'region:france.bretagne': seedFromPlacement('region:france.bretagne', 'failed', T0, '2026-03-04'),
+      'region:france.bretagne': seedFromPlacement(
+        'region:france.bretagne',
+        'failed',
+        T0,
+        '2026-03-04',
+      ),
     };
     expect(canTestOut(c, { ...masteredFrance, ...seeds }, 'country:france')).toBe(false);
   });
@@ -592,7 +652,12 @@ describe('[PLC-24, PLC-C07] canTestOut', () => {
   it('is false when the only children with no row hold no places', () => {
     const seeds = {
       'region:france.corse': seedFromPlacement('region:france.corse', 'passed', T0, '2026-03-04'),
-      'region:france.bretagne': seedFromPlacement('region:france.bretagne', 'failed', T0, '2026-03-04'),
+      'region:france.bretagne': seedFromPlacement(
+        'region:france.bretagne',
+        'failed',
+        T0,
+        '2026-03-04',
+      ),
     };
     expect(c.items.get('region:france.crozet')!.children).toEqual([]);
     expect(canTestOut(c, { ...masteredFrance, ...seeds }, 'country:france')).toBe(false);
@@ -650,7 +715,8 @@ describe('[PLC-C01] the ability posterior', () => {
   function expected(answers: readonly { level: number; credit: number }[]) {
     const w = grid.map((a) =>
       answers.reduce(
-        (acc, { level, credit }) => acc * logistic(a, level) ** credit * (1 - logistic(a, level)) ** (1 - credit),
+        (acc, { level, credit }) =>
+          acc * logistic(a, level) ** credit * (1 - logistic(a, level)) ** (1 - credit),
         Math.exp(-(((a - 4) / 2.5) ** 2) / 2),
       ),
     );
@@ -687,10 +753,19 @@ describe('[PLC-C01] the ability posterior', () => {
 
 describe('[PLC-11, PLC-C02] isFinished', () => {
   type Answer = PlacementState['answers'][number];
-  const state = (answers: Answer[]): PlacementState => ({ items: [], unaskable: [], answers, pending: null });
+  const state = (answers: Answer[]): PlacementState => ({
+    items: [],
+    unaskable: [],
+    answers,
+    pending: null,
+  });
   /** `n` answers at level 4, alternately right and far off: the most informative, so the spread narrows fast. */
   const mixed = (n: number): Answer[] =>
-    Array.from({ length: n }, (_, i) => ({ itemId: `a${i}`, level: 4, credit: i % 2 === 0 ? 1 : 0 }));
+    Array.from({ length: n }, (_, i) => ({
+      itemId: `a${i}`,
+      level: 4,
+      credit: i % 2 === 0 ? 1 : 0,
+    }));
   const allRight = (n: number): Answer[] =>
     Array.from({ length: n }, (_, i) => ({ itemId: `a${i}`, level: 4, credit: 1 }));
 
@@ -727,7 +802,12 @@ describe('[PLC-13, PLC-C06] what each outcome stores', () => {
     const seeds = placementSeeds(result, {}, NOW, day);
     expect(seeds.map((s) => s.itemId)).toEqual(['country:p', 'country:c', 'country:u']);
     const [passed, close, below] = seeds;
-    expect(passed).toMatchObject({ rung: 3, highestRung: 3, l3PassDays: [day], introducedAt: null });
+    expect(passed).toMatchObject({
+      rung: 3,
+      highestRung: 3,
+      l3PassDays: [day],
+      introducedAt: null,
+    });
     expect(Object.keys(passed!.cards)).toEqual(['3']);
     expect(passed!.cards[3]!.due).toBe(NOW.getTime() + 2 * DAY);
     expect(passed!.cards[3]!.stability).toBe(2);

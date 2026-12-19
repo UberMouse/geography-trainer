@@ -1,5 +1,14 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,7 +60,11 @@ beforeEach(() => {
   copyFileSync(VERIFY, join(repo, 'scripts/verify.sh'));
   writeFileSync(join(repo, 'scripts/slot.sh'), SLOT_STUB);
   writeFileSync(join(dir, 'bin/npm'), NPM_STUB);
-  for (const f of [join(repo, 'scripts/verify.sh'), join(repo, 'scripts/slot.sh'), join(dir, 'bin/npm')])
+  for (const f of [
+    join(repo, 'scripts/verify.sh'),
+    join(repo, 'scripts/slot.sh'),
+    join(dir, 'bin/npm'),
+  ])
     chmodSync(f, 0o755);
   writeFileSync(join(dir, 'loadavg'), '0.50 0.40 0.30 1/200 12345\n');
   writeFileSync(join(repo, 'README'), 'a\n');
@@ -91,8 +104,15 @@ function takeCalls() {
 }
 
 /** Runs verify.sh with `args`; returns its exit code, stderr and the calls it made (then clears them). */
-function verify(args: string[] = [], { fail = [], env = {} }: { fail?: string[]; env?: Record<string, string> } = {}) {
-  const r = spawnSync('scripts/verify.sh', args, { cwd: repo, env: verifyEnv(fail, env), encoding: 'utf8' });
+function verify(
+  args: string[] = [],
+  { fail = [], env = {} }: { fail?: string[]; env?: Record<string, string> } = {},
+) {
+  const r = spawnSync('scripts/verify.sh', args, {
+    cwd: repo,
+    env: verifyEnv(fail, env),
+    encoding: 'utf8',
+  });
   return { status: r.status, stderr: r.stderr, calls: takeCalls() };
 }
 
@@ -120,7 +140,9 @@ describe('[TLG-04] verify runs spec:check first', () => {
   it('is what npm run verify runs, and its spec:check step is the checker', () => {
     expect(pkg.scripts.verify).toBe('scripts/verify.sh');
     // Only the await-setup wrapper (it waits for a worktree's node_modules install) may come before the checker.
-    expect(pkg.scripts['spec:check']).toMatch(/^(scripts\/await-setup\.sh )?tsx scripts\/spec-check\/index\.ts$/);
+    expect(pkg.scripts['spec:check']).toMatch(
+      /^(scripts\/await-setup\.sh )?tsx scripts\/spec-check\/index\.ts$/,
+    );
   });
 });
 
@@ -222,7 +244,9 @@ describe('[TLG-08] verify runs the e2e tests for the change', () => {
     expect(npmCalls(verify().calls)).toEqual(CHANGE);
     expect(npmCalls(verify(['--full']).calls)).toEqual(FULL);
     expect(pkg.scripts['verify:full']).toBe('scripts/verify.sh --full');
-    expect(pkg.scripts['test:e2e:changed']).toBe('scripts/slot.sh e2e tsx scripts/e2e-changed/index.ts');
+    expect(pkg.scripts['test:e2e:changed']).toBe(
+      'scripts/slot.sh e2e tsx scripts/e2e-changed/index.ts',
+    );
     expect(pkg.scripts['test:e2e']).toBe('scripts/slot.sh e2e playwright test');
   });
 });
@@ -248,7 +272,8 @@ describe('[TLG-13] [TLG-C02] verify waits for a quieter machine before its e2e s
     // The load drops when verify says it is waiting, not on a timer, so a slow machine can't miss the wait.
     child.stderr.on('data', (chunk: Buffer) => {
       stderr += chunk.toString();
-      if (/^\[verify\] waiting for load/m.test(stderr)) writeFileSync(file, '1.00 2.00 3.00 1/1 1\n');
+      if (/^\[verify\] waiting for load/m.test(stderr))
+        writeFileSync(file, '1.00 2.00 3.00 1/1 1\n');
     });
     const status = await new Promise((resolve) => child.on('close', resolve));
     expect(status).toBe(0);
@@ -274,7 +299,9 @@ describe('[TLG-13] [TLG-C02] verify waits for a quieter machine before its e2e s
       forget();
       const r = verify([], { env: { [name]: value } });
       expect(r.status).toBe(0);
-      expect(r.stderr).toContain(`[verify] ignoring ${name}=${value}: not a positive number; using ${fallback}`);
+      expect(r.stderr).toContain(
+        `[verify] ignoring ${name}=${value}: not a positive number; using ${fallback}`,
+      );
       expect(npmCalls(r.calls)).toEqual(CHANGE);
     }
   });
@@ -284,7 +311,9 @@ describe('[TLG-13] [TLG-C02] verify waits for a quieter machine before its e2e s
     const r = verify([], { env: wait });
     expect(r.status).toBe(0);
     expect(r.stderr).toMatch(/^\[verify\] waiting for load/m);
-    expect(r.stderr).toMatch(/^\[verify\] load 12\.30 still at or above 10 after 2s; going ahead anyway/m);
+    expect(r.stderr).toMatch(
+      /^\[verify\] load 12\.30 still at or above 10 after 2s; going ahead anyway/m,
+    );
     expect(npmCalls(r.calls)).toEqual(CHANGE);
   });
 
@@ -292,7 +321,9 @@ describe('[TLG-13] [TLG-C02] verify waits for a quieter machine before its e2e s
     writeFileSync(join(dir, 'loadavg'), '10.00 1 1 1/1 1\n');
     expect(verify([], { env: wait }).stderr).toMatch(/waiting for load/);
     forget();
-    expect(verify([], { env: { ...wait, VERIFY_MAX_LOAD: '11' } }).stderr).not.toMatch(/waiting for load/);
+    expect(verify([], { env: { ...wait, VERIFY_MAX_LOAD: '11' } }).stderr).not.toMatch(
+      /waiting for load/,
+    );
   });
 
   it('runs e2e at once when the load cannot be read', () => {
@@ -341,8 +372,12 @@ describe('[TLG-15] [TLG-C04] verify retries a failed e2e test once and names it 
     expect(r.stderr).toMatch(
       /^\[verify\] flaky \(passed on retry\): e2e\/a\.spec\.ts:12 group › one; e2e\/b\.spec\.ts:3 two$/m,
     );
-    expect(r.stderr.search(/^\[verify\] test:e2e:changed \.\.\./m)).toBeLessThan(r.stderr.search(/flaky \(passed/));
-    expect(r.stderr.search(/flaky \(passed/)).toBeLessThan(r.stderr.search(/^\[verify\] test:e2e:changed ok/m));
+    expect(r.stderr.search(/^\[verify\] test:e2e:changed \.\.\./m)).toBeLessThan(
+      r.stderr.search(/flaky \(passed/),
+    );
+    expect(r.stderr.search(/flaky \(passed/)).toBeLessThan(
+      r.stderr.search(/^\[verify\] test:e2e:changed ok/m),
+    );
   });
 
   it('logs no flaky line when no test was flaky, whether the file is empty or missing', () => {
@@ -354,7 +389,9 @@ describe('[TLG-15] [TLG-C04] verify retries a failed e2e test once and names it 
   it('logs the flaky tests even when the e2e step fails', () => {
     const r = verify([], { fail: ['test:e2e:changed'], env: flaky });
     expect(r.status).toBe(1);
-    expect(r.stderr).toMatch(/^\[verify\] flaky \(passed on retry\): e2e\/a\.spec\.ts:12 group › one; /m);
+    expect(r.stderr).toMatch(
+      /^\[verify\] flaky \(passed on retry\): e2e\/a\.spec\.ts:12 group › one; /m,
+    );
     expect(r.stderr).toMatch(/^\[verify\] test:e2e:changed FAILED/m);
   });
 

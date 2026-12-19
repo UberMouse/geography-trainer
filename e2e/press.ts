@@ -36,4 +36,3 @@ export async function pointer(page: Page, isMobile: boolean) {
 
 /** Longer than HOLD_MS, so a hold that was going to fire has. */
 export const PAST_HOLD_MS = 900;
-

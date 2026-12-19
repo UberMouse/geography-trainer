@@ -158,7 +158,10 @@ describe('[TLG-C01, TLG-C03] the config the unit specs build is the one Playwrig
   });
 
   it('has playwright.config.ts run checkInstalledBrowser before it exports e2eConfig', () => {
-    const source = readFileSync(fileURLToPath(new URL('../playwright.config.ts', import.meta.url)), 'utf8');
+    const source = readFileSync(
+      fileURLToPath(new URL('../playwright.config.ts', import.meta.url)),
+      'utf8',
+    );
     const check = source.indexOf('checkInstalledBrowser(process.env);');
     expect(check).toBeGreaterThan(-1);
     expect(source.indexOf('export default e2eConfig(process.env)')).toBeGreaterThan(check);

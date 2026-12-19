@@ -79,13 +79,20 @@ export const antipode = ([lng, lat]: LngLat): LngLat => [lng > 0 ? lng - 180 : l
  * the answer point's antipode. Then waits for the reveal. With `slow`, an L1 answer waits out
  * MC_FAST_MS first, so a right one is Good (a faster one is Easy).
  */
-export async function answer(page: Page, isMobile: boolean, q: Question, { miss = false, slow = false } = {}) {
+export async function answer(
+  page: Page,
+  isMobile: boolean,
+  q: Question,
+  { miss = false, slow = false } = {},
+) {
   if (q.rung === 1) {
     // A learner thinking it over: the page's clock moves on, no real waiting.
     if (slow) await advanceClock(page, MC_FAST_MS + 250);
     const group = page.getByRole('group', { name: 'Options' });
     const name = miss
-      ? (await group.getByRole('button').allInnerTexts()).map((n) => n.trim()).find((n) => n !== q.name)!
+      ? (await group.getByRole('button').allInnerTexts())
+          .map((n) => n.trim())
+          .find((n) => n !== q.name)!
       : q.name;
     await group.getByRole('button', { name, exact: true }).click();
   } else {
@@ -165,7 +172,11 @@ export async function seedFinishedSessionRun(page: Page) {
     ),
     itemTotal: ASKED.length + 1,
   };
-  await saveSessionRun(page, { run, mastered: ['country:united-states'], testable: ['country:united-states'] });
+  await saveSessionRun(page, {
+    run,
+    mastered: ['country:united-states'],
+    testable: ['country:united-states'],
+  });
 }
 
 /**
@@ -190,7 +201,9 @@ export async function seedRunAtLastQuestion(page: Page) {
 async function saveSessionRun(page: Page, saved: object) {
   await page.evaluate((value) => {
     const now = new Date();
-    const dayKey = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+    const dayKey = new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
+      .toISOString()
+      .slice(0, 10);
     sessionStorage.setItem('geography-trainer:session-run', JSON.stringify({ dayKey, ...value }));
   }, saved);
 }

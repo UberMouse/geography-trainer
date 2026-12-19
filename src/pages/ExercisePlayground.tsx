@@ -1,6 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { countryItemId, placeItemId, regionCountryKey, regionItemId, type Tier } from '../engine/curriculum';
+import {
+  countryItemId,
+  placeItemId,
+  regionCountryKey,
+  regionItemId,
+  type Tier,
+} from '../engine/curriculum';
 import { mulberry32 } from '../engine/rng';
 import type { Rung } from '../engine/srs';
 import type { Place } from '../engine/types';
@@ -53,11 +59,7 @@ function hashOf(text: string): number {
  * Dev-only: run one exercise on the shared globe. The item and rung live in the URL
  * (`?item=<id>&rung=<1-3|name>`), so e2e can open any question directly.
  */
-export default function ExercisePlayground({
-  countries,
-}: {
-  countries: CountriesData;
-}) {
+export default function ExercisePlayground({ countries }: { countries: CountriesData }) {
   const [places, retry] = useLoaded('places', loadPlaces);
   return (
     <Status state={places} retry={retry}>
@@ -66,13 +68,7 @@ export default function ExercisePlayground({
   );
 }
 
-function Picker({
-  countries,
-  places,
-}: {
-  countries: CountriesData;
-  places: Place[];
-}) {
+function Picker({ countries, places }: { countries: CountriesData; places: Place[] }) {
   const [params, setParams] = useSearchParams();
   const [seed, setSeed] = useState(1);
   const [last, setLast] = useState<ExerciseResult | null>(null);

@@ -54,11 +54,7 @@ export default function Home() {
   return (
     <Stack>
       <Title order={1}>Geography Trainer</Title>
-      <Status
-        state={data}
-        retry={reload}
-        failure={WORLD_LOAD_FAILURE}
-      >
+      <Status state={data} retry={reload} failure={WORLD_LOAD_FAILURE}>
         {(loaded) => <HomeContent data={loaded} now={now} />}
       </Status>
     </Stack>
@@ -71,7 +67,15 @@ interface HomeContentProps {
 }
 
 /** One of today's numbers: its label over its value. */
-function TodayNumber({ label, testId, value }: { label: string; testId: string; value: string | number }) {
+function TodayNumber({
+  label,
+  testId,
+  value,
+}: {
+  label: string;
+  testId: string;
+  value: string | number;
+}) {
   return (
     <div>
       <Text component="dt" size="sm" c="dimmed">

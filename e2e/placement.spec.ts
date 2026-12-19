@@ -2,7 +2,15 @@ import { HOLD_HINT } from '../src/exercises/holdHint';
 import { hook } from './globeHook';
 import { PAST_HOLD_MS, pointer } from './press';
 import { writeMasteredTexas, writeTexasPlacesPlaced } from './placementHelpers';
-import { answer, current, holdGlobe, startWithProgress, next, question, tapGlobe } from './sessionHelpers';
+import {
+  answer,
+  current,
+  holdGlobe,
+  startWithProgress,
+  next,
+  question,
+  tapGlobe,
+} from './sessionHelpers';
 import { writeMasteredUnitedStatesGateOpen } from './progressFiles';
 import { WAIT, mode, ring } from './common';
 import { appBar, expect, test, type Page } from './test';
@@ -25,7 +33,10 @@ async function noHorizontalScroll(page: Page) {
   expect(fits).toBe(true);
 }
 
-test('[PLC-01, PLC-03, PLC-18, PLC-20, CUR-24, GRD-15, SCR-12] from a fresh profile, Home offers the placement test, the test ends in a result, and the countries it passed count as learned on the Progress page', async ({ page, isMobile }) => {
+test('[PLC-01, PLC-03, PLC-18, PLC-20, CUR-24, GRD-15, SCR-12] from a fresh profile, Home offers the placement test, the test ends in a result, and the countries it passed count as learned on the Progress page', async ({
+  page,
+  isMobile,
+}) => {
   await page.goto('/');
   await expect(page.getByRole('link', { name: /^Start/ })).toBeVisible(WAIT);
   await page.getByRole('link', { name: 'Take the placement test' }).click();
@@ -86,18 +97,25 @@ test('[PLC-18, PLC-20] Finish now ends the test after one answer, at 390 px with
   await noHorizontalScroll(page);
 });
 
-test('[PLC-23] a test-out page for an item that is not mastered is not available', { tag: '@mobile' }, async ({ page, isMobile }) => {
-  await page.goto('/placement/germany');
-  await expect(page.getByText('This test is not available.')).toBeVisible(WAIT);
-  await expect(page.getByRole('link', { name: 'Back to the country' })).toHaveAttribute(
-    'href',
-    '/progress/germany',
-  );
-  await expect(question(page, TEST_ID)).toHaveCount(0);
-  if (isMobile) await noHorizontalScroll(page);
-});
+test(
+  '[PLC-23] a test-out page for an item that is not mastered is not available',
+  { tag: '@mobile' },
+  async ({ page, isMobile }) => {
+    await page.goto('/placement/germany');
+    await expect(page.getByText('This test is not available.')).toBeVisible(WAIT);
+    await expect(page.getByRole('link', { name: 'Back to the country' })).toHaveAttribute(
+      'href',
+      '/progress/germany',
+    );
+    await expect(question(page, TEST_ID)).toHaveCount(0);
+    if (isMobile) await noHorizontalScroll(page);
+  },
+);
 
-test('[PLC-22, PLC-19, SCR-05] Markers: Finish now hides the Home offer; Quit keeps it', async ({ page, isMobile }) => {
+test('[PLC-22, PLC-19, SCR-05] Markers: Finish now hides the Home offer; Quit keeps it', async ({
+  page,
+  isMobile,
+}) => {
   const offer = page.getByRole('link', { name: 'Take the placement test' });
   await page.goto('/');
   await expect(offer).toBeVisible(WAIT);
@@ -181,8 +199,11 @@ test('[SHL-06, PLC-19] leaving a test by a bar link keeps its saved answers, sto
             onerror: (() => void) | null;
             error: unknown;
           }
-          const idb = (globalThis as unknown as { indexedDB: { open(name: string): Req<{ transaction(names: string[]): Tx }> } })
-            .indexedDB;
+          const idb = (
+            globalThis as unknown as {
+              indexedDB: { open(name: string): Req<{ transaction(names: string[]): Tx }> };
+            }
+          ).indexedDB;
           const open = idb.open('geography-trainer');
           open.onerror = () => reject(open.error);
           open.onsuccess = () => {
@@ -199,46 +220,50 @@ test('[SHL-06, PLC-19] leaving a test by a bar link keeps its saved answers, sto
   expect((await saved()).meta).toBe(0);
 });
 
-test("[PLC-02, PLC-06, PLC-18, PLC-20, PLC-22, SCR-18] a test-out of Texas's places: a close miss is noted, focus follows, and the finished test hides its link", { tag: '@mobile' }, async ({
-  page,
-  isMobile,
-}, testInfo) => {
-  const file = testInfo.outputPath('mastered-texas.json');
-  await writeMasteredTexas(file);
-  const drill = '/progress/united-states/united-states.texas';
-  await startWithProgress(page, file, drill);
-  const link = page.getByRole('link', { name: "Test out of Texas's places" });
-  await link.click(WAIT);
-  await expect(page).toHaveURL(/\/placement\/united-states\/united-states\.texas$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText("Test out of Texas's places", WAIT);
-  await expect(page.getByRole('link', { name: 'Quit to Texas' })).toHaveAttribute('href', drill);
+test(
+  "[PLC-02, PLC-06, PLC-18, PLC-20, PLC-22, SCR-18] a test-out of Texas's places: a close miss is noted, focus follows, and the finished test hides its link",
+  { tag: '@mobile' },
+  async ({ page, isMobile }, testInfo) => {
+    const file = testInfo.outputPath('mastered-texas.json');
+    await writeMasteredTexas(file);
+    const drill = '/progress/united-states/united-states.texas';
+    await startWithProgress(page, file, drill);
+    const link = page.getByRole('link', { name: "Test out of Texas's places" });
+    await link.click(WAIT);
+    await expect(page).toHaveURL(/\/placement\/united-states\/united-states\.texas$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      "Test out of Texas's places",
+      WAIT,
+    );
+    await expect(page.getByRole('link', { name: 'Quit to Texas' })).toHaveAttribute('href', drill);
 
-  // One degree of latitude north of the place: about 111 km, a miss within the 200 km close distance.
-  const first = await current(page, TEST_ID);
-  expect(first.itemId).toMatch(/^place:/);
-  await holdGlobe(page, isMobile, [first.answer[0], first.answer[1] + 1]);
-  await expect(page.getByTestId('placement-close')).toBeVisible(WAIT);
-  await next(page);
+    // One degree of latitude north of the place: about 111 km, a miss within the 200 km close distance.
+    const first = await current(page, TEST_ID);
+    expect(first.itemId).toMatch(/^place:/);
+    await holdGlobe(page, isMobile, [first.answer[0], first.answer[1] + 1]);
+    await expect(page.getByTestId('placement-close')).toBeVisible(WAIT);
+    await next(page);
 
-  const second = await current(page, TEST_ID);
-  await expect(question(page, TEST_ID)).toBeFocused();
-  await answer(page, isMobile, second);
-  await expect(page.getByTestId('placement-close')).toHaveCount(0);
+    const second = await current(page, TEST_ID);
+    await expect(question(page, TEST_ID)).toBeFocused();
+    await answer(page, isMobile, second);
+    await expect(page.getByTestId('placement-close')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Finish now' }).click();
-  await expect(done(page)).toBeVisible(WAIT);
-  await expect(done(page)).toBeFocused();
-  await expect(page.getByText(/^1 place you got right /)).toBeVisible();
-  await expect(page.getByText(/^1 place you were close on /)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Start studying' })).toBeVisible(WAIT);
-  await expect(page.getByRole('link', { name: 'Back to Texas' })).toHaveAttribute('href', drill);
-  if (isMobile) await noHorizontalScroll(page);
+    await page.getByRole('button', { name: 'Finish now' }).click();
+    await expect(done(page)).toBeVisible(WAIT);
+    await expect(done(page)).toBeFocused();
+    await expect(page.getByText(/^1 place you got right /)).toBeVisible();
+    await expect(page.getByText(/^1 place you were close on /)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Start studying' })).toBeVisible(WAIT);
+    await expect(page.getByRole('link', { name: 'Back to Texas' })).toHaveAttribute('href', drill);
+    if (isMobile) await noHorizontalScroll(page);
 
-  await page.goto(drill);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Texas', WAIT);
-  await expect(page.getByTestId('drill-list').locator('li').first()).toBeVisible(WAIT);
-  await expect(page.getByRole('link', { name: /Test out of/ })).toHaveCount(0);
-});
+    await page.goto(drill);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Texas', WAIT);
+    await expect(page.getByTestId('drill-list').locator('li').first()).toBeVisible(WAIT);
+    await expect(page.getByRole('link', { name: /Test out of/ })).toHaveCount(0);
+  },
+);
 
 test("[PLC-18, PLC-20] a country's test-out quits and finishes back to the country's page", async ({
   page,
@@ -260,16 +285,20 @@ test("[PLC-18, PLC-20] a country's test-out quits and finishes back to the count
   await expect(page.getByRole('heading', { level: 1 })).toContainText('United States', WAIT);
 });
 
-test("[PLC-21] a region's test-out with nothing left to test links back to the region's page", { tag: '@nogl' }, async ({
-  page,
-}, testInfo) => {
-  const file = testInfo.outputPath('placed-texas.json');
-  await writeTexasPlacesPlaced(file);
-  await startWithProgress(page, file, '/placement/united-states/united-states.texas');
-  await expect(page.getByText(/^There is nothing left to test: all of Texas's places/)).toBeVisible(WAIT);
-  await expect(question(page, TEST_ID)).toHaveCount(0);
-  const back = page.getByRole('link', { name: 'Back to Texas' });
-  await expect(back).toHaveAttribute('href', '/progress/united-states/united-states.texas');
-  await back.click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Texas', WAIT);
-});
+test(
+  "[PLC-21] a region's test-out with nothing left to test links back to the region's page",
+  { tag: '@nogl' },
+  async ({ page }, testInfo) => {
+    const file = testInfo.outputPath('placed-texas.json');
+    await writeTexasPlacesPlaced(file);
+    await startWithProgress(page, file, '/placement/united-states/united-states.texas');
+    await expect(
+      page.getByText(/^There is nothing left to test: all of Texas's places/),
+    ).toBeVisible(WAIT);
+    await expect(question(page, TEST_ID)).toHaveCount(0);
+    const back = page.getByRole('link', { name: 'Back to Texas' });
+    await expect(back).toHaveAttribute('href', '/progress/united-states/united-states.texas');
+    await back.click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Texas', WAIT);
+  },
+);

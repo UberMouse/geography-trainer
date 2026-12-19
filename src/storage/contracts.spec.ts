@@ -27,7 +27,10 @@ describe('[STO-C01] the IndexedDB schema', () => {
     try {
       expect(db.verno).toBe(3);
       const keys = Object.fromEntries(
-        db.tables.map((t) => [t.name, { key: t.schema.primKey.keyPath, auto: t.schema.primKey.auto }]),
+        db.tables.map((t) => [
+          t.name,
+          { key: t.schema.primKey.keyPath, auto: t.schema.primKey.auto },
+        ]),
       );
       expect(keys).toEqual({
         progress: { key: 'itemId', auto: false },
@@ -51,7 +54,13 @@ describe('[STO-C04] import validation bounds', () => {
   const MAX_EPOCH_MS = Date.UTC(9999, 11, 31);
 
   function file(overrides: { introducedAt?: number; answerId?: number; exportedAt?: string } = {}) {
-    const row = applyAnswer(createProgress('country:france', NOW), 1, Rating.Good, NOW, '2026-03-04');
+    const row = applyAnswer(
+      createProgress('country:france', NOW),
+      1,
+      Rating.Good,
+      NOW,
+      '2026-03-04',
+    );
     return JSON.parse(
       JSON.stringify({
         format: FILE_FORMAT,
@@ -77,8 +86,12 @@ describe('[STO-C04] import validation bounds', () => {
 
   it('accepts an epoch ms of exactly Date.UTC(9999, 11, 31) and rejects one past it', () => {
     expect(() => validateProgressFile(file({ introducedAt: MAX_EPOCH_MS }))).not.toThrow();
-    expect(() => validateProgressFile(file({ exportedAt: new Date(MAX_EPOCH_MS).toISOString() }))).not.toThrow();
-    expect(() => validateProgressFile(file({ introducedAt: MAX_EPOCH_MS + 1 }))).toThrow(/introducedAt/);
+    expect(() =>
+      validateProgressFile(file({ exportedAt: new Date(MAX_EPOCH_MS).toISOString() })),
+    ).not.toThrow();
+    expect(() => validateProgressFile(file({ introducedAt: MAX_EPOCH_MS + 1 }))).toThrow(
+      /introducedAt/,
+    );
     expect(() => validateProgressFile(file({ introducedAt: 0 }))).not.toThrow();
   });
 
@@ -107,6 +120,13 @@ describe('[STO-C05] the daily new-item limit', () => {
     expect(DAILY_NEW_CAP_MAX).toBe(50);
     expect(dailyNewCapOrDefault(undefined)).toBe(DAILY_NEW_CAP);
     expect(dailyNewCapOrDefault(7)).toBe(7);
-    expect([4, 5, 50, 51, 5.5, '5'].map(isValidDailyNewCap)).toEqual([false, true, true, false, false, false]);
+    expect([4, 5, 50, 51, 5.5, '5'].map(isValidDailyNewCap)).toEqual([
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 });

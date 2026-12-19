@@ -1,15 +1,31 @@
 import { Rating } from 'ts-fsrs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { answerCurrent, startRun, type SessionRun } from '../engine/sessionRun';
-import { applyAnswer, applyNameAnswer, createProgress, flagNew, seedFromPlacement, type ItemProgress } from '../engine/srs';
-import { clearFinishedSessionRun, clearSessionRun, loadSessionRun, parseSavedRun, saveSessionRun } from './sessionRunStore';
+import {
+  applyAnswer,
+  applyNameAnswer,
+  createProgress,
+  flagNew,
+  seedFromPlacement,
+  type ItemProgress,
+} from '../engine/srs';
+import {
+  clearFinishedSessionRun,
+  clearSessionRun,
+  loadSessionRun,
+  parseSavedRun,
+  saveSessionRun,
+} from './sessionRunStore';
 
 const NOW = new Date('2026-03-01T09:00:00Z');
 const DAY = '2026-03-01';
 const known = (id: string) => id.startsWith('country:');
 
 /** A run one answer in: France was answered and is done; Peru is next at L1. */
-function midRun(): { run: SessionRun; progress: Record<string, ReturnType<typeof createProgress>> } {
+function midRun(): {
+  run: SessionRun;
+  progress: Record<string, ReturnType<typeof createProgress>>;
+} {
   const france = applyAnswer(createProgress('country:france', NOW), 1, Rating.Good, NOW, DAY);
   const run = answerCurrent(
     startRun([
@@ -25,9 +41,13 @@ function midRun(): { run: SessionRun; progress: Record<string, ReturnType<typeof
 }
 
 /** Progress that `isMastered` accepts. */
-const masteredRow = (p: ItemProgress): ItemProgress => ({ ...p, l3PassDays: ['2026-02-27', '2026-02-28'] });
+const masteredRow = (p: ItemProgress): ItemProgress => ({
+  ...p,
+  l3PassDays: ['2026-02-27', '2026-02-28'],
+});
 
-const saved = (dayKey: string, run: unknown, lists: object = {}) => JSON.stringify({ dayKey, run, ...lists });
+const saved = (dayKey: string, run: unknown, lists: object = {}) =>
+  JSON.stringify({ dayKey, run, ...lists });
 
 describe('parseSavedRun', () => {
   it('[SES-25, SES-C05] resumes a run saved today, queue and counts as they were', () => {
@@ -38,13 +58,22 @@ describe('parseSavedRun', () => {
       { itemId: 'country:italy', rung: 1 },
       { itemId: 'country:chile', rung: 1 },
     ]);
-    expect(parseSavedRun(saved(DAY, run), DAY, progress, known)).toEqual({ run, mastered: [], testable: [] });
+    expect(parseSavedRun(saved(DAY, run), DAY, progress, known)).toEqual({
+      run,
+      mastered: [],
+      testable: [],
+    });
   });
 
   it('[SES-33] keeps a saved queue as saved: a later flag changes nothing in it', () => {
     const { run, progress } = midRun();
     const flagged = { ...progress, 'place:rome': flagNew(createProgress('place:rome', NOW), NOW) };
-    const resumed = parseSavedRun(saved(DAY, run), DAY, flagged, (id) => known(id) || id === 'place:rome');
+    const resumed = parseSavedRun(
+      saved(DAY, run),
+      DAY,
+      flagged,
+      (id) => known(id) || id === 'place:rome',
+    );
     expect(resumed?.run.queue).toEqual(run.queue);
     expect(resumed?.run.queue.map((q) => q.itemId)).not.toContain('place:rome');
   });
@@ -54,31 +83,57 @@ describe('parseSavedRun', () => {
     expect(parseSavedRun(null, DAY, progress, known)).toBeNull();
     expect(parseSavedRun(saved('2026-02-28', run), DAY, progress, known)).toBeNull();
     expect(parseSavedRun('{not json', DAY, progress, known)).toBeNull();
-    expect(parseSavedRun(saved(DAY, { ...run, queue: [{ itemId: 'country:peru', rung: 4 }] }), DAY, progress, known)).toBeNull();
+    expect(
+      parseSavedRun(
+        saved(DAY, { ...run, queue: [{ itemId: 'country:peru', rung: 4 }] }),
+        DAY,
+        progress,
+        known,
+      ),
+    ).toBeNull();
     expect(parseSavedRun(saved(DAY, { ...run, answered: -1 }), DAY, progress, known)).toBeNull();
-    expect(parseSavedRun(saved(DAY, { ...run, itemTotal: undefined }), DAY, progress, known)).toBeNull();
+    expect(
+      parseSavedRun(saved(DAY, { ...run, itemTotal: undefined }), DAY, progress, known),
+    ).toBeNull();
   });
 
   it('[SES-26, SES-C05] starts afresh for a run saved in the old round format, and keeps the new field names', () => {
     const { run, progress } = midRun();
     expect(run).toMatchObject({ graded: 1, correct: 1 });
-    const old = { ...run, graded: undefined, correct: undefined, answeredInRound: 1, correctInRound: 1, roundTotal: 2 };
+    const old = {
+      ...run,
+      graded: undefined,
+      correct: undefined,
+      answeredInRound: 1,
+      correctInRound: 1,
+      roundTotal: 2,
+    };
     expect(parseSavedRun(saved(DAY, old), DAY, progress, known)).toBeNull();
-    expect(parseSavedRun(saved(DAY, { ...run, graded: undefined }), DAY, progress, known)).toBeNull();
+    expect(
+      parseSavedRun(saved(DAY, { ...run, graded: undefined }), DAY, progress, known),
+    ).toBeNull();
     expect(parseSavedRun(saved(DAY, { ...run, correct: 1.5 }), DAY, progress, known)).toBeNull();
   });
 
   it('[SES-26, SES-C05] starts afresh when nothing is left to ask and nothing was answered', () => {
     const { run, progress } = midRun();
-    expect(parseSavedRun(saved(DAY, { ...run, queue: [], answered: 0 }), DAY, progress, known)).toBeNull();
+    expect(
+      parseSavedRun(saved(DAY, { ...run, queue: [], answered: 0 }), DAY, progress, known),
+    ).toBeNull();
   });
 
   it('[SES-25, SES-C05] returns an empty queue after answers: the last summary of the day', () => {
     const { run, progress } = midRun();
     const done = { ...run, queue: [] };
     const lists = { mastered: ['country:france'], testable: ['country:france'] };
-    const backed = { 'country:france': masteredRow(progress['country:france']!), 'country:peru': createProgress('country:peru', NOW) };
-    expect(parseSavedRun(saved(DAY, done, lists), DAY, backed, known)).toEqual({ run: done, ...lists });
+    const backed = {
+      'country:france': masteredRow(progress['country:france']!),
+      'country:peru': createProgress('country:peru', NOW),
+    };
+    expect(parseSavedRun(saved(DAY, done, lists), DAY, backed, known)).toEqual({
+      run: done,
+      ...lists,
+    });
   });
 
   it('[SES-25, SES-C05] reads mastered and testable as saved, and a missing list as empty', () => {
@@ -89,12 +144,16 @@ describe('parseSavedRun', () => {
       'country:peru': masteredRow(createProgress('country:peru', NOW)),
     };
     expect(parseSavedRun(saved(DAY, run, lists), DAY, backed, known)).toEqual({ run, ...lists });
-    expect(parseSavedRun(saved(DAY, run, { mastered: ['country:peru'] }), DAY, backed, known)).toEqual({
+    expect(
+      parseSavedRun(saved(DAY, run, { mastered: ['country:peru'] }), DAY, backed, known),
+    ).toEqual({
       run,
       mastered: ['country:peru'],
       testable: [],
     });
-    expect(parseSavedRun(saved(DAY, run, { testable: [] }), DAY, backed, known)?.mastered).toEqual([]);
+    expect(parseSavedRun(saved(DAY, run, { testable: [] }), DAY, backed, known)?.mastered).toEqual(
+      [],
+    );
   });
 
   it('[SES-26, SES-C05] starts afresh for a mastered or testable list that is not valid', () => {
@@ -111,8 +170,14 @@ describe('parseSavedRun', () => {
 
   it('[SES-25, SES-C05] leaves out an unlock the saved progress does not back', () => {
     const { run, progress } = midRun();
-    const lists = { mastered: ['country:france', 'country:peru'], testable: ['country:france', 'country:peru'] };
-    const backed = { ...progress, 'country:peru': masteredRow(createProgress('country:peru', NOW)) };
+    const lists = {
+      mastered: ['country:france', 'country:peru'],
+      testable: ['country:france', 'country:peru'],
+    };
+    const backed = {
+      ...progress,
+      'country:peru': masteredRow(createProgress('country:peru', NOW)),
+    };
     // France's mastering answer was not saved (not mastered in progress); Peru's was.
     expect(parseSavedRun(saved(DAY, run, lists), DAY, backed, known)).toEqual({
       run,
@@ -120,7 +185,11 @@ describe('parseSavedRun', () => {
       testable: ['country:peru'],
     });
     // No row at all for Peru: left out too.
-    expect(parseSavedRun(saved(DAY, run, lists), DAY, progress, known)).toEqual({ run, mastered: [], testable: [] });
+    expect(parseSavedRun(saved(DAY, run, lists), DAY, progress, known)).toEqual({
+      run,
+      mastered: [],
+      testable: [],
+    });
   });
 
   it('[SES-26, SES-C05] starts afresh when nothing is left to ask and an item asked has no progress', () => {
@@ -130,7 +199,11 @@ describe('parseSavedRun', () => {
     expect(parseSavedRun(saved(DAY, done), DAY, progress, known)).toBeNull();
     expect(parseSavedRun(saved(DAY, done), DAY, {}, known)).toBeNull();
     const backed = { ...progress, 'country:peru': createProgress('country:peru', NOW) };
-    expect(parseSavedRun(saved(DAY, done), DAY, backed, known)).toEqual({ run: done, mastered: [], testable: [] });
+    expect(parseSavedRun(saved(DAY, done), DAY, backed, known)).toEqual({
+      run: done,
+      mastered: [],
+      testable: [],
+    });
   });
 
   it('[SES-26] starts afresh when the progress can no longer answer a queued question', () => {
@@ -247,7 +320,11 @@ describe('[SES-32, SES-C05] a saved run with a name question', () => {
 
   it('resumes with a new name card (no progress) or a due one (its rung-1 card) next, as it was', () => {
     const progress = { 'name:france': nameCard };
-    expect(parseSavedRun(saved(DAY, run), DAY, progress, knownNames)).toEqual({ run, mastered: [], testable: [] });
+    expect(parseSavedRun(saved(DAY, run), DAY, progress, knownNames)).toEqual({
+      run,
+      mastered: [],
+      testable: [],
+    });
     const dueFirst = answerCurrent(run, { correct: true });
     expect(dueFirst.queue[0]).toEqual({ itemId: 'name:france', rung: 1 });
     expect(parseSavedRun(saved(DAY, dueFirst), DAY, progress, knownNames)?.run).toEqual(dueFirst);

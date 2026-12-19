@@ -54,18 +54,25 @@ describe('[FCT-C09] factCardView', () => {
   });
 
   it('[FCT-02] names the Factbook in the source only with an industries, exports or resources line', () => {
-    expect(factCardView({ ...france, industries: null, exports: null, resources: null }, 'F')!.source).toBe(
-      SOURCE_WIKIDATA,
-    );
+    expect(
+      factCardView({ ...france, industries: null, exports: null, resources: null }, 'F')!.source,
+    ).toBe(SOURCE_WIKIDATA);
     for (const field of ['industries', 'exports', 'resources'] as const) {
-      expect(factCardView({ ...bare, [field]: 'x' }, 'F')!.source, field).toBe(SOURCE_WITH_FACTBOOK);
+      expect(factCardView({ ...bare, [field]: 'x' }, 'F')!.source, field).toBe(
+        SOURCE_WITH_FACTBOOK,
+      );
     }
     expect(SOURCE_WIKIDATA).toBe('Facts from Wikidata');
-    expect(SOURCE_WITH_FACTBOOK).toBe('Facts from Wikidata and the CIA World Factbook (final edition, 2026)');
+    expect(SOURCE_WITH_FACTBOOK).toBe(
+      'Facts from Wikidata and the CIA World Factbook (final edition, 2026)',
+    );
   });
 
   it('[FCT-03] leaves out each missing fact’s line, and the flag when there is none', () => {
-    const view = factCardView({ ...france, flag: null, currencies: [], exports: null, resources: null }, 'France')!;
+    const view = factCardView(
+      { ...france, flag: null, currencies: [], exports: null, resources: null },
+      'France',
+    )!;
     expect(view.flag).toBeNull();
     expect(view.lines.map((l) => l.label)).toEqual(['Capital', 'Language', 'Industries']);
     expect(factCardView({ ...bare, flag: 'flags/x.png' }, 'X')).toEqual({

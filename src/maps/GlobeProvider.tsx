@@ -49,7 +49,9 @@ export function GlobeProvider({ children }: { children: ReactNode }) {
     <GlobeApiContext.Provider value={api}>
       <GlobeHandleContext.Provider value={handle}>
         <GlobeSettingsContext.Provider value={shown?.settings ?? null}>
-          <GlobeOwnerContext.Provider value={shown?.owner ?? null}>{children}</GlobeOwnerContext.Provider>
+          <GlobeOwnerContext.Provider value={shown?.owner ?? null}>
+            {children}
+          </GlobeOwnerContext.Provider>
         </GlobeSettingsContext.Provider>
       </GlobeHandleContext.Provider>
     </GlobeApiContext.Provider>

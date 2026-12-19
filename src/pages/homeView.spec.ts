@@ -8,7 +8,13 @@ import { itemsLeft, newTodayText, offersPlacement, showsPlacementOffer } from '.
 
 const NOW = new Date('2026-03-04T23:30:00Z');
 
-const countries: Country[] = ['france', 'peru'].map((id) => ({ id, name: id, places: 1, hasRegions: false, regions: [] }));
+const countries: Country[] = ['france', 'peru'].map((id) => ({
+  id,
+  name: id,
+  places: 1,
+  hasRegions: false,
+  regions: [],
+}));
 const curriculum = buildCurriculum(
   countries,
   [],
@@ -31,7 +37,9 @@ describe('[SCR-05, SCR-C06] offersPlacement', () => {
   it('offers while no item has been started', () => {
     expect(offersPlacement(curriculum, {})).toBe(true);
     // A row with no answered card (a fresh or L2-seeded record) is not a started item.
-    expect(offersPlacement(curriculum, { 'country:france': createProgress('country:france', NOW) })).toBe(true);
+    expect(
+      offersPlacement(curriculum, { 'country:france': createProgress('country:france', NOW) }),
+    ).toBe(true);
   });
 
   it('keeps offering when only placement seeds exist', () => {
@@ -41,7 +49,10 @@ describe('[SCR-05, SCR-C06] offersPlacement', () => {
 
   it('stops offering when every country already has a seed row', () => {
     const seeds = Object.fromEntries(
-      ['country:france', 'country:peru'].map((id) => [id, seedFromPlacement(id, 'passed', NOW, '2026-03-04')]),
+      ['country:france', 'country:peru'].map((id) => [
+        id,
+        seedFromPlacement(id, 'passed', NOW, '2026-03-04'),
+      ]),
     );
     expect(offersPlacement(curriculum, seeds)).toBe(false);
   });
@@ -53,7 +64,9 @@ describe('[SCR-05, SCR-C06] offersPlacement', () => {
   });
 
   it('stops offering once an item is answered in a session', () => {
-    expect(offersPlacement(curriculum, { 'country:france': started('country:france') })).toBe(false);
+    expect(offersPlacement(curriculum, { 'country:france': started('country:france') })).toBe(
+      false,
+    );
   });
 });
 

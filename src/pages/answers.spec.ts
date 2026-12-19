@@ -48,7 +48,10 @@ describe('[SES-16, SES-C06] answerEntry', () => {
     const first = answerEntry(undefined, question, result, early, 0).after;
     const card = first.cards[1];
     if (!card) throw new Error('no card');
-    const ahead = { ...first, cards: { ...first.cards, 1: { ...card, last_review: now.getTime() + 2 * 86_400_000 } } };
+    const ahead = {
+      ...first,
+      cards: { ...first.cards, 1: { ...card, last_review: now.getTime() + 2 * 86_400_000 } },
+    };
     const { entry } = answerEntry(ahead, question, result, now, 0);
     expect(entry.answer.at).toBe(now.getTime());
   });

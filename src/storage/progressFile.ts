@@ -27,7 +27,8 @@ function isObj(value: unknown): value is Obj {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-const isNum = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const isNum = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
 /** Midnight UTC at the start of 31 Dec 9999: with a timezone offset (up to 14 h) added, `localDayKey` can still format it. */
 const MAX_EPOCH_MS = Date.UTC(9999, 11, 31);
 /** An epoch-ms instant from 1970 to the end of 9999, so every date helper can format it. */
@@ -35,9 +36,11 @@ const isEpochMs = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= MAX_EPOCH_MS;
 /** The largest answer id accepted: a larger one would push Dexie's auto-increment key to its 2^53 limit. */
 const MAX_ANSWER_ID = 2 ** 52;
-const isRung = (value: unknown): boolean => isNum(value) && Number.isInteger(value) && value >= 1 && value <= 3;
+const isRung = (value: unknown): boolean =>
+  isNum(value) && Number.isInteger(value) && value >= 1 && value <= 3;
 /** An FSRS grade: 1 Again, 2 Hard, 3 Good, 4 Easy. */
-const isRating = (value: unknown): boolean => isNum(value) && Number.isInteger(value) && value >= 1 && value <= 4;
+const isRating = (value: unknown): boolean =>
+  isNum(value) && Number.isInteger(value) && value >= 1 && value <= 4;
 
 const isCount = (value: unknown): boolean => isNum(value) && Number.isInteger(value) && value >= 0;
 
@@ -59,14 +62,17 @@ function checkCard(card: unknown, where: string) {
   for (const key of CARD_COUNTS) {
     if (!isCount(card[key])) throw new Error(`${where}.${key} is not a non-negative integer`);
   }
-  if (!isCount(card.state) || (card.state as number) > 3) throw new Error(`${where}.state is not an integer 0-3`);
+  if (!isCount(card.state) || (card.state as number) > 3)
+    throw new Error(`${where}.state is not an integer 0-3`);
   if (card.last_review !== undefined && !isEpochMs(card.last_review)) {
     throw new Error(`${where}.last_review is not an epoch-ms number`);
   }
   // ts-fsrs's `next` throws "Invalid memory state" below these bounds, except for the all-zero memory of a New card.
   const isNewMemory = card.state === 0 && card.stability === 0 && card.difficulty === 0;
   if (!isNewMemory && (card.stability < S_MIN || card.difficulty < 1)) {
-    throw new Error(`${where} has a memory state the scheduler cannot use (stability >= ${S_MIN}, difficulty >= 1)`);
+    throw new Error(
+      `${where} has a memory state the scheduler cannot use (stability >= ${S_MIN}, difficulty >= 1)`,
+    );
   }
 }
 
@@ -116,7 +122,8 @@ function checkNameRow(row: Obj, where: string) {
   if (Object.keys(row.cards as Obj).some((key) => key !== '1')) {
     throw new Error(`${where}.cards has a card other than "1", for a name card`);
   }
-  if ((row.l3PassDays as unknown[]).length > 0) throw new Error(`${where}.l3PassDays is not empty, for a name card`);
+  if ((row.l3PassDays as unknown[]).length > 0)
+    throw new Error(`${where}.l3PassDays is not empty, for a name card`);
   if (row.inL3Lapse) throw new Error(`${where}.inL3Lapse is not false, for a name card`);
   if (row.ladder !== undefined) throw new Error(`${where}.ladder is set, for a name card`);
   if (row.l3Relearn !== undefined) throw new Error(`${where}.l3Relearn is set, for a name card`);
@@ -130,8 +137,10 @@ function checkLadder(ladder: unknown, where: string) {
     if (!isCount(ladder[key])) throw new Error(`${where}.${key} is not a non-negative integer`);
   }
   const { passes, easy, misses } = ladder as Record<'passes' | 'easy' | 'misses', number>;
-  if (passes >= LADDER_CLIMB_PASSES) throw new Error(`${where}.passes is not below ${LADDER_CLIMB_PASSES}`);
-  if (misses >= LADDER_DROP_MISSES) throw new Error(`${where}.misses is not below ${LADDER_DROP_MISSES}`);
+  if (passes >= LADDER_CLIMB_PASSES)
+    throw new Error(`${where}.passes is not below ${LADDER_CLIMB_PASSES}`);
+  if (misses >= LADDER_DROP_MISSES)
+    throw new Error(`${where}.misses is not below ${LADDER_DROP_MISSES}`);
   if (easy > passes) throw new Error(`${where}.easy is above its passes`);
   if (passes > 0 && misses > 0) throw new Error(`${where} has both passes and misses`);
 }
@@ -139,12 +148,17 @@ function checkLadder(ladder: unknown, where: string) {
 function checkAnswer(row: unknown, index: number) {
   const where = `answers[${index}]`;
   if (!isObj(row)) throw new Error(`${where} is not an object`);
-  if (!Number.isSafeInteger(row.id) || (row.id as number) < 1 || (row.id as number) > MAX_ANSWER_ID) {
+  if (
+    !Number.isSafeInteger(row.id) ||
+    (row.id as number) < 1 ||
+    (row.id as number) > MAX_ANSWER_ID
+  ) {
     throw new Error(`${where}.id is not an integer from 1 to 2^52`);
   }
   if (typeof row.itemId !== 'string') throw new Error(`${where}.itemId is not a string`);
   if (!isRung(row.rung)) throw new Error(`${where}.rung is not 1-3`);
-  if (isNameItemId(row.itemId) && row.rung !== 1) throw new Error(`${where}.rung is not 1, for a name card`);
+  if (isNameItemId(row.itemId) && row.rung !== 1)
+    throw new Error(`${where}.rung is not 1, for a name card`);
   if (!isRating(row.rating)) throw new Error(`${where}.rating is not 1-4`);
   if (typeof row.correct !== 'boolean') throw new Error(`${where}.correct is not a boolean`);
   if (!isNum(row.timeMs)) throw new Error(`${where}.timeMs is not a number`);
@@ -152,7 +166,8 @@ function checkAnswer(row: unknown, index: number) {
   if (!isDayKey(row.dayKey)) throw new Error(`${where}.dayKey is not a YYYY-MM-DD day`);
   if (row.flag !== undefined && row.flag !== true) throw new Error(`${where}.flag is not true`);
   for (const key of ['km', 'maptapScore']) {
-    if (row[key] !== undefined && !isNum(row[key])) throw new Error(`${where}.${key} is not a number`);
+    if (row[key] !== undefined && !isNum(row[key]))
+      throw new Error(`${where}.${key} is not a number`);
   }
 }
 
@@ -173,7 +188,12 @@ export function validateProgressFile(parsed: unknown): ProgressFile {
   if (!isObj(parsed)) throw new Error('The file is not a progress export');
   if (parsed.format !== FILE_FORMAT) throw new Error(`Wrong format: expected "${FILE_FORMAT}"`);
   const version = parsed.version;
-  if (typeof version === 'number' && Number.isInteger(version) && version >= 1 && version < FILE_VERSION) {
+  if (
+    typeof version === 'number' &&
+    Number.isInteger(version) &&
+    version >= 1 &&
+    version < FILE_VERSION
+  ) {
     throw new Error(
       `This file is from an older version of Geography Trainer (version ${version}), ` +
         `before the exercise ladder changed, and can't be imported.`,

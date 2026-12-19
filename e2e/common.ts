@@ -10,7 +10,8 @@ export const DAY = 24 * 60 * 60 * 1000;
 export const WAIT = { timeout: 30_000 };
 
 /** The question's option buttons. */
-export const options = (page: Page) => page.getByRole('group', { name: 'Options' }).getByRole('button');
+export const options = (page: Page) =>
+  page.getByRole('group', { name: 'Options' }).getByRole('button');
 /** The press-and-hold ring. */
 export const ring = (page: Page) => page.getByTestId('hold-ring');
 /** The element carrying the globe's `data-mode`. */

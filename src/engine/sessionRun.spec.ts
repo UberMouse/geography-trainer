@@ -40,18 +40,21 @@ describe('sessionRun', () => {
     [2, Rating.Good],
     [3, Rating.Again],
     [3, Rating.Good],
-  ] as const)('[SES-11, SES-C04] an item asked at L%i and answered %i is not asked again in the session', (rung, rating) => {
-    const queue = [q(0, rung), ...Array.from({ length: 6 }, (_, i) => q(i + 1, 3))];
-    let run = answer(startRun(queue), rating);
-    expect(run).toMatchObject({ answered: 1, graded: 1, asks: { 'country:c0': 1 } });
-    expect(run.correct).toBe(rating === Rating.Again ? 0 : 1);
-    expect(ids(run)).toEqual(['1', '2', '3', '4', '5', '6']);
-    // Nor later in the session.
-    while (questionsRemain(run)) {
-      expect(ids(run)).not.toContain('0');
-      run = answer(run, Rating.Good);
-    }
-  });
+  ] as const)(
+    '[SES-11, SES-C04] an item asked at L%i and answered %i is not asked again in the session',
+    (rung, rating) => {
+      const queue = [q(0, rung), ...Array.from({ length: 6 }, (_, i) => q(i + 1, 3))];
+      let run = answer(startRun(queue), rating);
+      expect(run).toMatchObject({ answered: 1, graded: 1, asks: { 'country:c0': 1 } });
+      expect(run.correct).toBe(rating === Rating.Again ? 0 : 1);
+      expect(ids(run)).toEqual(['1', '2', '3', '4', '5', '6']);
+      // Nor later in the session.
+      while (questionsRemain(run)) {
+        expect(ids(run)).not.toContain('0');
+        run = answer(run, Rating.Good);
+      }
+    },
+  );
 
   it('[SES-11] ends the session when the only question left is missed', () => {
     const run = answer(startRun(queueOf(1)), Rating.Again);
