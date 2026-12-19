@@ -16,7 +16,7 @@ import type { ExerciseItem, ExerciseResult } from '../exercises/types';
 import { progressStore } from '../storage/progressStore';
 import { saveSessionRun, type SavedSession } from '../storage/sessionRunStore';
 import Status from './LoadStatus';
-import { WORLD_LOAD_FAILURE } from './messages';
+import { EVERYTHING_TODAY_TEXT, sessionDoneText, WORLD_LOAD_FAILURE } from './messages';
 import {
   answerEntry,
   countriesNeedingRegions,
@@ -285,7 +285,7 @@ function SessionSummary({ curriculum, progress, mastery, run, unsaved, endRef, n
   return (
     <Stack data-unsaved={unsaved} align="flex-start">
       <Title order={2} size="h4" ref={endRef} tabIndex={-1} className="session-summary">
-        Session done: {run.correct} of {run.graded} right
+        {sessionDoneText(run.correct, run.graded)}
       </Title>
       {unlocks.map((line) => (
         <Text key={line.id}>
@@ -310,7 +310,7 @@ function SessionSummary({ curriculum, progress, mastery, run, unsaved, endRef, n
         unlocks.some(
           (line) => curriculum.items.get(line.id)?.tier !== 'country' || gateOpen(curriculum, progress, line.id),
         )) && <Text>These join your new questions from your next session.</Text>}
-      <Text>That is everything for today.</Text>
+      <Text>{EVERYTHING_TODAY_TEXT}</Text>
       <Anchor component={Link} to="/">
         Back to Home
       </Anchor>

@@ -68,6 +68,18 @@ export interface ChildRow {
   href: string | null;
 }
 
+/** A mastered country whose gate is shut waits for the gate alone (SCR-C09). */
+export const gateShutText = (gate: number, mastered: number): string =>
+  `Opens once you've mastered ${gate} countries, ${mastered} so far`;
+
+/** A country (or a region of one) held by its own mastery and the gate (SCR-C09). */
+export const gateAndNameText = (name: string, gate: number, mastered: number): string =>
+  `Opens once you've mastered ${name} and ${gate} countries in all, ${mastered} so far`;
+
+/** A region with no places, held only by its siblings (CUR-23). */
+export const siblingRegionsText = (countryName: string, total: number, mastered: number): string =>
+  `Opens once you've mastered ${countryName}'s ${total} regions with places, ${mastered} so far`;
+
 /**
  * What a locked child of `item` says (SCR-C09), with `masteredCountryCount`, counted once. Mastering
  * `item` unlocks its children unless the gate (CUR-21) also holds `item`: a country whose gate is
@@ -88,12 +100,12 @@ function unlockText(
   let text = `Master ${name} to unlock`;
   if (masteredCountries < gate) {
     if (item.tier === 'country' && own && isMastered(own)) {
-      text = `Opens once you've mastered ${gate} countries, ${masteredCountries} so far`;
+      text = gateShutText(gate, masteredCountries);
     } else if (
       item.tier === 'country' ||
       (!(own && isIntroduced(own)) && country !== undefined && isMastered(country))
     ) {
-      text = `Opens once you've mastered ${name} and ${gate} countries in all, ${masteredCountries} so far`;
+      text = gateAndNameText(name, gate, masteredCountries);
     }
   }
   return { text, masteredCountries };
@@ -125,7 +137,7 @@ export function childRows(
     unlock.masteredCountries >= countryGate(curriculum, item.id)
   ) {
     const { total, mastered } = regionsWithPlaces(curriculum, progress, item.id);
-    siblingsText = `Opens once you've mastered ${nameOf(itemId)}'s ${total} regions with places, ${mastered} so far`;
+    siblingsText = siblingRegionsText(nameOf(itemId), total, mastered);
   }
   const rows = item.children.map((childId, i) => {
     const child = curriculum.items.get(childId)!;

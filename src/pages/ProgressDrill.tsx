@@ -23,7 +23,7 @@ import {
   type DrillRoute,
 } from './drillView';
 import Status from './LoadStatus';
-import { WORLD_LOAD_FAILURE } from './messages';
+import { NOT_FOUND_TEXT, WORLD_LOAD_FAILURE } from './messages';
 import { drillCamera, drillMode } from './progressGlobe';
 import { PROGRESS_COLOURS, STATE_LABELS, itemLook } from './progressView';
 import { showsTestOutLink, testOutLabel, testOutPath } from './testOutView';
@@ -75,7 +75,7 @@ function NotFound({ back }: { back: string }) {
   return (
     <Stack align="flex-start">
       <Title order={1}>Not found</Title>
-      <Text>There is nothing to show at this address.</Text>
+      <Text>{NOT_FOUND_TEXT}</Text>
       <Anchor component={Link} to={back}>
         {back === '/progress' ? 'Back to the world' : 'Back to the country'}
       </Anchor>
