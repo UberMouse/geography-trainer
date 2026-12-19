@@ -60,8 +60,8 @@ beforeEach(() => {
 
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-/** Runs verify.sh with `args`; returns its exit code, stderr and the calls it made (then clears them). */
-function verify(args: string[] = [], { fail = [], env = {} }: { fail?: string[]; env?: Record<string, string> } = {}) {
+/** The environment verify.sh runs in: the fake npm first on the PATH, `env` on top, no inherited run state. */
+function verifyEnv(fail: string[], env: Record<string, string>) {
   const e: NodeJS.ProcessEnv = {
     ...process.env,
     PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
@@ -73,7 +73,11 @@ function verify(args: string[] = [], { fail = [], env = {} }: { fail?: string[];
   };
   for (const name of ['VERIFY_IN_SLOT', 'VERIFY_FORCE', 'KX_BUILD_SLOT_HELD', 'E2E_BASE'])
     if (!(name in env)) delete e[name];
-  const r = spawnSync('scripts/verify.sh', args, { cwd: repo, env: e, encoding: 'utf8' });
+  return e;
+}
+
+/** The calls the fake npm and slot logged (then clears them). */
+function takeCalls() {
   let calls: string[] = [];
   try {
     calls = readFileSync(log, 'utf8').trim().split('\n').filter(Boolean);
@@ -81,7 +85,13 @@ function verify(args: string[] = [], { fail = [], env = {} }: { fail?: string[];
     // no calls made
   }
   rmSync(log, { force: true });
-  return { status: r.status, stderr: r.stderr, calls };
+  return calls;
+}
+
+/** Runs verify.sh with `args`; returns its exit code, stderr and the calls it made (then clears them). */
+function verify(args: string[] = [], { fail = [], env = {} }: { fail?: string[]; env?: Record<string, string> } = {}) {
+  const r = spawnSync('scripts/verify.sh', args, { cwd: repo, env: verifyEnv(fail, env), encoding: 'utf8' });
+  return { status: r.status, stderr: r.stderr, calls: takeCalls() };
 }
 
 const run = (step: string) => `npm run -s ${step}`;
@@ -225,16 +235,46 @@ describe('[TLG-13] [TLG-C02] verify waits for a quieter machine before its e2e s
     expect(r.stderr).not.toMatch(/waiting for load/);
   });
 
-  it('waits, logging the load it read, then runs e2e once the load drops', () => {
+  it('waits, logging the load it read, then runs e2e once the load drops', async () => {
     const file = join(dir, 'loadavg');
     writeFileSync(file, busy);
-    // spawnSync blocks this process, so a helper process drops the load meanwhile.
-    spawn('sh', ['-c', `sleep 1.2; echo '1.00 2.00 3.00 1/1 1' > '${file}'`], { stdio: 'ignore' }).unref();
-    const r = verify([], { env: { VERIFY_LOAD_POLL_S: '1', VERIFY_LOAD_MAX_WAIT_S: '30' } });
-    expect(r.status).toBe(0);
-    expect(r.stderr).toMatch(/^\[verify\] waiting for load \(now 12\.30/m);
-    expect(r.stderr).not.toMatch(/going ahead anyway/);
-    expect(npmCalls(r.calls)).toEqual(CHANGE);
+    const child = spawn('scripts/verify.sh', [], {
+      cwd: repo,
+      env: verifyEnv([], { VERIFY_LOAD_POLL_S: '1', VERIFY_LOAD_MAX_WAIT_S: '30' }),
+    });
+    let stderr = '';
+    // The load drops when verify says it is waiting, not on a timer, so a slow machine can't miss the wait.
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString();
+      if (/^\[verify\] waiting for load/m.test(stderr)) writeFileSync(file, '1.00 2.00 3.00 1/1 1\n');
+    });
+    const status = await new Promise((resolve) => child.on('close', resolve));
+    expect(status).toBe(0);
+    expect(stderr).toMatch(/^\[verify\] waiting for load \(now 12\.30/m);
+    expect(stderr).not.toMatch(/going ahead anyway/);
+    expect(npmCalls(takeCalls())).toEqual(CHANGE);
+  });
+
+  it('pins the defaults: 10 load, a read every 15 s, going ahead after 900 s', () => {
+    const script = readFileSync(VERIFY, 'utf8');
+    expect(script).toContain('setting VERIFY_MAX_LOAD 10 ');
+    expect(script).toContain('setting VERIFY_LOAD_POLL_S 15 ');
+    expect(script).toContain('setting VERIFY_LOAD_MAX_WAIT_S 900 ');
+  });
+
+  it('ignores a setting that is not a positive number, logging it, and uses the default', () => {
+    const cases = [
+      { name: 'VERIFY_LOAD_POLL_S', value: 'abc', fallback: 15 },
+      { name: 'VERIFY_LOAD_MAX_WAIT_S', value: '0', fallback: 900 },
+      { name: 'VERIFY_MAX_LOAD', value: '-3', fallback: 10 },
+    ];
+    for (const { name, value, fallback } of cases) {
+      forget();
+      const r = verify([], { env: { [name]: value } });
+      expect(r.status).toBe(0);
+      expect(r.stderr).toContain(`[verify] ignoring ${name}=${value}: not a positive number; using ${fallback}`);
+      expect(npmCalls(r.calls)).toEqual(CHANGE);
+    }
   });
 
   it('goes ahead anyway after the longest wait', () => {

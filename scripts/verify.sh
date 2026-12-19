@@ -27,7 +27,8 @@
 # A QUIETER MACHINE BEFORE E2E (TLG-13). Before the e2e step (only) it waits until the first field
 # of /proc/loadavg is below VERIFY_MAX_LOAD (10), reading every VERIFY_LOAD_POLL_S (15) seconds and
 # going ahead anyway after VERIFY_LOAD_MAX_WAIT_S (900). Each can be overridden by the environment
-# variable of the same name (TLG-C02). VERIFY_LOADAVG_FILE (default /proc/loadavg) names the file
+# variable of the same name (TLG-C02); a value that isn't a positive number is logged and
+# ignored for its default. VERIFY_LOADAVG_FILE (default /proc/loadavg) names the file
 # to read, for the tests; a file that can't be read means no wait.
 set -euo pipefail
 
@@ -122,9 +123,23 @@ wait_for_quiet_machine() {
   return 0
 }
 
-max_load="${VERIFY_MAX_LOAD:-10}"
-poll_s="${VERIFY_LOAD_POLL_S:-15}"
-max_wait="${VERIFY_LOAD_MAX_WAIT_S:-900}"
+# A setting's value from the environment, or its default (logged) when it isn't a positive
+# number: integer for the two seconds, integer or decimal for the load.
+setting() {
+  local name="$1" default="$2" re="$3" value="${!1:-}"
+  if [[ -z "$value" ]]; then
+    printf '%s' "$default"
+  elif [[ "$value" =~ $re ]] && awk -v v="$value" 'BEGIN { exit !(v > 0) }'; then
+    printf '%s' "$value"
+  else
+    log "ignoring $name=$value: not a positive number; using $default"
+    printf '%s' "$default"
+  fi
+}
+
+max_load="$(setting VERIFY_MAX_LOAD 10 '^[0-9]+([.][0-9]+)?$')"
+poll_s="$(setting VERIFY_LOAD_POLL_S 15 '^[0-9]+$')"
+max_wait="$(setting VERIFY_LOAD_MAX_WAIT_S 900 '^[0-9]+$')"
 
 total_start=$SECONDS
 for step in "${steps[@]}"; do

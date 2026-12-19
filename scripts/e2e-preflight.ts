@@ -27,6 +27,12 @@ export function browserCheck(
 ): void {
   const dir = env.PLAYWRIGHT_BROWSERS_PATH;
   if (!dir) return;
-  const message = missingBrowser(readBrowsersJson(), listDir(dir));
+  let entries: string[] = [];
+  try {
+    entries = listDir(dir);
+  } catch {
+    // A folder that doesn't exist or can't be read holds no browser: the message says so.
+  }
+  const message = missingBrowser(readBrowsersJson(), entries);
   if (message) throw new Error(message);
 }

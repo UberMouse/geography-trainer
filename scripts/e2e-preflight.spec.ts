@@ -34,6 +34,15 @@ describe('[TLG-14] the e2e run stops early when its browser is missing', () => {
     ).not.toThrow();
   });
 
+  it('throws the message, not the read error, when the folder does not exist', () => {
+    const noDir = () => {
+      throw Object.assign(new Error("ENOENT: no such file or directory, scandir '/nix/x'"), { code: 'ENOENT' });
+    };
+    const check = () => browserCheck({ PLAYWRIGHT_BROWSERS_PATH: '/nix/x' }, () => json, noDir);
+    expect(check).toThrow(/chromium_headless_shell-1259/);
+    expect(check).not.toThrow(/ENOENT/);
+  });
+
   it('does nothing without PLAYWRIGHT_BROWSERS_PATH', () => {
     const boom = () => {
       throw new Error('should not be read');
