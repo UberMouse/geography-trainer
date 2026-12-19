@@ -1,0 +1,264 @@
+{
+  "head": {
+    "vars": ["item", "prop", "value", "label"]
+  },
+  "results": {
+    "bindings": [
+      {
+        "value": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q84"
+        },
+        "label": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "London"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q21"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P36"
+        }
+      },
+      {
+        "value": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q150"
+        },
+        "label": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "French"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q142"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P37"
+        }
+      },
+      {
+        "value": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q90"
+        },
+        "label": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Paris"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q142"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P36"
+        }
+      },
+      {
+        "value": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q1860"
+        },
+        "label": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "English"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q21"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P37"
+        }
+      },
+      {
+        "value": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q1726"
+        },
+        "label": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Munich"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q980"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P36"
+        }
+      },
+      {
+        "value": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q25224"
+        },
+        "label": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "pound sterling"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q21"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P38"
+        }
+      },
+      {
+        "value": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q4916"
+        },
+        "label": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "euro"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q142"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P38"
+        }
+      },
+      {
+        "value": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q279350"
+        },
+        "label": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Standard High German"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q980"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P37"
+        }
+      },
+      {
+        "value": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q214393"
+        },
+        "label": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "CFP Franc"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q142"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P38"
+        }
+      },
+      {
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q142"
+        },
+        "value": {
+          "type": "literal",
+          "value": "FR"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P901"
+        }
+      },
+      {
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q142"
+        },
+        "value": {
+          "type": "uri",
+          "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20France.svg"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P41"
+        }
+      },
+      {
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q21"
+        },
+        "value": {
+          "type": "uri",
+          "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20England.svg"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P41"
+        }
+      },
+      {
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q980"
+        },
+        "value": {
+          "type": "uri",
+          "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20Bavaria%20%28striped%29.svg"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P41"
+        }
+      },
+      {
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q980"
+        },
+        "value": {
+          "type": "uri",
+          "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20Bavaria%20%28lozengy%29.svg"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P41"
+        }
+      },
+      {
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q980"
+        },
+        "value": {
+          "type": "literal",
+          "value": "GM02"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P901"
+        }
+      }
+    ]
+  }
+}

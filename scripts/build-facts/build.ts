@@ -1,0 +1,200 @@
+// The facts build's stages: match items, query Wikidata, the Factbook and Commons, then publish.
+import type { NeAdmin1, NeUnit } from '../build-data/natural-earth';
+import { compareStrings } from '../build-data/normalize';
+import {
+  type CountryFacts,
+  type FactsManifest,
+  type FlagCredit,
+  type RegionFacts,
+  factsFiles,
+  flagPath,
+  publishFacts,
+} from './emit';
+import { FACTBOOK_COMMIT, type FactbookFacts, fetchFactbook } from './factbook';
+import { fetchFlag, fetchLicences, isAllowedLicence } from './flags';
+import type { FactsHttp } from './http';
+import { type RegionMatch, countryItems, matchRegion, regionRowItems } from './match';
+import { readPlaceData } from './place-data';
+import { COUNTRY_WIKIDATA, FACTBOOK_CODE } from './tables';
+import { validateFactsDir } from './validate';
+import { P, fetchStatements, labelsOf, valuesOf } from './wikidata';
+
+export interface BuildOptions {
+  /** The committed place data, read only. */
+  dataDir: string;
+  /** The facts directory to replace. */
+  factsDir: string;
+  /** Where the staging directory goes: same filesystem as `factsDir`, outside `public/`. */
+  stagingParent: string;
+  http: FactsHttp;
+  ne: { mapUnits: readonly NeUnit[]; admin1: readonly NeAdmin1[] };
+  now: Date;
+}
+
+export interface BuildResult {
+  manifest: FactsManifest;
+  /** The countries whose item came from `COUNTRY_WIKIDATA`. */
+  byTable: string[];
+  /** Validation problems; empty when the facts directory was replaced. */
+  problems: string[];
+}
+
+const byId = <T extends { id: string }>(a: T, b: T) => compareStrings(a.id, b.id);
+
+export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
+  const { http } = options;
+  const countries = await readPlaceData(options.dataDir);
+  const { items, byTable } = countryItems(countries, options.ne.mapUnits, COUNTRY_WIKIDATA);
+
+  const regions = countries.flatMap((c) => (c.regions ?? []).map((r) => ({ ...r, country: c })));
+  const rowItems = new Map(
+    regions.map((r) => [r.id, regionRowItems(r.geometry, options.ne.admin1)]),
+  );
+  const severalRows = [...rowItems.values()].filter((rows) => rows.length > 1).flat();
+  const locatedIn = await fetchStatements(http, severalRows, [P.locatedIn]);
+  const regionMatches = new Map<string, RegionMatch>(
+    regions.map((r) => [r.id, matchRegion(rowItems.get(r.id)!, locatedIn)]),
+  );
+  const regionItem = (id: string) => regionMatches.get(id)!.item;
+
+  const allItems = [...items.values(), ...regions.flatMap((r) => regionItem(r.id) ?? [])];
+  const statements = await fetchStatements(http, allItems, [
+    P.capital,
+    P.currency,
+    P.language,
+    P.flag,
+    P.fips,
+  ]);
+
+  // A country's Factbook code: the table's, else its FIPS 10-4 codes, the first the archive has.
+  const factbookCandidates = new Map(
+    countries.map((c) => {
+      const fromTable = FACTBOOK_CODE[c.id];
+      const fips = valuesOf(statements, items.get(c.id)!, P.fips).map((code) => code.toLowerCase());
+      return [c.id, fromTable ? [fromTable] : fips];
+    }),
+  );
+  const factbook = await fetchFactbook(http, [...factbookCandidates.values()].flat());
+  const factbookOf = (id: string): FactbookFacts | undefined =>
+    factbookCandidates
+      .get(id)!
+      .map((code) => factbook.get(code))
+      .find((f) => f !== undefined);
+
+  // Flags: the first best-ranked image by file name, kept when Commons' licence allows it.
+  const named = [
+    ...countries.map((c) => ({ id: c.id, item: items.get(c.id)!, name: c.name })),
+    ...regions.flatMap((r) => {
+      const item = regionItem(r.id);
+      return item ? [{ id: r.id, item, name: `${r.name}, ${r.country.name}` }] : [];
+    }),
+  ];
+  const flagFile = new Map(
+    named.flatMap(({ id, item }) => {
+      const file = valuesOf(statements, item, P.flag)[0];
+      return file ? [[id, file] as const] : [];
+    }),
+  );
+  const licences = await fetchLicences(http, [...flagFile.values()]);
+  const flagImages = new Map<string, Uint8Array>();
+  const flags: FlagCredit[] = [];
+  const flagsLeftOut: FactsManifest['flagsLeftOut'] = [];
+  for (const { id, name } of named) {
+    const commons = flagFile.get(id);
+    if (!commons) continue;
+    const { licence, artist } = licences.get(commons)!;
+    if (!isAllowedLicence(licence)) {
+      flagsLeftOut.push({ id, commons, licence });
+      continue;
+    }
+    flagImages.set(flagPath(id), await fetchFlag(http, commons));
+    flags.push({ file: flagPath(id), name, commons, licence: licence!, artist });
+  }
+  const flagOf = (id: string) => (flagImages.has(flagPath(id)) ? flagPath(id) : null);
+
+  const countryEntries: CountryFacts[] = countries.map((c) => {
+    const item = items.get(c.id)!;
+    const fb = factbookOf(c.id);
+    return {
+      id: c.id,
+      wikidata: item,
+      flag: flagOf(c.id),
+      capitals: labelsOf(statements, item, P.capital),
+      currencies: labelsOf(statements, item, P.currency),
+      languages: labelsOf(statements, item, P.language),
+      industries: fb?.industries ?? null,
+      exports: fb?.exports ?? null,
+      resources: fb?.resources ?? null,
+    };
+  });
+  const regionEntries = new Map<string, RegionFacts[]>();
+  for (const c of countries) {
+    if (!c.regions) continue;
+    regionEntries.set(
+      c.id,
+      c.regions.map((r) => {
+        const item = regionItem(r.id);
+        return {
+          id: r.id,
+          wikidata: item,
+          flag: flagOf(r.id),
+          capitals: item ? labelsOf(statements, item, P.capital) : [],
+        };
+      }),
+    );
+  }
+
+  const regionsWithoutItem = regions
+    .flatMap((r) => {
+      const match = regionMatches.get(r.id)!;
+      return match.item === null ? [{ id: r.id, reason: match.reason }] : [];
+    })
+    .sort(byId);
+  const withoutFactbook = countries
+    .filter((c) => !factbookOf(c.id))
+    .map((c) => c.id)
+    .sort(compareStrings);
+  const manifest: FactsManifest = {
+    builtAt: options.now.toISOString(),
+    factbookCommit: FACTBOOK_COMMIT,
+    counts: {
+      countries: countryEntries.length,
+      regions: regions.length,
+      regionsWithoutItem: regionsWithoutItem.length,
+      flags: flags.length,
+      withFactbook: countries.length - withoutFactbook.length,
+    },
+    regionsWithoutItem,
+    flagsLeftOut: flagsLeftOut.sort(byId),
+    withoutFactbook,
+  };
+
+  const files = factsFiles({
+    countries: countryEntries,
+    regions: regionEntries,
+    flagImages,
+    flags,
+    manifest,
+  });
+  const problems = await publishFacts(options.factsDir, options.stagingParent, files, (dir) =>
+    validateFactsDir(dir, options.dataDir),
+  );
+  return { manifest, byTable, problems };
+}
+
+/** What a reviewer reads after a build (FCT-17). */
+export function reportLines(result: BuildResult, factsDir: string): string[] {
+  const { manifest: m, byTable, problems } = result;
+  const c = m.counts;
+  const list = (items: string[]) => (items.length > 0 ? `\n  ${items.join('\n  ')}` : '');
+  return [
+    `countries: ${c.countries}, regions: ${c.regions}, flags: ${c.flags}, with Factbook facts: ${c.withFactbook}`,
+    `countries matched by COUNTRY_WIKIDATA (${byTable.length}): ${byTable.join(', ')}`,
+    `regions with no item (${m.regionsWithoutItem.length}):${list(m.regionsWithoutItem.map((r) => `${r.id}: ${r.reason}`))}`,
+    `flags left out (${m.flagsLeftOut.length}):${list(m.flagsLeftOut.map((f) => `${f.id}: ${f.commons}, licence ${f.licence ?? 'unknown'}`))}`,
+    `countries with no Factbook entry (${m.withoutFactbook.length}): ${m.withoutFactbook.join(', ')}`,
+    problems.length > 0
+      ? `validation failed (${problems.length}), ${factsDir} left unchanged:${list(problems)}`
+      : `wrote ${factsDir}, validation passed`,
+  ];
+}

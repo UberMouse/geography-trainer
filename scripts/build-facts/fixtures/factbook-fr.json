@@ -1,0 +1,16 @@
+{
+  "Geography": {
+    "Natural resources": {
+      "text": "<em>metropolitan France:</em> coal, iron ore, bauxite, zinc, uranium, antimony, arsenic, potash, feldspar, fluorspar, gypsum, timber, arable land, fish; <em>French Guiana</em><em>:</em> gold deposits, petroleum, kaolin, niobium, tantalum, clay"
+    }
+  },
+  "Economy": {
+    "Industries": {
+      "text": "machinery, chemicals, automobiles, metallurgy, aircraft, electronics, textiles, food processing, tourism"
+    },
+    "Exports - commodities": {
+      "text": "aircraft, cars, packaged medicine, gas turbines, vehicle parts/accessories (2023)",
+      "note": "<b>note:</b> top five export commodities based on value in dollars"
+    }
+  }
+}

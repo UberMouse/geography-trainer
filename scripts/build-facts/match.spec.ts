@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import type { NeAdmin1, NeUnit } from '../build-data/natural-earth';
+import { square } from '../build-data/fixtures/geometry';
+import { countryItems, matchRegion, regionRowItems } from './match';
+import { COUNTRY_WIKIDATA, FACTBOOK_CODE } from './tables';
+import { P, type Statements } from './wikidata';
+
+const unit = (code: string, wikidata?: string) =>
+  ({ code, ...(wikidata ? { wikidata } : {}) }) as NeUnit;
+const row = (label: [number, number], wikidata?: string) =>
+  ({ label, ...(wikidata ? { wikidata } : {}) }) as NeAdmin1;
+const locatedIn = (byItem: Record<string, string[]>): Statements =>
+  new Map(
+    Object.entries(byItem).map(([item, xs]) => [
+      item,
+      new Map([[P.locatedIn, xs.map((value) => ({ value, label: null }))]]),
+    ]),
+  );
+
+describe('[FCT-C02] the country tables', () => {
+  it('pins COUNTRY_WIKIDATA', () => {
+    expect(COUNTRY_WIKIDATA).toEqual({
+      'antigua-and-barbuda': 'Q781',
+      'ascension-island': 'Q46197',
+      australia: 'Q408',
+      belgium: 'Q31',
+      bonaire: 'Q25396',
+      'bosnia-and-herzegovina': 'Q225',
+      china: 'Q148',
+      cyprus: 'Q229',
+      finland: 'Q33',
+      france: 'Q142',
+      'georgia-country': 'Q230',
+      iraq: 'Q796',
+      kazakhstan: 'Q232',
+      'united-kingdom': 'Q145',
+      'north-korea': 'Q423',
+      norway: 'Q20',
+      palestine: 'Q219060',
+      'papua-new-guinea': 'Q691',
+      portugal: 'Q45',
+      saba: 'Q25528',
+      'saint-helena': 'Q34497',
+      serbia: 'Q403',
+      'sint-eustatius': 'Q26180',
+      somalia: 'Q1045',
+      'south-korea': 'Q884',
+      syria: 'Q858',
+      tanzania: 'Q924',
+      'tristan-da-cunha': 'Q220982',
+    });
+  });
+
+  it('pins FACTBOOK_CODE', () => {
+    expect(FACTBOOK_CODE).toEqual({ denmark: 'da', 'saint-helena': 'sh' });
+  });
+
+  it('fails on a table key that names no country', () => {
+    expect(() =>
+      countryItems([{ id: 'here', ne: ['HER'] }], [unit('HER', 'Q1')], { gone: 'Q2' }),
+    ).toThrow('COUNTRY_WIKIDATA names no such country: gone');
+  });
+});
+
+describe('[FCT-10, FCT-C02] a country’s item', () => {
+  const units = [unit('ONE', 'Q1'), unit('TWO', 'Q2'), unit('BAR')];
+
+  it('is the Wikidata id of its one Natural Earth unit', () => {
+    const { items, byTable } = countryItems([{ id: 'one', ne: ['ONE'] }], units, {});
+    expect([...items]).toEqual([['one', 'Q1']]);
+    expect(byTable).toEqual([]);
+  });
+
+  it('is the table’s, whatever its units say', () => {
+    const { items, byTable } = countryItems(
+      [
+        { id: 'one', ne: ['ONE'] },
+        { id: 'pair', ne: ['ONE', 'TWO'] },
+      ],
+      units,
+      { pair: 'Q9', one: 'Q8' },
+    );
+    expect([...items]).toEqual([
+      ['one', 'Q8'],
+      ['pair', 'Q9'],
+    ]);
+    expect(byTable).toEqual(['one', 'pair']);
+  });
+
+  it('fails naming every country with several units, none, or one with no Wikidata id', () => {
+    expect(() =>
+      countryItems(
+        [
+          { id: 'pair', ne: ['ONE', 'TWO'] },
+          { id: 'none', ne: [] },
+          { id: 'bare', ne: ['BAR'] },
+          { id: 'one', ne: ['ONE'] },
+        ],
+        units,
+        {},
+      ),
+    ).toThrow(
+      'no Wikidata item for pair (ne: ONE, TWO), none (ne: none), bare (ne: BAR): add them to COUNTRY_WIKIDATA',
+    );
+  });
+});
+
+describe('[FCT-10, FCT-C03] a region’s item', () => {
+  const region = square(0, 0, 2);
+  const rows = [row([0.5, 0.5], 'Q11'), row([1.5, 1.5], 'Q12'), row([1, 1]), row([5, 5], 'Q99')];
+
+  it('takes the rows, of any country, whose label points lie in the region, leaving out rows with no id', () => {
+    expect(regionRowItems(region, rows)).toEqual(['Q11', 'Q12']);
+    expect(regionRowItems(null, rows)).toEqual([]);
+  });
+
+  it('is the item of its one row', () => {
+    expect(matchRegion(['Q11'], new Map())).toEqual({ item: 'Q11' });
+  });
+
+  it('is the one item every row is located in (P131), for several rows', () => {
+    const statements = locatedIn({ Q11: ['Q1', 'Q50'], Q12: ['Q50', 'Q2'] });
+    expect(matchRegion(['Q11', 'Q12'], statements)).toEqual({ item: 'Q50' });
+  });
+
+  it('is none, with a reason, when no row, no common item or several match', () => {
+    expect(matchRegion([], new Map())).toEqual({
+      item: null,
+      reason: 'no admin-1 row with a Wikidata id has its label point inside',
+    });
+    expect(matchRegion(['Q11', 'Q12'], locatedIn({ Q11: ['Q1'], Q12: ['Q2'] }))).toEqual({
+      item: null,
+      reason: 'rows Q11, Q12 are located in no common item',
+    });
+    expect(
+      matchRegion(['Q11', 'Q12'], locatedIn({ Q11: ['Q7', 'Q5'], Q12: ['Q5', 'Q7'] })),
+    ).toEqual({ item: null, reason: 'rows Q11, Q12 are all located in several items: Q5, Q7' });
+  });
+});

@@ -1,0 +1,55 @@
+{
+  "batchcomplete": "",
+  "query": {
+    "pages": {
+      "-1": {
+        "ns": 6,
+        "title": "File:No such flag xyz.svg",
+        "missing": "",
+        "imagerepository": ""
+      },
+      "593641": {
+        "pageid": 593641,
+        "ns": 6,
+        "title": "File:Flag of Bavaria (lozengy).svg",
+        "imagerepository": "local",
+        "imageinfo": [
+          {
+            "extmetadata": {
+              "Artist": {
+                "value": "diese Datei: <a href=\"https://de.wikipedia.org/wiki/Benutzer:Jwnabd\" class=\"extiw\" title=\"de:Benutzer:Jwnabd\">Jwnabd</a>",
+                "source": "commons-desc-page"
+              },
+              "LicenseShortName": {
+                "value": "Public domain",
+                "source": "commons-desc-page",
+                "hidden": ""
+              }
+            }
+          }
+        ]
+      },
+      "60739584": {
+        "pageid": 60739584,
+        "ns": 6,
+        "title": "File:Flag of France.svg",
+        "imagerepository": "local",
+        "imageinfo": [
+          {
+            "extmetadata": {
+              "Artist": {
+                "value": "<div style=\"display:inline-block;padding:0 3px;background-color:#CCF;color:var(--color-base-fixed, #202122);\">Original:</div> <div style=\"display:inline-block;padding:3px 0;\">Unknown</div> <div style=\"display:inline-block;padding:0 3px;background-color:#CCF;color:var(--color-base-fixed, #202122);\">Vector: </div> <div style=\"display:inline-block;\"><a href=\"//commons.wikimedia.org/wiki/User:SKopp\" title=\"User:SKopp\">SKopp</a></div>",
+                "source": "commons-desc-page"
+              },
+              "LicenseShortName": {
+                "value": "Public domain",
+                "source": "commons-desc-page",
+                "hidden": ""
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

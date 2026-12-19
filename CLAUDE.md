@@ -38,6 +38,7 @@ These scripts are the contract every skill and agent relies on: keep their names
 | `npm run verify:fast` | verify with test:e2e:smoke as its e2e step: between tasks, never the merge gate |
 | `npm run verify:full` | verify with the whole e2e suite (test:e2e) |
 | `npm run build:data` | regenerate `public/data/` from maptap's list (network; rarely run) |
+| `npm run build:facts` | regenerate `public/facts/` (flags, capitals, currencies, languages, Factbook economy) from Wikidata, Commons and the Factbook archive (network; rarely run) |
 
 Filtered runs: `npm test -- <paths>`, `npm run test:e2e -- <spec> --grep '<name>'`,
 `npm run lint -- <files>`.

@@ -1,0 +1,104 @@
+{
+  "head": {
+    "vars": ["item", "prop", "value", "label"]
+  },
+  "results": {
+    "bindings": [
+      {
+        "value": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q142"
+        },
+        "label": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "France"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q12722"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P131"
+        }
+      },
+      {
+        "value": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2982948"
+        },
+        "label": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "European Collectivity of Alsace"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q12722"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P131"
+        }
+      },
+      {
+        "value": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2982948"
+        },
+        "label": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "European Collectivity of Alsace"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q12717"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P131"
+        }
+      },
+      {
+        "value": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q18677983"
+        },
+        "label": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Grand Est"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q12722"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P131"
+        }
+      },
+      {
+        "value": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q18677983"
+        },
+        "label": {
+          "xml:lang": "en",
+          "type": "literal",
+          "value": "Grand Est"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q12717"
+        },
+        "prop": {
+          "type": "literal",
+          "value": "P131"
+        }
+      }
+    ]
+  }
+}
