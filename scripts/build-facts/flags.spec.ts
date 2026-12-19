@@ -12,6 +12,7 @@ import {
   parseLicences,
 } from './flags';
 import type { FactsHttp } from './http';
+import { CREDITED_LICENCE } from '../../src/pages/credits';
 
 const fixture = (name: string): unknown =>
   JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
@@ -92,6 +93,10 @@ describe('[FCT-C01, FCT-C05] Commons', () => {
     for (const no of [null, '', 'CC BY-NC 4.0', 'GFDL', 'CC BY-SA 4.0 international', 'Fair use']) {
       expect(isAllowedLicence(no), String(no)).toBe(false);
     }
+  });
+
+  it('[SCR-C14] the Credits page credits the flags under the CC BY and CC BY-SA patterns', () => {
+    expect(CREDITED_LICENCE.map(String)).toEqual(ALLOWED_LICENCE.slice(2).map(String));
   });
 });
 
