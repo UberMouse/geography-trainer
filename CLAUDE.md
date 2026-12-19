@@ -29,7 +29,8 @@ These scripts are the contract every skill and agent relies on: keep their names
 | `npm run build` | production build into `dist/` |
 | `npm run build:pages` | the GitHub Pages build: `build` under the `/geography-trainer/` base, plus a `404.html` copy (the deploy workflow runs it) |
 | `npm run typecheck` | `tsc --noEmit` over the app, the scripts and the specs (incremental, cached in `.cache/tsc/`) |
-| `npm run lint` | eslint over the repo, with type information for the TypeScript files (never `--fix` in a check; no cache: with type-aware rules, an edit to one file can fail another) |
+| `npm run lint` | eslint over the repo, with type information for the TypeScript files, then `prettier --check` over the same files (`scripts/lint.sh`; Markdown, `docs/` and the generated data are not formatted; never `--fix` in a check; no cache: with type-aware rules, an edit to one file can fail another) |
+| `npm run format` | `prettier --write .`: fixes what `lint`'s Prettier check reports |
 | `npm test` | `vitest run`, every unit spec |
 | `npm run test:e2e` | `playwright test`, the whole suite: every test on desktop, the `@mobile` ones on a Pixel 7 (it builds a dev-mode bundle into `.cache/e2e-dist/` and serves it; `E2E_SERVER=dev` uses the dev server) |
 | `npm run test:e2e:smoke` | the `@smoke` e2e tests only |
