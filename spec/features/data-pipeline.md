@@ -567,7 +567,8 @@ Scenario: a first run creates public/data
 Up: PRD-12
 
 Validation reads only the data directory: it runs offline, and the committed data is checked by
-the same rules in the unit tests.
+the same rules in the unit tests, but for the hit-area overlap check: it is the slowest by far, and
+the committed data only ever comes from a build that ran it.
 
 ```gherkin
 Scenario Outline: a data directory with a problem fails validation
@@ -589,6 +590,7 @@ Scenario Outline: a data directory with a problem fails validation
     | a country's sovereign is not the name of a country in the countries file |
     | a place is beyond the containment tolerance and not allow-listed         |
     | the manifest's list of places beyond the tolerance differs from a fresh check |
+    | a country's hit area overlaps another country's shape beyond the overlap limit |
 
 Scenario: consistent data passes
   Given a data directory with none of those problems
@@ -649,7 +651,7 @@ Up: PRD-12
 ```gherkin
 Scenario: the committed data passes the build's validation as it is
   Given public/data/ as committed
-  When it is validated against the current allow-list
+  When it is validated against the current allow-list, without the hit-area overlap check
   Then there are no problems
     And a missing data directory fails, rather than being skipped
     And its counts are the ones the contracts give: every active place kept but the excluded ones

@@ -504,7 +504,6 @@ Scenario: resetting
 
 ### SCR-24 Settings runs one write at a time
 Up: PRD-10
-Verified: manual — a save, export, import or reset finishes too quickly for a test to catch the buttons disabled; checked in the browser with IndexedDB throttled
 
 ```gherkin
 Scenario: a write is running

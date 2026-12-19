@@ -629,7 +629,7 @@ Scenario: the Enter that answers does not also move on
 
 ### EXR-31 A phone's keyboard does not hide the question
 Up: PRD-18, PRD-09
-Verified: manual — Playwright cannot raise a soft keyboard; checked in a phone browser
+Verified: manual — Playwright cannot raise a soft keyboard; checked in a phone browser. The page's viewport setting that shrinks the layout above the keyboard (`interactive-widget=resizes-content`) is unit-tested
 
 ```gherkin
 Scenario: the keyboard is up

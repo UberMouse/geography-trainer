@@ -695,7 +695,7 @@ Scenario Outline: the browser tab's title
 
 ### GLB-35 The site works from a sub-path
 Up: PRD-14
-Verified: manual — the e2e server serves the app at `/`; the sub-path build (`npm run build:pages`) is checked on the deployed GitHub Pages site, including a reload of a deep link
+Verified: manual — the e2e server serves the app at `/`; the sub-path build (`npm run build:pages`) is checked on the deployed GitHub Pages site, including a reload of a deep link. The router's base, taken from the build's, is unit-tested
 
 ```gherkin
 Scenario: deployed under a sub-path

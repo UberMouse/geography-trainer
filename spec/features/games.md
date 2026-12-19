@@ -472,7 +472,7 @@ Scenario: phone width
 
 ### GAM-19 A phone's keyboard does not hide the guess field
 Up: PRD-21, PRD-09
-Verified: manual — Playwright cannot raise a soft keyboard; checked in a phone browser
+Verified: manual — Playwright cannot raise a soft keyboard; checked in a phone browser. The page's viewport setting that shrinks the layout above the keyboard (`interactive-widget=resizes-content`) is unit-tested
 
 ```gherkin
 Scenario: the keyboard is up

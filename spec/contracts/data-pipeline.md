@@ -239,7 +239,7 @@ geometries sharing its transform. Each geometry's `properties` are the shape's, 
 `<name>: simplification lost <ids>` when a shape comes out with no geometry.
 
 ### DAT-C21 Hit areas
-Up: DAT-33
+Up: DAT-33, DAT-25
 
 `hit-areas.ts`:
 
@@ -249,6 +249,7 @@ Up: DAT-33
 | `REEF_REACH_KM` | `30`: a reef line goes to the country whose land is nearest (0 when a point of the line is inside it or a segment of it crosses the land's outline, else the least distance from a point of either to a segment of the other), when that is within this and the country is small |
 | `ATOLL_GAP_KM` | `15`: land parts (their outer rings) and reef lines closer than this (a point of either to a segment of the other) are one group (single linkage) |
 | `HIT_MARGIN_KM` | `3`: how far the hull is grown |
+| `MAX_HIT_OVERLAP_KM2` | `0.1`: in `validate.ts`, a country's hit area may overlap another country's shape by no more than this (approximate planar km²); more is a validation problem (DAT-25) |
 
 `hitAreas(countries, reefs, unclaimed)` builds, for each small country, one convex hull per group
 (`marginHull`: in an equirectangular plane centred on the group, the hull of 16-point circles of
@@ -305,7 +306,7 @@ Verified: typecheck — the signatures below are the modules' exported types, wh
 | assign | `assignRegion(regions, lng, lat, admin): { region, how: 'admin' \| 'inside' \| 'snapped', inside, adminMatches, snappedKm? }`; `adminDisagrees(assignment, admin)`; `hasRegionsTier` |
 | hit areas | `hitAreas(countries, reefs, unclaimed): { areas, reefs }`: each small country's hit area, and how many reef lines it took |
 | emit | `toTopology(name, shapes, { small })`; `checkContainment(places, countries, regions, allowList): { outside, problems }`; `publishData(dir, stagingParent, data, validate): Promise<string[]>` |
-| validate | `validateData(files, allowList?)`, `readDataDir(dir)`, `validateDataDir(dir, allowList?)`: one line per problem, empty when consistent |
+| validate | `validateData(files, allowList?, { overlaps }?)`, `readDataDir(dir)`, `validateDataDir(dir, allowList?, { overlaps }?)`: one line per problem, empty when consistent; `overlaps` (default true) runs the hit-area overlap check, which the committed-data test turns off |
 
 Every stage throws (or returns problems) rather than writing partial data; `index.ts` runs them
 in this order and exits 1 on any failure.
