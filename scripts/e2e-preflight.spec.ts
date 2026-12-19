@@ -1,7 +1,9 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { e2eConfig } from './e2e-config';
+import { e2ePort } from './e2e-port';
 import { browserCheck, localBrowsersDir, missingBrowser } from './e2e-preflight';
 
 const json = {
@@ -145,5 +147,20 @@ describe('[TLG-14, TLG-C03] the unit tests never run the browser check', () => {
     expect(e2eConfig({ PLAYWRIGHT_BROWSERS_PATH: '/nonexistent/browsers' }).projects).toHaveLength(
       2,
     );
+  });
+});
+
+describe('[TLG-C01, TLG-C03] the config the unit specs build is the one Playwright runs', () => {
+  it('hashes the repo root without a trailing slash into the port', () => {
+    const root = dirname(dirname(fileURLToPath(import.meta.url)));
+    expect(root.endsWith('/')).toBe(false);
+    expect(e2eConfig({}).use?.baseURL).toBe(`http://localhost:${e2ePort(root, {})}`);
+  });
+
+  it('has playwright.config.ts run checkInstalledBrowser before it exports e2eConfig', () => {
+    const source = readFileSync(fileURLToPath(new URL('../playwright.config.ts', import.meta.url)), 'utf8');
+    const check = source.indexOf('checkInstalledBrowser(process.env);');
+    expect(check).toBeGreaterThan(-1);
+    expect(source.indexOf('export default e2eConfig(process.env)')).toBeGreaterThan(check);
   });
 });

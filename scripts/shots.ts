@@ -13,7 +13,7 @@ import { EOX_ROUTE, FIXTURE_TILE, type Page } from '../e2e/test';
 import { globeHooked } from '../e2e/globeHook';
 import { startWithProgress } from '../e2e/sessionHelpers';
 import { runMain } from './lib/main';
-import { CACHE_DIR, ROOT } from './lib/paths';
+import { CACHE_DIR, REPO_ROOT, ROOT } from './lib/paths';
 import { e2ePort } from './e2e-port';
 
 const SERVER_WAIT_MS = 60_000;
@@ -81,7 +81,7 @@ runMain(async () => {
   const outDir = resolve(values.out);
   await mkdir(outDir, { recursive: true });
 
-  const port = e2ePort(ROOT, process.env);
+  const port = e2ePort(REPO_ROOT, process.env);
   const base = values.url ?? `http://localhost:${port}`;
   const server = values.url
     ? null

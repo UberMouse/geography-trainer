@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+/** ROOT without its trailing slash: what the e2e port hashes (TLG-C01) and the reporter relativises to. */
+export const REPO_ROOT = ROOT.slice(0, -1);
 export const DATA_DIR = join(ROOT, 'public', 'data');
 export const FACTS_DIR = join(ROOT, 'public', 'facts');
 /** Gitignored: download caches and the staging directories. */

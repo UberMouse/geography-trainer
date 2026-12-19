@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { e2eRetries } from './e2e-flaky-reporter';
 import { e2ePort } from './e2e-port';
-import { ROOT } from './lib/paths';
+import { REPO_ROOT } from './lib/paths';
 
 type Env = Record<string, string | undefined>;
 
@@ -12,7 +12,7 @@ type Env = Record<string, string | undefined>;
 export function e2eConfig(env: Env) {
   // A port of this checkout's own (TLG-12), never the dev server's 5173: worktrees run side by
   // side, and another checkout's server on the same port would run the specs against the wrong app.
-  const port = e2ePort(ROOT, env);
+  const port = e2ePort(REPO_ROOT, env);
   const baseURL = `http://localhost:${port}`;
 
   // The specs run against a development-mode bundle (`import.meta.env.DEV` stays true, so the test
@@ -38,7 +38,7 @@ export function e2eConfig(env: Env) {
     retries: e2eRetries(env),
     // The list reporter is Playwright's default outside CI; keep it, and add the flaky-test file when asked for.
     reporter: env.E2E_FLAKY_FILE
-      ? [['list'], ['./scripts/e2e-flaky-reporter.ts', { file: env.E2E_FLAKY_FILE, root: ROOT }]]
+      ? [['list'], ['./scripts/e2e-flaky-reporter.ts', { file: env.E2E_FLAKY_FILE, root: REPO_ROOT }]]
       : 'list',
     use: { baseURL },
     webServer: {
