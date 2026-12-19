@@ -11,14 +11,14 @@ Up: DAT-01, DAT-04, DAT-05
 | maptap list URL | `https://maptap.gg/data/master_locations_v2.js` | `fetch-maptap.ts` `MAPTAP_URL` |
 | Place-array marker | `const masterLocationsV2 = ` (the `[` must follow it directly) | `fetch-maptap.ts` `MARKER` |
 | maptap fetch limit | 60 000 ms, for the whole response | `fetch-maptap.ts` `FETCH_TIMEOUT_MS` |
-| Natural Earth release | `v5.1.2` | `natural-earth.ts` `NE_VERSION` |
-| Natural Earth files | `mapUnits`: `ne_10m_admin_0_map_units`, `mapSubunits`: `ne_10m_admin_0_map_subunits`, `admin1`: `ne_10m_admin_1_states_provinces`, `disputedAreas`: `ne_10m_admin_0_disputed_areas`, `reefs`: `ne_10m_reefs` | `natural-earth.ts` `NE_FILES` |
-| Natural Earth URL | `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/<release>/geojson/<file>.geojson` | `natural-earth.ts` `naturalEarthUrl` |
-| Natural Earth download limit | 120 000 ms per file | `natural-earth.ts` `DOWNLOAD_TIMEOUT_MS` |
-| Cache | `<repo>/.cache/natural-earth/<release>/<file>.geojson`, gitignored; a download is written to `<file>.geojson.part` and renamed | `index.ts` `CACHE_DIR`, `natural-earth.ts` |
-| Staging | `<repo>/.cache/publish-tmp-<pid>` (and `publish-old-<pid>` during the swap) | `index.ts` `STAGING_DIR`, `emit.ts` |
+| Natural Earth release | `v5.1.2` | `scripts/lib/natural-earth.ts` `NE_VERSION` |
+| Natural Earth files | `mapUnits`: `ne_10m_admin_0_map_units`, `mapSubunits`: `ne_10m_admin_0_map_subunits`, `admin1`: `ne_10m_admin_1_states_provinces`, `disputedAreas`: `ne_10m_admin_0_disputed_areas`, `reefs`: `ne_10m_reefs` | `scripts/lib/natural-earth.ts` `NE_FILES` |
+| Natural Earth URL | `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/<release>/geojson/<file>.geojson` | `scripts/lib/natural-earth.ts` `naturalEarthUrl` |
+| Natural Earth download limit | 120 000 ms per file | `scripts/lib/natural-earth.ts` `DOWNLOAD_TIMEOUT_MS` |
+| Cache | `<repo>/.cache/natural-earth/<release>/<file>.geojson`, gitignored; a download is written to `<file>.geojson.part` and renamed | `scripts/lib/paths.ts` `NE_CACHE_DIR`, `scripts/lib/natural-earth.ts`, `scripts/lib/download.ts` `cachedDownload` |
+| Staging | `<repo>/.cache/publish-tmp-<pid>` (and `publish-old-<pid>` during the swap) | `scripts/lib/paths.ts` `STAGING_DIR`, `scripts/lib/publish.ts`, `emit.ts` |
 
-`fetchWithin(url, timeoutMs, read)` (`http.ts`) fetches and reads the body within the limit. A
+`fetchWithin(url, timeoutMs, read)` (`scripts/lib/http.ts`) fetches and reads the body within the limit. A
 non-2xx fails with `fetching <url>: HTTP <status>`; the limit fails with
 `fetching <url>: no complete response within <s> s`.
 
@@ -47,7 +47,7 @@ Errors start `maptap file:` and list up to 5 examples per kind.
 ### DAT-C03 Names, slugs and string order
 Up: DAT-06, DAT-17, DAT-27
 
-`normalizeName(name)` (`normalize.ts`): NFD, combining marks removed, lowercased, then
+`normalizeName(name)` (`scripts/lib/normalize.ts`): NFD, combining marks removed, lowercased, then
 `ø→o, ł→l, đ→d, ð→d, þ→th, ß→ss, æ→ae, œ→oe, ı→i`, `&` → ` and `, every run of other
 non-`[a-z0-9]` characters → one space, trimmed. `"Côte d'Ivoire"` → `cote d ivoire`.
 
@@ -280,7 +280,7 @@ A file at the limit passes; one byte over fails.
 ### DAT-C12 Geometry helpers
 Up: DAT-10, DAT-19, DAT-23
 
-`geo.ts`, over GeoJSON `Polygon | MultiPolygon` in `[lng, lat]` degrees:
+`scripts/lib/geo.ts`, over GeoJSON `Polygon | MultiPolygon` in `[lng, lat]` degrees:
 
 | Function | Contract |
 |---|---|
@@ -308,5 +308,7 @@ Verified: typecheck — the signatures below are the modules' exported types, wh
 | emit | `toTopology(name, shapes, { small })`; `checkContainment(places, countries, regions, allowList): { outside, problems }`; `publishData(dir, stagingParent, data, validate): Promise<string[]>` |
 | validate | `validateData(files, allowList?, { overlaps }?)`, `readDataDir(dir)`, `validateDataDir(dir, allowList?, { overlaps }?)`: one line per problem, empty when consistent; `overlaps` (default true) runs the hit-area overlap check, which the committed-data test turns off |
 
-Every stage throws (or returns problems) rather than writing partial data; `index.ts` runs them
-in this order and exits 1 on any failure.
+Every stage throws (or returns problems) rather than writing partial data. `buildData(options)` in
+`build.ts` runs them in this order and returns what the build decided and the validation problems;
+`reportLines(result, dir)` turns that into the report (DAT-28); `index.ts` only fetches the inputs,
+prints the report and exits 1 on any problem or failure.

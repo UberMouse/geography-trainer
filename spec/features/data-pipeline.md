@@ -625,7 +625,6 @@ Scenario: everything is written in a fixed order
 
 ### DAT-28 The build prints a report for review
 Up: PRD-12
-Verified: build:data — console output of the network build, read by the person who runs it
 
 ```gherkin
 Scenario: a successful build prints what a reviewer should look at

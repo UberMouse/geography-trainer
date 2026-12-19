@@ -12,7 +12,7 @@ Up: FCT-09, FCT-12, FCT-15
 |---|---|---|
 | Script | `npm run build:facts` = `scripts/slot.sh build-facts tsx scripts/build-facts/index.ts` | `package.json` |
 | Place data read | `public/data/countries.topo.json` and `public/data/regions/<country id>.topo.json`, as committed | `scripts/build-facts/place-data.ts` |
-| Natural Earth | the build-data cache and loader (DAT-C01): `loadNaturalEarth(<repo>/.cache/natural-earth)`, for the map units' `WIKIDATAID` and the admin-1 rows' `wikidataid` and label points | `scripts/build-facts/index.ts` |
+| Natural Earth | the build-data cache and loader (DAT-C01): `loadNaturalEarth(<repo>/.cache/natural-earth)`, for the map units' `WIKIDATAID` and the admin-1 rows' `wikidataid` and label points | `scripts/lib/natural-earth.ts`, `scripts/build-facts/index.ts` |
 | Wikidata query URL | `https://query.wikidata.org/sparql`, `POST`, form field `query`, `Accept: application/sparql-results+json` | `scripts/build-facts/wikidata.ts` `WIKIDATA_SPARQL_URL` |
 | Items per query | 200 (`VALUES` lists are split into batches of this size) | `wikidata.ts` `WIKIDATA_BATCH` |
 | Flag download URL | the licence answer's `imageinfo[0].thumburl` for the file, as given; it must be `https://` on `thumb.wikimedia.org` or `upload.wikimedia.org`, or the build fails naming it | `scripts/build-facts/flags.ts` |
@@ -26,7 +26,7 @@ Up: FCT-09, FCT-12, FCT-15
 | Requests | one at a time, never in parallel | `http.ts` |
 | Pause | at least 500 ms from the end of one request to a Wikimedia host (`query.wikidata.org`, `commons.wikimedia.org`, `thumb.wikimedia.org`, `upload.wikimedia.org`) to the start of the next one to any of them; a cache hit is no request | `http.ts` `WIKIMEDIA_PAUSE_MS` |
 | Slow-down answers | an HTTP 429 or 503 is retried after its `Retry-After` seconds (30 s when it is missing or not a whole number; at most 300 s), up to 5 retries per URL; the answer after the last retry is treated as any other answer | `http.ts` `MAX_RETRIES` |
-| Download cache | `<repo>/.cache/facts/`, gitignored: each Commons PNG and Factbook file by its URL's SHA-256, reused on a rerun; Wikidata answers are never cached | `http.ts` |
+| Download cache | `<repo>/.cache/facts/`, gitignored: each Commons PNG and Factbook file by its URL's SHA-256, reused on a rerun; Wikidata answers are never cached | `http.ts`, `scripts/lib/download.ts` `cachedDownload` |
 | Staging | `<repo>/.cache/facts-tmp-<pid>` (and `facts-old-<pid>` during the swap) | `scripts/build-facts/emit.ts` |
 
 A non-2xx answer fails with `fetching <url>: HTTP <status>`; the limit fails with
@@ -186,7 +186,7 @@ Up: FCT-11
 
 `plainText(html)`: tags removed, the entities `&amp;` `&lt;` `&gt;` `&quot;` `&#39;` `&nbsp;`
 decoded, runs of whitespace collapsed to one space, trimmed. A field that is missing or plain-texts
-to the empty string is `null`. Lives in `scripts/build-facts/factbook.ts`.
+to the empty string is `null`. Lives in `scripts/lib/plain-text.ts`.
 
 ### FCT-C05 Flags
 Up: FCT-12, FCT-13

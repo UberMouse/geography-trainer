@@ -22,7 +22,7 @@ Up: TLG-12
 With `E2E_PORT` unset, the port is `E2E_PORT_BASE + h mod E2E_PORT_SPAN`, where `h` is the
 32-bit FNV-1a hash of the checkout's absolute root path (UTF-8). So ports run 5200–5999, clear of
 the dev server's 5173. `e2ePort(root, env)` lives in `scripts/e2e-port.ts`, which
-`playwright.config.ts` calls with the folder it sits in.
+`scripts/e2e-config.ts` calls with the repo root.
 
 ### TLG-C02 The load wait
 Up: TLG-13
@@ -41,11 +41,15 @@ Up: TLG-14
 
 The expected build is the `revision` of the `chromium-headless-shell` entry in
 `playwright-core/browsers.json`, as installed. The folder has it when it holds
-`chromium_headless_shell-<revision>`. The folder is `PLAYWRIGHT_BROWSERS_PATH` resolved against the
-working directory, except that `0` means the `.local-browsers` folder beside playwright-core's
-`package.json`. The config skips the check when `process.env.VITEST` is set. `missingBrowser(browsersJson, entries)` returns the
-message, or null when the build is there; it lives in `scripts/e2e-preflight.ts`, which
-`playwright.config.ts` runs before it defines the web server, throwing the message.
+`chromium_headless_shell-<revision>`. The folder is `PLAYWRIGHT_BROWSERS_PATH`, as Playwright
+resolves it: a relative value against `INIT_CWD` (the directory npm was run from) when npm set it,
+else the working directory; and `0` means the `.local-browsers` folder beside playwright-core's
+`package.json`. `missingBrowser(browsersJson, entries)` returns the message, or null when the
+build is there; it lives in `scripts/e2e-preflight.ts`, with `checkInstalledBrowser(env)`, which
+wires the check to the installed playwright-core and throws the message. `playwright.config.ts`
+runs it, then exports the config that `e2eConfig(env)` in `scripts/e2e-config.ts` builds. The unit
+specs read the config from `e2eConfig`, so the check never runs under Vitest and no environment
+variable can skip it.
 
 ### TLG-C04 The e2e retry
 Up: TLG-15
