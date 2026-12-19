@@ -1,8 +1,9 @@
 import { DAILY_NEW_CAP } from '../src/engine/config';
+import { twoFrames } from './globeHook';
 import { checkLimitText } from '../src/pages/settingsView';
 import { newTodayText } from '../src/pages/homeView';
 import { DAILY_NEW_CAP_MAX, DAILY_NEW_CAP_MIN } from '../src/storage/settings';
-import { appBar, expect, test } from './test';
+import { appBar, expect, test, type Locator, type Page } from './test';
 import { WAIT, writeMasteredUnitedStates } from './sessionHelpers';
 
 test.describe.configure({ timeout: 120_000 });
@@ -99,6 +100,20 @@ interface HoldGlobals {
   IDBTransaction: { prototype: object };
 }
 
+/**
+ * Presses Escape and clicks the overlay, then checks `dialog` is still open. A closing Mantine modal
+ * fades out for a moment and stays visible meanwhile, so wait past that transition first; no signal
+ * marks that nothing happened, so elapsed time is what this checks.
+ */
+async function staysOpenAfterDismissing(page: Page, dialog: Locator) {
+  await page.keyboard.press('Escape');
+  await page.locator('.mantine-Modal-overlay').click({ position: { x: 2, y: 2 } });
+  await twoFrames(page);
+  await page.waitForTimeout(400);
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toHaveAttribute('aria-hidden', 'true');
+}
+
 test('[SCR-24] a running write disables the other write buttons and keeps its dialog (reset or import) open until it finishes', { tag: '@nogl' }, async ({
   page,
 }, testInfo) => {
@@ -126,7 +141,7 @@ test('[SCR-24] a running write disables the other write buttons and keeps its di
     });
   });
   await page.goto('/settings');
-  await expect(page.getByLabel('New items per day')).toHaveValue('15', WAIT);
+  await expect(page.getByLabel('New items per day')).toHaveValue(String(DAILY_NEW_CAP), WAIT);
 
   const dialog = page.getByRole('dialog', { name: 'Reset all progress' });
   await page.getByRole('button', { name: 'Reset all progress' }).click();
@@ -147,9 +162,7 @@ test('[SCR-24] a running write disables the other write buttons and keeps its di
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
   await expect(dialog.getByRole('button', { name: 'Reset all progress' })).toBeDisabled();
   // It cannot be dismissed by Escape or by a click outside it.
-  await page.keyboard.press('Escape');
-  await page.locator('.mantine-Modal-overlay').click({ position: { x: 2, y: 2 } });
-  await expect(dialog).toBeVisible();
+  await staysOpenAfterDismissing(page, dialog);
 
   // Released, the write finishes: the dialog closes and every button is enabled again.
   await page.evaluate(() => (globalThis as unknown as HoldGlobals).__release!());
@@ -174,10 +187,16 @@ test('[SCR-24] a running write disables the other write buttons and keeps its di
   });
   await confirm.getByRole('button', { name: 'Replace' }).click();
   await expect.poll(held).toBeGreaterThan(heldBefore);
-  await page.keyboard.press('Escape');
-  await page.locator('.mantine-Modal-overlay').click({ position: { x: 2, y: 2 } });
-  await expect(confirm).toBeVisible();
+  for (const name of ['Save', 'Export progress', 'Import progress', 'Reset all progress']) {
+    await expect(button(name)).toBeDisabled();
+  }
+  await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  await expect(confirm.getByRole('button', { name: 'Replace' })).toBeDisabled();
+  await staysOpenAfterDismissing(page, confirm);
   await page.evaluate(() => (globalThis as unknown as HoldGlobals).__release!());
   await expect(page.getByRole('status')).toHaveText('Progress imported.', WAIT);
   await expect(confirm).toBeHidden();
+  for (const name of ['Save', 'Export progress', 'Import progress', 'Reset all progress']) {
+    await expect(button(name)).toBeEnabled();
+  }
 });

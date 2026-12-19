@@ -13,8 +13,8 @@ const tapPrompt = (page: Page) => page.getByText(/^Tap /);
 const PAGES: { path: string; heading: string; ready?: (page: Page) => Locator }[] = [
   { path: '/', heading: 'Geography Trainer', ready: (page) => page.getByTestId('today-new') },
   { path: '/play', heading: 'Play' },
-  { path: '/play/five-taps', heading: 'Five Taps' },
-  { path: '/play/hot-and-cold', heading: 'Hot & Cold' },
+  { path: '/play/five-taps', heading: 'Five Taps', ready: (page) => page.getByTestId('game-question') },
+  { path: '/play/hot-and-cold', heading: 'Hot & Cold', ready: (page) => page.getByTestId('hot-cold-game') },
   { path: '/progress', heading: 'Progress', ready: (page) => page.getByTestId('tier-country') },
   { path: '/progress/france', heading: 'France' },
   { path: '/progress/united-states/united-states.texas', heading: 'Texas' },
@@ -89,7 +89,9 @@ for (const { path, heading, ready } of PAGES) {
       // The column's 16 px gutter: nothing the page shows touches its sides (GLB-C16).
       const shown = column(page).locator('main').locator('h1, button, a, input, select');
       const elements = await shown.all();
-      expect(elements.length, `${path}: the page shows something`).toBeGreaterThan(0);
+      // Past the heading: a page still loading shows only that, so a row without `ready` cannot pass on it.
+      const controls = column(page).locator('main').locator('button, a, input, select');
+      expect(await controls.count(), `${path}: the page shows a control besides its heading`).toBeGreaterThan(0);
       const offenders: string[] = [];
       for (const el of elements) {
         const box = await el.boundingBox();

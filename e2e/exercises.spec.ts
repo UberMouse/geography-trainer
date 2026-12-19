@@ -4,7 +4,7 @@ import { spanZoom } from '../src/maps/camera';
 import { latAllowance, REVEAL_PADDING } from '../src/maps/globeOptions';
 import { globeHooked, hook, type LngLat } from './globeHook';
 import { PAST_HOLD_MS, pointer } from './press';
-import { AIM_ZOOM, antipode, holdGlobe, tap, tapGlobe } from './sessionHelpers';
+import { AIM_ZOOM, antipode, holdGlobe, tap, tapGlobe, WAIT } from './sessionHelpers';
 import { advanceClock, expect, test, type Locator, type Page } from './test';
 
 // Each test loads the world's map data and draws on the globe: slow on a loaded machine.
@@ -346,7 +346,7 @@ test.describe('L2 and L3 name → tap', () => {
     await openExercise(page, 'item=country:united-kingdom&rung=2');
     // West Africa: a miss, so the reveal has the tap and the answer to frame.
     await holdGlobe(page, isMobile, [-15, 15]);
-    await expect(verdict(page)).toHaveText(/^Incorrect/, { timeout: 15_000 });
+    await expect(verdict(page)).toHaveText(/^Incorrect/, WAIT);
     // The verdict is in and the name marker with it, whether or not the reveal flies. Let any flight
     // end, then put the answer where the worst framed point sits: REVEAL_PADDING inside the right edge.
     await settled(page);
