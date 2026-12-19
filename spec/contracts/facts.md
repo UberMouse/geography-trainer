@@ -15,8 +15,8 @@ Up: FCT-09, FCT-12, FCT-15
 | Natural Earth | the build-data cache and loader (DAT-C01): `loadNaturalEarth(<repo>/.cache/natural-earth)`, for the map units' `WIKIDATAID` and the admin-1 rows' `wikidataid` and label points | `scripts/build-facts/index.ts` |
 | Wikidata query URL | `https://query.wikidata.org/sparql`, `POST`, form field `query`, `Accept: application/sparql-results+json` | `scripts/build-facts/wikidata.ts` `WIKIDATA_SPARQL_URL` |
 | Items per query | 200 (`VALUES` lists are split into batches of this size) | `wikidata.ts` `WIKIDATA_BATCH` |
-| Commons file URL | `https://commons.wikimedia.org/wiki/Special:FilePath/<file name, URI-encoded>?width=<FLAG_WIDTH>` | `scripts/build-facts/flags.ts` `flagUrl` |
-| Commons licence URL | `https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=LicenseShortName\|Artist&redirects=1&titles=File:<a>\|File:<b>…` | `flags.ts` `licenceUrl` |
+| Flag download URL | the licence answer's `imageinfo[0].thumburl` for the file, as given; it must be `https://` on `thumb.wikimedia.org` or `upload.wikimedia.org`, or the build fails naming it | `scripts/build-facts/flags.ts` |
+| Commons licence URL | `https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=extmetadata\|url&iiurlwidth=<FLAG_WIDTH>&iiextmetadatafilter=LicenseShortName\|Artist&redirects=1&titles=File:<a>\|File:<b>…` | `flags.ts` `licenceUrl` |
 | Files per licence request | 50 | `flags.ts` `LICENCE_BATCH` |
 | Factbook archive | `factbook/factbook.json` on GitHub at commit `144d6977b2b01ac1cbd220de754c0a005616760b` (CC0; the CIA's final edition, data last updated January 2026) | `scripts/build-facts/factbook.ts` `FACTBOOK_COMMIT` |
 | Factbook file list | `https://api.github.com/repos/factbook/factbook.json/git/trees/<commit>?recursive=1`; an entry is a path `<folder>/<gec>.json`, `<gec>` two lowercase letters | `factbook.ts` |
@@ -24,6 +24,8 @@ Up: FCT-09, FCT-12, FCT-15
 | User-Agent | `geography-trainer-build/1.0 (static site facts build)` on every request | `scripts/build-facts/http.ts` |
 | Time limit | 60 000 ms per request, for the whole response | `http.ts` `FACTS_FETCH_TIMEOUT_MS` |
 | Requests | one at a time, never in parallel | `http.ts` |
+| Pause | at least 500 ms from the end of one request to a Wikimedia host (`query.wikidata.org`, `commons.wikimedia.org`, `thumb.wikimedia.org`, `upload.wikimedia.org`) to the start of the next one to any of them; a cache hit is no request | `http.ts` `WIKIMEDIA_PAUSE_MS` |
+| Slow-down answers | an HTTP 429 or 503 is retried after its `Retry-After` seconds (30 s when it is missing or not a whole number; at most 300 s), up to 5 retries per URL; the answer after the last retry is treated as any other answer | `http.ts` `MAX_RETRIES` |
 | Download cache | `<repo>/.cache/facts/`, gitignored: each Commons PNG and Factbook file by its URL's SHA-256, reused on a rerun; Wikidata answers are never cached | `http.ts` |
 | Staging | `<repo>/.cache/facts-tmp-<pid>` (and `facts-old-<pid>` during the swap) | `scripts/build-facts/emit.ts` |
 
@@ -105,14 +107,14 @@ Up: FCT-12, FCT-13
 
 | Name | Value | Lives in |
 |---|---|---|
-| `FLAG_WIDTH` | 320 px; Commons renders the PNG | `flags.ts` |
+| `FLAG_WIDTH` | 250 px, one of Commons' standard thumbnail widths (it serves another width rounded up to the next standard one); Commons renders the PNG | `flags.ts` |
 | Allowed licences | Commons `LicenseShortName`, trimmed, matching (case-insensitive) `^Public domain$`, `^CC0( 1\.0)?$`, `^CC BY( \d(\.\d)?)?$` or `^CC BY-SA( \d(\.\d)?)?$` | `flags.ts` `ALLOWED_LICENCE` |
 | Per-flag limit | 100 000 bytes | `scripts/build-facts/validate.ts` `MAX_FLAG_BYTES` |
 | All flags limit | 25 000 000 bytes | `validate.ts` `MAX_FLAGS_BYTES` |
 
 A flag's file is `flags/<id>.png`, `<id>` the country or region id. A 2xx answer whose
 `Content-Type` is not `image/png` fails the build, as an HTTP error does (FCT-15). A file for which
-Commons gives no `imageinfo` or no `LicenseShortName` has an unknown licence (FCT-12). Its `artist` is Commons'
+Commons gives no `imageinfo` or no `LicenseShortName` has an unknown licence (FCT-12); one with a licence but no `thumburl` is left out the same way, as having no flag to fetch. Its `artist` is Commons'
 `Artist` value through `plainText` (FCT-C04), or `null` when that is empty. A file at a limit
 passes; one byte over fails.
 

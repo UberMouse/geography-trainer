@@ -310,6 +310,16 @@ Scenario: a source that does not answer
     time limit
   When the build fetches from it
   Then the build fails, naming the URL, and public/facts/ is unchanged
+
+Scenario: a source that asks the build to slow down
+  Given Wikidata or Commons answers that it has too many requests, or is briefly unavailable
+  When the build fetches from it
+  Then the build waits as long as the answer asks, within the contract's limit, and tries again
+    And only when the contract's retries are used up does the build fail, naming the URL
+
+Scenario: the build paces its requests
+  Given the build fetches from Wikidata or Commons
+  Then it leaves the contract's pause between one request and the next
 ```
 
 ### FCT-16 SOURCE.md says where the facts came from
