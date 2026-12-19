@@ -33,9 +33,13 @@ function kmOutside(
     : distanceToEdgeKm(geometry, lng, lat);
 }
 
-type DecodedFeature = { geometry: Geometry | null; properties: Record<string, unknown> | null };
+export type DecodedFeature = {
+  geometry: Geometry | null;
+  properties: Record<string, unknown> | null;
+};
 
-function featuresById(topology: Topology, object: string): Map<string, DecodedFeature> {
+/** The decoded features of `topology.objects[object]`, by id. */
+export function featuresById(topology: Topology, object: string): Map<string, DecodedFeature> {
   const decoded = feature(
     topology as unknown as Parameters<typeof feature>[0],
     (topology.objects[object] ?? { type: 'GeometryCollection', geometries: [] }) as never,

@@ -29,6 +29,8 @@ export interface NeUnit {
   guA3: string;
   /** SOVEREIGNT: the state the unit belongs to, in NE's spelling. */
   sovereign: string;
+  /** WIKIDATAID, when NE gives one. */
+  wikidata?: string;
   geometry: Area;
 }
 
@@ -44,6 +46,8 @@ export interface NeAdmin1 {
   adm0: string;
   guA3: string | null;
   label: [lng: number, lat: number];
+  /** wikidataid, when NE gives one. */
+  wikidata?: string;
   geometry: Area;
 }
 
@@ -105,6 +109,7 @@ function toUnit(feature: Feature, file: string): NeUnit {
     adm0: p.ADM0_A3,
     guA3: p.GU_A3,
     sovereign: p.SOVEREIGNT,
+    ...(p.WIKIDATAID ? { wikidata: p.WIKIDATAID as string } : {}),
     geometry: areaOf(feature, file),
   };
 }
@@ -120,6 +125,7 @@ function toAdmin1(feature: Feature, file: string): NeAdmin1 {
     adm0: p.adm0_a3,
     guA3: p.gu_a3 ?? null,
     label: [p.longitude, p.latitude],
+    ...(p.wikidataid ? { wikidata: p.wikidataid as string } : {}),
     geometry: areaOf(feature, file),
   };
 }

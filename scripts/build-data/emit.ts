@@ -1,5 +1,5 @@
 // Simplifies geometry with mapshaper and writes public/data/*.
-import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Feature, FeatureCollection } from 'geojson';
 import mapshaper from 'mapshaper';
@@ -7,6 +7,7 @@ import type { DroppedRow } from './assign-regions';
 import type { OutsidePlace } from './containment';
 import { type Area, approxAreaKm2 } from './geo';
 import { compareStrings } from './normalize';
+import { publishDir } from './publish';
 
 /** mapshaper -simplify retained-point share, and TopoJSON quantization. */
 export const SIMPLIFY = '27%';
@@ -151,51 +152,16 @@ export async function writeData(dir: string, data: DataOut): Promise<void> {
 }
 
 /**
- * Writes the files into `<stagingParent>/publish-tmp-<pid>`, runs `validate` on it, and only
- * when it reports no problems swaps it in for `dir`. `stagingParent` must be on the same
- * filesystem as `dir` (so `rename` works) and outside anything served or built from it (not
- * under `public/`). On problems or an error `dir` is left as it was, and no temporary directory
- * is left behind, except when the swap fails and putting the old `dir` back fails too: then the
- * old data stays in `<stagingParent>/publish-old-<pid>` and the error names it.
+ * Writes the files into `<stagingParent>/publish-tmp-<pid>` and swaps them in for `dir` only
+ * when `validate` reports no problems (`publishDir`).
  */
-export async function publishData(
+export function publishData(
   dir: string,
   stagingParent: string,
   data: DataOut,
   validate: (dir: string) => Promise<string[]>,
 ): Promise<string[]> {
-  const staged = join(stagingParent, `publish-tmp-${process.pid}`);
-  const previous = join(stagingParent, `publish-old-${process.pid}`);
-  let keepPrevious = false;
-  try {
-    await writeData(staged, data);
-    const problems = await validate(staged);
-    if (problems.length > 0) return problems;
-    const hadPrevious = await stat(dir).then(
-      () => true,
-      () => false,
-    );
-    if (hadPrevious) await rename(dir, previous);
-    try {
-      await rename(staged, dir);
-    } catch (error) {
-      if (hadPrevious) {
-        try {
-          await rename(previous, dir);
-        } catch (restoreError) {
-          keepPrevious = true;
-          throw new Error(
-            `replacing ${dir} failed (${String(error)}), and so did restoring it (${String(restoreError)}): the previous data is in ${previous}`,
-          );
-        }
-      }
-      throw error;
-    }
-    return [];
-  } finally {
-    await rm(staged, { recursive: true, force: true });
-    if (!keepPrevious) await rm(previous, { recursive: true, force: true });
-  }
+  return publishDir(dir, stagingParent, 'publish', (staged) => writeData(staged, data), validate);
 }
 
 /**
