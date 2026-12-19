@@ -16,6 +16,7 @@
     "test:e2e": "scripts/slot.sh e2e playwright test",
     "verify": "scripts/verify.sh",
     "format": "prettier --write .",
+    "shots": "scripts/slot.sh shots tsx scripts/shots.ts",
     "build:data": "scripts/slot.sh build-data tsx scripts/build-data/index.ts",
     "build:facts": "scripts/slot.sh build-facts tsx scripts/build-facts/index.ts",
     "spec:check": "scripts/await-setup.sh tsx scripts/spec-check/index.ts",

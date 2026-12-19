@@ -38,6 +38,7 @@ These scripts are the contract every skill and agent relies on: keep their names
 | `npm run verify` | the merge gate: spec:check, typecheck, lint, test, then test:e2e:changed, stopping at the first failure, in one build slot. Skipped when this exact clean tree already passed (`--force` reruns) |
 | `npm run verify:fast` | verify with test:e2e:smoke as its e2e step: between tasks, never the merge gate |
 | `npm run verify:full` | verify with the whole e2e suite (test:e2e) |
+| `npm run shots -- </route> [--seed <progress.json>] [--out <dir>] [--url <server>]` | desktop and phone PNGs of one route (default `.cache/shots/`), from the dev server it starts on the e2e port or `--url`; the seed is a progress file from the builders in `e2e/progressFiles.ts` |
 | `npm run build:data` | regenerate `public/data/` from maptap's list (network; rarely run) |
 | `npm run build:facts` | regenerate `public/facts/` (flags, capitals, currencies, languages, Factbook economy) from Wikidata, Commons and the Factbook archive (network; rarely run) |
 
