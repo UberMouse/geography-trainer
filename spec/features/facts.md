@@ -221,6 +221,12 @@ Scenario: a region made of several rows
   Then its Wikidata item is the one item that every one of those rows' items is located in
     (Wikidata's located-in, P131), when there is exactly one
 
+Scenario: a region never takes its country's item or another region's
+  Given a region whose rows lead only to a country's item, or to an item another region also has
+  Then the region gets no item from its rows
+    And when several regions come to the same item, none of them takes it, unless the region
+      table settles it
+
 Scenario: a region the build cannot match
   Given a region left with no item, or with several
   When the build runs
@@ -297,6 +303,7 @@ Scenario Outline: facts with a problem fail validation
     | a flag is over the size limit, or all of them together are                 |
     | a flag's licence is not one the contract allows                            |
     | two entries share an id                                                    |
+    | a region's item is a country's item, or another region's                   |
 ```
 
 ### FCT-14 The output is ordered, so a rebuild diffs cleanly
