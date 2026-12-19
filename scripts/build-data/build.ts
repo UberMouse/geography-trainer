@@ -22,6 +22,7 @@ import {
   resolveBorderCountry,
 } from './country-match';
 import {
+  type DataOut,
   type Manifest,
   countryProperties,
   type PlaceOut,
@@ -51,15 +52,17 @@ import { compareStrings } from '../lib/normalize';
 export interface BuildOptions {
   maptap: MaptapList;
   ne: NaturalEarth;
-  /** The data directory to replace. */
-  outDir: string;
-  /** Where the staging directory goes: same filesystem as `outDir`, outside `public/`. */
-  stagingParent: string;
   fetchedAt: Date;
 }
 
+/** What `buildData` made: the report to print, and the files to publish once it is out. */
+export interface Built {
+  report: BuildReport;
+  data: DataOut;
+}
+
 /** What a reviewer reads after a build (DAT-28), and what the build decided. */
-export interface BuildResult {
+export interface BuildReport {
   manifest: Manifest;
   /** How many countries were kept. */
   countriesKept: number;
@@ -74,8 +77,6 @@ export interface BuildResult {
   slivers: Array<{ move: string; row: string; part: string; share: number; km2: number }>;
   /** Each country given a hit area, with the reef lines it took. */
   hitAreas: Array<{ id: string; reefs: number }>;
-  /** Validation problems; empty when the data directory was replaced. */
-  problems: string[];
 }
 
 const round4 = (x: number) => Math.round(x * 1e4) / 1e4;
@@ -230,7 +231,7 @@ async function buildShapes(
   return { countries, regions };
 }
 
-export async function buildData(options: BuildOptions): Promise<BuildResult> {
+export async function buildData(options: BuildOptions): Promise<Built> {
   const { maptap, ne } = options;
   const names = maptap.active.map((e) => e.country);
   const match = matchCountries(
@@ -299,13 +300,7 @@ export async function buildData(options: BuildOptions): Promise<BuildResult> {
     ),
   };
 
-  const problems = await publishData(
-    options.outDir,
-    options.stagingParent,
-    { places, countries, regions, manifest, sourceMd: sourceMarkdown(manifest, options.fetchedAt) },
-    (dir) => validateDataDir(dir),
-  );
-  return {
+  const report: BuildReport = {
     manifest,
     countriesKept: matched.length,
     border,
@@ -321,13 +316,26 @@ export async function buildData(options: BuildOptions): Promise<BuildResult> {
     snapped,
     slivers: moved.slivers,
     hitAreas: [...hits.areas.keys()].map((id) => ({ id, reefs: hits.reefs.get(id) ?? 0 })),
-    problems,
   };
+  const sourceMd = sourceMarkdown(manifest, options.fetchedAt);
+  return { report, data: { places, countries, regions, manifest, sourceMd } };
+}
+
+/**
+ * Replaces `outDir` with the built files when they validate, and returns the problems otherwise.
+ * `stagingParent` is on the same filesystem as `outDir`, outside `public/`.
+ */
+export function publishBuilt(
+  data: DataOut,
+  outDir: string,
+  stagingParent: string,
+): Promise<string[]> {
+  return publishData(outDir, stagingParent, data, (dir) => validateDataDir(dir));
 }
 
 /** What a reviewer reads after a build (DAT-28). */
-export function reportLines(result: BuildResult, outDir: string): string[] {
-  const { manifest: m, problems } = result;
+export function reportLines(result: BuildReport): string[] {
+  const { manifest: m } = result;
   const { counts, countries: c } = m;
   const list = (items: string[]) => `\n  ${items.join('\n  ')}`;
   return [
@@ -345,10 +353,17 @@ export function reportLines(result: BuildResult, outDir: string): string[] {
     `territory-move slivers and covered rows (${result.slivers.length}):${list(result.slivers.map((s) => `${s.move}: ${s.row}, ${s.part}, ${(s.share * 100).toFixed(3)}% of the row, ${s.km2.toFixed(1)} km²`))}`,
     `beyond ${CONTAINMENT_TOLERANCE_KM} km of country or region, allow-listed (${m.outsideTolerance.length}):${list(m.outsideTolerance.map((o) => `${o.id} (${o.region ?? o.country}) ${o.km} km: ${o.reason}`))}`,
     `hit areas (${result.hitAreas.length}): ${result.hitAreas.map((h) => `${h.id} (${h.reefs} reefs)`).join(', ')}`,
-    problems.length > 0
-      ? `validation failed (${problems.length}), ${outDir} left unchanged:${list(problems)}`
-      : `wrote ${outDir}, validation passed`,
   ];
+}
+
+/** How the publish ended (DAT-28): validation passed, or each problem it found. */
+export function outcomeLines(problems: string[], outDir: string): string[] {
+  return problems.length > 0
+    ? [
+        `validation failed (${problems.length}), ${outDir} left unchanged:`,
+        ...problems.map((p) => `  ${p}`),
+      ]
+    : [`wrote ${outDir}, validation passed`];
 }
 
 function sourceMarkdown(manifest: Manifest, fetchedAt: Date): string {

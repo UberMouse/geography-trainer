@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { type BuildResult, reportLines } from './build';
+import { type BuildReport, outcomeLines, reportLines } from './build';
 import { BOUNDARY_NOTE } from './overrides';
 import { CONTAINMENT_TOLERANCE_KM } from './containment';
 
-const result = (problems: string[] = []): BuildResult => ({
+const report = (): BuildReport => ({
   manifest: {
     source: 'https://maptap.test/list.js',
     naturalEarth: { version: 'v0', files: [] },
@@ -24,12 +24,11 @@ const result = (problems: string[] = []): BuildResult => ({
   snapped: ['p5 → france.corse (2.5 km)'],
   slivers: [{ move: 'move-1', row: 'row-1', part: 'part-1', share: 0.0123, km2: 4.56 }],
   hitAreas: [{ id: 'tuvalu', reefs: 3 }],
-  problems,
 });
 
 describe('[DAT-28] the build report', () => {
   it('prints what a reviewer should look at', () => {
-    expect(reportLines(result(), '/out')).toEqual([
+    expect(reportLines(report())).toEqual([
       'places: total 12, active 10, kept 9, excluded 1',
       '  excluded p9 (Atlantis): not a country',
       'countries: 7 kept (by name 4, by override 2, point-only 1), excluded: Atlantis',
@@ -44,14 +43,15 @@ describe('[DAT-28] the build report', () => {
       'territory-move slivers and covered rows (1):\n  move-1: row-1, part-1, 1.230% of the row, 4.6 km²',
       `beyond ${CONTAINMENT_TOLERANCE_KM} km of country or region, allow-listed (1):\n  p7 (spain.cadiz) 14.5 km: on the coast`,
       'hit areas (1): tuvalu (3 reefs)',
-      'wrote /out, validation passed',
     ]);
   });
 
-  it('ends with each problem the validation found when it failed', () => {
-    const lines = reportLines(result(['places.json: a is not b', 'regions: c']), '/out');
-    expect(lines.at(-1)).toBe(
-      'validation failed (2), /out left unchanged:\n  places.json: a is not b\n  regions: c',
-    );
+  it('says after publishing whether validation passed, or each problem it found', () => {
+    expect(outcomeLines([], '/out')).toEqual(['wrote /out, validation passed']);
+    expect(outcomeLines(['places.json: a is not b', 'regions: c'], '/out')).toEqual([
+      'validation failed (2), /out left unchanged:',
+      '  places.json: a is not b',
+      '  regions: c',
+    ]);
   });
 });

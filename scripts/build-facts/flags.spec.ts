@@ -6,6 +6,7 @@ import {
   LICENCE_BATCH,
   fetchFlag,
   fetchLicences,
+  isPng,
   isAllowedLicence,
   isSvgOrPng,
   licenceUrl,
@@ -37,9 +38,12 @@ describe('[FCT-C01, FCT-C05] Commons', () => {
   });
 
   it('downloads the PNG from the thumbnail URL as given, on thumb. or upload.wikimedia.org', async () => {
-    const urls: Array<[string, string | undefined]> = [];
+    const urls: Array<[string, string | undefined, unknown]> = [];
     const http = {
-      getCached: (url: string, type?: string) => (urls.push([url, type]), Promise.resolve(PNG)),
+      getCached: (url: string, type?: string, isValid?: unknown) => (
+        urls.push([url, type, isValid]),
+        Promise.resolve(PNG)
+      ),
     } as unknown as FactsHttp;
     const upload =
       'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Flag_of_France.svg/250px-Flag_of_France.svg.png';
@@ -47,8 +51,8 @@ describe('[FCT-C01, FCT-C05] Commons', () => {
     expect(await fetchFlag(http, upload)).toBe(PNG);
     await fetchFlag(http, thumb);
     expect(urls).toEqual([
-      [upload, 'image/png'],
-      [thumb, 'image/png'],
+      [upload, 'image/png', isPng],
+      [thumb, 'image/png', isPng],
     ]);
   });
 
@@ -57,10 +61,13 @@ describe('[FCT-C01, FCT-C05] Commons', () => {
     'http://upload.wikimedia.org/250px-Flag.svg.png',
     'https://upload.wikimedia.org.evil.example/250px-Flag.svg.png',
     '//upload.wikimedia.org/250px-Flag.svg.png',
-  ])('fails naming a thumbnail URL that is not https:// on a Wikimedia image host: %s', async (url) => {
-    const http = { getCached: () => Promise.resolve(PNG) } as unknown as FactsHttp;
-    await expect(fetchFlag(http, url)).rejects.toThrow(`flag URL ${url} is not https://`);
-  });
+  ])(
+    'fails naming a thumbnail URL that is not https:// on a Wikimedia image host: %s',
+    async (url) => {
+      const http = { getCached: () => Promise.resolve(PNG) } as unknown as FactsHttp;
+      await expect(fetchFlag(http, url)).rejects.toThrow(`flag URL ${url} is not https://`);
+    },
+  );
 
   it('[FCT-12] takes only an SVG or PNG file, by name in any case, as one Commons renders as a PNG', () => {
     for (const ok of ['Flag.svg', 'Flag.PNG', 'Flag.Svg', 'Flag.png', 'A.gif.svg']) {

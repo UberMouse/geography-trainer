@@ -17,12 +17,13 @@ export function isAllowedLicence(licence: string | null): boolean {
   return licence !== null && ALLOWED_LICENCE.some((re) => re.test(licence.trim()));
 }
 
-/** A file Commons renders as a PNG thumbnail: an SVG or a PNG (by name, any case). */
+/** The eight bytes every PNG file starts with. */
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 /** Whether `body` starts with the PNG signature: a saved flag that does not is fetched again. */
 export const isPng = (body: Buffer): boolean =>
   body.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE);
 
+/** A file Commons renders as a PNG thumbnail: an SVG or a PNG (by name, any case). */
 export const isSvgOrPng = (file: string): boolean => /\.(svg|png)$/i.test(file);
 
 /** The hosts a flag's thumbnail URL may be on. */
