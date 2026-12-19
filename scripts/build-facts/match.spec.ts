@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { NeAdmin1, NeUnit } from '../build-data/natural-earth';
 import { square } from '../build-data/fixtures/geometry';
-import { type RegionRows, countryItems, matchRegion, regionRows, regionTableItems } from './match';
+import {
+  type RegionRows,
+  countryItems,
+  dropSharedItems,
+  matchRegion,
+  regionRows,
+  regionTableItems,
+} from './match';
 import { COUNTRY_WIKIDATA, FACTBOOK_CODE, REGION_WIKIDATA } from './tables';
 import { P, type Statements } from './wikidata';
 
@@ -9,6 +16,7 @@ const unit = (code: string, wikidata?: string) =>
   ({ code, ...(wikidata ? { wikidata } : {}) }) as NeUnit;
 const row = (label: [number, number], wikidata?: string) =>
   ({ label, ...(wikidata ? { wikidata } : {}) }) as NeAdmin1;
+const NONE: ReadonlySet<string> = new Set();
 const locatedIn = (byItem: Record<string, string[]>): Statements =>
   new Map(
     Object.entries(byItem).map(([item, xs]) => [
@@ -164,6 +172,16 @@ describe('[FCT-10, FCT-C02] a region the table settles', () => {
     ]);
   });
 
+  it('fails on an item it gives to several regions', () => {
+    expect(() =>
+      regionTableItems(['a.x', 'a.y', 'a.z'], { 'a.y': 'Q1', 'a.x': 'Q1', 'a.z': 'Q2' }),
+    ).toThrow('REGION_WIKIDATA gives one item to several regions: Q1 (a.x, a.y)');
+  });
+
+  it('pins distinct values', () => {
+    expect(new Set(Object.values(REGION_WIKIDATA)).size).toBe(Object.keys(REGION_WIKIDATA).length);
+  });
+
   it('fails on a key that names no region, and on a value that is not an item id', () => {
     expect(() => regionTableItems(['a.x'], { 'a.gone': 'Q1', 'a.x': 'Q1' })).toThrow(
       'REGION_WIKIDATA names no such region: a.gone',
@@ -209,8 +227,8 @@ describe('[FCT-10, FCT-C03] a region’s item', () => {
   });
 
   it('is the item of its one row, or none when that row has no id', () => {
-    expect(matchRegion(rowsOf(1, ['Q11']), new Map())).toEqual({ item: 'Q11' });
-    expect(matchRegion(rowsOf(1, []), new Map())).toEqual({
+    expect(matchRegion(rowsOf(1, ['Q11']), new Map(), NONE)).toEqual({ item: 'Q11' });
+    expect(matchRegion(rowsOf(1, []), new Map(), NONE)).toEqual({
       item: null,
       reason: 'its one admin-1 row has no Wikidata id',
     });
@@ -218,40 +236,84 @@ describe('[FCT-10, FCT-C03] a region’s item', () => {
 
   it('is the one item every row is located in (P131), for several rows', () => {
     const statements = locatedIn({ Q11: ['Q1', 'Q50'], Q12: ['Q50', 'Q2'] });
-    expect(matchRegion(rowsOf(2, ['Q11', 'Q12']), statements)).toEqual({ item: 'Q50' });
+    expect(matchRegion(rowsOf(2, ['Q11', 'Q12']), statements, NONE)).toEqual({ item: 'Q50' });
   });
 
   it('is never one row’s own item when only one of several rows has an id', () => {
     const several = regionRows(region, [row([0.5, 0.5], 'Q11'), row([1, 1])]);
     expect(several).toEqual(rowsOf(2, ['Q11']));
-    expect(matchRegion(several, locatedIn({ Q11: ['Q50'] }))).toEqual({ item: 'Q50' });
-    expect(matchRegion(several, locatedIn({ Q11: ['Q5', 'Q7'] }))).toEqual({
+    expect(matchRegion(several, locatedIn({ Q11: ['Q50'] }), NONE)).toEqual({ item: 'Q50' });
+    expect(matchRegion(several, locatedIn({ Q11: ['Q5', 'Q7'] }), NONE)).toEqual({
       item: null,
       reason: 'rows Q11 are all located in several items: Q5, Q7',
     });
-    expect(matchRegion(several, new Map())).toEqual({
+    expect(matchRegion(several, new Map(), NONE)).toEqual({
       item: null,
       reason: 'rows Q11 are located in no common item',
     });
   });
 
   it('is none, with a reason, when no row, no row with an id, no common item or several match', () => {
-    expect(matchRegion(rowsOf(0, []), new Map())).toEqual({
+    expect(matchRegion(rowsOf(0, []), new Map(), NONE)).toEqual({
       item: null,
       reason: 'no admin-1 row has its label point inside',
     });
-    expect(matchRegion(rowsOf(3, []), new Map())).toEqual({
+    expect(matchRegion(rowsOf(3, []), new Map(), NONE)).toEqual({
       item: null,
       reason: 'none of its 3 admin-1 rows has a Wikidata id',
     });
-    expect(matchRegion(rowsOf(2, ['Q11', 'Q12']), locatedIn({ Q11: ['Q1'], Q12: ['Q2'] }))).toEqual(
+    expect(matchRegion(rowsOf(2, ['Q11', 'Q12']), locatedIn({ Q11: ['Q1'], Q12: ['Q2'] }), NONE)).toEqual(
       {
         item: null,
         reason: 'rows Q11, Q12 are located in no common item',
       },
     );
     expect(
-      matchRegion(rowsOf(2, ['Q11', 'Q12']), locatedIn({ Q11: ['Q7', 'Q5'], Q12: ['Q5', 'Q7'] })),
+      matchRegion(rowsOf(2, ['Q11', 'Q12']), locatedIn({ Q11: ['Q7', 'Q5'], Q12: ['Q5', 'Q7'] }), NONE),
     ).toEqual({ item: null, reason: 'rows Q11, Q12 are all located in several items: Q5, Q7' });
+  });
+});
+
+describe('[FCT-10, FCT-C03] a region never takes its country’s item or another region’s', () => {
+  const region = square(0, 0, 2);
+  const rowsOf = (count: number, items: string[]): RegionRows => ({ count, items, malformed: [] });
+
+  it('never takes a country’s item as the several rows’ common parent', () => {
+    const rows = rowsOf(2, ['Q11', 'Q12']);
+    const countries = new Set(['Q916']);
+    expect(matchRegion(rows, locatedIn({ Q11: ['Q916'], Q12: ['Q916'] }), countries)).toEqual({
+      item: null,
+      reason: "rows Q11, Q12 are located in no common item but a country's: Q916",
+    });
+    expect(
+      matchRegion(rows, locatedIn({ Q11: ['Q916', 'Q50'], Q12: ['Q50', 'Q916'] }), countries),
+    ).toEqual({ item: 'Q50' });
+    // Its own row beside an id-less one: the row's only parent is the country.
+    const ownRow = regionRows(region, [row([0.5, 0.5], 'Q11'), row([1, 1])]);
+    expect(matchRegion(ownRow, locatedIn({ Q11: ['Q916'] }), countries)).toMatchObject({
+      item: null,
+    });
+  });
+
+  it('leaves every region that a row match gives one item to with none, reporting the others', () => {
+    const byRows = new Map([
+      ['u.kiev', { item: 'Q1899' }],
+      ['u.kiev-city', { item: 'Q1899' }],
+      ['u.lviv', { item: 'Q36036' }],
+      ['u.none', { item: null, reason: 'r' }],
+    ] as const);
+    expect([...dropSharedItems(byRows, new Map())]).toEqual([
+      ['u.kiev', { item: null, reason: 'shares Q1899 with u.kiev-city' }],
+      ['u.kiev-city', { item: null, reason: 'shares Q1899 with u.kiev' }],
+      ['u.lviv', { item: 'Q36036' }],
+      ['u.none', { item: null, reason: 'r' }],
+    ]);
+  });
+
+  it('leaves a region matched by its rows to an item the table gives another region with none', () => {
+    const byRows = new Map([['a.x', { item: 'Q5' }]] as const);
+    expect([...dropSharedItems(byRows, new Map([['a.t', 'Q5']]))]).toEqual([
+      ['a.x', { item: null, reason: 'shares Q5 with a.t' }],
+    ]);
   });
 });

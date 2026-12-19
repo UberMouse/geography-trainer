@@ -16,6 +16,7 @@ import type { FactsHttp } from './http';
 import {
   type RegionMatch,
   countryItems,
+  dropSharedItems,
   matchRegion,
   regionRows,
   regionTableItems,
@@ -76,10 +77,17 @@ export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
     severalRows.flatMap((rows) => rows.items),
     [P.locatedIn],
   );
+  const countryItemSet = new Set(items.values());
+  const byRows = dropSharedItems(
+    new Map(
+      [...rowsOf].map(([id, rows]) => [id, matchRegion(rows, locatedIn, countryItemSet)] as const),
+    ),
+    fromTable,
+  );
   const regionMatches = new Map<string, RegionMatch>(
     regions.map((r) => {
       const item = fromTable.get(r.id);
-      return [r.id, item ? { item } : matchRegion(rowsOf.get(r.id)!, locatedIn)];
+      return [r.id, item ? { item } : byRows.get(r.id)!];
     }),
   );
   const malformedRowIds = [...new Set([...rowsOf.values()].flatMap((rows) => rows.malformed))].sort(

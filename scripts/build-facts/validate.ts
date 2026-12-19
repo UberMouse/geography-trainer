@@ -63,6 +63,25 @@ export function validateFacts(files: FactsFiles, data: PlaceIds): string[] {
 
   for (const id of duplicates(entries.map((e) => e.id))) problems.push(`duplicate entry id ${id}`);
 
+  // A region's item is never a country's, nor another region's.
+  const countryOfItem = new Map(files.countries.map((c) => [c.wikidata, c.id]));
+  const regionsOfItem = new Map<string, string[]>();
+  for (const [countryId, regions] of Object.entries(files.regions)) {
+    for (const r of regions) {
+      if (r.wikidata === null) continue;
+      const country = countryOfItem.get(r.wikidata);
+      if (country !== undefined) {
+        problems.push(
+          `regions/${countryId}.json: ${r.id}'s item ${r.wikidata} is country ${country}'s item`,
+        );
+      }
+      regionsOfItem.set(r.wikidata, [...(regionsOfItem.get(r.wikidata) ?? []), r.id]);
+    }
+  }
+  for (const [item, ids] of regionsOfItem) {
+    if (ids.length > 1) problems.push(`regions ${ids.join(', ')} share the item ${item}`);
+  }
+
   const named = new Set<string>();
   for (const { id, flag, where } of entries) {
     if (flag === null) continue;

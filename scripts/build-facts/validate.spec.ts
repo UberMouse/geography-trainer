@@ -148,6 +148,20 @@ describe('[FCT-13, FCT-C07] validateFacts', () => {
     expect(validateFacts(files, DATA)).toEqual(['duplicate entry id bb']);
   });
 
+  it('reports a region whose item is a country’s item, and regions that share an item', () => {
+    const files = good();
+    files.countries[1] = { ...country('bb'), wikidata: 'Q2' };
+    files.regions.bb = [
+      { ...region('bb.x'), wikidata: 'Q2' },
+      { ...region('bb.y', 'flags/bb.y.png'), wikidata: 'Q7' },
+    ];
+    files.regions.cc = [{ ...region('cc.z'), wikidata: 'Q7' }];
+    expect(validateFacts(files, { ...DATA, regions: { ...DATA.regions, cc: ['cc.z'] } })).toEqual([
+      "regions/bb.json: bb.x's item Q2 is country bb's item",
+      'regions bb.y, cc.z share the item Q7',
+    ]);
+  });
+
   it('reports a flag not at flags/<id>.png', () => {
     const files = good();
     files.countries[0] = country('aa', 'flags/bb.y.png');

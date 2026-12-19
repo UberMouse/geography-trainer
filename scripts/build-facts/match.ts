@@ -56,9 +56,16 @@ export function countryItems(
   return { items, byTable: byTable.sort(compareStrings) };
 }
 
+/** The ids holding each item, in the order given, from `[id, item]` pairs. */
+function holders(pairs: Iterable<readonly [string, string]>): Map<string, string[]> {
+  const byItem = new Map<string, string[]>();
+  for (const [id, item] of pairs) byItem.set(item, [...(byItem.get(item) ?? []), id]);
+  return byItem;
+}
+
 /**
  * The item of each region `table` lists, by region id. Fails naming every table key that names
- * no region and every table value that is not an item id.
+ * no region, every table value that is not an item id, and every item given to several regions.
  */
 export function regionTableItems(
   regionIds: readonly string[],
@@ -70,10 +77,16 @@ export function regionTableItems(
   const malformed = entries
     .filter(([, item]) => !isItemId(item))
     .map(([id, item]) => `${id}: ${JSON.stringify(item)}`);
+  const shared = [...holders(entries)]
+    .filter(([, regions]) => regions.length > 1)
+    .map(([item, regions]) => `${item} (${regions.join(', ')})`);
   const problems = [
     ...(stale.length > 0 ? [`REGION_WIKIDATA names no such region: ${stale.join(', ')}`] : []),
     ...(malformed.length > 0
       ? [`REGION_WIKIDATA value is not an item id for ${malformed.join(', ')}`]
+      : []),
+    ...(shared.length > 0
+      ? [`REGION_WIKIDATA gives one item to several regions: ${shared.join(', ')}`]
       : []),
   ];
   if (problems.length > 0) throw new Error(problems.join('; '));
@@ -108,9 +121,14 @@ export type RegionMatch = { item: string } | { item: null; reason: string };
 
 /**
  * One row: its item, none when it has no id. Several: the one item that every row with an id is
- * located in (P131), when there is exactly one; never one row's own item.
+ * located in (P131), when there is exactly one; never one row's own item, never one of
+ * `countryItems`.
  */
-export function matchRegion(rows: RegionRows, locatedIn: Statements): RegionMatch {
+export function matchRegion(
+  rows: RegionRows,
+  locatedIn: Statements,
+  countryItems: ReadonlySet<string>,
+): RegionMatch {
   if (rows.count === 0) {
     return { item: null, reason: 'no admin-1 row has its label point inside' };
   }
@@ -123,14 +141,42 @@ export function matchRegion(rows: RegionRows, locatedIn: Statements): RegionMatc
   }
   if (rows.count === 1) return { item: rows.items[0]! };
   const [first, ...rest] = rows.items.map((q) => new Set(valuesOf(locatedIn, q, P.locatedIn)));
-  const common = [...first!].filter((x) => rest.every((s) => s.has(x))).sort(compareStrings);
+  const shared = [...first!].filter((x) => rest.every((s) => s.has(x))).sort(compareStrings);
+  const common = shared.filter((x) => !countryItems.has(x));
   if (common.length === 1) return { item: common[0]! };
   const ids = rows.items.join(', ');
+  const countries = shared.filter((x) => countryItems.has(x));
   return {
     item: null,
     reason:
-      common.length === 0
-        ? `rows ${ids} are located in no common item`
-        : `rows ${ids} are all located in several items: ${common.join(', ')}`,
+      common.length > 0
+        ? `rows ${ids} are all located in several items: ${common.join(', ')}`
+        : countries.length > 0
+          ? `rows ${ids} are located in no common item but a country's: ${countries.join(', ')}`
+          : `rows ${ids} are located in no common item`,
   };
+}
+
+/**
+ * `byRows` (the regions matched by their rows) with every item that more than one of them has, or
+ * that `fromTable` gives to a region, taken from all of them, each reported as sharing it.
+ */
+export function dropSharedItems(
+  byRows: ReadonlyMap<string, RegionMatch>,
+  fromTable: ReadonlyMap<string, string>,
+): Map<string, RegionMatch> {
+  const rowPairs = [...byRows].flatMap(([id, m]) => (m.item ? [[id, m.item] as const] : []));
+  const byItem = holders([...rowPairs, ...fromTable]);
+  return new Map(
+    [...byRows].map(([id, match]): [string, RegionMatch] => {
+      if (!match.item) return [id, match];
+      const others = byItem
+        .get(match.item)!
+        .filter((other) => other !== id)
+        .sort(compareStrings);
+      return others.length === 0
+        ? [id, match]
+        : [id, { item: null, reason: `shares ${match.item} with ${others.join(', ')}` }];
+    }),
+  );
 }
