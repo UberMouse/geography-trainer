@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 // The e2e run's early browser check (TLG-14, TLG-C03). The browsers come from Nix
 // (PLAYWRIGHT_BROWSERS_PATH); a Playwright that expects another build would fail every test, but
 // only after the bundle had built. So playwright.config.ts checks first.
@@ -24,9 +26,17 @@ export function browserCheck(
   env: Record<string, string | undefined>,
   readBrowsersJson: () => unknown,
   listDir: (dir: string) => string[],
+  localBrowsersDir?: () => string,
+  cwd: string = process.cwd(),
 ): void {
-  const dir = env.PLAYWRIGHT_BROWSERS_PATH;
-  if (!dir) return;
+  const path = env.PLAYWRIGHT_BROWSERS_PATH;
+  if (!path) return;
+  // Playwright reads 0 as its own .local-browsers folder, and any other value relative to the cwd.
+  let dir: string;
+  if (path === '0') {
+    if (!localBrowsersDir) return;
+    dir = localBrowsersDir();
+  } else dir = resolve(cwd, path);
   let entries: string[] = [];
   try {
     entries = listDir(dir);

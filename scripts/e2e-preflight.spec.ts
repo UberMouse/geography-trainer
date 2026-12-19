@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { browserCheck, missingBrowser } from './e2e-preflight';
 
 const json = {
@@ -48,5 +48,62 @@ describe('[TLG-14] the e2e run stops early when its browser is missing', () => {
       throw new Error('should not be read');
     };
     expect(() => browserCheck({}, boom, boom)).not.toThrow();
+  });
+});
+
+describe('[TLG-14, TLG-C03] the path 0 and relative paths', () => {
+  const lists = (seen: string[], entries: string[]) => (dir: string) => {
+    seen.push(dir);
+    return entries;
+  };
+
+  it('looks in playwright-core’s .local-browsers folder for 0', () => {
+    const seen: string[] = [];
+    expect(() =>
+      browserCheck(
+        { PLAYWRIGHT_BROWSERS_PATH: '0' },
+        () => json,
+        lists(seen, ['chromium_headless_shell-1259']),
+        () => '/repo/node_modules/playwright-core/.local-browsers',
+      ),
+    ).not.toThrow();
+    expect(seen).toEqual(['/repo/node_modules/playwright-core/.local-browsers']);
+  });
+
+  it('names the missing build when that folder lacks it', () => {
+    expect(() =>
+      browserCheck({ PLAYWRIGHT_BROWSERS_PATH: '0' }, () => json, () => [], () => '/x/.local-browsers'),
+    ).toThrow(/chromium_headless_shell-1259/);
+  });
+
+  it('skips the check for 0 when the local folder is unknown', () => {
+    const boom = () => {
+      throw new Error('should not be read');
+    };
+    expect(() => browserCheck({ PLAYWRIGHT_BROWSERS_PATH: '0' }, boom, boom)).not.toThrow();
+  });
+
+  it('resolves any other value against the working directory', () => {
+    const seen: string[] = [];
+    browserCheck(
+      { PLAYWRIGHT_BROWSERS_PATH: 'browsers' },
+      () => json,
+      lists(seen, ['chromium_headless_shell-1259']),
+      undefined,
+      '/work/dir',
+    );
+    expect(seen).toEqual(['/work/dir/browsers']);
+  });
+});
+
+describe('[TLG-14] the unit tests never run the browser check', () => {
+  it('loads the Playwright config without throwing under Vitest, whatever the browsers path', async () => {
+    vi.stubEnv('PLAYWRIGHT_BROWSERS_PATH', '/nonexistent/browsers');
+    vi.resetModules();
+    try {
+      await expect(import('../playwright.config')).resolves.toBeDefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

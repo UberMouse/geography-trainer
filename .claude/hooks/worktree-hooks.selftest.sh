@@ -256,9 +256,16 @@ make_agent agent-unpicked true
 (cd "$agent_dir" && echo u >u && git add u && git commit -qm U)
 (cd "$agent_dir" && echo v >v && git add v && git commit -qm V)
 (cd "$repo" && git cherry-pick worktree-agent-unpicked~1 >/dev/null)
+# A commit that differs from one on main only in whitespace (a Python indent fix) has git's
+# patch-id of it, but is not landed: only the whitespace-exact one is.
+make_agent agent-indent true
+(cd "$agent_dir" && printf 'if a:\n    b\n' >indent.py && git add indent.py && git commit -qm I4)
+(cd "$repo" && printf 'if a:\n  b\n' >indent.py && git add indent.py && git commit -qm I2)
 (cd "$repo" && env CLAUDE_PROJECT_DIR="$repo" bash "$cleanup" </dev/null 2>"$tmp/err")
 check "cleanup: a finished agent whose commit was cherry-picked onto main is removed, branch included" 'gone agent-picked'
 check "cleanup: a commit with no equivalent on main keeps it (one of its two is picked)" 'kept agent-unpicked'
+check "cleanup: a commit that differs from main's only in whitespace keeps it, branch included" \
+  'kept agent-indent && git -C "$repo" show-ref --quiet refs/heads/worktree-agent-indent'
 check "cleanup: the kept worktrees come in ONE summary line naming each with its reason" \
   '[[ "$(grep -c "cleanup: kept " "$tmp/err")" == 1 ]] && grep -q "cleanup: kept [0-9]*: .*agent-unpicked (has 1 commit(s) on no other branch)" "$tmp/err" && grep -q "agent-locked (locked)" "$tmp/err" && ! grep -q "keeping" "$tmp/err"'
 (cd "$repo" && env CLAUDE_PROJECT_DIR="$repo" bash "$cleanup" </dev/null 2>"$tmp/err")

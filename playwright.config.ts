@@ -8,7 +8,9 @@ import { browserCheck } from './scripts/e2e-preflight';
 import { e2ePort } from './scripts/e2e-port';
 
 // Stop before anything builds when the Nix browsers lack the build this Playwright expects (TLG-14).
-browserCheck(
+// Vitest imports this config too (e2e-projects.spec.ts) and never launches a browser: no check there.
+if (!process.env.VITEST)
+  browserCheck(
   process.env,
   // browsers.json is not in playwright-core's exports map, so it is read beside its package.json.
   () =>
@@ -19,7 +21,8 @@ browserCheck(
       ),
     ) as unknown,
   (dir) => readdirSync(dir),
-);
+  () => join(dirname(createRequire(import.meta.url).resolve('playwright-core/package.json')), '.local-browsers'),
+  );
 
 // A port of this checkout's own (TLG-12), never the dev server's 5173: worktrees run side by
 // side, and another checkout's server on the same port would run the specs against the wrong app.

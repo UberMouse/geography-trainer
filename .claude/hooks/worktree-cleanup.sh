@@ -103,12 +103,21 @@ holds_nothing() { # dir branch -> 0 if clean and no unique commits; prints the r
   ((${#uniq_shas[@]})) || return 0
   # A commit on no other branch is still safe when a default branch has a patch-equivalent one:
   # `git cherry <default> HEAD` marks it `-` (a `+` is a commit with no equivalent there).
-  local ref line sha n
+  local ref line sha pid n
   local -A unsafe=()
   for sha in "${uniq_shas[@]}"; do unsafe[$sha]=1; done
+  # git's patch-id ignores whitespace, so a `-` is only a candidate: it counts as landed when a
+  # commit on the default branch also has the same whitespace-sensitive patch-id (`--verbatim`).
+  local base ids
   for ref in "${default_refs[@]}"; do
+    base=$(git -C "$dir" merge-base "$ref" HEAD 2>/dev/null) || continue
+    ids=$(git -C "$dir" log -p --no-merges --format='commit %H' "$base..$ref" 2>/dev/null \
+      | git -C "$dir" patch-id --verbatim | cut -d' ' -f1)
     while IFS= read -r line; do
-      [[ "$line" == "- "* ]] && unset "unsafe[${line#- }]"
+      [[ "$line" == "- "* ]] || continue
+      sha=${line#- }
+      pid=$(git -C "$dir" show --format='commit %H' "$sha" 2>/dev/null | git -C "$dir" patch-id --verbatim | cut -d' ' -f1)
+      [[ -n "$pid" ]] && grep -qxF "$pid" <<<"$ids" && unset "unsafe[$sha]"
     done < <(git -C "$dir" cherry "$ref" HEAD 2>/dev/null)
   done
   n=${#unsafe[@]}
