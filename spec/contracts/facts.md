@@ -114,7 +114,7 @@ Up: FCT-12, FCT-13
 
 A flag's file is `flags/<id>.png`, `<id>` the country or region id. A 2xx answer whose
 `Content-Type` is not `image/png` fails the build, as an HTTP error does (FCT-15). A file for which
-Commons gives no `imageinfo` or no `LicenseShortName` has an unknown licence (FCT-12); one with a licence but no `thumburl` is left out the same way, as having no flag to fetch. Its `artist` is Commons'
+Commons gives no `imageinfo` or no `LicenseShortName` has an unknown licence (FCT-12); one with a licence but no `thumburl` is left out the same way, as having no flag to fetch, and so is one whose file name does not end in `.svg` or `.png` (any case), without fetching it: Commons renders a thumbnail in its source's own format, so a GIF or JPEG source gives no PNG. Its `artist` is Commons'
 `Artist` value through `plainText` (FCT-C04), or `null` when that is empty. A file at a limit
 passes; one byte over fails.
 

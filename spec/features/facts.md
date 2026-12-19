@@ -260,6 +260,10 @@ Scenario: a flag with another licence
   Given a flag image whose licence is not allowed, or unknown
   Then the item gets no flag, and the report and the manifest name it and its licence
 
+Scenario: a flag that is neither a drawing nor a PNG
+  Given a flag image whose file is not an SVG or a PNG, such as a GIF or a JPEG
+  Then the item gets no flag, it is not fetched, and the report and the manifest name it
+
 Scenario: several flags
   Given an item with several current best-ranked flag images
   Then it takes the first by file name, in code-unit order
