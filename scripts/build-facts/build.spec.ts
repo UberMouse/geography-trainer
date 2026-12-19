@@ -147,6 +147,7 @@ const options = (http: FactsHttp): BuildOptions => ({
   stagingParent: join(root, 'cache'),
   http,
   ne: NE,
+  regionTable: {},
   now: new Date('2026-12-19T10:00:00Z'),
 });
 const readJson = async <T>(path: string): Promise<T> =>
@@ -379,6 +380,38 @@ describe('[FCT-10, FCT-11, FCT-12] the facts of each item', () => {
     expect(http.queries.join('\n')).not.toContain('Q1 }');
   });
 
+  it('[FCT-C02] takes a listed region’s item from the region table, whatever its rows say, with no P131 lookup', async () => {
+    const http = fakeHttp();
+    const regionTable = { 'germany.elsass': 'Q999', 'germany.bayern': 'Q1980' };
+    const result = await buildFacts({ ...options(http), regionTable });
+    expect(result.problems).toEqual([]);
+    expect(result.regionsByTable).toEqual(['germany.bayern', 'germany.elsass']);
+    expect(
+      (await readJson<RegionFacts[]>('regions/germany.json')).map((r) => [r.id, r.wikidata]),
+    ).toEqual([
+      ['germany.bayern', 'Q1980'],
+      ['germany.elsass', 'Q999'],
+      ['germany.empty', null],
+    ]);
+    expect(result.manifest.regionsWithoutItem.map((r) => r.id)).toEqual(['germany.empty']);
+    expect(http.queries.join('\n')).not.toContain('p:P131');
+    expect(http.queries.at(-1)).toContain('wd:Q999 ');
+    expect(reportLines(result, factsDir)).toContain(
+      'regions matched by REGION_WIKIDATA (2): germany.bayern, germany.elsass',
+    );
+  });
+
+  it('[FCT-C02] fails naming a region table key that names no region, and leaves public/facts/ unchanged', async () => {
+    await mkdir(factsDir);
+    await writeFile(join(factsDir, 'SOURCE.md'), 'committed');
+    const http = fakeHttp();
+    await expect(
+      buildFacts({ ...options(http), regionTable: { 'germany.gone': 'Q1' } }),
+    ).rejects.toThrow('REGION_WIKIDATA names no such region: germany.gone');
+    expect(await readdir(factsDir)).toEqual(['SOURCE.md']);
+    expect(http.requests).toEqual([]);
+  });
+
   it('takes the Factbook entry from FACTBOOK_CODE over the FIPS code', async () => {
     const result = await buildFacts(options(fakeHttp()));
     expect(result.manifest.withoutFactbook).toContain('saint-helena');
@@ -441,6 +474,7 @@ describe('[FCT-17] the review report', () => {
     const result = await buildFacts(options(fakeHttp()));
     const report = reportLines(result, factsDir).join('\n');
     expect(report).toContain(`countries matched by COUNTRY_WIKIDATA (${result.byTable.length}): `);
+    expect(report).toContain('regions matched by REGION_WIKIDATA (0): \n');
     expect(report).toContain('regions with no item (2):\n  germany.elsass: rows');
     expect(report).toContain(
       'flags left out (1):\n  england: Flag of England.svg, licence unknown',

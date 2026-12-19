@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { loadNaturalEarth } from '../build-data/natural-earth';
 import { buildFacts, reportLines } from './build';
 import { createHttp } from './http';
+import { REGION_WIKIDATA } from './tables';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DATA_DIR = join(ROOT, 'public', 'data');
@@ -19,6 +20,7 @@ async function main(): Promise<number> {
     stagingParent: STAGING_DIR,
     http: createHttp(join(ROOT, '.cache', 'facts')),
     ne,
+    regionTable: REGION_WIKIDATA,
     now: new Date(),
   });
   const lines = reportLines(result, FACTS_DIR);

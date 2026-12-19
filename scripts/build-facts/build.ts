@@ -13,7 +13,13 @@ import {
 import { FACTBOOK_COMMIT, type FactbookFacts, fetchFactbook } from './factbook';
 import { fetchFlag, fetchLicences, isAllowedLicence, isSvgOrPng } from './flags';
 import type { FactsHttp } from './http';
-import { type RegionMatch, countryItems, matchRegion, regionRows } from './match';
+import {
+  type RegionMatch,
+  countryItems,
+  matchRegion,
+  regionRows,
+  regionTableItems,
+} from './match';
 import { readPlaceData } from './place-data';
 import { COUNTRY_WIKIDATA, FACTBOOK_CODE } from './tables';
 import { validateFactsDir } from './validate';
@@ -28,6 +34,8 @@ export interface BuildOptions {
   stagingParent: string;
   http: FactsHttp;
   ne: { mapUnits: readonly NeUnit[]; admin1: readonly NeAdmin1[] };
+  /** `REGION_WIKIDATA` (FCT-C02): a region it lists takes its item, whatever its rows say. */
+  regionTable: Readonly<Record<string, string>>;
   now: Date;
 }
 
@@ -35,6 +43,8 @@ export interface BuildResult {
   manifest: FactsManifest;
   /** The countries whose item came from `COUNTRY_WIKIDATA`. */
   byTable: string[];
+  /** The regions whose item came from the region table, sorted. */
+  regionsByTable: string[];
   /** The regions' admin-1 `wikidataid` values that are not item ids, taken as no id. */
   malformedRowIds: string[];
   /** Why a flag in `manifest.flagsLeftOut` was left out, by id, when not for its licence alone. */
@@ -51,7 +61,15 @@ export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
   const { items, byTable } = countryItems(countries, options.ne.mapUnits, COUNTRY_WIKIDATA);
 
   const regions = countries.flatMap((c) => (c.regions ?? []).map((r) => ({ ...r, country: c })));
-  const rowsOf = new Map(regions.map((r) => [r.id, regionRows(r.geometry, options.ne.admin1)]));
+  const fromTable = regionTableItems(
+    regions.map((r) => r.id),
+    options.regionTable,
+  );
+  const rowsOf = new Map(
+    regions
+      .filter((r) => !fromTable.has(r.id))
+      .map((r) => [r.id, regionRows(r.geometry, options.ne.admin1)]),
+  );
   const severalRows = [...rowsOf.values()].filter((rows) => rows.count > 1);
   const locatedIn = await fetchStatements(
     http,
@@ -59,7 +77,10 @@ export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
     [P.locatedIn],
   );
   const regionMatches = new Map<string, RegionMatch>(
-    regions.map((r) => [r.id, matchRegion(rowsOf.get(r.id)!, locatedIn)]),
+    regions.map((r) => {
+      const item = fromTable.get(r.id);
+      return [r.id, item ? { item } : matchRegion(rowsOf.get(r.id)!, locatedIn)];
+    }),
   );
   const malformedRowIds = [...new Set([...rowsOf.values()].flatMap((rows) => rows.malformed))].sort(
     compareStrings,
@@ -197,17 +218,25 @@ export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
   const problems = await publishFacts(options.factsDir, options.stagingParent, files, (dir) =>
     validateFactsDir(dir, options.dataDir),
   );
-  return { manifest, byTable, malformedRowIds, flagReasons, problems };
+  return {
+    manifest,
+    byTable,
+    regionsByTable: [...fromTable.keys()],
+    malformedRowIds,
+    flagReasons,
+    problems,
+  };
 }
 
 /** What a reviewer reads after a build (FCT-17). */
 export function reportLines(result: BuildResult, factsDir: string): string[] {
-  const { manifest: m, byTable, malformedRowIds, flagReasons, problems } = result;
+  const { manifest: m, byTable, regionsByTable, malformedRowIds, flagReasons, problems } = result;
   const c = m.counts;
   const list = (items: string[]) => (items.length > 0 ? `\n  ${items.join('\n  ')}` : '');
   return [
     `countries: ${c.countries}, regions: ${c.regions}, flags: ${c.flags}, with Factbook facts: ${c.withFactbook}`,
     `countries matched by COUNTRY_WIKIDATA (${byTable.length}): ${byTable.join(', ')}`,
+    `regions matched by REGION_WIKIDATA (${regionsByTable.length}): ${regionsByTable.join(', ')}`,
     `admin-1 Wikidata ids that are not item ids, taken as none (${malformedRowIds.length}): ${malformedRowIds.map((id) => JSON.stringify(id)).join(', ')}`,
     `regions with no item (${m.regionsWithoutItem.length}):${list(m.regionsWithoutItem.map((r) => `${r.id}: ${r.reason}`))}`,
     `flags left out (${m.flagsLeftOut.length}):${list(m.flagsLeftOut.map((f) => `${f.id}: ${f.commons}, licence ${f.licence ?? 'unknown'}${flagReasons.has(f.id) ? `, ${flagReasons.get(f.id)}` : ''}`))}`,

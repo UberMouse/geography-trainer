@@ -56,6 +56,30 @@ export function countryItems(
   return { items, byTable: byTable.sort(compareStrings) };
 }
 
+/**
+ * The item of each region `table` lists, by region id. Fails naming every table key that names
+ * no region and every table value that is not an item id.
+ */
+export function regionTableItems(
+  regionIds: readonly string[],
+  table: Readonly<Record<string, string>>,
+): Map<string, string> {
+  const ids = new Set(regionIds);
+  const entries = Object.entries(table).sort(([a], [b]) => compareStrings(a, b));
+  const stale = entries.filter(([id]) => !ids.has(id)).map(([id]) => id);
+  const malformed = entries
+    .filter(([, item]) => !isItemId(item))
+    .map(([id, item]) => `${id}: ${JSON.stringify(item)}`);
+  const problems = [
+    ...(stale.length > 0 ? [`REGION_WIKIDATA names no such region: ${stale.join(', ')}`] : []),
+    ...(malformed.length > 0
+      ? [`REGION_WIKIDATA value is not an item id for ${malformed.join(', ')}`]
+      : []),
+  ];
+  if (problems.length > 0) throw new Error(problems.join('; '));
+  return new Map(entries);
+}
+
 /** The admin-1 rows whose label points lie in a region (FCT-C03). */
 export interface RegionRows {
   /** How many rows, those sharing a Wikidata id counted once. */
