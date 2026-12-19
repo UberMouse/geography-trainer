@@ -7,6 +7,7 @@ import {
   fetchFlag,
   fetchLicences,
   isAllowedLicence,
+  isSvgOrPng,
   licenceUrl,
   parseLicences,
 } from './flags';
@@ -58,6 +59,15 @@ describe('[FCT-C01, FCT-C05] Commons', () => {
   ])('fails naming a thumbnail URL that is not https:// on a Wikimedia image host: %s', async (url) => {
     const http = { getCached: () => Promise.resolve(PNG) } as unknown as FactsHttp;
     await expect(fetchFlag(http, url)).rejects.toThrow(`flag URL ${url} is not https://`);
+  });
+
+  it('[FCT-12] takes only an SVG or PNG file, by name in any case, as one Commons renders as a PNG', () => {
+    for (const ok of ['Flag.svg', 'Flag.PNG', 'Flag.Svg', 'Flag.png', 'A.gif.svg']) {
+      expect(isSvgOrPng(ok), ok).toBe(true);
+    }
+    for (const no of ['Flag.gif', 'Flag.JPG', 'Flag.jpeg', 'Flag.tif', 'Flag.svg.gif', 'svg']) {
+      expect(isSvgOrPng(no), no).toBe(false);
+    }
   });
 
   it('allows public domain, CC0, CC BY and CC BY-SA, case-insensitively, trimmed', () => {

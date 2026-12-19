@@ -66,10 +66,25 @@ const binding = (item: string, prop: string, value: Record<string, string>) => (
   value,
 });
 
-/** Answers every request from the fixtures, recording each; `editPages` changes Commons' answer. */
+/** `value` with each `from` file name, plain or URI-encoded, replaced by its `to`. */
+function renamed<T>(value: T, renames: Record<string, string>): T {
+  const encode = (name: string) =>
+    encodeURIComponent(name).replaceAll('(', '%28').replaceAll(')', '%29');
+  let json = JSON.stringify(value);
+  for (const [from, to] of Object.entries(renames)) {
+    json = json.replaceAll(from, to).replaceAll(encode(from), encode(to));
+  }
+  return JSON.parse(json) as T;
+}
+
+/**
+ * Answers every request from the fixtures, recording each; `editPages` changes Commons' answer,
+ * and `renames` renames flag files in the Wikidata and Commons answers.
+ */
 function fakeHttp(
   fail?: string,
   editPages?: (pages: Pages) => void,
+  renames: Record<string, string> = {},
 ): FactsHttp & { requests: string[]; queries: string[] } {
   const requests: string[] = [];
   const queries: string[] = [];
@@ -95,7 +110,7 @@ function fakeHttp(
           // FR names France's file, but FACTBOOK_CODE gives Saint Helena sh, which the archive lacks.
           binding('Q34497', 'P901', { type: 'literal', value: 'FR' }),
         );
-        return facts;
+        return renamed(facts, renames);
       });
     },
     getJson: (url) =>
@@ -112,7 +127,7 @@ function fakeHttp(
           ],
         } as Pages[string];
         editPages?.(licences.query.pages);
-        return licences;
+        return renamed(licences, renames);
       }),
     getCached: (url) =>
       answer(url, () =>
@@ -288,7 +303,7 @@ describe('[FCT-10, FCT-11, FCT-12] the facts of each item', () => {
       { id: 'england', commons: 'Flag of England.svg', licence: null },
       { id: 'france', commons: 'Flag of France.svg', licence: 'Public domain' },
     ]);
-    expect(result.withoutThumbnail).toEqual(['france']);
+    expect(result.flagReasons).toEqual(new Map([['france', 'no thumbnail']]));
     expect(reportLines(result, factsDir)).toContain(
       'flags left out (2):\n  england: Flag of England.svg, licence unknown\n  france: Flag of France.svg, licence Public domain, no thumbnail',
     );
@@ -297,6 +312,33 @@ describe('[FCT-10, FCT-11, FCT-12] the facts of each item', () => {
     expect((await readJson<FlagCredit[]>('flags.json')).map((f) => f.file)).not.toContain(
       'flags/france.png',
     );
+  });
+
+  it('[FCT-12, FCT-C05] leaves out a GIF or JPEG flag without fetching it, and keeps an .Svg', async () => {
+    const http = fakeHttp(undefined, undefined, {
+      'Flag of Saint Helena.svg': 'Flag of Saint Helena.gif',
+      'Flag of France.svg': 'Flag of France.JPG',
+      'Flag of Bavaria (lozengy).svg': 'Flag of Bavaria (lozengy).Svg',
+    });
+    const result = await buildFacts(options(http));
+    expect(result.problems).toEqual([]);
+    expect(result.manifest.flagsLeftOut).toEqual([
+      { id: 'england', commons: 'Flag of England.svg', licence: null },
+      { id: 'france', commons: 'Flag of France.JPG', licence: 'Public domain' },
+      { id: 'saint-helena', commons: 'Flag of Saint Helena.gif', licence: 'CC BY-SA 3.0' },
+    ]);
+    expect(reportLines(result, factsDir)).toContain(
+      'flags left out (3):\n  england: Flag of England.svg, licence unknown\n  france: Flag of France.JPG, licence Public domain, not an SVG or PNG\n  saint-helena: Flag of Saint Helena.gif, licence CC BY-SA 3.0, not an SVG or PNG',
+    );
+    expect(http.requests.filter((u) => u.endsWith('.png'))).toEqual([
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Flag_of_Bavaria_%28lozengy%29.svg/250px-Flag_of_Bavaria_%28lozengy%29.svg.png',
+    ]);
+    expect(await readJson<FlagCredit[]>('flags.json')).toEqual([
+      expect.objectContaining({
+        file: 'flags/germany.bayern.png',
+        commons: 'Flag of Bavaria (lozengy).Svg',
+      }),
+    ]);
   });
 
   it('[FCT-C01] fails naming a thumbnail URL on another host, and leaves public/facts/ unchanged', async () => {

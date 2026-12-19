@@ -15,6 +15,9 @@ export function isAllowedLicence(licence: string | null): boolean {
   return licence !== null && ALLOWED_LICENCE.some((re) => re.test(licence.trim()));
 }
 
+/** A file Commons renders as a PNG thumbnail: an SVG or a PNG (by name, any case). */
+export const isSvgOrPng = (file: string): boolean => /\.(svg|png)$/i.test(file);
+
 /** The hosts a flag's thumbnail URL may be on. */
 export const FLAG_HOSTS: readonly string[] = ['thumb.wikimedia.org', 'upload.wikimedia.org'];
 
