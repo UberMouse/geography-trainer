@@ -23,7 +23,7 @@ export function flagUrl(file: string): string {
 /** The licence and author of each file, in one imageinfo request. */
 export function licenceUrl(files: readonly string[]): string {
   const titles = files.map((f) => `File:${encodeURIComponent(f)}`).join('|');
-  return `https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=LicenseShortName|Artist&titles=${titles}`;
+  return `https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=LicenseShortName|Artist&redirects=1&titles=${titles}`;
 }
 
 export interface FlagLicence {

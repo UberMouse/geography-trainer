@@ -26,7 +26,7 @@ describe('[FCT-C01, FCT-C05] Commons', () => {
   it('asks imageinfo for LicenseShortName and Artist, 50 files per request', async () => {
     expect(LICENCE_BATCH).toBe(50);
     expect(licenceUrl(['Flag of France.svg', 'A&B.png'])).toBe(
-      'https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=LicenseShortName|Artist&titles=File:Flag%20of%20France.svg|File:A%26B.png',
+      'https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=LicenseShortName|Artist&redirects=1&titles=File:Flag%20of%20France.svg|File:A%26B.png',
     );
     const urls: string[] = [];
     const http = {
