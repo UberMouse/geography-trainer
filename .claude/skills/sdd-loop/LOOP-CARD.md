@@ -11,7 +11,10 @@ never the whole file. It changes no rule.
    `reviewModel`, `screenshots`.
 2. `git status --short` (must be empty) and `git log --oneline "$BASE"..HEAD`: git on disk is the
    state. Run the §1 preflight.
-3. Find the phase from the table, then do its step. Stay a conductor: you never edit `src/`,
+3. `state.json.phase` is only `implement` or `done`; the steps of the table are found from git
+   (§Resuming). Continue from the first task that is not `done`. Once task code is on the branch,
+   do not rebase unprompted: report the behind-count.
+4. Find the step from the table, then do it. Stay a conductor: you never edit `src/`,
    `scripts/` or `public/data/` for a task or a finding, only `spec/`; every `Agent` call passes
    `model`; every dispatch uses `references/dispatch-templates.md`.
 
@@ -19,8 +22,8 @@ never the whole file. It changes no rule.
 
 | Phase | Needs from state.json | Gate before the next | Full rules |
 |---|---|---|---|
-| 0 Intake | `standingInstructions`; writes `criteria` after the cold read | the `docs(spec): …` commit is the branch's first; `criteria` saved | §0 |
-| 1 Setup | writes `base`, `branch`, `implModel`, `reviewModel` | clean tree, `npm run verify` exits 0 before any dispatch | §1 |
+| 0 Intake | `standingInstructions`; writes `criteria` after the cold read | spec edit written (in the tree or already committed), `criteria` saved | §0 |
+| 1 Setup | writes `base` (once), `phase implement`, `branch`, `implModel`, `reviewModel`, `invariants`, `tasks[]` | preflight (clean tree, rebase only while no task code is on the branch) before the `docs(spec): …` commit, which is the branch's first and has no code; then a green baseline: `npm run verify` exits 0, or, with a spec edit in, `npm run spec:check` showing only "not cited by any test" / "unknown ID" errors for the IDs the edit touches, and `scripts/verify.sh --no-spec-check` exits 0 | §1 |
 | 2 Split | `tasks[]` (title, `kind`, criteria slice, files) | each task independently reviewable | §2 |
 | 3 Loop, per task, strictly in order | the task's `status`, `commit`, `spec`/`code` verdicts, `fixRounds`, `agentInFlight`, `deferredMinors` | implementer committed, both reviewers (same commit, one message) have no open Critical/Important, task `done`, next implementer dispatched in the same turn | §3 |
 | 4 Verify | all tasks `done` | `npm run verify:fast` exits 0 | §4 |
@@ -40,5 +43,6 @@ never the whole file. It changes no rule.
 - An agent in `inFlight`/`agentInFlight` that died on an API error: `git status --short` and
   `git log -1`. Edits left: `SendMessage` the same agent. None: re-dispatch from the template.
 - Only one agent edits the tree at a time. Reviewers never modify it.
-- Update `state.json` on every task transition, and keep `inFlight` true: `idle-compact` only
-  compacts while something is listed there.
+- Update `state.json` on every task transition. Every background agent goes into the `inFlight`
+  list (`state inflight add agent <id> <what>`) and comes out when its notification arrives:
+  `idle-compact` only compacts an idle conductor while something is listed there.
