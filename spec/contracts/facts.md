@@ -80,9 +80,10 @@ no English label is dropped. Each list is de-duplicated and sorted by code unit.
 
 A region's rows are the Natural Earth admin-1 rows, of any country, whose label point
 (`longitude`, `latitude`) lies inside the region's geometry as its committed region file gives it
-(`areaContains`, DAT-C12); rows with no `wikidataid` are left out. One row: the region takes its
-item. Several rows: it takes the item `X` such that every row's item has `wdt:P131 X`. No row, or
-zero or several such `X`, leaves the region with no item (FCT-10). A country unit whose
+(`areaContains`, DAT-C12), rows sharing a `wikidataid` counted once. One row: the region takes
+its item, or none when the row has no `wikidataid`. Several rows: it takes the item `X` such that
+every row that has a `wikidataid` has `wdt:P131 X`, never one row's own item. No row, no row with
+an id, or zero or several such `X`, leaves the region with no item (FCT-10). A country unit whose
 `WIKIDATAID` is empty counts as having no item. The SPARQL text is the build's own. Lives in
 `scripts/build-facts/wikidata.ts` and `scripts/build-facts/match.ts`.
 
