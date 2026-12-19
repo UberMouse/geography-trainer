@@ -58,7 +58,7 @@ if [[ -n "$stop_transcript" ]]; then
   [[ -n "$stop_dir" && -d "$stop_dir" ]] && cwd=$stop_dir
 fi
 
-repo_root "$cwd" || exit 0
+repo_root "$cwd" 2>/dev/null || exit 0
 wt_root="$root/.claude/worktrees"
 [[ -d "$wt_root" ]] || exit 0
 [[ -n "$stop_dir" ]] && stop_dir=$(cd "$stop_dir" 2>/dev/null && pwd -P || echo "$stop_dir")
@@ -110,13 +110,14 @@ holds_nothing() { # dir branch -> 0 if clean and no unique commits; prints the r
   # commit on the default branch also has the same whitespace-sensitive patch-id (`--verbatim`).
   # The default branch's verbatim patch-ids are built on the first `-` line, not before: most
   # worktrees have none.
-  local base ids
+  local base ids built
   for ref in "${default_refs[@]}"; do
     base=$(git -C "$dir" merge-base "$ref" HEAD 2>/dev/null) || continue
-    ids=""
+    ids="" built=0
     while IFS= read -r line; do
       [[ "$line" == "- "* ]] || continue
-      if [[ -z "$ids" ]]; then
+      if ((!built)); then
+        built=1
         ids=$(git -C "$dir" log -p --no-merges --format='commit %H' "$base..$ref" 2>/dev/null \
           | git -C "$dir" patch-id --verbatim | cut -d' ' -f1)
       fi

@@ -14,6 +14,6 @@ die() { log "error: $*"; exit 1; }
 # Sets `common_dir` (git's common dir) and `root` (the main checkout's root) from any checkout of
 # the repository `dir` is in; fails when it is in none.
 repo_root() {
-  common_dir=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+  common_dir=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir) || return 1
   root=$(cd "$common_dir/.." && pwd -P)
 }
