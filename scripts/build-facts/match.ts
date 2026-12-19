@@ -120,9 +120,9 @@ export function regionRows(geometry: Geometry | null, admin1: readonly NeAdmin1[
 export type RegionMatch = { item: string } | { item: null; reason: string };
 
 /**
- * One row: its item, none when it has no id. Several: the one item that every row with an id is
- * located in (P131), when there is exactly one; never one row's own item, never one of
- * `countryItems`.
+ * One row: its item, none when it has no id or its item is one of `countryItems`. Several: the
+ * one item that every row with an id is located in (P131), when there is exactly one; never one
+ * row's own item, never one of `countryItems`.
  */
 export function matchRegion(
   rows: RegionRows,
@@ -139,7 +139,12 @@ export function matchRegion(
         : `none of its ${rows.count} admin-1 rows has a Wikidata id`;
     return { item: null, reason };
   }
-  if (rows.count === 1) return { item: rows.items[0]! };
+  if (rows.count === 1) {
+    const item = rows.items[0]!;
+    return countryItems.has(item)
+      ? { item: null, reason: `its one admin-1 row's item ${item} is a country's` }
+      : { item };
+  }
   const [first, ...rest] = rows.items.map((q) => new Set(valuesOf(locatedIn, q, P.locatedIn)));
   const shared = [...first!].filter((x) => rest.every((s) => s.has(x))).sort(compareStrings);
   const common = shared.filter((x) => !countryItems.has(x));

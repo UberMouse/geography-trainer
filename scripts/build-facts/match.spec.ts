@@ -278,6 +278,14 @@ describe('[FCT-10, FCT-C03] a region never takes its country’s item or another
   const region = square(0, 0, 2);
   const rowsOf = (count: number, items: string[]): RegionRows => ({ count, items, malformed: [] });
 
+  it('never takes a country’s item as its one row’s item', () => {
+    expect(matchRegion(rowsOf(1, ['Q916']), new Map(), new Set(['Q916']))).toEqual({
+      item: null,
+      reason: "its one admin-1 row's item Q916 is a country's",
+    });
+    expect(matchRegion(rowsOf(1, ['Q11']), new Map(), new Set(['Q916']))).toEqual({ item: 'Q11' });
+  });
+
   it('never takes a country’s item as the several rows’ common parent', () => {
     const rows = rowsOf(2, ['Q11', 'Q12']);
     const countries = new Set(['Q916']);
