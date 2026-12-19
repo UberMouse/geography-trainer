@@ -23,6 +23,12 @@
 # run one by one, a verify re-queues five times. So the whole run takes one slot up front and the
 # steps inside pass straight through on it (KX_BUILD_SLOT_HELD), at the same bounded load: one
 # step at a time. Log lines match `^\[verify\]`.
+#
+# A QUIETER MACHINE BEFORE E2E (TLG-13). Before the e2e step (only) it waits until the first field
+# of /proc/loadavg is below VERIFY_MAX_LOAD (10), reading every VERIFY_LOAD_POLL_S (15) seconds and
+# going ahead anyway after VERIFY_LOAD_MAX_WAIT_S (900). Each can be overridden by the environment
+# variable of the same name (TLG-C02). VERIFY_LOADAVG_FILE (default /proc/loadavg) names the file
+# to read, for the tests; a file that can't be read means no wait.
 set -euo pipefail
 
 mode=change
@@ -91,8 +97,38 @@ esac
 steps=(spec:check typecheck lint test "$e2e")
 [[ -z "$no_spec_check" ]] || steps=("${steps[@]:1}")
 
+# The first field of the load file, or nothing when it can't be read.
+read_load() {
+  local f="${VERIFY_LOADAVG_FILE:-/proc/loadavg}" load=""
+  [[ -r "$f" ]] && read -r load _ < "$f" || true
+  [[ "$load" =~ ^[0-9]+([.][0-9]+)?$ ]] && printf '%s' "$load"
+  return 0
+}
+
+load_is_high() { awk -v l="$1" -v m="$max_load" 'BEGIN { exit !(l >= m) }'; }
+
+wait_for_quiet_machine() {
+  local load waited_from=$SECONDS
+  load="$(read_load)"
+  while [[ -n "$load" ]] && load_is_high "$load"; do
+    if ((SECONDS - waited_from >= max_wait)); then
+      log "load $load still at or above $max_load after ${max_wait}s; going ahead anyway"
+      return 0
+    fi
+    log "waiting for load (now $load, want below $max_load)"
+    sleep "$poll_s"
+    load="$(read_load)"
+  done
+  return 0
+}
+
+max_load="${VERIFY_MAX_LOAD:-10}"
+poll_s="${VERIFY_LOAD_POLL_S:-15}"
+max_wait="${VERIFY_LOAD_MAX_WAIT_S:-900}"
+
 total_start=$SECONDS
 for step in "${steps[@]}"; do
+  [[ "$step" != "$e2e" ]] || wait_for_quiet_machine
   start=$SECONDS
   log "$step ..."
   if ! npm run -s "$step"; then

@@ -1,8 +1,28 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
+import { browserCheck } from './scripts/e2e-preflight';
+import { e2ePort } from './scripts/e2e-port';
 
-// A dedicated port, never the dev server's 5173, and never reused: another
-// worktree's server on the same port would otherwise run the specs against the wrong app.
-const port = Number(process.env.E2E_PORT ?? 5199);
+// Stop before anything builds when the Nix browsers lack the build this Playwright expects (TLG-14).
+browserCheck(
+  process.env,
+  // browsers.json is not in playwright-core's exports map, so it is read beside its package.json.
+  () =>
+    JSON.parse(
+      readFileSync(
+        join(dirname(createRequire(import.meta.url).resolve('playwright-core/package.json')), 'browsers.json'),
+        'utf8',
+      ),
+    ) as unknown,
+  (dir) => readdirSync(dir),
+);
+
+// A port of this checkout's own (TLG-12), never the dev server's 5173: worktrees run side by
+// side, and another checkout's server on the same port would run the specs against the wrong app.
+const port = e2ePort(dirname(fileURLToPath(import.meta.url)), process.env);
 const baseURL = `http://localhost:${port}`;
 
 // The specs run against a development-mode bundle (`import.meta.env.DEV` stays true, so the test

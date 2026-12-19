@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -51,6 +51,7 @@ beforeEach(() => {
   writeFileSync(join(dir, 'bin/npm'), NPM_STUB);
   for (const f of [join(repo, 'scripts/verify.sh'), join(repo, 'scripts/slot.sh'), join(dir, 'bin/npm')])
     chmodSync(f, 0o755);
+  writeFileSync(join(dir, 'loadavg'), '0.50 0.40 0.30 1/200 12345\n');
   writeFileSync(join(repo, 'README'), 'a\n');
   sh('git', ['init', '-q', '-b', 'main']);
   sh('git', ['add', '-A']);
@@ -66,6 +67,8 @@ function verify(args: string[] = [], { fail = [], env = {} }: { fail?: string[];
     PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
     VERIFY_TEST_LOG: log,
     FAIL_STEPS: fail.join(' '),
+    // A quiet machine unless a test says otherwise, whatever this one's load is.
+    VERIFY_LOADAVG_FILE: join(dir, 'loadavg'),
     ...env,
   };
   for (const name of ['VERIFY_IN_SLOT', 'VERIFY_FORCE', 'KX_BUILD_SLOT_HELD', 'E2E_BASE'])
@@ -209,5 +212,62 @@ describe('[TLG-08] verify runs the e2e tests for the change', () => {
     expect(pkg.scripts['verify:full']).toBe('scripts/verify.sh --full');
     expect(pkg.scripts['test:e2e:changed']).toBe('scripts/slot.sh e2e tsx scripts/e2e-changed/index.ts');
     expect(pkg.scripts['test:e2e']).toBe('scripts/slot.sh e2e playwright test');
+  });
+});
+
+describe('[TLG-13] [TLG-C02] verify waits for a quieter machine before its e2e step', () => {
+  const busy = '12.30 9.00 5.00 3/400 999\n';
+  const wait = { VERIFY_LOAD_POLL_S: '1', VERIFY_LOAD_MAX_WAIT_S: '2' };
+
+  it('does not wait when the load is below the limit', () => {
+    const r = verify();
+    expect(r.status).toBe(0);
+    expect(r.stderr).not.toMatch(/waiting for load/);
+  });
+
+  it('waits, logging the load it read, then runs e2e once the load drops', () => {
+    const file = join(dir, 'loadavg');
+    writeFileSync(file, busy);
+    // spawnSync blocks this process, so a helper process drops the load meanwhile.
+    spawn('sh', ['-c', `sleep 1.2; echo '1.00 2.00 3.00 1/1 1' > '${file}'`], { stdio: 'ignore' }).unref();
+    const r = verify([], { env: { VERIFY_LOAD_POLL_S: '1', VERIFY_LOAD_MAX_WAIT_S: '30' } });
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/^\[verify\] waiting for load \(now 12\.30/m);
+    expect(r.stderr).not.toMatch(/going ahead anyway/);
+    expect(npmCalls(r.calls)).toEqual(CHANGE);
+  });
+
+  it('goes ahead anyway after the longest wait', () => {
+    writeFileSync(join(dir, 'loadavg'), busy);
+    const r = verify([], { env: wait });
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/^\[verify\] waiting for load/m);
+    expect(r.stderr).toMatch(/^\[verify\] load 12\.30 still at or above 10 after 2s; going ahead anyway/m);
+    expect(npmCalls(r.calls)).toEqual(CHANGE);
+  });
+
+  it('treats a load equal to the limit as busy, and honours VERIFY_MAX_LOAD', () => {
+    writeFileSync(join(dir, 'loadavg'), '10.00 1 1 1/1 1\n');
+    expect(verify([], { env: wait }).stderr).toMatch(/waiting for load/);
+    forget();
+    expect(verify([], { env: { ...wait, VERIFY_MAX_LOAD: '11' } }).stderr).not.toMatch(/waiting for load/);
+  });
+
+  it('runs e2e at once when the load cannot be read', () => {
+    const r = verify([], { env: { VERIFY_LOADAVG_FILE: join(dir, 'missing') } });
+    expect(r.status).toBe(0);
+    expect(r.stderr).not.toMatch(/waiting for load/);
+    expect(npmCalls(r.calls)).toEqual(CHANGE);
+  });
+
+  it('waits after the other steps and before the e2e step only', () => {
+    writeFileSync(join(dir, 'loadavg'), busy);
+    const { stderr } = verify([], { env: wait });
+    const at = (re: RegExp) => stderr.search(re);
+    expect(at(/test ok/)).toBeGreaterThan(-1);
+    expect(at(/waiting for load/)).toBeGreaterThan(at(/^\[verify\] test ok/m));
+    expect(at(/waiting for load/)).toBeLessThan(at(/^\[verify\] test:e2e:changed \.\.\./m));
+    expect(stderr.match(/waiting for load/g)?.length).toBeGreaterThan(0);
+    expect(at(/waiting for load/)).toBeGreaterThan(at(/^\[verify\] spec:check ok/m));
   });
 });
