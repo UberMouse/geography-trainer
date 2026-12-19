@@ -1,12 +1,11 @@
 import { globeHooked, globeReady, hook, twoFrames, viewport } from './globeHook';
-import { WAIT } from './sessionHelpers';
+import { WAIT, options } from './common';
 import { appBar, disableWebgl, expect, test, type Locator, type Page } from './test';
 
 // The app shell: one globe for every page, beside (or below) the page's column.
 
 const column = (page: Page) => page.getByTestId('column');
 const globeSlot = (page: Page) => page.getByTestId('globe-slot');
-const options = (page: Page) => page.getByRole('group', { name: 'Options' }).getByRole('button');
 const tapPrompt = (page: Page) => page.getByText(/^Tap /);
 
 /** Every page, with something on it that shows it has rendered (`ready`, where the heading shows up before the content). */

@@ -3,22 +3,9 @@ import { gateAndNameText, gateShutText } from '../src/pages/drillView';
 import { NOT_FOUND_TEXT } from '../src/pages/messages';
 import { appBar, expect, test, type Page } from './test';
 import { globeReady, hook, twoFrames, type LngLat } from './globeHook';
-import {
-  answer,
-  current,
-  startWithProgress,
-  next,
-  question,
-  summary,
-  tap,
-  tapGlobe,
-  WAIT,
-  writeMasteredGermany,
-  writeMasteredGermanyNoNewCountry,
-  writeMasteredUnitedStates,
-  writeMasteredUnitedStatesGateOpen,
-  writeMasteredUnitedStatesNoNewBand1,
-} from './sessionHelpers';
+import { answer, current, startWithProgress, next, question, summary, tap, tapGlobe } from './sessionHelpers';
+import { writeMasteredGermany, writeMasteredGermanyNoNewCountry, writeMasteredUnitedStates, writeMasteredUnitedStatesGateOpen, writeMasteredUnitedStatesNoNewBand1 } from './progressFiles';
+import { WAIT, progressShowing } from './common';
 
 /** The progress colours (`PROGRESS_COLOURS` in `src/pages/progressView.ts`). */
 const NEW = '#7d8fbf';
@@ -27,16 +14,6 @@ const MASTERED = '#4d8f63';
 const NEUTRAL_DOT = '#3b3a35';
 
 const GERMANY: LngLat = [10.4, 51.1];
-
-/** The globe's progress mode once it fills or dots `id`: the page showing it has mounted. */
-async function progressShowing(page: Page, id: string) {
-  const shows = async () => {
-    const shown = await hook.progress(page);
-    return !!shown && (id in shown.fills || shown.dots.some((d) => d.id === id));
-  };
-  await expect.poll(shows, WAIT).toBe(true);
-  return (await hook.progress(page))!;
-}
 
 // Sessions load the world's map data and draw maps: slow on a loaded machine.
 test.describe.configure({ timeout: 240_000 });

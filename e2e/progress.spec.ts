@@ -1,14 +1,9 @@
 import { siblingRegionsText } from '../src/pages/drillView';
 import { hook, type LngLat } from './globeHook';
-import {
-  progressRow,
-  startWithProgress,
-  tapGlobe,
-  WAIT,
-  writeMasteredChina,
-  writeProgressFile,
-} from './sessionHelpers';
-import { expect, test, type Page } from './test';
+import { startWithProgress, tapGlobe } from './sessionHelpers';
+import { progressRow, writeMasteredChina, writeProgressFile } from './progressFiles';
+import { WAIT, progressShowing } from './common';
+import { expect, test } from './test';
 
 // The Progress pages load the world's map data and draw on the globe: slow on a loaded machine.
 test.describe.configure({ timeout: 120_000 });
@@ -20,16 +15,6 @@ const GERMANY: LngLat = [10.4, 51.1];
 const BAYERN: LngLat = [11.4, 48.9];
 /** Inside Tunceli, a province of Türkiye that holds no place (near its centroid). */
 const TUNCELI: LngLat = [39.5, 39.2];
-
-/** The globe's progress mode once it fills or dots `id`: the page showing it has mounted. */
-async function progressShowing(page: Page, id: string) {
-  const shows = async () => {
-    const shown = await hook.progress(page);
-    return !!shown && (id in shown.fills || shown.dots.some((d) => d.id === id));
-  };
-  await expect.poll(shows, WAIT).toBe(true);
-  return (await hook.progress(page))!;
-}
 
 test('[SCR-07, SCR-09, SCR-11, SCR-12] a fresh Progress page: counts, legend, the country picker, nothing started', { tag: '@nogl' }, async ({
   page,

@@ -2,18 +2,9 @@ import { writeFile } from 'node:fs/promises';
 import { DAILY_NEW_CAP, PLACEMENT_MAX_QUESTIONS, PLACEMENT_MIN_QUESTIONS } from '../src/engine/config';
 import { newTodayText } from '../src/pages/homeView';
 import { appBar, expect, test, type Page } from './test';
-import {
-  answer,
-  current,
-  importAtStart,
-  next,
-  question,
-  startWithProgress,
-  summary,
-  WAIT,
-  writeMasteredUnitedStates,
-  writeUnitedStatesOnePassFromMastery,
-} from './sessionHelpers';
+import { answer, current, importAtStart, next, question, startWithProgress, summary } from './sessionHelpers';
+import { writeMasteredUnitedStates, writeUnitedStatesOnePassFromMastery } from './progressFiles';
+import { DAY, WAIT } from './common';
 
 // Sessions load the world's map data and draw globes: slow on a loaded machine.
 test.describe.configure({ timeout: 240_000 });
@@ -163,7 +154,6 @@ test('[STO-C12] a file that fails validation logs an error and the app starts wi
   expect(errors.some((text) => text.includes('Importing the progress at start failed'))).toBe(true);
 });
 
-const DAY = 24 * 60 * 60 * 1000;
 
 test("[SCR-04] Home's numbers follow the clock when the tab gains focus", { tag: '@nogl' }, async ({ page }, testInfo) => {
   // The United States mastered, its review due in 30 days.

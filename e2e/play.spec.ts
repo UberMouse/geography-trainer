@@ -1,16 +1,7 @@
 import { expectWorldView, globeHooked, hook } from './globeHook';
-import {
-  holdGlobe,
-  antipode,
-  current,
-  next,
-  progressRow,
-  startWithProgress,
-  stored,
-  WAIT,
-  writeMasteredUnitedStates,
-  writeProgressFile,
-} from './sessionHelpers';
+import { holdGlobe, antipode, current, next, startWithProgress, stored } from './sessionHelpers';
+import { progressRow, writeMasteredUnitedStates, writeProgressFile } from './progressFiles';
+import { DAY, WAIT } from './common';
 import { appBar, expect, test, type Page } from './test';
 
 // The Play page and Five Taps (GAM-01, GAM-03 to GAM-07). `?seed=` fixes the first game in dev builds.
@@ -214,7 +205,6 @@ test('[GAM-06] leaving by the link to Play, or by the bar, drops the game and le
 
 // Seed 7's round 1 is Adelaide, in South Australia (a region of Australia).
 const ADELAIDE = 'place:adelaide';
-const DAY = 24 * 60 * 60 * 1000;
 const flagControl = (page: Page) => page.getByTestId('flag-control');
 const flagButton = (page: Page, name: string | RegExp = "I didn't know it") => page.getByRole('button', { name });
 

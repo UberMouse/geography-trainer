@@ -4,7 +4,8 @@ import { checkLimitText } from '../src/pages/settingsView';
 import { newTodayText } from '../src/pages/homeView';
 import { DAILY_NEW_CAP_MAX, DAILY_NEW_CAP_MIN } from '../src/storage/settings';
 import { appBar, expect, test, type Locator, type Page } from './test';
-import { WAIT, writeMasteredUnitedStates } from './sessionHelpers';
+import { writeMasteredUnitedStates } from './progressFiles';
+import { WAIT } from './common';
 
 test.describe.configure({ timeout: 120_000 });
 

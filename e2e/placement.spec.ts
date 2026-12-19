@@ -2,17 +2,9 @@ import { HOLD_HINT } from '../src/exercises/holdHint';
 import { hook } from './globeHook';
 import { PAST_HOLD_MS, pointer } from './press';
 import { writeMasteredTexas, writeTexasPlacesPlaced } from './placementHelpers';
-import {
-  answer,
-  current,
-  holdGlobe,
-  startWithProgress,
-  next,
-  question,
-  tapGlobe,
-  WAIT,
-  writeMasteredUnitedStatesGateOpen,
-} from './sessionHelpers';
+import { answer, current, holdGlobe, startWithProgress, next, question, tapGlobe } from './sessionHelpers';
+import { writeMasteredUnitedStatesGateOpen } from './progressFiles';
+import { WAIT } from './common';
 import { appBar, expect, test, type Page } from './test';
 
 // Placement loads the world's map data and draws up to 20 globes: slow on a loaded machine.

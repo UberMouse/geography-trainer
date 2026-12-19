@@ -1,4 +1,6 @@
-import { answer, current, next, startWithProgress, summary, WAIT, writeOneCountryDueAtL1 } from './sessionHelpers';
+import { answer, current, next, startWithProgress, summary } from './sessionHelpers';
+import { writeOneCountryDueAtL1 } from './progressFiles';
+import { WAIT } from './common';
 import { expect, test, type Page } from './test';
 
 // A session loads the world's map data and draws on the globe: slow on a loaded machine.

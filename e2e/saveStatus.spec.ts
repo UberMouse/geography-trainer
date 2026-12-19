@@ -1,4 +1,5 @@
-import { answer, current, next, question, summary, WAIT } from './sessionHelpers';
+import { answer, current, next, question, summary } from './sessionHelpers';
+import { WAIT } from './common';
 import { expect, test, type Page } from './test';
 
 // A session loads the world's map data and draws on the globe: slow on a loaded machine.

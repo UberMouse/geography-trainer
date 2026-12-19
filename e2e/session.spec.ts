@@ -2,35 +2,15 @@ import { GATE_WAVE1_MASTERED_COUNTRIES } from '../src/engine/config';
 import { EVERYTHING_TODAY_TEXT, sessionDoneText } from '../src/pages/messages';
 import { hook, twoFrames, viewport } from './globeHook';
 import { PAST_HOLD_MS, pointer } from './press';
-import {
-  answer,
-  current,
-  didYouMean,
-  nameField,
-  startWithProgress,
-  next,
-  question,
-  seedFinishedSessionRun,
-  seedRunAtLastQuestion,
-  summary,
-  WAIT,
-  writeMasteredUnitedStatesFinishedSession,
-  writeOneCountryDueAtL1,
-  writeOneCountryDueAtL3,
-  writeOneDueAtEachRung,
-  writeBayernOnePassFromMastery,
-  writeDueNameCards,
-  writeGermanyThenGateOpener,
-  writeUnitedStatesOnePassFromMastery,
-} from './sessionHelpers';
+import { answer, current, didYouMean, nameField, startWithProgress, next, question, seedFinishedSessionRun, seedRunAtLastQuestion, summary } from './sessionHelpers';
+import { writeMasteredUnitedStatesFinishedSession, writeOneCountryDueAtL1, writeOneCountryDueAtL3, writeOneDueAtEachRung, writeBayernOnePassFromMastery, writeDueNameCards, writeGermanyThenGateOpener, writeUnitedStatesOnePassFromMastery } from './progressFiles';
+import { WAIT, mode, options } from './common';
 import { appBar, disableWebgl, expect, test, type Page } from './test';
 
 // A session loads the world's map data and draws on the globe: slow on a loaded machine.
 test.describe.configure({ timeout: 240_000 });
 
 const MODE = { 1: 'highlight', 3: 'bare' } as const;
-const mode = (page: Page) => page.locator('[data-mode]');
-const options = (page: Page) => page.getByRole('group', { name: 'Options' }).getByRole('button');
 
 test('[SES-10] from Home, each question shows its rung on the globe, with the reveal’s km and score', async ({
   page,

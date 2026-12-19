@@ -4,6 +4,7 @@ import { globeReady, hook } from './globeHook';
 import { HOLD_RING_DELAY_MS } from '../src/maps/globeOptions';
 import { pointer, PAST_HOLD_MS, touchSession } from './press';
 import { EOX_ROUTE, expect, FIXTURE_TILE, test, type Page } from './test';
+import { ring } from './common';
 
 const EOX_TILE = /\/s2cloudless-2025_3857\/default\/GoogleMapsCompatible\/\d+\/\d+\/\d+\.jpg/;
 
@@ -526,7 +527,6 @@ test('[GLB-20, GLB-C13] fitting a country frames its main part', async ({ page }
     .toBe(true);
 });
 
-const ring = (page: Page) => page.getByTestId('hold-ring');
 
 test.describe('[GLB-41, GLB-C20] press and hold', () => {
   test('[GLB-41, GLB-C20, GLB-C12, SCR-31] holding until the ring fills reports the point pressed, and the release is not a tap', { tag: '@mobile' }, async ({

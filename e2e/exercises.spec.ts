@@ -4,7 +4,8 @@ import { spanZoom } from '../src/maps/camera';
 import { latAllowance, REVEAL_PADDING } from '../src/maps/globeOptions';
 import { globeHooked, hook, type LngLat } from './globeHook';
 import { PAST_HOLD_MS, pointer } from './press';
-import { AIM_ZOOM, antipode, holdGlobe, tap, tapGlobe, WAIT } from './sessionHelpers';
+import { AIM_ZOOM, antipode, holdGlobe, tap, tapGlobe } from './sessionHelpers';
+import { WAIT, mode, options, ring } from './common';
 import { advanceClock, expect, test, type Locator, type Page } from './test';
 
 // Each test loads the world's map data and draws on the globe: slow on a loaded machine.
@@ -17,13 +18,10 @@ async function openExercise(page: Page, query: string) {
   await globeHooked(page);
 }
 
-const options = (page: Page) => page.getByRole('group', { name: 'Options' }).getByRole('button');
 const option = (page: Page, name: string) =>
   page.getByRole('group', { name: 'Options' }).getByRole('button', { name, exact: true });
 const verdict = (page: Page) => page.getByRole('status');
 const confirm = (page: Page) => page.getByRole('button', { name: 'Confirm' });
-const ring = (page: Page) => page.getByTestId('hold-ring');
-const mode = (page: Page) => page.locator('[data-mode]');
 
 /** The item's answer point, as the playground shows it. */
 async function itemAnswer(page: Page): Promise<LngLat> {

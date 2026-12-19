@@ -1,11 +1,7 @@
 import { writeMasteredTexas } from './placementHelpers';
-import {
-  seedFinishedSessionRun,
-  startWithProgress,
-  summary,
-  WAIT,
-  writeMasteredUnitedStatesFinishedSession,
-} from './sessionHelpers';
+import { seedFinishedSessionRun, startWithProgress, summary } from './sessionHelpers';
+import { writeMasteredUnitedStatesFinishedSession } from './progressFiles';
+import { WAIT } from './common';
 import { appBar, expect, test, type Page } from './test';
 
 const link = (page: Page, name: string) => appBar(page).getByRole('link', { name });

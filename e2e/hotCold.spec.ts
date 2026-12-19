@@ -1,13 +1,7 @@
 import { expectWorldView, globeHooked, hook, type LngLat } from './globeHook';
-import {
-  progressRow,
-  startWithProgress,
-  stored,
-  tap,
-  WAIT,
-  writeMasteredUnitedStates,
-  writeProgressFile,
-} from './sessionHelpers';
+import { startWithProgress, stored, tap } from './sessionHelpers';
+import { progressRow, writeMasteredUnitedStates, writeProgressFile } from './progressFiles';
+import { DAY, WAIT } from './common';
 import { appBar, expect, test, type Page } from './test';
 
 // Hot & Cold (GAM-01, GAM-10 to GAM-18). `?seed=24` fixes the first game in dev builds: it hides
@@ -17,7 +11,6 @@ import { appBar, expect, test, type Page } from './test';
 test.describe.configure({ timeout: 120_000 });
 
 const GAME = '/play/hot-and-cold?seed=24';
-const DAY = 24 * 60 * 60 * 1000;
 
 const field = (page: Page) => page.getByLabel('Country or territory');
 const rows = (page: Page) => page.getByTestId('hot-cold-guess');
