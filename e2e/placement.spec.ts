@@ -143,7 +143,7 @@ test('[PLC-19] Quit in the middle of a question leaves no ring, hint or reveal, 
   expect((await hook.layerIds(page)).filter((id) => id.startsWith('gt-reveal'))).toEqual([]);
 });
 
-test('[GLB-36, PLC-19] leaving a test by a bar link keeps its saved answers, stores no marker and leaves no ring or reveal', async ({
+test('[SHL-06, PLC-19] leaving a test by a bar link keeps its saved answers, stores no marker and leaves no ring or reveal', async ({
   page,
   isMobile,
 }) => {

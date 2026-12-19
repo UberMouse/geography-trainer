@@ -51,7 +51,7 @@ test('[GLB-01] client-side links between pages keep the same globe', { tag: '@sm
 });
 
 for (const { path, heading, ready } of PAGES) {
-  test(`[GLB-29, GLB-30, GLB-31, GLB-C16, SCR-26, EXR-23] ${path}: the column sits beside the globe, or below it at phone width, and nothing scrolls sideways`, { tag: '@mobile' }, async ({
+  test(`[SHL-01, SHL-02, SHL-03, SHL-C01, SCR-26, EXR-23] ${path}: the column sits beside the globe, or below it at phone width, and nothing scrolls sideways`, { tag: '@mobile' }, async ({
     page,
     isMobile,
   }) => {
@@ -85,7 +85,7 @@ for (const { path, heading, ready } of PAGES) {
       expect(columnBox.y + columnBox.height).toBeCloseTo(vp.height, 0);
     }
     if (isMobile) {
-      // The column's 16 px gutter: nothing the page shows touches its sides (GLB-C16).
+      // The column's 16 px gutter: nothing the page shows touches its sides (SHL-C01).
       const shown = column(page).locator('main').locator('h1, button, a, input, select');
       const elements = await shown.all();
       // Past the heading: a page still loading shows only that, so a row without `ready` cannot pass on it.
@@ -101,7 +101,7 @@ for (const { path, heading, ready } of PAGES) {
   });
 }
 
-test('[GLB-31, GLB-04] the globe hidden on Settings at phone width is the same map, resized when it shows again', { tag: '@mobile' }, async ({
+test('[SHL-03, GLB-04] the globe hidden on Settings at phone width is the same map, resized when it shows again', { tag: '@mobile' }, async ({
   page,
   isMobile,
 }) => {

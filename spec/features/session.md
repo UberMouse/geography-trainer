@@ -443,7 +443,7 @@ Up: PRD-09
 Scenario: an L1 question at phone width
   Given a phone-width screen
   When an L1 question shows
-  Then all 4 choices are visible within the panel without scrolling, below the app bar (GLB-36)
+  Then all 4 choices are visible within the panel without scrolling, below the app bar (SHL-06)
     And nothing scrolls sideways
 ```
 
@@ -494,7 +494,7 @@ Scenario: the Quit link
 ### SES-29 The session page is headed Study
 Up: PRD-06, PRD-17
 
-*Why:* without a main heading, following a link to the page puts focus on the column (GLB-37) and
+*Why:* without a main heading, following a link to the page puts focus on the column (SHL-07) and
 nothing names the page.
 
 ```gherkin
@@ -504,7 +504,7 @@ Scenario: the page's heading
     And it stays when the load fails, when there is nothing to study, and through every question,
       reveal and summary
   When the learner got there by following a link
-  Then focus is on that heading (GLB-37)
+  Then focus is on that heading (SHL-07)
 ```
 
 ## The summary

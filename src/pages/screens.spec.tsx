@@ -125,7 +125,7 @@ describe('[SCR-27, SCR-28] the Credits page', () => {
   });
 });
 
-describe('[GLB-36, GLB-C17] the app bar', () => {
+describe('[SHL-06, SHL-C02] the app bar', () => {
   /** The links of the bar, each as `text` plus `*` when it is marked the current page. */
   const bar = (path: string) => {
     const nav = /<nav aria-label="Main"[^>]*>(.*?)<\/nav>/.exec(render(path))?.[1] ?? '';

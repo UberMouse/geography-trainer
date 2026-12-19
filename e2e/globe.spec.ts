@@ -21,7 +21,7 @@ async function globeTab(page: Page) {
 const playgroundTab = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Playground', exact: true }).getByRole('link', { name });
 
-test('[GLB-32] the column links back to the Exercises tab', async ({ page }) => {
+test('[SHL-04] the column links back to the Exercises tab', async ({ page }) => {
   await globeTab(page);
   const panelNav = page.getByRole('navigation', { name: 'Playground tabs' });
   await expect(panelNav.getByRole('link')).toHaveText(['Exercises']);
@@ -31,7 +31,7 @@ test('[GLB-32] the column links back to the Exercises tab', async ({ page }) => 
   await expect(playgroundTab(page, 'Exercises')).toHaveAttribute('aria-current', 'page');
 });
 
-test('[GLB-32] the playground nav opens the Globe tab, without the page heading and nav', async ({
+test('[SHL-04] the playground nav opens the Globe tab, without the page heading and nav', async ({
   page,
 }) => {
   await page.goto('/playground');
@@ -41,7 +41,7 @@ test('[GLB-32] the playground nav opens the Globe tab, without the page heading 
   await expect(page.getByRole('navigation', { name: 'Playground', exact: true })).toHaveCount(0);
 });
 
-test('[GLB-01, GLB-13, GLB-32, GLB-C12] Back from the Globe tab shows the Exercises tab on the same globe, its reveal gone', async ({
+test('[GLB-01, GLB-13, SHL-04, GLB-C12] Back from the Globe tab shows the Exercises tab on the same globe, its reveal gone', async ({
   page,
   isMobile,
 }) => {

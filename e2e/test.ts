@@ -72,7 +72,7 @@ export const disableWebgl = (target: Page | BrowserContext) =>
     };
   });
 
-/** The app bar at the top of every page's column (GLB-C17). */
+/** The app bar at the top of every page's column (SHL-C02). */
 export const appBar = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { routerBasename } from './routerBasename';
 
-describe('[GLB-35] the router basename', () => {
+describe('[SHL-09] the router basename', () => {
   it.each([
     ['/', '/'],
     ['/geography-trainer/', '/geography-trainer'],

@@ -64,19 +64,11 @@ to `{ kind: 'world' }` once their data has loaded.
 ### SCR-C05 Routes
 Up: SCR-13, SCR-27, SCR-29, GAM-01
 
-| Path | Page |
-|---|---|
-| `/` | Home |
-| `/progress` | Progress, the world |
-| `/progress/:country` | a country's drill-down page |
-| `/progress/:country/:region` | a region's page; `:region` is the full `<country>.<region>` id |
-| `/settings` | Settings |
-| `/play` | Play, the list of games (GAM-C04) |
-| `/play/five-taps` | a new game of Five Taps (GAM-C04) |
-| `/play/hot-and-cold` | a new game of Hot & Cold (GAM-C08) |
-| `/credits` | Credits |
-| `/playground` | the playground, only when `import.meta.env.DEV` |
-| any other path | redirects to `/` |
+The paths and their pages are SHL-04's table. Of them, this contract's pages are Home, Progress,
+the drill-down, Settings, Credits and the playground, which exists only when
+`import.meta.env.DEV`. The games' pages are GAM-C04 and GAM-C08's, the placement test's and
+test-outs' are PLC-C09's. `:region` is the full `<country>.<region>` id. An unknown path
+redirects to `/`.
 
 A drill-down child row links to `/progress/<country>/<country>.<region>`. Routes are declared in
 `src/App.tsx`.

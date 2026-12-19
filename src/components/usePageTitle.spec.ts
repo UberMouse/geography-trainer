@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { APP_NAME, pageTitle, setPageTitle } from './usePageTitle';
 
-describe('[GLB-C18] tab titles', () => {
+describe('[SHL-C03] tab titles', () => {
   it('names the app Geography Trainer', () => {
     expect(APP_NAME).toBe('Geography Trainer');
   });
@@ -13,7 +13,7 @@ describe('[GLB-C18] tab titles', () => {
   });
 });
 
-describe('[GLB-C18] a page inside a page', () => {
+describe('[SHL-C03] a page inside a page', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('gives the parent page its title back when the inner page goes', () => {

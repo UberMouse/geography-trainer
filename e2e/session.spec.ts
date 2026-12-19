@@ -347,7 +347,7 @@ test('[SES-18] Next moves focus to the new question', { tag: '@smoke' }, async (
 
 const left = (page: Page) => page.getByRole('link', { name: /^Continue \(\d+ left\)$/ });
 
-test("[SES-27, SES-28, SCR-03, SCR-C06, GLB-36] leaving after 1 answer by its Back to Home link keeps the session, and Home's Continue carries on", async ({
+test("[SES-27, SES-28, SCR-03, SCR-C06, SHL-06] leaving after 1 answer by its Back to Home link keeps the session, and Home's Continue carries on", async ({
   page,
   isMobile,
 }) => {

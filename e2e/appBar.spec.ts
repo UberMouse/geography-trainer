@@ -6,7 +6,7 @@ import { appBar, expect, test, type Page } from './test';
 
 const link = (page: Page, name: string) => appBar(page).getByRole('link', { name });
 
-test.describe('[GLB-36, GLB-C17] the app bar', () => {
+test.describe('[SHL-06, SHL-C02] the app bar', () => {
   test('a failed load still shows the bar, and its links work', { tag: '@nogl' }, async ({ page }) => {
     await page.route('**/data/countries.topo.json', (route) => route.fulfill({ status: 500, body: '' }));
     for (const path of ['/progress', '/progress/united-states', '/session']) {
@@ -36,7 +36,7 @@ test.describe('[GLB-36, GLB-C17] the app bar', () => {
   });
 });
 
-test.describe('[GLB-36, GLB-C17] the four-link bar at 360px', { tag: '@mobile' }, () => {
+test.describe('[SHL-06, SHL-C02] the four-link bar at 360px', { tag: '@mobile' }, () => {
   test.use({ viewport: { width: 360, height: 780 } });
 
   test('fits on one line within the 16px gutter, and nothing scrolls sideways', { tag: '@mobile' }, async ({ page, isMobile }) => {
@@ -57,7 +57,7 @@ test.describe('[GLB-36, GLB-C17] the four-link bar at 360px', { tag: '@mobile' }
   });
 });
 
-test('[GLB-36] in the 320px column beside the globe the four links fit on one line', async ({ page }) => {
+test('[SHL-06] in the 320px column beside the globe the four links fit on one line', async ({ page }) => {
   await page.goto('/');
   await expect(link(page, 'Settings')).toBeVisible();
   const column = (await page.getByTestId('column').boundingBox())!;
@@ -68,7 +68,7 @@ test('[GLB-36] in the 320px column beside the globe the four links fit on one li
   expect(last.x + last.width).toBeLessThanOrEqual(column.x + column.width - 16 + 0.5);
 });
 
-test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
+test.describe('[SHL-07] a new page starts at its top, with focus on it', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 400 });
   });
@@ -139,7 +139,7 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeFocused();
   });
 
-  test('[GLB-C17] a plain click on the current link, trailing slash or not, is cancelled; a modifier click is not', async ({
+  test('[SHL-C02] a plain click on the current link, trailing slash or not, is cancelled; a modifier click is not', async ({
     page,
   }) => {
     await page.goto('/progress/');
@@ -181,7 +181,7 @@ test.describe('[GLB-37] a new page starts at its top, with focus on it', () => {
   });
 });
 
-test.describe('[GLB-38, GLB-C18] the tab title names the page', () => {
+test.describe('[SHL-08, SHL-C03] the tab title names the page', () => {
   const titles: [string, string][] = [
     ['/', 'Geography Trainer'],
     ['/play', 'Play · Geography Trainer'],

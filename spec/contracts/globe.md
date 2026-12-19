@@ -1,9 +1,8 @@
-# Globe: the map, its layers, the camera and the shell (GLB)
+# Globe: the map, its layers and the camera (GLB)
 
 `src/maps/` holds the MapLibre globe (`Globe.tsx`, `GlobeProvider.tsx`, `globeContext.ts`) and
 its pure parts (`globeLayers.ts`, `globeOptions.ts`, `camera.ts`), which only take types from
-MapLibre and run in Node. The app shell is `src/App.tsx`, `src/main.tsx`,
-`src/components/GlobeLayout.tsx` and `src/components/Footer.tsx`.
+MapLibre and run in Node. The app shell around it is SHL's.
 
 ### GLB-C07 The imagery style
 Up: GLB-02, GLB-03, GLB-39, GLB-40
@@ -219,7 +218,7 @@ type CameraMove =
 | `REVEAL_PADDING` | 72 CSS px | `src/maps/globeOptions.ts` |
 
 ### GLB-C14 The fitted zoom
-Up: GLB-04, GLB-31
+Up: GLB-04, SHL-03
 
 `fittedZoom(width, height)` in `src/maps/globeLayers.ts` is the zoom at the equator at which the
 sphere's outline, seen by MapLibre's perspective camera, fits the container with a 5% margin
@@ -263,77 +262,6 @@ window.__globe: {
 Also dev-only: the map's container carries `data-mode` (the mode's `kind`) and, once the camera has
 settled after the opening jump and the map has first gone idle, `data-ready="true"`. `e2e/globeHook.ts`
 wraps these for the specs.
-
-### GLB-C16 Layout
-Up: GLB-29, GLB-30, GLB-31, GLB-35, EXR-31
-
-`src/components/GlobeLayout.module.css` and `src/App.tsx`:
-
-| Rule | Value |
-|---|---|
-| wide-screen breakpoint | `min-width: 48em` (768px, Mantine's `sm`) |
-| wide: column | 320px wide, on the left, full height, a right border |
-| phone: order | globe on top (`flex-direction: column-reverse`), column below |
-| phone: column | at most 50dvh, scrolls inside itself |
-| phone: globe | at least 50dvh |
-| column padding (the gutter) | 16px |
-| root | fixed to the viewport, 100dvh, `overflow: hidden` |
-| the on-screen keyboard | `index.html`'s viewport meta has `interactive-widget=resizes-content`, so an open keyboard shrinks the root rather than covering the column (EXR-31) |
-| pages that hide the globe at phone width (`NO_PHONE_GLOBE`) | `/settings`, `/credits`; the globe stays mounted with `display: none` |
-| colour scheme | Mantine, forced dark |
-
-The router's basename is `import.meta.env.BASE_URL` without its trailing slash (`/` stays `/`),
-in `src/main.tsx`.
-
-### GLB-C17 The app bar
-Up: GLB-36, GLB-37
-
-`src/components/AppBar.tsx`, rendered by `src/App.tsx` at the top of the column, above `<main>`
-and outside `<Routes>`, so every route gets it and it never remounts. The bar: the app's name
-(Home), Play, Progress and Settings.
-
-| Link | Text | Path | Current (`aria-current="page"`) when the path is |
-|---|---|---|---|
-| Home | `Geography Trainer` | `/` | `/` |
-| Play | `Play` | `/play` | `/play`, or anything under `/play/` |
-| Progress | `Progress` | `/progress` | `/progress`, or anything under `/progress/` |
-| Settings | `Settings` | `/settings` | `/settings` |
-
-The bar is a `<nav>` with `aria-label="Main"`. Following the current page's own link does not
-navigate (GLB-37's same page). It keeps to the column's 16px gutter and sticks to the top of the
-column as it scrolls, on the column's background.
-
-On a pathname change (not a search or hash change) the column's `scrollTop` goes to 0, and focus
-moves to the page's first `h1`, made focusable with `tabIndex={-1}`, or else to the column. The
-first load is not a change, and neither is a redirect it makes before the learner has followed any
-link (an unknown address replaced by `/`, SCR-C05): focus stays where the browser put it.
-
-A bar link that is the current page by the rule above does not navigate for a plain click (the
-primary button, no modifier key); a click with a modifier or another button is left to the
-browser, so it can open the page in a new tab. A trailing slash does not change which link is
-current (`/progress/` is Progress).
-
-### GLB-C18 Tab titles
-Up: GLB-38
-
-`APP_NAME` is `Geography Trainer`. A page sets `document.title` to `<page> · ${APP_NAME}`, Home to
-`APP_NAME` alone, through one hook (`usePageTitle`), so a page that sets none falls back to
-`APP_NAME`. Titles set by pages shown inside one another stack: the tab shows the most recently
-set title still in place, whichever order the pages go in, and `APP_NAME` once none is left.
-
-| Page | `<page>` |
-|---|---|
-| Progress | `Progress` |
-| a drill-down page | the country's or region's name; `Not found` for a not-found address; `Progress` while it loads or after its load fails |
-| a session | `Study` |
-| the placement test | `Placement test` |
-| a test-out | its heading (PLC-18); `Test out` while it loads, after its load fails, or while unavailable |
-| Play | `Play` |
-| Five Taps | `Five Taps` |
-| Hot & Cold | `Hot & Cold` |
-| Settings | `Settings` |
-| Credits | `Credits` |
-| the playground | `Playground` |
 
 ### GLB-C19 The backdrop tile cache
 Up: GLB-40, GLB-39

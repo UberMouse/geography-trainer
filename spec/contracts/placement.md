@@ -177,11 +177,8 @@ with seeds in one transaction (`finishPlacement` in the repo).
 ### PLC-C09 Placement routes
 Up: PLC-18, PLC-21, PLC-23
 
-| Path | Page |
-|---|---|
-| `/placement` | the countries test |
-| `/placement/:country` | test-out of a country, e.g. `/placement/france` |
-| `/placement/:country/:region` | test-out of a region; `:region` is the full id, e.g. `/placement/france/france.bretagne` |
+The paths are SHL-04's: the countries test, a country's test-out (e.g. `/placement/france`) and
+a region's test-out, where `:region` is the full id (e.g. `/placement/france/france.bretagne`).
 
 `testOutPath(itemId)` builds these from an item id. `resolveTestOutRoute` returns
 `{ kind: 'run', itemId, countryId, tier: 'regions' | 'places', needsRegions, back }`, where

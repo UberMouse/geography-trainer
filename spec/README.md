@@ -28,7 +28,8 @@ Areas and their ID prefixes:
 | `session.md` | `SES` | building a session, running it, resume after reload, the counter, the summary |
 | `exercises.md` | `EXR` | the three exercise types on screen, the reveal, camera moves per question |
 | `games.md` | `GAM` | the Play page and its games (Five Taps, Hot & Cold): rounds, scoring, the end-of-game breakdown, and flagging a place for study from a game |
-| `globe.md` | `GLB` | the one globe: imagery, layer modes, gestures, spherical maths, the app shell and layout |
+| `globe.md` | `GLB` | the one globe: imagery, layer modes, gestures, the camera, spherical maths |
+| `shell.md` | `SHL` | the app shell: layout, the pages and their paths, app bar, footer, focus on a new page, tab titles, the sub-path |
 | `screens.md` | `SCR` | Home, Progress and its drill-down, Settings, Credits, the dev playground |
 | `storage.md` | `STO` | IndexedDB, saving, export and import, reset, the loaded data files |
 | `data-pipeline.md` | `DAT` | `npm run build:data`: fetching maptap's list, matching, regions, emitting `public/data/` |
@@ -171,5 +172,17 @@ Each item is the ID in backticks, then where its entry went.
 - `CUR-C02` — merged into GRD-C06 (mastery days)
 - `EXR-05` — merged into GRD-24 and GRD-25 (wrong-option pools)
 - `GLB-08` — merged into STO-18 (region-file loading)
+- `GLB-29` — moved to SHL-01 (the app shell area)
+- `GLB-30` — moved to SHL-02 (the app shell area)
+- `GLB-31` — moved to SHL-03 (the app shell area)
+- `GLB-32` — moved to SHL-04 (the app shell area)
+- `GLB-33` — moved to SHL-05 (the app shell area)
 - `GLB-34` — merged into STO-03 and STO-04 (the save banner)
+- `GLB-35` — moved to SHL-09 (the app shell area)
+- `GLB-36` — moved to SHL-06 (the app shell area)
+- `GLB-37` — moved to SHL-07 (the app shell area)
+- `GLB-38` — moved to SHL-08 (the app shell area)
+- `GLB-C16` — moved to SHL-C01 (the app shell area)
+- `GLB-C17` — moved to SHL-C02 (the app shell area)
+- `GLB-C18` — moved to SHL-C03 (the app shell area)
 - `SES-12` — retired with the per-session ask cap (SES-11 replaced it)
