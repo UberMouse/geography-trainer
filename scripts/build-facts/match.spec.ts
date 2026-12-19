@@ -90,11 +90,15 @@ describe('[FCT-C02] the country tables', () => {
       'iraq.al-muthannia': 'Q212761',
       'iraq.al-qadisiyyah': 'Q62987',
       'ireland.cork-city': 'Q36647',
+      'ireland.cork-county': null,
       'ireland.galway-city': 'Q133862337',
+      'ireland.galway-county': null,
       'ireland.limerick-city': 'Q133315',
+      'ireland.limerick-county': null,
       'ireland.north-tipperary': 'Q1076424',
       'ireland.south-tipperary': 'Q1076415',
       'ireland.waterford-city': 'Q183551',
+      'ireland.waterford-county': null,
       'italy.friuli-venezia-giulia': 'Q1250',
       'italy.liguria': 'Q1256',
       'italy.trentino-alto-adige': 'Q1237',
@@ -204,8 +208,19 @@ describe('[FCT-10, FCT-C02] a region the table settles', () => {
     ).toThrow('REGION_WIKIDATA gives one item to several regions: Q1 (a.x, a.y)');
   });
 
-  it('pins distinct values', () => {
-    expect(new Set(Object.values(REGION_WIKIDATA)).size).toBe(Object.keys(REGION_WIKIDATA).length);
+  it('pins distinct items', () => {
+    const items = Object.values(REGION_WIKIDATA).filter((item) => item !== null);
+    expect(new Set(items).size).toBe(items.length);
+  });
+
+  it('keeps a region it gives none, which is neither malformed nor shared', () => {
+    expect([
+      ...regionTableItems(['a.x', 'a.y', 'a.z'], { 'a.x': null, 'a.y': null, 'a.z': 'Q1' }),
+    ]).toEqual([
+      ['a.x', null],
+      ['a.y', null],
+      ['a.z', 'Q1'],
+    ]);
   });
 
   it('fails on a key that names no region, and on a value that is not an item id', () => {
@@ -288,14 +303,18 @@ describe('[FCT-10, FCT-C03] a region’s item', () => {
       item: null,
       reason: 'none of its 3 admin-1 rows has a Wikidata id',
     });
-    expect(matchRegion(rowsOf(2, ['Q11', 'Q12']), locatedIn({ Q11: ['Q1'], Q12: ['Q2'] }), NONE)).toEqual(
-      {
-        item: null,
-        reason: 'rows Q11, Q12 are located in no common item',
-      },
-    );
     expect(
-      matchRegion(rowsOf(2, ['Q11', 'Q12']), locatedIn({ Q11: ['Q7', 'Q5'], Q12: ['Q5', 'Q7'] }), NONE),
+      matchRegion(rowsOf(2, ['Q11', 'Q12']), locatedIn({ Q11: ['Q1'], Q12: ['Q2'] }), NONE),
+    ).toEqual({
+      item: null,
+      reason: 'rows Q11, Q12 are located in no common item',
+    });
+    expect(
+      matchRegion(
+        rowsOf(2, ['Q11', 'Q12']),
+        locatedIn({ Q11: ['Q7', 'Q5'], Q12: ['Q5', 'Q7'] }),
+        NONE,
+      ),
     ).toEqual({ item: null, reason: 'rows Q11, Q12 are all located in several items: Q5, Q7' });
   });
 });
@@ -341,6 +360,13 @@ describe('[FCT-10, FCT-C03] a region never takes its country’s item or another
       ['u.kiev-city', { item: null, reason: 'shares Q1899 with u.kiev' }],
       ['u.lviv', { item: 'Q36036' }],
       ['u.none', { item: null, reason: 'r' }],
+    ]);
+  });
+
+  it('counts no item for a region the table gives none', () => {
+    const byRows = new Map([['a.x', { item: 'Q5' }]] as const);
+    expect([...dropSharedItems(byRows, new Map([['a.t', null]]))]).toEqual([
+      ['a.x', { item: 'Q5' }],
     ]);
   });
 

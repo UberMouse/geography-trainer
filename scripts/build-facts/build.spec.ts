@@ -401,6 +401,32 @@ describe('[FCT-10, FCT-11, FCT-12] the facts of each item', () => {
     );
   });
 
+  it('[FCT-10, FCT-C02] gives a region the table gives none no item, whatever its rows say, and leaves its rows out of the sharing', async () => {
+    // Empty's one row carries Bayern's item too: they would share it, but the table gives Bayern none.
+    const admin1 = NE.admin1.map<NeAdmin1>((row) =>
+      row.wikidata ? row : { ...row, wikidata: 'Q980' },
+    );
+    const result = await buildFacts({
+      ...options(fakeHttp()),
+      ne: { ...NE, admin1 },
+      regionTable: { 'germany.bayern': null },
+    });
+    expect(result.problems).toEqual([]);
+    expect(result.regionsByTable).toEqual([]);
+    expect(
+      (await readJson<RegionFacts[]>('regions/germany.json')).map((r) => [r.id, r.wikidata]),
+    ).toEqual([
+      ['germany.bayern', null],
+      ['germany.elsass', null],
+      ['germany.empty', 'Q980'],
+    ]);
+    expect(result.manifest.regionsWithoutItem).toContainEqual({
+      id: 'germany.bayern',
+      reason: 'the region table gives none',
+    });
+    expect(reportLines(result, factsDir)).toContain('regions matched by REGION_WIKIDATA (0): ');
+  });
+
   it('[FCT-C02] fails naming a region table key that names no region, and leaves public/facts/ unchanged', async () => {
     await mkdir(factsDir);
     await writeFile(join(factsDir, 'SOURCE.md'), 'committed');

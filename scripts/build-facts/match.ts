@@ -64,20 +64,21 @@ function holders(pairs: Iterable<readonly [string, string]>): Map<string, string
 }
 
 /**
- * The item of each region `table` lists, by region id. Fails naming every table key that names
- * no region, every table value that is not an item id, and every item given to several regions.
+ * The item of each region `table` lists, by region id; `null` where the table gives it none. Fails
+ * naming every table key that names no region, every table value that is neither `null` nor an
+ * item id, and every item given to several regions.
  */
 export function regionTableItems(
   regionIds: readonly string[],
-  table: Readonly<Record<string, string>>,
-): Map<string, string> {
+  table: Readonly<Record<string, string | null>>,
+): Map<string, string | null> {
   const ids = new Set(regionIds);
   const entries = Object.entries(table).sort(([a], [b]) => compareStrings(a, b));
   const stale = entries.filter(([id]) => !ids.has(id)).map(([id]) => id);
   const malformed = entries
-    .filter(([, item]) => !isItemId(item))
+    .filter(([, item]) => item !== null && !isItemId(item))
     .map(([id, item]) => `${id}: ${JSON.stringify(item)}`);
-  const shared = [...holders(entries)]
+  const shared = [...holders(withItems(entries))]
     .filter(([, regions]) => regions.length > 1)
     .map(([item, regions]) => `${item} (${regions.join(', ')})`);
   const problems = [
@@ -91,6 +92,13 @@ export function regionTableItems(
   ];
   if (problems.length > 0) throw new Error(problems.join('; '));
   return new Map(entries);
+}
+
+/** The `[id, item]` pairs that have an item. */
+function withItems(pairs: Iterable<readonly [string, string | null]>): Array<[string, string]> {
+  return [...pairs].flatMap(([id, item]) =>
+    item === null ? [] : [[id, item] as [string, string]],
+  );
 }
 
 /** The admin-1 rows whose label points lie in a region (FCT-C03). */
@@ -168,10 +176,10 @@ export function matchRegion(
  */
 export function dropSharedItems(
   byRows: ReadonlyMap<string, RegionMatch>,
-  fromTable: ReadonlyMap<string, string>,
+  fromTable: ReadonlyMap<string, string | null>,
 ): Map<string, RegionMatch> {
-  const rowPairs = [...byRows].flatMap(([id, m]) => (m.item ? [[id, m.item] as const] : []));
-  const byItem = holders([...rowPairs, ...fromTable]);
+  const rowPairs = [...byRows].map(([id, m]) => [id, m.item] as const);
+  const byItem = holders(withItems([...rowPairs, ...fromTable]));
   return new Map(
     [...byRows].map(([id, match]): [string, RegionMatch] => {
       if (!match.item) return [id, match];

@@ -35,8 +35,11 @@ export interface BuildOptions {
   stagingParent: string;
   http: FactsHttp;
   ne: { mapUnits: readonly NeUnit[]; admin1: readonly NeAdmin1[] };
-  /** `REGION_WIKIDATA` (FCT-C02): a region it lists takes its item, whatever its rows say. */
-  regionTable: Readonly<Record<string, string>>;
+  /**
+   * `REGION_WIKIDATA` (FCT-C02): a region it lists takes its item, whatever its rows say; one it
+   * gives `null` has no item.
+   */
+  regionTable: Readonly<Record<string, string | null>>;
   now: Date;
 }
 
@@ -44,7 +47,7 @@ export interface BuildResult {
   manifest: FactsManifest;
   /** The countries whose item came from `COUNTRY_WIKIDATA`. */
   byTable: string[];
-  /** The regions whose item came from the region table, sorted. */
+  /** The regions whose item came from the region table, sorted; not those it gives none. */
   regionsByTable: string[];
   /** The regions' admin-1 `wikidataid` values that are not item ids, taken as no id. */
   malformedRowIds: string[];
@@ -86,8 +89,9 @@ export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
   );
   const regionMatches = new Map<string, RegionMatch>(
     regions.map((r) => {
-      const item = fromTable.get(r.id);
-      return [r.id, item ? { item } : byRows.get(r.id)!];
+      if (!fromTable.has(r.id)) return [r.id, byRows.get(r.id)!];
+      const item = fromTable.get(r.id)!;
+      return [r.id, item ? { item } : { item: null, reason: 'the region table gives none' }];
     }),
   );
   const malformedRowIds = [...new Set([...rowsOf.values()].flatMap((rows) => rows.malformed))].sort(
@@ -229,7 +233,7 @@ export async function buildFacts(options: BuildOptions): Promise<BuildResult> {
   return {
     manifest,
     byTable,
-    regionsByTable: [...fromTable.keys()],
+    regionsByTable: [...fromTable].flatMap(([id, item]) => (item ? [id] : [])),
     malformedRowIds,
     flagReasons,
     problems,

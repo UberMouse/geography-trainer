@@ -38,9 +38,10 @@ export const COUNTRY_WIKIDATA: Readonly<Record<string, string>> = {
 /**
  * Wikidata items that settle a region's item, whatever its admin-1 rows say: regions whose rows mix
  * levels, whose label points fall outside them, or whose rows lead only to a country's item or to
- * one another region also has, each checked by hand.
+ * one another region also has, each checked by hand. `null` (the spec's `none`) gives a region no
+ * item, whatever its rows say.
  */
-export const REGION_WIKIDATA: Readonly<Record<string, string>> = {
+export const REGION_WIKIDATA: Readonly<Record<string, string | null>> = {
   'afghanistan.daykundi': 'Q181220',
   'afghanistan.panjshir': 'Q181235',
   'afghanistan.parwan': 'Q188157',
@@ -70,11 +71,15 @@ export const REGION_WIKIDATA: Readonly<Record<string, string>> = {
   'iraq.al-muthannia': 'Q212761',
   'iraq.al-qadisiyyah': 'Q62987',
   'ireland.cork-city': 'Q36647',
+  'ireland.cork-county': null,
   'ireland.galway-city': 'Q133862337',
+  'ireland.galway-county': null,
   'ireland.limerick-city': 'Q133315',
+  'ireland.limerick-county': null,
   'ireland.north-tipperary': 'Q1076424',
   'ireland.south-tipperary': 'Q1076415',
   'ireland.waterford-city': 'Q183551',
+  'ireland.waterford-county': null,
   'italy.friuli-venezia-giulia': 'Q1250',
   'italy.liguria': 'Q1256',
   'italy.trentino-alto-adige': 'Q1237',
