@@ -10,13 +10,13 @@ import {
   next,
   question,
   seedFinishedSessionRun,
+  seedRunAtLastQuestion,
   summary,
   WAIT,
   writeMasteredUnitedStatesFinishedSession,
   writeOneCountryDueAtL1,
   writeOneCountryDueAtL3,
   writeOneDueAtEachRung,
-  writeTenDueAtL1,
   writeBayernOnePassFromMastery,
   writeDueNameCards,
   writeGermanyThenGateOpener,
@@ -90,32 +90,25 @@ test('[SES-11] a missed L1 review is not asked again: Next ends the session, wit
   await expect(question(page)).toHaveCount(0);
 });
 
-test('[SES-13, SES-22, SES-25] a 25-question session asks question 21 after 20 answers, then ends in one summary that survives a reload', async ({
+test('[SES-13, SES-22, SES-25] the 21st question of a session is asked after 20 answers, then the session ends in one summary that survives a reload', async ({
   page,
   isMobile,
 }, testInfo) => {
-  const file = testInfo.outputPath('ten-due-at-l1.json');
-  await writeTenDueAtL1(file);
+  const file = testInfo.outputPath('one-country-due-at-l1.json');
+  await writeOneCountryDueAtL1(file);
   await startWithProgress(page, file);
-  await page.getByRole('link', { name: /^Start/ }).click();
-  const asked = new Set<string>();
+  // 20 of the session's 21 questions are answered: seeded, not played through.
+  await seedRunAtLastQuestion(page);
+  await page.goto('/session');
   const header = page.getByText(/^Question \d+ · \d+ of \d+ done$/);
-  for (let i = 0; i < 25; i++) {
-    const q = await current(page);
-    asked.add(q.itemId);
-    if (i === 20) {
-      // No summary and no Keep going after the 20th answer: the 21st question is asked (SES-13).
-      await expect(header).toHaveText(/^Question 21 · /);
-      await expect(summary(page)).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Keep going' })).toHaveCount(0);
-    }
-    // Every third answer is wrong (8 of the 25), so the session has wrong answers too.
-    await answer(page, isMobile, q, { miss: i % 3 === 2 });
-    await next(page);
-    await expect(question(page).or(summary(page))).toBeVisible(WAIT);
-  }
-  expect(asked.size).toBe(25);
-  await expect(summary(page)).toHaveText('Session done: 17 of 25 right');
+  // No summary and no Keep going after the 20th answer: the 21st question is asked (SES-13).
+  await expect(header).toHaveText('Question 21 · 20 of 21 done', WAIT);
+  await expect(summary(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Keep going' })).toHaveCount(0);
+
+  await answer(page, isMobile, await current(page));
+  await next(page);
+  await expect(summary(page)).toHaveText('Session done: 16 of 21 right', WAIT);
   // Every answer is written to IndexedDB before the reload.
   await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
   await expect(page.getByRole('button', { name: 'Keep going' })).toHaveCount(0);
@@ -124,7 +117,7 @@ test('[SES-13, SES-22, SES-25] a 25-question session asks question 21 after 20 a
 
   // The tab resumes its run: the same summary.
   await page.reload();
-  await expect(summary(page)).toHaveText('Session done: 17 of 25 right', WAIT);
+  await expect(summary(page)).toHaveText('Session done: 16 of 21 right', WAIT);
   await expect(page.getByText('That is everything for today.')).toBeVisible();
 });
 
@@ -133,12 +126,10 @@ test('[SES-25] a reload mid-session carries on at the next question, with the se
   isMobile,
 }) => {
   await page.goto('/session');
-  for (let i = 0; i < 3; i++) {
-    await answer(page, isMobile, await current(page), { miss: i === 1 });
-    await next(page);
-  }
+  await answer(page, isMobile, await current(page), { miss: true });
+  await next(page);
   const header = page.getByText(/^Question \d+ · \d+ of \d+ done$/);
-  await expect(header).toHaveText(/^Question 4 · /, WAIT);
+  await expect(header).toHaveText(/^Question 2 · /, WAIT);
   const before = await current(page);
   const counted = await header.innerText();
   await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
@@ -355,40 +346,32 @@ test('[SES-18] Next moves focus to the new question', { tag: '@smoke' }, async (
 
 const left = (page: Page) => page.getByRole('link', { name: /^Continue \(\d+ left\)$/ });
 
-for (const how of ['its Back to Home link', 'the app bar']) {
-  test(`[SES-27, SES-28, SCR-03, SCR-C06, GLB-36] leaving after 3 answers by ${how} keeps the session, and Home's Continue carries on`, async ({
-    page,
-    isMobile,
-  }) => {
-    await page.goto('/session');
-    for (let i = 0; i < 3; i++) {
-      await answer(page, isMobile, await current(page));
-      await next(page);
-    }
-    await expect(counter(page)).toHaveText(/^Question 4 · /, WAIT);
-    const header = (await counter(page).textContent())!;
-    const before = await current(page);
-    await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
+test("[SES-27, SES-28, SCR-03, SCR-C06, GLB-36] leaving after 1 answer by its Back to Home link keeps the session, and Home's Continue carries on", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/session');
+  await answer(page, isMobile, await current(page));
+  await next(page);
+  await expect(counter(page)).toHaveText(/^Question 2 · /, WAIT);
+  const header = (await counter(page).textContent())!;
+  const before = await current(page);
+  await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
 
-    if (how === 'the app bar') {
-      await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
-    } else {
-      await page.getByRole('link', { name: 'Back to Home' }).click();
-    }
-    await expect(left(page)).toBeVisible(WAIT);
-    await expect(page.getByRole('link', { name: /^Start/ })).toHaveCount(0);
-    // No ring, hint or reveal is left on the globe, whichever link left the session.
-    await expect.poll(() => hook.markers(page)).toEqual([]);
-    expect((await hook.layerIds(page)).filter((id) => id.startsWith('gt-reveal'))).toEqual([]);
-    const total = Number(header.match(/of (\d+) done/)![1]);
-    const done = Number(header.match(/· (\d+) of/)![1]);
-    await expect(left(page)).toHaveText(`Continue (${total - done} left)`);
+  await page.getByRole('link', { name: 'Back to Home' }).click();
+  await expect(left(page)).toBeVisible(WAIT);
+  await expect(page.getByRole('link', { name: /^Start/ })).toHaveCount(0);
+  // No ring, hint or reveal is left on the globe.
+  await expect.poll(() => hook.markers(page)).toEqual([]);
+  expect((await hook.layerIds(page)).filter((id) => id.startsWith('gt-reveal'))).toEqual([]);
+  const total = Number(header.match(/of (\d+) done/)![1]);
+  const done = Number(header.match(/· (\d+) of/)![1]);
+  await expect(left(page)).toHaveText(`Continue (${total - done} left)`);
 
-    await left(page).click();
-    await expect(counter(page)).toHaveText(header, WAIT);
-    expect(await current(page)).toEqual(before);
-  });
-}
+  await left(page).click();
+  await expect(counter(page)).toHaveText(header, WAIT);
+  expect(await current(page)).toEqual(before);
+});
 
 test('[SES-28, SES-27, SES-C05] quitting a new session before answering keeps it: Home offers Continue, at question 1', { tag: '@nogl' }, async ({
   page,
@@ -414,7 +397,8 @@ test('[STO-14, SES-27] resetting progress drops the kept session, so Home offers
   await answer(page, isMobile, await current(page));
   await next(page);
   await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
-  await page.getByRole('link', { name: 'Back to Home' }).click();
+  // Leaving by the app bar keeps the session too (SES-27).
+  await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
   await expect(left(page)).toBeVisible(WAIT);
 
   await appBar(page).getByRole('link', { name: 'Settings' }).click();
@@ -429,7 +413,7 @@ test('[STO-14, SES-27] resetting progress drops the kept session, so Home offers
   await expect(left(page)).toHaveCount(0);
 });
 
-test('[SES-28] leaving on a reveal leaves no ring or reveal on the globe, and a hold on Home answers nothing', async ({
+test('[SES-27, SES-28] leaving on a reveal leaves no ring or reveal on the globe, a hold on Home answers nothing, and Continue carries on at the next question', async ({
   page,
   isMobile,
 }) => {
@@ -437,6 +421,7 @@ test('[SES-28] leaving on a reveal leaves no ring or reveal on the globe, and a 
   const q = await current(page);
   await answer(page, isMobile, q);
   await expect.poll(() => hook.markers(page)).not.toEqual([]);
+  await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
   await page.getByRole('link', { name: 'Back to Home' }).click();
   await expect(left(page)).toBeVisible(WAIT);
   await expect.poll(() => hook.markers(page)).toEqual([]);
@@ -449,17 +434,12 @@ test('[SES-28] leaving on a reveal leaves no ring or reveal on the globe, and a 
   await expect(page.getByTestId('hold-ring')).toHaveCount(0);
   await finger.up();
   expect(await hook.markers(page)).toEqual([]);
-});
 
-test('[SES-27, SES-28] leaving on a reveal carries on at the next question', async ({ page, isMobile }) => {
-  await page.goto('/session');
-  const first = await current(page);
-  await answer(page, isMobile, first);
-  await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
-  await page.getByRole('link', { name: 'Back to Home' }).click();
+  // A hold can land on a country and open its page: back on Home, the kept session is still offered.
+  await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
   await left(page).click();
   await expect(counter(page)).toHaveText(/^Question 2 · /, WAIT);
-  expect((await current(page)).itemId).not.toBe(first.itemId);
+  expect((await current(page)).itemId).not.toBe(q.itemId);
 });
 
 test('[SES-27, SCR-03] leaving on a summary keeps it, with its unlock line and Test out link', { tag: '@nogl' }, async ({

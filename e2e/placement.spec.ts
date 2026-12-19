@@ -33,7 +33,7 @@ async function noHorizontalScroll(page: Page) {
   expect(fits).toBe(true);
 }
 
-test('[PLC-01, PLC-03, PLC-18, PLC-20] from a fresh profile, Home offers the placement test and the test ends in a result', async ({ page, isMobile }) => {
+test('[PLC-01, PLC-03, PLC-18, PLC-20, CUR-24, GRD-15, SCR-12] from a fresh profile, Home offers the placement test, the test ends in a result, and the countries it passed count as learned on the Progress page', async ({ page, isMobile }) => {
   await page.goto('/');
   await expect(page.getByRole('link', { name: /^Start/ })).toBeVisible(WAIT);
   await page.getByRole('link', { name: 'Take the placement test' }).click();
@@ -46,8 +46,13 @@ test('[PLC-01, PLC-03, PLC-18, PLC-20] from a fresh profile, Home offers the pla
   // Every placement question is an L3 tap on the bare globe.
   await expect(page.locator('[data-mode]')).toHaveAttribute('data-mode', 'bare');
 
+  // Every question is answered right, so each country asked is passed: an L3 review seed.
+  const passed: string[] = [];
   for (let i = 0; i < 20 && !(await done(page).isVisible()); i++) {
-    await answerCurrent(page, isMobile);
+    const q = await current(page, TEST_ID);
+    expect(q.rung).toBe(3);
+    await answer(page, isMobile, q);
+    if (q.itemId.startsWith('country:')) passed.push(q.name);
     if (i === 0) await expect(page.getByRole('button', { name: 'Finish now' })).toBeVisible();
     await next(page);
     await expect(question(page, TEST_ID).or(done(page))).toBeVisible(WAIT);
@@ -59,26 +64,6 @@ test('[PLC-01, PLC-03, PLC-18, PLC-20] from a fresh profile, Home offers the pla
   await page.getByRole('link', { name: 'Start studying' }).click(WAIT);
   await expect(page).toHaveURL(/\/session$/);
   await expect(question(page)).toBeVisible(WAIT);
-});
-
-test('[CUR-24, GRD-15, SCR-12] countries a placement test sent to L3 review count as learned on the Progress page', async ({
-  page,
-  isMobile,
-}) => {
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Take the placement test' }).click(WAIT);
-  await expect(question(page, TEST_ID)).toBeVisible(WAIT);
-
-  // Every question is answered right, so each country asked is passed: an L3 review seed.
-  const passed: string[] = [];
-  for (let i = 0; i < 20 && !(await done(page).isVisible()); i++) {
-    const q = await current(page, TEST_ID);
-    await answer(page, isMobile, q);
-    if (q.itemId.startsWith('country:')) passed.push(q.name);
-    await next(page);
-    await expect(question(page, TEST_ID).or(done(page))).toBeVisible(WAIT);
-  }
-  await expect(done(page)).toBeVisible(WAIT);
   expect(passed.length).toBeGreaterThan(0);
 
   await appBar(page).getByRole('link', { name: 'Progress' }).click();

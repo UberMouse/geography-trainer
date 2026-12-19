@@ -52,25 +52,14 @@ test('[SCR-01, SCR-03] a fresh Home shows empty numbers and Start', { tag: '@smo
   await expect(page.getByRole('link', { name: /^Start/ })).toHaveAttribute('href', '/session');
 });
 
-test('[SCR-01] a session shows up in Home after a reload', async ({ page, isMobile }) => {
-  await page.goto('/');
-  await expect(newToday(page)).toHaveText('0 of 15 new today', WAIT);
-  await expect(learning(page)).toHaveText('0');
-
+test('[SCR-01, SCR-20, SCR-21] a session shows up in Home after a reload, and its progress exports and imports into a fresh browser', async ({ page, browser, isMobile }) => {
   const ids = await answerQuestions(page, isMobile, 3);
   await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.reload();
-
-  await expect(newToday(page)).toHaveText(`${ids.size} of 15 new today`, WAIT);
-  expect(Number(await learning(page).innerText())).toBeGreaterThan(0);
-});
-
-test('[SCR-20, SCR-21] exported progress imports into a fresh browser', async ({ page, browser, isMobile }) => {
-  await answerQuestions(page, isMobile, 3);
-  await page.goto('/');
   const before = await numbers(page);
-  expect(before.newToday).not.toBe('0 of 15 new today');
+  expect(before.newToday).toBe(`${ids.size} of 15 new today`);
+  expect(Number(before.learning)).toBeGreaterThan(0);
 
   await page.getByRole('link', { name: 'Settings' }).click();
   const downloading = page.waitForEvent('download');
@@ -136,7 +125,7 @@ test('[SCR-05, SCR-07, SCR-08, SCR-C03] a fresh Home offers the placement test, 
   await expect(page.getByRole('main').getByRole('link', { name: /Play|Progress|Settings/ })).toHaveCount(0);
 });
 
-test('[SCR-03, SCR-05] once the only question is answered, Home has nothing to study', async ({
+test('[SCR-03, SCR-05, STO-C12] a test starts from a progress file in one page load; once its only question is answered, Home has nothing to study, also after a reload', async ({
   page,
   isMobile,
 }, testInfo) => {
@@ -156,27 +145,11 @@ test('[SCR-03, SCR-05] once the only question is answered, Home has nothing to s
   await page.goto('/');
   await expect(page.getByText('There is nothing to study right now.')).toBeVisible(WAIT);
   await expect(page.getByRole('link', { name: /^Start/ })).toHaveCount(0);
-});
-
-test('[STO-C12] a test starts from a progress file in one page load, and a reload keeps what was answered since', async ({
-  page,
-  isMobile,
-}, testInfo) => {
-  const file = testInfo.outputPath('one-question.json');
-  await writeUnitedStatesOnePassFromMastery(file);
-  await startWithProgress(page, file);
-  await expect(page.getByRole('link', { name: 'Start (1 to study)' })).toBeVisible(WAIT);
-
-  await page.getByRole('link', { name: /^Start/ }).click();
-  await answer(page, isMobile, await current(page));
-  await next(page);
-  await expect(summary(page)).toBeVisible(WAIT);
-  await expect(page.locator('[data-unsaved]')).toHaveAttribute('data-unsaved', '0', WAIT);
 
   // The reload does not import the file again: the answered question stays answered.
-  await page.goto('/');
   await page.reload();
   await expect(page.getByText('There is nothing to study right now.')).toBeVisible(WAIT);
+  await expect(page.getByRole('link', { name: /^Start/ })).toHaveCount(0);
 });
 
 test('[STO-C12] a file that fails validation logs an error and the app starts with its progress', { tag: '@nogl' }, async ({

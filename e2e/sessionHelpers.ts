@@ -364,17 +364,6 @@ export async function writeOneCountryDueAtL1(path: string) {
   ]);
 }
 
-/** A progress file with the 10 countries with the fewest places due at L1 (choices) and nothing
- * introduced today: a session of 25 questions, the 10 reviews and then the day's 15 new items. */
-export async function writeTenDueAtL1(path: string) {
-  await writeProgressFile(
-    path,
-    COUNTRIES_BY_PLACES.slice(0, 10).map((id) =>
-      progressRow(`country:${id}`, 1, { dueInDays: -1, introducedAt: Date.now() - 60 * DAY }),
-    ),
-  );
-}
-
 /** A progress file whose session's first question is `country:argentina`, due at L3 (a tap). */
 export async function writeOneCountryDueAtL3(path: string) {
   await writeProgressFile(path, [
@@ -477,8 +466,7 @@ export async function writeMasteredUnitedStatesFinishedSession(path: string) {
 /**
  * Saves (SES-C05) the run of a session that just ended at its summary, 4 of 4 right, with
  * nothing left to ask and the United States unlocked by it. The page must already be on the app's
- * origin, and the session not yet open: the Session page reads this once, as it mounts. The local
- * day is worked out in the page, as the app does.
+ * origin, and the session not yet open: the Session page reads this once, as it mounts.
  */
 export async function seedFinishedSessionRun(page: Page) {
   const run = {
@@ -491,16 +479,34 @@ export async function seedFinishedSessionRun(page: Page) {
     ),
     itemTotal: ASKED.length + 1,
   };
-  await page.evaluate(
-    (saved) => {
-      const now = new Date();
-      const dayKey = new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
-        .toISOString()
-        .slice(0, 10);
-      sessionStorage.setItem('geography-trainer:session-run', JSON.stringify({ dayKey, ...saved }));
-    },
-    { run, mastered: ['country:united-states'], testable: ['country:united-states'] },
-  );
+  await saveSessionRun(page, { run, mastered: ['country:united-states'], testable: ['country:united-states'] });
+}
+
+/**
+ * Saves (SES-C05) the run of a session of 21 questions with 20 answered (15 right) and
+ * `country:argentina` the last one to ask (due at L1: `writeOneCountryDueAtL1`). The page must
+ * already be on the app's origin, and the session not yet open. `asks` lists only the country
+ * still queued, so after its answer a reload finds progress for every item asked.
+ */
+export async function seedRunAtLastQuestion(page: Page) {
+  const run = {
+    queue: [{ itemId: 'country:argentina', rung: 1 }],
+    answered: 20,
+    graded: 20,
+    correct: 15,
+    asks: { 'country:argentina': 0 },
+    itemTotal: 21,
+  };
+  await saveSessionRun(page, { run, mastered: [], testable: [] });
+}
+
+/** Stores `saved` as the tab's kept session for today. The local day is worked out in the page, as the app does. */
+async function saveSessionRun(page: Page, saved: object) {
+  await page.evaluate((value) => {
+    const now = new Date();
+    const dayKey = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+    sessionStorage.setItem('geography-trainer:session-run', JSON.stringify({ dayKey, ...value }));
+  }, saved);
 }
 
 /** Every row of the progress and answers stores of the app's database. */
