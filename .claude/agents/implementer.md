@@ -27,7 +27,7 @@ quotes them, and treat anything it paraphrases as unsure. Then run `git status` 
 `git log --oneline` against your base to see what is committed and what is not.
 
 Read only what the task needs: prefer `rg`/`sed -n` ranges over whole large files (never read
-`public/data/*.json` whole), and do not re-read a file you have already read unless it changed.
+`public/data/*.json` or `public/facts/*.json` whole), and do not re-read a file you have already read unless it changed.
 Every call re-reads your whole context, so send the reads and searches you already know you need
 as parallel tool calls in one turn.
 

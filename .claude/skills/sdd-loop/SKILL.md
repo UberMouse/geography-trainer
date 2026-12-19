@@ -1,7 +1,7 @@
 ---
 name: sdd-loop
 disable-model-invocation: true
-description: Run a small, already-understood change through the subagent-driven-development review loop end to end, with no artifact-review gates. You ASK whatever you need to pin the ask down, restate it as acceptance criteria, implement it (usually as ONE task) via a fresh subagent, review each task with a spec-compliance and a code-quality reviewer IN PARALLEL, fix-forward until both are clean, then run the branch code review, fix what it confirms, decide what it only suspects, and ship the branch (a PR when the repo has a GitHub remote). In this repo a run starts from an edit to the spec (`spec/`): the scenarios and contract entries it adds or changes are the acceptance criteria, and the tests that land cite their IDs.
+description: Run a small, already-understood change through the subagent-driven-development review loop end to end, with no artifact-review gates. You ASK whatever you need to pin the ask down, restate it as acceptance criteria, implement it (usually as ONE task) via a fresh subagent, review each task with a spec-compliance and a code-quality reviewer IN PARALLEL, fix-forward until both are clean, then run the branch code review, fix what it confirms, decide what it only suspects, and ship the branch by fast-forwarding local `main` to it (this repo opens no PRs). In this repo a run starts from an edit to the spec (`spec/`): the scenarios and contract entries it adds or changes are the acceptance criteria, and the tests that land cite their IDs.
 ---
 
 # SDD Loop (lightweight, ungated)
@@ -41,7 +41,7 @@ planning gates."
   4. Verify        `npm run verify:fast` exits 0 (smoke e2e; `npm run verify` is §5's last step)
   5. Branch review /code-review high on the branch ─► fix every CONFIRMED finding
                      ─► decide every PLAUSIBLE one (fix / skip) ─► `npm run verify` (merge gate) ─► screenshots
-  6. Ship          commit; PR (ready, not draft) when a GitHub remote exists, else
+  6. Ship          commit; rebase + re-verify if main moved;
                      fast-forward local main to the branch yourself; report
 ```
 
@@ -69,7 +69,9 @@ If mid-loop the work turns out to need genuine design work, do **not** silently 
 
 - **A git worktree on a dedicated feature branch.** Every task commits there. If you are not
   under `.claude/worktrees/`, enter one (`EnterWorktree`) before §1.
-- `npm ci` has run in the worktree (a fresh worktree has no `node_modules`).
+- `node_modules` is installed. The `WorktreeCreate` hook installs it in the background, and every
+  npm script waits for that install (`scripts/await-setup.sh`); run `npm ci` yourself only when
+  the preflight says the lockfile moved.
 - Human input comes through `AskUserQuestion`, or the Plannotator Inbox when the user keeps
   one (a `:::question` per decision, then keep working).
 
@@ -116,8 +118,7 @@ remember about the loop, re-read it:
 2. Run the §1 **preflight** (it runs on every resume), then continue from the first task that is
    not `done`. A task whose `agentInFlight` died on an API error: see §3 step 1. If every task
    is already `done`, `Read` §4–§6 too. Find where the tail stopped from durable evidence:
-   - A GitHub remote and `gh pr list --head "$BRANCH" --json number` returns a PR, or no remote
-     and `git merge-base --is-ancestor "$BRANCH" main` succeeds (main already fast-forwarded)
+   - `git merge-base --is-ancestor "$BRANCH" main` succeeds (main already fast-forwarded)
      → §6 already ran; give the report if a `notes` entry doesn't say it was given, and write
      `phase: "done"`.
    - A staged but uncommitted diff → a §5 fix group stopped mid-review; do §5 step 3 on it first.
@@ -174,8 +175,11 @@ branch's first commit (§1), before any implementer dispatch.
 
 ### 0a. Read the code first
 
-Read the files the ask touches **before** asking anything. Most apparent ambiguities dissolve on
-contact with the code: an existing convention, a neighbouring function that already answers it,
+Read the files the ask touches **before** asking anything. For a change to `build:data` or
+`build:facts`, also run the pipeline (or the stage the change touches) against the real
+sources first and look at what comes out: real data surprised past runs mid-review, each
+surprise costing another spec edit and another review round. Most apparent ambiguities
+dissolve on contact with the code: an existing convention, a neighbouring function that already answers it,
 a single obvious call site. Questions you could have answered by reading are noise, and they
 train the user to stop reading your questions.
 
@@ -323,11 +327,10 @@ first, as below, and then run the preflight.
 
 ```bash
 git status --short                                  # must be empty
-git remote                                          # empty ⇒ no remote: skip the fetch lines
 OLD=$(git merge-base HEAD main)                     # capture BEFORE any rebase
-git fetch origin main && git rev-list --count HEAD..origin/main    # (remote only) how far behind
+git rev-list --count HEAD..main                     # how far behind local main (never origin/main)
 git diff --name-only main...HEAD                    # nothing ⇒ no task code yet: rebase now
-git rebase main                                     #   (origin/main with a remote)
+git rebase main
 git diff --name-only "$OLD" main -- package-lock.json   # any hit ⇒ npm ci
 npm run verify                                      # must exit 0 before any task is dispatched;
                                                     #   on a branch fresh off main its e2e step is @smoke;
@@ -527,30 +530,27 @@ re-shoot. Record the PNG paths in state.json (`screenshots`) so a resumed §6 st
 
 This skill ends in a **reviewed branch**, not a question.
 
-- **With a GitHub remote** (`git remote` lists `origin`): push the branch and open a PR **ready
-  for review, not a draft**:
-  ```bash
-  git push -u origin "$BRANCH"
-  gh pr create --base main --title "<type>(<scope>): <what>" --body-file <body.md>
-  ```
-  The body: *What* (one paragraph), *How to review* (the heart of the change first, `refactor`
-  commits named as no-behaviour-change), *Review coverage* (copied from the per-task records in
-  state.json, any UNREVIEWED task listed by id), *Verification* (§5's `npm run verify` result, with the e2e selection it logged),
-  *Screenshots* (or N/A), *Follow-ups*. End it with the PR attribution lines from the session's
-  system reminder.
-- **Without a remote**: merge your own finished work (CLAUDE.md *Git*). Once §5's
-  `npm run verify` has passed on the branch, leave the worktree (`ExitWorktree`, `keep`: a worktree-isolated session cannot run git
-  in the main checkout), check the main checkout is clean and on `main`, and run
-  `git merge --ff-only <branch>` there. If `main` moved and the merge is not a fast-forward, or
-  the main checkout is dirty, stop and report instead of rebasing or merging another way.
-- **Never** push to `main`, force-push, rewrite `main`'s history, or merge red or unreviewed work.
+- **This repo opens no PRs** (CLAUDE.md *Git*): merge your own finished work into local `main`.
+  Once §5's `npm run verify` has passed on the branch:
+  1. Leave the worktree (`ExitWorktree`, `keep`: a worktree-isolated session cannot run git in the
+     main checkout). If it answers that there is no active EnterWorktree session (after a resume,
+     or a worktree entered before), `cd` to the main checkout as its own plain command.
+  2. Check the main checkout is clean and on `main`. Dirty means someone else's work: stop and
+     report.
+  3. `git merge --ff-only <branch>`.
+  4. **`main` moved, so it is not a fast-forward:** go back into the worktree, `git rebase main`,
+     and resolve conflicts that are only in `spec/` or docs by keeping both sides' changes. Stop
+     and report only on a conflict in code. Run `npm run verify` again (the rebased tree is a new
+     tree), then repeat steps 1–3. This is the standing answer; don't ask for it.
+  5. Push `main` only as the user's standing instruction says (pushing deploys the site).
+- **Never** force-push, rewrite `main`'s history, or merge red or unreviewed work.
 - Branch names must not contain `/`.
-- After the PR is opened (without a remote: after `main` is fast-forwarded and the report given), write `phase: "done"` to
+- After `main` is fast-forwarded and the report given, write `phase: "done"` to
   state.json and a `notes` entry saying so. The resume hook and autocompact key on `phase`, and
   a finished run left at `implement` reads as a stalled one.
 
-> **Under autonomous mode:** push and PR need the grants that skill records. Without them, stop
-> at a committed branch and report.
+> **Under autonomous mode:** pushing `main` needs the grant that skill records. Without it, stop
+> at a fast-forwarded local `main` and report.
 
 **Final report to the user:**
 
@@ -560,7 +560,7 @@ This skill ends in a **reviewed branch**, not a question.
 - Branch review: confirmed findings fixed, plausible findings promoted and skipped (one line
   each with the reason), anything deferred.
 - Final `npm run verify` result.
-- The branch name, and the PR link or the commit `main` was fast-forwarded to.
+- The branch name, and the commit `main` was fast-forwarded to.
 - Any assumption you had to make, and *Follow-ups*: the tech debt and improvements you noticed
   but kept out of scope.
 

@@ -37,7 +37,8 @@ The scripts are defined in `package.json` (CLAUDE.md lists them). Per task, noth
    touched. Errors for IDs a later task of the run will cover are expected until that task lands.
 
 Run them through these npm scripts, never bare `npx`: each script waits for a build slot
-(`scripts/slot.sh`), which is what keeps parallel worktrees from overloading the machine.
+(`scripts/slot.sh`), which is what keeps parallel worktrees from overloading the machine. Follow
+CLAUDE.md *Running commands* (one plain command per Bash call, no polling loops, no `pkill -f`).
 
 `npm run verify:fast` (§4, smoke e2e) and `npm run verify` (§5, the change's e2e tests) are the
 conductor's gates, not a task's.

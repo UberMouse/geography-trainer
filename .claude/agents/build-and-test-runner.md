@@ -52,7 +52,8 @@ The scripts are defined in `package.json`; CLAUDE.md lists them.
 | types | `npm run typecheck` |
 | lint | `npm run lint` (all), `npm run lint -- <files>` (some); never `--fix` |
 | unit tests | `npm test` (all), `npm test -- <paths>` (some) |
-| e2e | `npm run test:e2e` (all), `npm run test:e2e -- <spec> --grep '<name>'` (some) |
+| e2e | `npm run test:e2e` (all), `npm run test:e2e -- <spec> --grep '<name>'` (some), `npm run test:e2e:smoke`, `npm run test:e2e:changed` |
+| spec tracing | `npm run spec:check` |
 | production build | `npm run build` |
 
 Use these npm scripts, never bare `npx`: each waits for a build slot (`scripts/slot.sh`) so

@@ -27,6 +27,7 @@ These scripts are the contract every skill and agent relies on: keep their names
 |---|---|
 | `npm run dev` | Vite dev server |
 | `npm run build` | production build into `dist/` |
+| `npm run build:pages` | the GitHub Pages build: `build` under the `/geography-trainer/` base, plus a `404.html` copy (the deploy workflow runs it) |
 | `npm run typecheck` | `tsc --noEmit` over the app, the scripts and the specs (incremental, cached in `.cache/tsc/`) |
 | `npm run lint` | eslint over the repo, with type information for the TypeScript files (never `--fix` in a check; no cache: with type-aware rules, an edit to one file can fail another) |
 | `npm test` | `vitest run`, every unit spec |
@@ -52,13 +53,34 @@ the app starts and works end to end. `scripts/verify.sh` remembers a passing cle
 nothing (a `verify` pass counts only for the merge-base with `main` it was compared with). Its log lines match
 `^\[verify\]`.
 
-The heavy scripts (build, typecheck, lint, test, test:e2e, build:data, verify) wait for a slot from the
-machine-wide build semaphore (`kx-build-slot`, from the user's dotfiles) via `scripts/slot.sh`,
+The heavy scripts (build, typecheck, lint, test, test:e2e, build:data, build:facts, verify) wait
+for a slot from the machine-wide build semaphore (`kx-build-slot`, from the user's dotfiles) via `scripts/slot.sh`,
 which just runs the command where `kx-build-slot` isn't installed (CI). Vitest and Playwright
 are capped at 4 workers each. So run checks through these npm scripts, never bare
 `npx vitest`/`npx playwright`/`npx eslint`/`npx tsc`, which would skip the queue. A wait
 before output starts is a queued job, not a hang. `verify` takes one slot for its whole run,
 and the steps inside it pass straight through instead of queueing again.
+
+## Running commands
+
+Past sessions lost the most time here, so these are rules, not tips:
+
+- **One plain command per Bash call in a worktree session.** The harness's worktree guard refuses
+  a call it can't read: a `for`/`while` loop around git, `$(…)` feeding git, a heredoc
+  (`python3 - <<EOF`), or `cmd && git …`. Edit files with the Edit/Write tools; put a multi-line
+  script in `$CLAUDE_JOB_DIR/tmp/<name>.py` and run `python3 -I <file>`. Never `git -C <main
+  checkout>` from a worktree session: `ExitWorktree` first.
+- **Long checks (verify, the e2e suite) can outrun the Bash tool's 10-minute cap.** Give them
+  `timeout: 600000`. A run that goes past it, or that you start with `run_in_background`, ends
+  with a notification: wait for it, or watch the output with Monitor and an until-loop (load
+  it with `ToolSearch select:Monitor`). Never poll with `sleep N; cat` or `tail` loops.
+- **Dev and preview servers** start with `run_in_background` and stop with TaskStop. Never
+  `pkill -f <pattern>`: the pattern matches the calling shell and kills it.
+- **e2e ports and load.** Each checkout serves its e2e run on its own port, derived from its path
+  (TLG-12); `E2E_PORT` overrides it. `verify` waits for the machine's load to drop before its e2e
+  step (TLG-13): a `[verify] waiting for load` line is a wait, not a hang. An e2e run that stops
+  at once naming a Chromium build means `@playwright/test` and the Nix browsers disagree
+  (TLG-14).
 
 ## Layout and rules
 
@@ -73,10 +95,14 @@ and the steps inside it pass straight through instead of queueing again.
 - `src/maps/` holds the globe, its layers and `geo.ts` (the spherical maths); `src/exercises/`
   the three exercise types (L1 multiple choice, L2 tap with borders, L3 tap on the bare globe);
   `src/pages/` the screens.
+- `src/facts/` is the fact card (reveal and Progress pages); `scripts/build-facts/` generates the
+  `public/facts/` it reads, from Wikidata, Commons and the Factbook archive, and shares its HTTP,
+  publish and Natural Earth code with `scripts/build-data/`.
 - `scripts/build-data/` generates `public/data/` from `https://maptap.gg/data/master_locations_v2.js`.
   **Never `eval`, `require` or `import` maptap's file**: slice out the JSON array literal and
-  `JSON.parse` it. The generated `public/data/` is committed, so the site build never fetches
-  from maptap. Regenerated data is its own commit, never mixed with logic.
+  `JSON.parse` it. The generated `public/data/` and `public/facts/` are committed, so the site
+  build never fetches. Regenerated data is its own commit (`data(<scope>): …`), never mixed
+  with logic.
 - The place list is maptap's, used with permission: the Credits page says "Place list courtesy
   of MapTap.gg" and credits Natural Earth for boundaries. Keep both.
 - maptap's score for a tap is `round(100 · exp(-3.5 · km / 16250))`, or 100 inside the target's
