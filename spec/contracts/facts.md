@@ -16,7 +16,7 @@ Up: FCT-09, FCT-12, FCT-15
 | Wikidata query URL | `https://query.wikidata.org/sparql`, `POST`, form field `query`, `Accept: application/sparql-results+json` | `scripts/build-facts/wikidata.ts` `WIKIDATA_SPARQL_URL` |
 | Items per query | 200 (`VALUES` lists are split into batches of this size) | `wikidata.ts` `WIKIDATA_BATCH` |
 | Commons file URL | `https://commons.wikimedia.org/wiki/Special:FilePath/<file name, URI-encoded>?width=<FLAG_WIDTH>` | `scripts/build-facts/flags.ts` `flagUrl` |
-| Commons licence URL | `https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=LicenseShortName\|Artist&titles=File:<a>\|File:<b>…` | `flags.ts` `licenceUrl` |
+| Commons licence URL | `https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=LicenseShortName\|Artist&redirects=1&titles=File:<a>\|File:<b>…` | `flags.ts` `licenceUrl` |
 | Files per licence request | 50 | `flags.ts` `LICENCE_BATCH` |
 | Factbook archive | `factbook/factbook.json` on GitHub at commit `144d6977b2b01ac1cbd220de754c0a005616760b` (CC0; the CIA's final edition, data last updated January 2026) | `scripts/build-facts/factbook.ts` `FACTBOOK_COMMIT` |
 | Factbook file list | `https://api.github.com/repos/factbook/factbook.json/git/trees/<commit>?recursive=1`; an entry is a path `<folder>/<gec>.json`, `<gec>` two lowercase letters | `factbook.ts` |
