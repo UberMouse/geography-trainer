@@ -1,7 +1,7 @@
 import { expectWorldView, globeHooked, hook } from './globeHook';
 import { holdGlobe, antipode, current, next, startWithProgress, stored } from './sessionHelpers';
 import { progressRow, writeMasteredUnitedStates, writeProgressFile } from './progressFiles';
-import { DAY, WAIT } from './common';
+import { DAY, WAIT, ring } from './common';
 import { appBar, expect, test, type Page } from './test';
 
 // The Play page and Five Taps (GAM-01, GAM-03 to GAM-07). `?seed=` fixes the first game in dev builds.
@@ -153,7 +153,7 @@ test('[GAM-05, GAM-04, GAM-07] five rounds end in a breakdown with the total out
   await expect(page.getByTestId('game-round')).toHaveCount(0);
   await expect(page.getByText('Points so far: 0')).toBeVisible();
   await expect(page.getByTestId('reveal-km')).toHaveCount(0);
-  await expect(page.getByTestId('hold-ring')).toHaveCount(0);
+  await expect(ring(page)).toHaveCount(0);
   await expect.poll(() => hook.markers(page)).toEqual([]);
   await expectWorldView(page);
 
@@ -187,7 +187,7 @@ test('[GAM-06] leaving by the link to Play, or by the bar, drops the game and le
   await page.getByRole('link', { name: 'Back to Play' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Play' })).toBeVisible();
   await expect.poll(() => hook.markers(page)).toEqual([]);
-  await expect(page.getByTestId('hold-ring')).toHaveCount(0);
+  await expect(ring(page)).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Start Five Taps' }).click();
   await expect(question(page)).toBeVisible(WAIT);

@@ -4,7 +4,7 @@ import { globeReady, hook } from './globeHook';
 import { HOLD_RING_DELAY_MS } from '../src/maps/globeOptions';
 import { pointer, PAST_HOLD_MS, touchSession } from './press';
 import { EOX_ROUTE, expect, FIXTURE_TILE, test, type Page } from './test';
-import { ring } from './common';
+import { mode, ring } from './common';
 
 const EOX_TILE = /\/s2cloudless-2025_3857\/default\/GoogleMapsCompatible\/\d+\/\d+\/\d+\.jpg/;
 
@@ -49,7 +49,7 @@ test('[GLB-01, GLB-13, GLB-32, GLB-C12] Back from the Globe tab shows the Exerci
   await globeReady(page);
   const instance = await hook.instanceId(page);
   await playgroundTab(page, 'Globe').click();
-  await expect(page.locator('[data-mode]')).toHaveAttribute('data-mode', 'countryBorders');
+  await expect(mode(page)).toHaveAttribute('data-mode', 'countryBorders');
   await expect.poll(() => hook.layerIds(page)).toContain('gt-country-borders');
   await tapAt(page, isMobile, await hook.project(page, [2.35, 48.85]));
   await page.getByRole('switch', { name: 'Show reveal' }).check();
@@ -57,7 +57,7 @@ test('[GLB-01, GLB-13, GLB-32, GLB-C12] Back from the Globe tab shows the Exerci
   await page.goBack();
   await expect(playgroundTab(page, 'Exercises')).toHaveAttribute('aria-current', 'page');
   // The Exercises tab's L1 question owns the globe again: its highlight, no markers.
-  await expect(page.locator('[data-mode]')).toHaveAttribute('data-mode', 'highlight');
+  await expect(mode(page)).toHaveAttribute('data-mode', 'highlight');
   await expect.poll(() => hook.layerIds(page)).toContain('gt-highlight-fill');
   expect(await hook.markers(page)).toEqual([]);
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
@@ -288,7 +288,7 @@ test('[GLB-16, GLB-C08] a double click or double tap is two taps, not a zoom', {
 
 test('[GLB-09, GLB-C15] each mode draws its own layers', async ({ page }) => {
   await readyGlobe(page);
-  const map = page.locator('[data-mode]');
+  const map = mode(page);
   await expect(map).toHaveAttribute('data-mode', 'countryBorders');
   await expect.poll(() => hook.layerIds(page)).toContain('gt-country-borders');
 
@@ -427,7 +427,7 @@ test('[GLB-09] region borders mode draws the country’s regions and its outline
 }) => {
   await readyGlobe(page);
   await pickMode(page, 'Region borders');
-  await expect(page.locator('[data-mode]')).toHaveAttribute('data-mode', 'regionBorders');
+  await expect(mode(page)).toHaveAttribute('data-mode', 'regionBorders');
   // France's regions load lazily; until then the outline alone.
   await expect
     .poll(() => hook.layerIds(page))
@@ -455,7 +455,7 @@ test('[GLB-18, GLB-42, GLB-C11, GLB-C15] in progress mode a tap selects the feat
 }) => {
   const { lastTap } = await readyGlobe(page);
   await pickMode(page, 'Progress');
-  await expect(page.locator('[data-mode]')).toHaveAttribute('data-mode', 'progress');
+  await expect(mode(page)).toHaveAttribute('data-mode', 'progress');
   await expect.poll(async () => Object.keys((await hook.progress(page))?.fills ?? {}).length).toBeGreaterThan(0);
   const selected = page.getByTestId('globe-selected');
   await expect(selected).toHaveText('none');
@@ -776,7 +776,7 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
-    await expect(page.locator('[data-mode]')).not.toHaveAttribute('data-mode', 'countryBorders');
+    await expect(mode(page)).not.toHaveAttribute('data-mode', 'countryBorders');
     await expect(ring(page)).toHaveCount(0);
     await page.waitForTimeout(PAST_HOLD_MS);
     await page.mouse.up();
@@ -960,7 +960,7 @@ test.describe('[GLB-41, GLB-C20] press and hold', () => {
   }) => {
     const { box } = await readyGlobe(page);
     await pickMode(page, 'Progress');
-    await expect(page.locator('[data-mode]')).toHaveAttribute('data-mode', 'progress');
+    await expect(mode(page)).toHaveAttribute('data-mode', 'progress');
     const finger = await pointer(page, isMobile);
     await finger.down(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForTimeout(PAST_HOLD_MS);

@@ -3,9 +3,24 @@ import { gateAndNameText, gateShutText } from '../src/pages/drillView';
 import { NOT_FOUND_TEXT } from '../src/pages/messages';
 import { appBar, expect, test, type Page } from './test';
 import { globeReady, hook, twoFrames, type LngLat } from './globeHook';
-import { answer, current, startWithProgress, next, question, summary, tap, tapGlobe } from './sessionHelpers';
-import { writeMasteredGermany, writeMasteredGermanyNoNewCountry, writeMasteredUnitedStates, writeMasteredUnitedStatesGateOpen, writeMasteredUnitedStatesNoNewBand1 } from './progressFiles';
-import { WAIT, progressShowing } from './common';
+import {
+  answer,
+  current,
+  startWithProgress,
+  next,
+  question,
+  summary,
+  tap,
+  tapGlobe,
+} from './sessionHelpers';
+import {
+  writeMasteredGermany,
+  writeMasteredGermanyNoNewCountry,
+  writeMasteredUnitedStates,
+  writeMasteredUnitedStatesGateOpen,
+  writeMasteredUnitedStatesNoNewBand1,
+} from './progressFiles';
+import { WAIT, progressShowing, mode } from './common';
 
 /** The progress colours (`PROGRESS_COLOURS` in `src/pages/progressView.ts`). */
 const NEW = '#7d8fbf';
@@ -331,7 +346,7 @@ test("[PLC-03, EXR-02, EXR-24] a test-out of the United States's regions asks ea
   expect(q.rung).toBe(3);
   expect(q.itemId).toMatch(/^region:united-states\./);
   await expect(page.getByText(/^Tap .+, United States$/)).toBeVisible(WAIT);
-  await expect(page.locator('[data-mode]')).toHaveAttribute('data-mode', 'regionBorders');
+  await expect(mode(page)).toHaveAttribute('data-mode', 'regionBorders');
   await expect.poll(() => hook.layerIds(page)).toContain('gt-country-outline');
   expect(await hook.layerIds(page)).not.toContain('gt-region-borders');
 });

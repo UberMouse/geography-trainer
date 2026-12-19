@@ -4,7 +4,7 @@ import { PAST_HOLD_MS, pointer } from './press';
 import { writeMasteredTexas, writeTexasPlacesPlaced } from './placementHelpers';
 import { answer, current, holdGlobe, startWithProgress, next, question, tapGlobe } from './sessionHelpers';
 import { writeMasteredUnitedStatesGateOpen } from './progressFiles';
-import { WAIT } from './common';
+import { WAIT, mode, ring } from './common';
 import { appBar, expect, test, type Page } from './test';
 
 // Placement loads the world's map data and draws up to 20 globes: slow on a loaded machine.
@@ -36,7 +36,7 @@ test('[PLC-01, PLC-03, PLC-18, PLC-20, CUR-24, GRD-15, SCR-12] from a fresh prof
   await expect(page.getByRole('link', { name: 'Quit to Home' })).toHaveAttribute('href', '/');
   await expect(page.getByRole('button', { name: 'Finish now' })).toHaveCount(0);
   // Every placement question is an L3 tap on the bare globe.
-  await expect(page.locator('[data-mode]')).toHaveAttribute('data-mode', 'bare');
+  await expect(mode(page)).toHaveAttribute('data-mode', 'bare');
 
   // Every question is answered right, so each country asked is passed: an L3 review seed.
   const passed: string[] = [];
@@ -137,7 +137,7 @@ test('[PLC-19] Quit in the middle of a question leaves no ring, hint or reveal, 
   const finger = await pointer(page, isMobile);
   await finger.down(x, y);
   await page.waitForTimeout(PAST_HOLD_MS);
-  await expect(page.getByTestId('hold-ring')).toHaveCount(0);
+  await expect(ring(page)).toHaveCount(0);
   await finger.up();
   expect(await hook.markers(page)).toEqual([]);
   expect((await hook.layerIds(page)).filter((id) => id.startsWith('gt-reveal'))).toEqual([]);

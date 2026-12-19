@@ -1,5 +1,5 @@
 import { globeHooked, globeReady, hook, twoFrames, viewport } from './globeHook';
-import { WAIT, options } from './common';
+import { WAIT, mode, options } from './common';
 import { appBar, disableWebgl, expect, test, type Locator, type Page } from './test';
 
 // The app shell: one globe for every page, beside (or below) the page's column.
@@ -217,7 +217,7 @@ test('[GLB-13, GLB-C12] leaving a page for one that sets nothing leaves the glob
   const before = await camera();
   await column(page).getByRole('link', { name: 'Credits' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Credits' })).toBeVisible();
-  await expect(page.locator('[data-mode]')).toHaveAttribute('data-mode', 'bare');
+  await expect(mode(page)).toHaveAttribute('data-mode', 'bare');
   await expect.poll(() => hook.layerIds(page)).toEqual([]);
   expect(await hook.markers(page)).toEqual([]);
   expect(await camera()).toEqual(before);

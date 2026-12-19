@@ -2,9 +2,29 @@ import { GATE_WAVE1_MASTERED_COUNTRIES } from '../src/engine/config';
 import { EVERYTHING_TODAY_TEXT, sessionDoneText } from '../src/pages/messages';
 import { hook, twoFrames, viewport } from './globeHook';
 import { PAST_HOLD_MS, pointer } from './press';
-import { answer, current, didYouMean, nameField, startWithProgress, next, question, seedFinishedSessionRun, seedRunAtLastQuestion, summary } from './sessionHelpers';
-import { writeMasteredUnitedStatesFinishedSession, writeOneCountryDueAtL1, writeOneCountryDueAtL3, writeOneDueAtEachRung, writeBayernOnePassFromMastery, writeDueNameCards, writeGermanyThenGateOpener, writeUnitedStatesOnePassFromMastery } from './progressFiles';
-import { WAIT, mode, options } from './common';
+import {
+  answer,
+  current,
+  didYouMean,
+  nameField,
+  startWithProgress,
+  next,
+  question,
+  seedFinishedSessionRun,
+  seedRunAtLastQuestion,
+  summary,
+} from './sessionHelpers';
+import {
+  writeMasteredUnitedStatesFinishedSession,
+  writeOneCountryDueAtL1,
+  writeOneCountryDueAtL3,
+  writeOneDueAtEachRung,
+  writeBayernOnePassFromMastery,
+  writeDueNameCards,
+  writeGermanyThenGateOpener,
+  writeUnitedStatesOnePassFromMastery,
+} from './progressFiles';
+import { WAIT, mode, options, ring } from './common';
 import { appBar, disableWebgl, expect, test, type Page } from './test';
 
 // A session loads the world's map data and draws on the globe: slow on a loaded machine.
@@ -419,7 +439,7 @@ test('[SES-27, SES-28] leaving on a reveal leaves no ring or reveal on the globe
   await finger.down(x, y);
   // No signal marks that the hold did nothing, so elapsed time is what this checks.
   await page.waitForTimeout(PAST_HOLD_MS);
-  await expect(page.getByTestId('hold-ring')).toHaveCount(0);
+  await expect(ring(page)).toHaveCount(0);
   await finger.up();
   expect(await hook.markers(page)).toEqual([]);
   await expect(page).toHaveURL(/\/$/);
@@ -636,7 +656,6 @@ test('[SES-25, SES-C05, SES-C07] a reload mid-session keeps what the session has
 });
 
 test.describe('name questions', () => {
-  const globeMode = (page: Page) => page.locator('[data-mode]');
   const verdict = (page: Page) => page.getByRole('status').filter({ hasText: /Correct|Incorrect/ });
 
   test('[EXR-27, EXR-28, EXR-29, SES-18, SES-C06] a name card is typed: exactly, via "did you mean", or given up', async ({
@@ -650,7 +669,7 @@ test.describe('name questions', () => {
     // 1. Namibia: shaded on the globe, no options, the field focused; empty and unmatched are not taken.
     const first = await current(page);
     expect(first).toMatchObject({ itemId: 'name:namibia', name: 'Namibia', rung: 1 });
-    await expect(globeMode(page)).toHaveAttribute('data-mode', 'highlight');
+    await expect(mode(page)).toHaveAttribute('data-mode', 'highlight');
     await expect(page.getByRole('group', { name: 'Options' })).toHaveCount(0);
     await expect(nameField(page)).toBeFocused();
     await page.keyboard.press('Enter');
@@ -743,7 +762,7 @@ test.describe('name questions', () => {
     await page.reload();
     expect(await current(page)).toMatchObject({ itemId: 'name:togo', name: 'Togo', rung: 1 });
     await expect(nameField(page)).toBeVisible();
-    await expect(globeMode(page)).toHaveAttribute('data-mode', 'highlight');
+    await expect(mode(page)).toHaveAttribute('data-mode', 'highlight');
   });
 
   test('[EXR-32] at phone width a name question and three suggestions fit the panel', { tag: '@mobile' }, async ({
