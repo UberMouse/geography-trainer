@@ -1,6 +1,15 @@
 # Tooling contracts (TLG)
 
-The values behind the e2e runner and `npm run verify`.
+The values behind the spec checker, the e2e runner and `npm run verify`.
+
+### TLG-C05 The file prefix and the retired IDs
+Up: TLG-16
+
+A spec file's prefix is the first word inside the brackets of its first `# ` heading: `SES` in
+`# Session (SES)`, `PRD` in `00-product.md`'s `# Geography Trainer: product (PRD)`. The retired IDs are
+the list items under the `## Retired IDs` heading of `spec/README.md`, each starting with the ID
+in backticks: ``- `GLB-12` — merged into GLB-11``. An ID in that list that is also an entry is
+an error, as is a test citing one.
 
 ### TLG-C01 The e2e port
 Up: TLG-12

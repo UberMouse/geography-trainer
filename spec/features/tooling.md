@@ -45,6 +45,31 @@ Scenario: broken tracing fails
     And it exits 1
 ```
 
+### TLG-16 The checker keeps IDs and entries in their shape
+Up: PRD-15
+
+*Why:* an ID filed under another area's prefix, a retired ID used again for something new, or a
+note left after a scenario all read as the spec's meaning and mislead; none of them broke tracing,
+so nothing caught them.
+
+```gherkin
+Scenario: an ID's prefix is its file's
+  Given a spec file whose title names its prefix in brackets, such as "# Session (SES)"
+  When an entry in it has an ID with another prefix, or the title names none
+  Then spec:check reports it with its file and line, and exits 1
+
+Scenario: a retired ID is never used again
+  Given spec/README.md lists an ID as retired
+  When an entry has that ID, or a test cites it
+  Then spec:check reports it with its file and line, and exits 1
+
+Scenario: an L1 entry's prose comes before its scenarios
+  Given an L1 entry with text other than blank lines after its first gherkin block, outside
+    another gherkin block
+  When spec:check runs
+  Then it reports the entry with its file and line, and exits 1
+```
+
 ### TLG-04 verify runs the checker first
 Up: PRD-15
 
