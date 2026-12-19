@@ -1,11 +1,19 @@
-import { describe, expect, it, vi } from 'vitest';
-import { browserCheck, missingBrowser } from './e2e-preflight';
+import { existsSync } from 'node:fs';
+import { basename, dirname } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { e2eConfig } from './e2e-config';
+import { browserCheck, localBrowsersDir, missingBrowser } from './e2e-preflight';
 
 const json = {
   browsers: [
     { name: 'chromium', revision: '1111' },
     { name: 'chromium-headless-shell', revision: '1259' },
   ],
+};
+
+const lists = (seen: string[], entries: string[]) => (dir: string) => {
+  seen.push(dir);
+  return entries;
 };
 
 describe('[TLG-C03] missingBrowser', () => {
@@ -21,22 +29,58 @@ describe('[TLG-C03] missingBrowser', () => {
   });
 });
 
+describe('[TLG-C03] where the browsers folder is', () => {
+  it('resolves a relative path against INIT_CWD when npm set it, as Playwright does', () => {
+    const seen: string[] = [];
+    browserCheck(
+      { PLAYWRIGHT_BROWSERS_PATH: 'browsers', INIT_CWD: '/npm/started' },
+      () => json,
+      lists(seen, ['chromium_headless_shell-1259']),
+    );
+    expect(seen).toEqual(['/npm/started/browsers']);
+  });
+
+  it('reads 0 as .local-browsers beside the installed playwright-core package', () => {
+    const dir = localBrowsersDir();
+    expect(basename(dir)).toBe('.local-browsers');
+    expect(existsSync(`${dirname(dir)}/package.json`)).toBe(true);
+    const seen: string[] = [];
+    browserCheck(
+      { PLAYWRIGHT_BROWSERS_PATH: '0' },
+      () => json,
+      lists(seen, ['chromium_headless_shell-1259']),
+      localBrowsersDir,
+    );
+    expect(seen).toEqual([dir]);
+  });
+});
+
 describe('[TLG-14] the e2e run stops early when its browser is missing', () => {
   it('throws the message when PLAYWRIGHT_BROWSERS_PATH holds the wrong build', () => {
     expect(() =>
-      browserCheck({ PLAYWRIGHT_BROWSERS_PATH: '/nix/x' }, () => json, () => ['chromium_headless_shell-1']),
+      browserCheck(
+        { PLAYWRIGHT_BROWSERS_PATH: '/nix/x' },
+        () => json,
+        () => ['chromium_headless_shell-1'],
+      ),
     ).toThrow(/chromium_headless_shell-1259/);
   });
 
   it('passes when the build is there', () => {
     expect(() =>
-      browserCheck({ PLAYWRIGHT_BROWSERS_PATH: '/nix/x' }, () => json, () => ['chromium_headless_shell-1259']),
+      browserCheck(
+        { PLAYWRIGHT_BROWSERS_PATH: '/nix/x' },
+        () => json,
+        () => ['chromium_headless_shell-1259'],
+      ),
     ).not.toThrow();
   });
 
   it('throws the message, not the read error, when the folder does not exist', () => {
     const noDir = () => {
-      throw Object.assign(new Error("ENOENT: no such file or directory, scandir '/nix/x'"), { code: 'ENOENT' });
+      throw Object.assign(new Error("ENOENT: no such file or directory, scandir '/nix/x'"), {
+        code: 'ENOENT',
+      });
     };
     const check = () => browserCheck({ PLAYWRIGHT_BROWSERS_PATH: '/nix/x' }, () => json, noDir);
     expect(check).toThrow(/chromium_headless_shell-1259/);
@@ -52,11 +96,6 @@ describe('[TLG-14] the e2e run stops early when its browser is missing', () => {
 });
 
 describe('[TLG-14, TLG-C03] the path 0 and relative paths', () => {
-  const lists = (seen: string[], entries: string[]) => (dir: string) => {
-    seen.push(dir);
-    return entries;
-  };
-
   it('looks in playwright-core’s .local-browsers folder for 0', () => {
     const seen: string[] = [];
     expect(() =>
@@ -72,7 +111,12 @@ describe('[TLG-14, TLG-C03] the path 0 and relative paths', () => {
 
   it('names the missing build when that folder lacks it', () => {
     expect(() =>
-      browserCheck({ PLAYWRIGHT_BROWSERS_PATH: '0' }, () => json, () => [], () => '/x/.local-browsers'),
+      browserCheck(
+        { PLAYWRIGHT_BROWSERS_PATH: '0' },
+        () => json,
+        () => [],
+        () => '/x/.local-browsers',
+      ),
     ).toThrow(/chromium_headless_shell-1259/);
   });
 
@@ -96,14 +140,10 @@ describe('[TLG-14, TLG-C03] the path 0 and relative paths', () => {
   });
 });
 
-describe('[TLG-14] the unit tests never run the browser check', () => {
-  it('loads the Playwright config without throwing under Vitest, whatever the browsers path', async () => {
-    vi.stubEnv('PLAYWRIGHT_BROWSERS_PATH', '/nonexistent/browsers');
-    vi.resetModules();
-    try {
-      await expect(import('../playwright.config')).resolves.toBeDefined();
-    } finally {
-      vi.unstubAllEnvs();
-    }
+describe('[TLG-14, TLG-C03] the unit tests never run the browser check', () => {
+  it('builds the e2e config without throwing, whatever the browsers path', () => {
+    expect(e2eConfig({ PLAYWRIGHT_BROWSERS_PATH: '/nonexistent/browsers' }).projects).toHaveLength(
+      2,
+    );
   });
 });

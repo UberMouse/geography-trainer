@@ -44,6 +44,7 @@ describe('[TLG-08] verify runs the e2e tests for the change', () => {
     'index.html',
     'vite.config.ts',
     'playwright.config.ts',
+    'scripts/e2e-config.ts',
     'package-lock.json',
     'e2e/sessionHelpers.ts',
     'e2e/fixtures/eox-tile.jpg',

@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import config from '../playwright.config';
+import { e2eConfig } from './e2e-config';
+
+const config = e2eConfig(process.env);
 
 const E2E = fileURLToPath(new URL('../e2e/', import.meta.url));
 

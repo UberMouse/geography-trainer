@@ -19,6 +19,7 @@ export const SHARED: RegExp[] = [
   /^index\.html$/,
   /^vite\.config\.ts$/,
   /^playwright\.config\.ts$/,
+  /^scripts\/e2e-config\.ts$/,
   /^package\.json$/,
   /^package-lock\.json$/,
   /^tsconfig[^/]*\.json$/,
