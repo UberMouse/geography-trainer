@@ -152,6 +152,7 @@ guessKm(targetId, target, id, guess): number   // 0 when id === targetId, else b
   `over: 'won'` when `id === targetId`. `gaveUp` is ignored once `over` is set. `flagged` is ignored
   unless `over` is set, or when the item is already flagged.
 - The page computes `km` before dispatching; the reducer never measures.
+- The game lives only in React state, never in `sessionStorage`, `localStorage` or IndexedDB.
 
 Also in `src/pages/hotColdView.ts`, the page's pure rules for which country the globe names (GAM-C08):
 
@@ -164,7 +165,6 @@ hotColdMarkerText(state, id, nameOf): string                            // `<nam
 `state` is the `targetId`, `guesses` and `over` of a `HotColdState`; `hovered` is `rowHovered`
 when it counts, else `globeHovered`; `shownCountry` is `hovered` when it counts, else `selected`
 when it counts, else `null`.
-- The game lives only in React state, never in `sessionStorage`, `localStorage` or IndexedDB.
 
 ### GAM-C08 The Hot & Cold page
 Up: GAM-10, GAM-11, GAM-13, GAM-14, GAM-15, GAM-16, GAM-17, GAM-18
