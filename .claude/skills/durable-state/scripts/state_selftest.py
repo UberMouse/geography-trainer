@@ -126,8 +126,31 @@ def cases(root):
     rc, out = run(d, "inflight", "add", "agent", "agent-1", "T02 fixer")
     check("inflight add with a known id replaces that entry",
           [e["what"] for e in read(d)["inFlight"]] == ["plannotator on /abs/a.md", "T02 fixer"] and "replaced" in out, out)
-    rc, out = run(d, "inflight", "add", "shell", "b1", "x")
-    check("an unknown inFlight kind is refused", rc == 2, out)
+    rc, out = run(d, "inflight", "add", "bash", "b1", "x")
+    check("an unknown inFlight kind is refused, listing the valid kinds",
+          rc == 2 and "shell" in out and "monitor" in out, out)
+    rc, out = run(d, "inflight", "add", "shell", "b1", "verify run")
+    check("inflight add accepts the shell kind",
+          rc == 0 and {"kind": "shell", "id": "b1", "what": "verify run"} in read(d)["inFlight"], out)
+    rc, out = run(d, "inflight", "rm", "shell", "b1")
+    check("inflight rm <kind> <id> ignores the kind", rc == 0 and "removed b1" in out, out)
+    run(d, "inflight", "add", "shell", "b2", "again")
+    rc, out = run(d, "inflight", "remove", "b2")
+    check("inflight remove is an alias of rm", rc == 0 and "removed b2" in out, out)
+    before = raw(d)
+    rc, out = run(d, "inflight", "rm", "bogus", "b2")
+    check("inflight rm with an unknown kind then an id is refused, listing the kinds",
+          rc == 2 and raw(d) == before and "monitor" in out, out)
+    rc, out = run(d, "task", "T01", "status=in_progress")
+    check("status in_progress is stored as in-progress, with a note",
+          rc == 0 and read(d)["tasks"][0]["status"] == "in-progress" and "in-progress" in out, out)
+    rc, out = run(d, "task", "T01", "status=in progress")
+    check("status 'in progress' is stored as in-progress",
+          rc == 0 and read(d)["tasks"][0]["status"] == "in-progress", out)
+    rc, out = run(d, "task", "T01", "status=finished")
+    check("an unknown status is still refused, listing the valid ones",
+          rc == 2 and "blocked-needs-human" in out, out)
+    run(d, "task", "T01", "status=done")
     rc, out = run(d, "inflight", "rm", "agent-9")
     check("rm of an id not listed is reported, not an error", rc == 0 and "nothing removed" in out, out)
     run(d, "inflight", "rm", "agent-1")

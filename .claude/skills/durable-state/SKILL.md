@@ -52,7 +52,7 @@ resume so you know to read them.
 | `invariants` | rules of the owner skill that drift after compaction; the hook prints them on every resume |
 | `loop` | ≤4 lines: the repeating procedure you are executing |
 | `tasks` | `[{id, title, status, …owner fields}]`, `status` ∈ `pending` / `in-progress` / `done` / `blocked-needs-human` / `skipped` |
-| `inFlight` | `[{kind: "agent"\|"workflow"\|"gate"\|"monitor", id, what}]`: everything running that will notify you |
+| `inFlight` | `[{kind: "agent"\|"workflow"\|"gate"\|"monitor"\|"shell", id, what}]`: everything running that will notify you (`shell`: a background Bash command, such as a verify run with `run_in_background`, which notifies on exit) |
 | `openGate` | `null` or `{kind, doc, taskId?}`: a human-input surface (plannotator, a review) left open |
 | `decisionsLog` | **absolute** path to a decisions log (e.g. autonomous mode's), or `null` |
 | `notes` | `[string]`: facts worth surviving a compaction that fit nowhere else ("PR #123 opened", "main was red on X before we started") |

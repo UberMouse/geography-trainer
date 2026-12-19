@@ -15,13 +15,19 @@
 # A candidate is removed only when it holds nothing:
 #   - `git status --porcelain` is empty: no modified or untracked files (ignored files such as
 #     node_modules, dist and test-results don't count, as for `git worktree remove`);
-#   - every commit on HEAD is also reachable from some other branch or remote ref, so the branch
-#     adds nothing (an agent's commits that were merged into main count as safe);
+#   - every commit on HEAD is either reachable from some other branch or remote ref, or has a
+#     patch-equivalent commit on the default branch (`git cherry <default> HEAD` prints no `+` for
+#     it: it landed by rebase or cherry-pick), so the branch adds nothing. The default branch is
+#     origin/HEAD's target, as worktree-create.sh finds it, else `main`; the local branch and
+#     origin's are both tried;
 #   - it is not locked, unless it is the stopping agent's own worktree.
 # A background node_modules install (worktree-setup.sh) still running for a candidate is
 # stopped first: its agent is done, so the install is wasted.
 # Then: `git worktree remove` (no --force) and `git branch -D` of its `worktree-agent-*` branch,
-# which the reachability check has just shown holds nothing unique.
+# which the checks have just shown holds nothing unique.
+#
+# Log: one line per removal and per stopped setup, and ONE summary line for all the worktrees kept
+# (`kept 3: agent-x (reason), …`; nothing when none were kept).
 #
 # Usage: hook JSON on stdin (may be empty or absent for a plain sweep); `--dry-run` reports
 # only. Never fails the hook: exits 0. Log lines carry the greppable tag [worktree-setup].
@@ -75,21 +81,45 @@ finished_by_meta() { # name -> 0 if a meta file for this worktree says finished
   return 1
 }
 
+# The default branch refs to look for patch-equivalent commits on: the local branch and origin's.
+default_branch=$(git -C "$root" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true)
+default_branch=${default_branch#origin/}
+[[ -n "$default_branch" ]] || default_branch=main
+declare -a default_refs=()
+for ref in "refs/heads/$default_branch" "refs/remotes/origin/$default_branch"; do
+  git -C "$root" rev-parse --verify --quiet "$ref^{commit}" >/dev/null 2>&1 && default_refs+=("$ref")
+done
+
 holds_nothing() { # dir branch -> 0 if clean and no unique commits; prints the reason otherwise
   local dir=$1 branch=$2
   if [[ -n "$(git -C "$dir" status --porcelain 2>/dev/null)" ]]; then
     echo "has uncommitted or untracked files"; return 1
   fi
-  local -a others
+  local -a others uniq_shas
   mapfile -t others < <(git -C "$root" for-each-ref --format='%(refname)' refs/heads refs/remotes \
     | grep -vxF "refs/heads/$branch")
-  local unique
-  unique=$(git -C "$dir" rev-list --count HEAD --not "${others[@]}" 2>/dev/null) || { echo "cannot read its history"; return 1; }
-  if ((unique > 0)); then
-    echo "has $unique commit(s) on no other branch"; return 1
+  uniq_shas=($(git -C "$dir" rev-list HEAD --not "${others[@]}" 2>/dev/null)) \
+    || { echo "cannot read its history"; return 1; }
+  ((${#uniq_shas[@]})) || return 0
+  # A commit on no other branch is still safe when a default branch has a patch-equivalent one:
+  # `git cherry <default> HEAD` marks it `-` (a `+` is a commit with no equivalent there).
+  local ref line sha n
+  local -A unsafe=()
+  for sha in "${uniq_shas[@]}"; do unsafe[$sha]=1; done
+  for ref in "${default_refs[@]}"; do
+    while IFS= read -r line; do
+      [[ "$line" == "- "* ]] && unset "unsafe[${line#- }]"
+    done < <(git -C "$dir" cherry "$ref" HEAD 2>/dev/null)
+  done
+  n=${#unsafe[@]}
+  if ((n > 0)); then
+    echo "has $n commit(s) on no other branch"; return 1
   fi
   return 0
 }
+
+kept_names=()
+keep() { kept_names+=("$1 ($2)"); } # name reason
 
 # Lock state per worktree path, from git's porcelain listing.
 declare -A locked
@@ -115,7 +145,7 @@ for dir in "$wt_root"/agent-*/; do
     continue # its agent may still be running, or left no record: leave it
   fi
   if [[ -n "${locked[$real]:-}" ]] && ((!is_stopping)); then
-    log "keeping $name: locked"
+    keep "$name" locked
     continue
   fi
 
@@ -131,7 +161,7 @@ for dir in "$wt_root"/agent-*/; do
       kill -TERM -- "-$setup_pid" 2>/dev/null || kill -TERM "$setup_pid" 2>/dev/null
       for ((i = 0; i < 50; i++)); do kill -0 "$setup_pid" 2>/dev/null || break; sleep 0.2; done
       if kill -0 "$setup_pid" 2>/dev/null; then
-        log "keeping $name for now: its setup did not stop"
+        keep "$name" "its setup did not stop"
         continue
       fi
     fi
@@ -139,7 +169,7 @@ for dir in "$wt_root"/agent-*/; do
 
   branch=$(git -C "$real" symbolic-ref --quiet --short HEAD 2>/dev/null || true)
   if ! reason=$(holds_nothing "$real" "$branch"); then
-    log "keeping $name: $reason"
+    keep "$name" "$reason"
     continue
   fi
 
@@ -161,4 +191,8 @@ for dir in "$wt_root"/agent-*/; do
   fi
 done
 ((removed)) && log "removed $removed worktree(s)"
+if ((${#kept_names[@]})); then
+  summary=$(printf "%s, " "${kept_names[@]}")
+  log "kept ${#kept_names[@]}: ${summary%, }"
+fi
 exit 0

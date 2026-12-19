@@ -8,7 +8,8 @@
 # 1. Create, matching the default: `<repo>/.claude/worktrees/<name>` on a new branch
 #    `worktree-<name>`, based per `worktree.baseRef` (read from the user, project and local
 #    settings, later wins; default "fresh"): "fresh" = origin/<default branch> after a bounded
-#    fetch, falling back to HEAD with no remote; "head" = HEAD of the directory the hook ran in.
+#    fetch, or the local <default branch> when that already contains origin's (this repo merges
+#    into local main and pushes only sometimes), falling back to HEAD with no remote; "head" = HEAD of the directory the hook ran in.
 #    A name whose worktree already exists is reused (setup still runs, skipping what's done).
 # 2. Set up, in the background: when there's a package-lock.json and no finished install yet,
 #    start worktree-setup.sh detached (node_modules from a matching checkout, else npm ci; then a
@@ -82,11 +83,18 @@ else
         || log "fetch of origin/$default_branch failed or timed out; using the cached ref"
       if git -C "$root" rev-parse --verify --quiet "$default_ref^{commit}" >/dev/null; then
         base=$default_ref
+        # This repo merges into the local branch and pushes it only sometimes: when the local
+        # branch already contains origin's, it is the newer base.
+        if git -C "$root" merge-base --is-ancestor "$default_ref" "refs/heads/$default_branch" 2>/dev/null; then
+          base="refs/heads/$default_branch"
+        fi
       fi
     fi
   fi
   base_sha=$(git -C "$base_dir" rev-parse --verify "$base^{commit}") || die "cannot resolve base $base"
-  log "creating $dir on $branch from ${base#refs/remotes/} ($mode, ${base_sha:0:7})"
+  base_label=${base#refs/remotes/}
+  [[ "$base" != refs/heads/* ]] || base_label="local ${base#refs/heads/}"
+  log "creating $dir on $branch from $base_label ($mode, ${base_sha:0:7})"
   mkdir -p "$(dirname "$dir")"
   git -C "$root" worktree add --quiet -b "$branch" "$dir" "$base_sha" >&2 \
     || die "git worktree add failed"

@@ -71,8 +71,28 @@ wt="$repo/.claude/worktrees/foo"
 check "fresh: exits 0" '[[ $rc == 0 ]]'
 check "fresh: stdout is exactly the path" '[[ "$out" == "$wt" ]]'
 check "fresh: branch worktree-foo" '[[ "$(git -C "$wt" symbolic-ref --short HEAD)" == worktree-foo ]]'
-check "fresh: based on origin/main" '[[ "$(git -C "$wt" rev-parse HEAD)" == "$sha_a" ]]'
+check "fresh: local main is ahead of origin/main, so based on local main" \
+  '[[ "$(git -C "$wt" rev-parse HEAD)" == "$sha_b" ]] && grep -q "from local main" "$tmp/err"'
 check "fresh: no npm run without a lockfile" '[[ ! -f "$tmp/npm.log" ]]'
+
+# --- fresh, with local main behind or diverged from origin/main: based on origin/main ---
+git init -q --bare "$tmp/origin2.git"
+git clone -q "$tmp/origin2.git" "$tmp/seed2" 2>/dev/null
+(cd "$tmp/seed2" && echo a >a && git add a && git commit -qm A && git push -q origin main)
+git clone -q "$tmp/origin2.git" "$tmp/repo2"
+repo2=$(cd "$tmp/repo2" && pwd -P)
+sha_a2=$(git -C "$repo2" rev-parse HEAD)
+(cd "$tmp/seed2" && echo d >d && git add d && git commit -qm D && git push -q origin main)
+sha_d2=$(git -C "$tmp/seed2" rev-parse HEAD)
+run_create "$repo2" behind
+check "fresh: local main behind origin/main, so based on origin/main" \
+  '[[ $rc == 0 && "$(git -C "$repo2/.claude/worktrees/behind" rev-parse HEAD)" == "$sha_d2" ]] && grep -q "from origin/main" "$tmp/err"'
+(cd "$repo2" && git reset -q --hard "$sha_a2" && echo e >e && git add e && git commit -qm E)
+run_create "$repo2" diverged
+check "fresh: local main diverged from origin/main, so based on origin/main" \
+  '[[ $rc == 0 && "$(git -C "$repo2/.claude/worktrees/diverged" rev-parse HEAD)" == "$sha_d2" ]]'
+wait_setup "$repo2/.claude/worktrees/behind"
+wait_setup "$repo2/.claude/worktrees/diverged"
 
 # --- head via project-local settings, from inside another worktree ---
 printf '{"worktree":{"baseRef":"head"}}\n' >"$repo/.claude/settings.local.json"
@@ -227,6 +247,23 @@ check "cleanup: an unmerged commit keeps it" 'kept agent-commit && grep -q "1 co
 run_stop agent-lockedstop
 check "cleanup: the stopping agent's own lock does not keep it" 'gone agent-lockedstop'
 
+# A commit cherry-picked onto main (a different commit, the same patch) counts as landed; one with
+# no equivalent does not.
+make_agent agent-picked true
+(cd "$agent_dir" && echo p >p && git add p && git commit -qm P)
+(cd "$repo" && echo q >q && git add q && git commit -qm Q && git cherry-pick -x worktree-agent-picked >/dev/null)
+make_agent agent-unpicked true
+(cd "$agent_dir" && echo u >u && git add u && git commit -qm U)
+(cd "$agent_dir" && echo v >v && git add v && git commit -qm V)
+(cd "$repo" && git cherry-pick worktree-agent-unpicked~1 >/dev/null)
+(cd "$repo" && bash "$cleanup" </dev/null 2>"$tmp/err")
+check "cleanup: a finished agent whose commit was cherry-picked onto main is removed, branch included" 'gone agent-picked'
+check "cleanup: a commit with no equivalent on main keeps it (one of its two is picked)" 'kept agent-unpicked'
+check "cleanup: the kept worktrees come in ONE summary line naming each with its reason" \
+  '[[ "$(grep -c "cleanup: kept " "$tmp/err")" == 1 ]] && grep -q "cleanup: kept [0-9]*: .*agent-unpicked (has 1 commit(s) on no other branch)" "$tmp/err" && grep -q "agent-locked (locked)" "$tmp/err" && ! grep -q "keeping" "$tmp/err"'
+(cd "$repo" && bash "$cleanup" </dev/null 2>"$tmp/err")
+check "cleanup: a second sweep is just as short" '[[ "$(wc -l <"$tmp/err")" == 1 ]]'
+
 make_agent agent-installing false
 st=$(setup_state "$agent_dir")
 setsid -f bash -c 'echo $$ >"$1"; exec sleep 60' _ "$st/pending" </dev/null >/dev/null 2>&1
@@ -239,7 +276,7 @@ check "cleanup: a still-running install is stopped and the worktree removed" \
 jq -n '{spawnedWithWorktree:false}' >"$subagents/agent-noworktree.meta.json"
 run_stop agent-noworktree
 check "cleanup: agent without a worktree is a no-op" '[[ $rc == 0 ]] && kept agent-dirty && kept agent-running'
-bash "$cleanup" </dev/null 2>"$tmp/err"
+(cd "$repo" && bash "$cleanup" </dev/null 2>"$tmp/err")
 check "cleanup: plain sweep with no stdin exits 0" '[[ $? == 0 ]]'
 
 if ((fails)); then

@@ -5,11 +5,14 @@
 
     set <dotted.key> <value>              phase, openGate, a nested owner field (`gates.B`)
     task <id> <key>=<value> …             a task's status or any field; adds the task if absent
-    inflight add <kind> <id> <what…>      kind: agent | workflow | gate | monitor; same id replaces
-    inflight rm <id>                      a missing id is reported, not an error
+    inflight add <kind> <id> <what…>      kind: agent | workflow | gate | monitor | shell; same id
+                                          replaces (shell: a background Bash command that notifies on exit)
+    inflight rm <id>                      a missing id is reported, not an error; `remove` is an
+                                          alias, and `rm <kind> <id>` ignores the kind
     note <text…>                          appends to `notes`
     claim                                 sessionId := $CLAUDE_CODE_SESSION_ID (resume step 2)
 
+A task status written `in_progress` or `in progress` is stored as `in-progress`, with a note.
 A <value> is JSON when it parses as JSON (`null`, `3`, `{"kind":"gateA"}`), otherwise the literal
 string; `--string` makes it a string whatever it looks like. `task --in layers` edits `layers[]`.
 
@@ -37,7 +40,8 @@ import tempfile
 # Mirror SKILL.md's *Generic fields* table (`tasks` and `inFlight` rows), which is the source:
 # change them with it.
 TASK_STATUSES = {"pending", "in-progress", "done", "blocked-needs-human", "skipped"}
-INFLIGHT_KINDS = {"agent", "workflow", "gate", "monitor"}
+INFLIGHT_KINDS = {"agent", "workflow", "gate", "monitor", "shell"}
+STATUS_ALIASES = {"in_progress", "in progress"}
 
 
 class Refused(Exception):
@@ -152,18 +156,22 @@ def cmd_task(state, a):
     if not isinstance(lst, list):
         raise Refused(f"{a.list} is not an array")
     pairs = []
+    notes = []
     for kv in a.fields:
         k, sep, v = kv.partition("=")
         if not sep or not k:
             raise Refused(f"expected key=value, got {kv!r}")
         val = parse_value(v, a.string)
+        if k == "status" and a.list == "tasks" and isinstance(val, str) and val in STATUS_ALIASES:
+            notes.append(f"status {val!r} stored as 'in-progress'")
+            val = "in-progress"
         if k == "status" and a.list == "tasks" and not (isinstance(val, str) and val in TASK_STATUSES):
             raise Refused(f"status {val!r} is not one of {', '.join(sorted(TASK_STATUSES))}")
         if k == "id":
             raise Refused("the id is the first argument, not a field")
         pairs.append((k, val))
     entry = next((t for t in lst if same_id(t, a.id)), None)
-    out = []
+    out = notes
     if entry is None:
         entry = {"id": a.id}
         lst.append(entry)
@@ -176,6 +184,15 @@ def cmd_task(state, a):
 
 
 def cmd_inflight(state, a):
+    if a.op == "remove":
+        a.op = "rm"
+    if a.op == "rm":
+        if len(a.ids) == 2 and a.ids[0] in INFLIGHT_KINDS:
+            a.ids = a.ids[1:]  # `rm <kind> <id>`: the kind is not needed
+        if len(a.ids) != 1:
+            raise Refused("inflight rm takes <id>, or <kind> <id> with kind one of "
+                          f"{', '.join(sorted(INFLIGHT_KINDS))}; got {' '.join(a.ids)!r}")
+        a.id = a.ids[0]
     lst = state.get("inFlight")
     if not isinstance(lst, list):
         if "inFlight" in state and lst is not None:
@@ -233,8 +250,9 @@ def main(argv):
     ia.add_argument("kind")
     ia.add_argument("id")
     ia.add_argument("what", nargs="+")
-    ir = isub.add_parser("rm")
-    ir.add_argument("id")
+    for name in ("rm", "remove"):
+        ir = isub.add_parser(name)
+        ir.add_argument("ids", nargs="+", metavar="id")
     n = sub.add_parser("note")
     n.add_argument("text", nargs="+")
     sub.add_parser("claim")
