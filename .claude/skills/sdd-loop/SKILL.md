@@ -109,9 +109,11 @@ resume hook, handoff). What sdd-loop adds:
 ## Resuming — after compaction, a resume, or a handoff
 
 After compaction the harness may re-attach this skill truncated, or not at all. Whatever you
-remember about the loop, re-read it:
+remember about the loop, re-read it. **`Read` `LOOP-CARD.md` beside this file first**: one screen
+with the phases, what each needs from `state.json`, and each gate. Open the sections of this file
+only for the step you are on; the steps below are the full version of its first part.
 
-1. `Read` this file's §3 (the loop) and `references/dispatch-templates.md` beside it, then
+1. Before dispatching in §3, `Read` this file's §3 (the loop) and `references/dispatch-templates.md` beside it. Then
    follow `.claude/skills/durable-state/SKILL.md` §Resuming (Read `.durable-state/state.json`;
    check `inFlight`). Its `standingInstructions` are the user's words and still bind; its
    `criteria` are the spec.
