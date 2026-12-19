@@ -33,7 +33,8 @@
 # only. Never fails the hook: exits 0. Log lines carry the greppable tag [worktree-setup].
 set -uo pipefail
 
-log() { printf '[worktree-setup] cleanup: %s\n' "$*" >&2; }
+LOG_PREFIX='cleanup:'
+source "$(dirname "${BASH_SOURCE[0]}")/hook-common.sh"
 
 dry_run=0
 [[ "${1:-}" == --dry-run ]] && dry_run=1
@@ -57,8 +58,7 @@ if [[ -n "$stop_transcript" ]]; then
   [[ -n "$stop_dir" && -d "$stop_dir" ]] && cwd=$stop_dir
 fi
 
-common_dir=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
-root=$(cd "$common_dir/.." && pwd -P)
+repo_root "$cwd" || exit 0
 wt_root="$root/.claude/worktrees"
 [[ -d "$wt_root" ]] || exit 0
 [[ -n "$stop_dir" ]] && stop_dir=$(cd "$stop_dir" 2>/dev/null && pwd -P || echo "$stop_dir")
@@ -108,13 +108,18 @@ holds_nothing() { # dir branch -> 0 if clean and no unique commits; prints the r
   for sha in "${uniq_shas[@]}"; do unsafe[$sha]=1; done
   # git's patch-id ignores whitespace, so a `-` is only a candidate: it counts as landed when a
   # commit on the default branch also has the same whitespace-sensitive patch-id (`--verbatim`).
+  # The default branch's verbatim patch-ids are built on the first `-` line, not before: most
+  # worktrees have none.
   local base ids
   for ref in "${default_refs[@]}"; do
     base=$(git -C "$dir" merge-base "$ref" HEAD 2>/dev/null) || continue
-    ids=$(git -C "$dir" log -p --no-merges --format='commit %H' "$base..$ref" 2>/dev/null \
-      | git -C "$dir" patch-id --verbatim | cut -d' ' -f1)
+    ids=""
     while IFS= read -r line; do
       [[ "$line" == "- "* ]] || continue
+      if [[ -z "$ids" ]]; then
+        ids=$(git -C "$dir" log -p --no-merges --format='commit %H' "$base..$ref" 2>/dev/null \
+          | git -C "$dir" patch-id --verbatim | cut -d' ' -f1)
+      fi
       sha=${line#- }
       pid=$(git -C "$dir" show --format='commit %H' "$sha" 2>/dev/null | git -C "$dir" patch-id --verbatim | cut -d' ' -f1)
       [[ -n "$pid" ]] && grep -qxF "$pid" <<<"$ids" && unset "unsafe[$sha]"

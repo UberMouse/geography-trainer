@@ -13,16 +13,13 @@
 # Stdin is the hook JSON (`worktree_path`, ...). Progress lines carry the tag [worktree-setup].
 set -euo pipefail
 
-log() { printf '[worktree-setup] %s\n' "$*" >&2; }
-die() { log "error: $*"; exit 1; }
+source "$(dirname "${BASH_SOURCE[0]}")/hook-common.sh"
 
 path=$(jq -r '.worktree_path // empty')
 [[ -n "$path" ]] || die "no worktree_path on stdin"
 [[ -d "$path" ]] || { log "$path is already gone"; exit 0; }
 
-common_dir=$(git -C "$path" rev-parse --path-format=absolute --git-common-dir) \
-  || die "$path is not a git worktree"
-root=$(cd "$common_dir/.." && pwd -P)
+repo_root "$path" || die "$path is not a git worktree"
 real=$(cd "$path" && pwd -P)
 [[ "$real" == "$root/.claude/worktrees/"* ]] || die "refusing to remove $real: not under $root/.claude/worktrees/"
 

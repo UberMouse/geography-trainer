@@ -29,7 +29,8 @@
 set -uo pipefail
 
 dir=${1:?usage: worktree-setup.sh DIR}
-log() { printf '[worktree-setup] %s %s\n' "$(date +%T)" "$*" >&2; }
+LOG_TIME=1
+source "$(dirname "${BASH_SOURCE[0]}")/hook-common.sh"
 
 gitdir=$(git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null) || { log "error: $dir is not a worktree"; exit 1; }
 state="$gitdir/worktree-setup"

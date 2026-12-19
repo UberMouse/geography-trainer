@@ -23,8 +23,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-log() { printf '[worktree-setup] %s\n' "$*" >&2; }
-die() { log "error: $*"; exit 1; }
+source "$here/hook-common.sh"
 
 input=$(cat)
 name=$(jq -r '.name // empty' <<<"$input")
@@ -37,9 +36,7 @@ cwd=$(jq -r '.cwd // empty' <<<"$input")
 [[ "/$name/" != *"/../"* && "/$name/" != *"/./"* ]] || die "invalid worktree name: $name"
 
 # The main checkout's root, from wherever the hook ran (the main checkout or another worktree).
-common_dir=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir) \
-  || die "not inside a git repository: $cwd"
-root=$(cd "$common_dir/.." && pwd -P)
+repo_root "$cwd" || die "not inside a git repository: $cwd"
 dir="$root/.claude/worktrees/$name"
 branch="worktree-$name"
 
