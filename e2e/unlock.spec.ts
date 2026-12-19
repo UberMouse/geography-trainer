@@ -1,6 +1,8 @@
 import { GATE_WAVE1_MASTERED_COUNTRIES } from '../src/engine/config';
+import { gateAndNameText, gateShutText } from '../src/pages/drillView';
+import { NOT_FOUND_TEXT } from '../src/pages/messages';
 import { appBar, expect, test, type Page } from './test';
-import { globeReady, hook, type LngLat } from './globeHook';
+import { globeReady, hook, twoFrames, type LngLat } from './globeHook';
 import {
   answer,
   current,
@@ -117,14 +119,6 @@ test('[SCR-06] tapping a country on the globe on /progress goes to its page', { 
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Germany', WAIT);
 });
 
-/** Two frames, so the globe has drawn its dots where the camera now is (taps are hit-tested on them). */
-const twoFrames = (page: Page) =>
-  page.evaluate(() => {
-    const frame = (globalThis as unknown as { requestAnimationFrame(cb: () => void): void })
-      .requestAnimationFrame;
-    return new Promise<void>((done) => frame(() => frame(done)));
-  });
-
 // Bonaire, in open sea: 6 px off is on the dot as drawn; 11 px off is beside it, in no country.
 for (const px of [6, 11]) {
   test(`[GLB-18, SCR-06] a tap ${px}px off a point-only country's dot, beside its few-km disc, goes to its page`, async ({
@@ -229,7 +223,7 @@ test("[SCR-14, SCR-18] a mastered country's regions wait for the gate", { tag: '
   for (const row of await rows.all()) {
     await expect(row).toHaveAttribute('data-state', 'locked');
     await expect(row).toContainText(
-      `Opens once you've mastered ${GATE_WAVE1_MASTERED_COUNTRIES} countries, 1 so far`,
+      gateShutText(GATE_WAVE1_MASTERED_COUNTRIES, 1),
     );
   }
   // SCR-18: the gate also hides the test-out link.
@@ -263,7 +257,7 @@ test('[SCR-14] a country whose parent is not mastered lists its regions as locke
     await expect(row).toHaveAttribute('data-state', 'locked');
     // Germany has 50+ places, so its gate is GATE_WAVE1_MASTERED_COUNTRIES; no country is mastered.
     await expect(row).toContainText(
-      `Opens once you've mastered Germany and ${GATE_WAVE1_MASTERED_COUNTRIES} countries in all, 0 so far`,
+      gateAndNameText('Germany', GATE_WAVE1_MASTERED_COUNTRIES, 0),
     );
   }
 });
@@ -303,12 +297,12 @@ test('[CUR-05, SCR-15] a country outline stays neutral when a place shares the c
 
 test('[SCR-13] an unknown country or region shows not found with a link back', { tag: '@nogl' }, async ({ page }) => {
   await page.goto('/progress/atlantis');
-  await expect(page.getByText('There is nothing to show at this address.')).toBeVisible(WAIT);
+  await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible(WAIT);
   await page.getByRole('link', { name: 'Back to the world' }).click();
   await expect(page).toHaveURL(/\/progress$/);
 
   await page.goto('/progress/germany/france.paris');
-  await expect(page.getByText('There is nothing to show at this address.')).toBeVisible(WAIT);
+  await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible(WAIT);
   await page.getByRole('link', { name: 'Back to the country' }).click();
   await expect(page).toHaveURL(/\/progress\/germany$/);
 });

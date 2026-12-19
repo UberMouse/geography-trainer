@@ -100,6 +100,14 @@ export const viewport = (page: Page) =>
 export const globeReady = (page: Page) =>
   page.locator('[data-ready="true"]').waitFor({ state: 'attached', timeout: 20_000 });
 
+/** Two frames, so the globe has drawn its dots where the camera now is (taps are hit-tested on them). */
+export const twoFrames = (page: Page) =>
+  page.evaluate(() => {
+    const frame = (globalThis as unknown as { requestAnimationFrame(cb: () => void): void })
+      .requestAnimationFrame;
+    return new Promise<void>((done) => frame(() => frame(done)));
+  });
+
 /** The app's globe once its style has loaded and the hook is there (the imagery may not be). */
 export const globeHooked = (page: Page) =>
   expect

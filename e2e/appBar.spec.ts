@@ -16,12 +16,11 @@ test.describe('[GLB-36, GLB-C17] the app bar', () => {
     for (const path of ['/progress', '/progress/united-states', '/session']) {
       await page.goto(path);
       await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible(WAIT);
-      await expect(link(page, 'Settings')).toBeVisible();
+      await expect(link(page, 'Geography Trainer')).toHaveAttribute('href', '/');
+      await expect(link(page, 'Play')).toHaveAttribute('href', '/play');
+      await expect(link(page, 'Progress')).toHaveAttribute('href', '/progress');
+      await expect(link(page, 'Settings')).toHaveAttribute('href', '/settings');
     }
-    await expect(link(page, 'Geography Trainer')).toHaveAttribute('href', '/');
-    await expect(link(page, 'Play')).toHaveAttribute('href', '/play');
-    await expect(link(page, 'Progress')).toHaveAttribute('href', '/progress');
-    await expect(link(page, 'Settings')).toHaveAttribute('href', '/settings');
     await link(page, 'Settings').click();
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
   });

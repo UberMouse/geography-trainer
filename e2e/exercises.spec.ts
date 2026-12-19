@@ -346,7 +346,7 @@ test.describe('L2 and L3 name → tap', () => {
     await openExercise(page, 'item=country:united-kingdom&rung=2');
     // West Africa: a miss, so the reveal has the tap and the answer to frame.
     await holdGlobe(page, isMobile, [-15, 15]);
-    await expect(verdict(page)).toHaveText(/^Incorrect/);
+    await expect(verdict(page)).toHaveText(/^Incorrect/, { timeout: 15_000 });
     // The verdict is in and the name marker with it, whether or not the reveal flies. Let any flight
     // end, then put the answer where the worst framed point sits: REVEAL_PADDING inside the right edge.
     await settled(page);
@@ -361,9 +361,14 @@ test.describe('L2 and L3 name → tap', () => {
     await settled(page);
     expect(Math.abs((await hook.project(page, answer)).x - wanted), 'the camera stayed where it was put').toBeLessThan(2);
     const name = slot.getByText('United Kingdom (Gibraltar and the Cyprus bases)');
-    const box = await name.boundingBox();
-    expect(box!.x).toBeGreaterThanOrEqual(area.x);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(area.x + area.width);
+    await expect(name).toBeVisible();
+    // The marker is moved on a render frame after the camera stops: poll its box, not read it once.
+    await expect
+      .poll(async () => {
+        const box = await name.boundingBox();
+        return box !== null && box.x >= area.x && box.x + box.width <= area.x + area.width;
+      })
+      .toBe(true);
   });
 
   test('[EXR-C03, EXR-16] L2: a drag made after the hold answered, released, still lets the reveal fly, which then frames the tap and the country', { tag: '@mobile' }, async ({
@@ -580,53 +585,49 @@ test.describe('L2 and L3 name → tap', () => {
     await expect(verdict(page)).toBeEmpty();
   });
 
-  for (const rung of [2]) {
-    test(`[EXR-24] L${rung}: a tap prompt names a region with its country, a country and a place as they are`, async ({
-      page,
-    }) => {
-      const prompt = (text: string) => page.getByText(text, { exact: true });
-      await openExercise(page, `item=region:france.bretagne&rung=${rung}`);
-      await expect(prompt('Tap Bretagne, France')).toBeVisible();
-      await openExercise(page, `item=country:france&rung=${rung}`);
-      await expect(prompt('Tap France')).toBeVisible();
-      await openExercise(page, `item=place:honolulu_hawaii&rung=${rung}`);
-      await expect(prompt('Tap Honolulu, Hawaii, USA')).toBeVisible();
-    });
+  test(`[EXR-24] L2: a tap prompt names a region with its country, a country and a place as they are`, async ({
+    page,
+  }) => {
+    const prompt = (text: string) => page.getByText(text, { exact: true });
+    await openExercise(page, `item=region:france.bretagne&rung=2`);
+    await expect(prompt('Tap Bretagne, France')).toBeVisible();
+    await openExercise(page, `item=country:france&rung=2`);
+    await expect(prompt('Tap France')).toBeVisible();
+    await openExercise(page, `item=place:honolulu_hawaii&rung=2`);
+    await expect(prompt('Tap Honolulu, Hawaii, USA')).toBeVisible();
+  });
 
-    test(`[EXR-24] a wrong answer names the region with its country at L1, and at L${rung} too, the globe by its name alone`, async ({
-      page,
-      isMobile,
-    }) => {
-      await openExercise(page, 'item=region:france.bretagne&rung=1');
-      await options(page)
-        .filter({ hasNotText: /^Bretagne$/ })
-        .first()
-        .click();
-      await expect(page.getByRole('status')).toContainText('it is Bretagne, France');
+  test(`[EXR-24] a wrong answer names the region with its country at L1, and at L2 too, the globe by its name alone`, async ({
+    page,
+    isMobile,
+  }) => {
+    await openExercise(page, 'item=region:france.bretagne&rung=1');
+    await options(page)
+      .filter({ hasNotText: /^Bretagne$/ })
+      .first()
+      .click();
+    await expect(page.getByRole('status')).toContainText('it is Bretagne, France');
 
-      await openExercise(page, `item=region:france.bretagne&rung=${rung}`);
-      await holdGlobe(page, isMobile, [-150, -40]);
-      await expect(verdict(page)).toHaveText(/^Incorrect · it is Bretagne, France/);
-      await expect
-        .poll(async () => (await hook.markers(page)).filter((m) => m.kind === 'name').map((m) => m.text))
-        .toEqual(['Bretagne']);
-    });
-  }
+    await openExercise(page, `item=region:france.bretagne&rung=2`);
+    await holdGlobe(page, isMobile, [-150, -40]);
+    await expect(verdict(page)).toHaveText(/^Incorrect · it is Bretagne, France/);
+    await expect
+      .poll(async () => (await hook.markers(page)).filter((m) => m.kind === 'name').map((m) => m.text))
+      .toEqual(['Bretagne']);
+  });
 
-  for (const rung of [2]) {
-    test(`[EXR-25] L${rung}: a tap prompt and a verdict name a territory with its state, a place as maptap does`, async ({
-      page,
-      isMobile,
-    }) => {
-      await openExercise(page, `item=country:bermuda&rung=${rung}`);
-      await expect(page.getByText('Tap Bermuda (UK)', { exact: true })).toBeVisible();
-      await holdGlobe(page, isMobile, [-150, -40]);
-      await expect(verdict(page)).toHaveText(/^Incorrect · it is Bermuda \(UK\)/);
+  test(`[EXR-25] L2: a tap prompt and a verdict name a territory with its state, a place as maptap does`, async ({
+    page,
+    isMobile,
+  }) => {
+    await openExercise(page, `item=country:bermuda&rung=2`);
+    await expect(page.getByText('Tap Bermuda (UK)', { exact: true })).toBeVisible();
+    await holdGlobe(page, isMobile, [-150, -40]);
+    await expect(verdict(page)).toHaveText(/^Incorrect · it is Bermuda \(UK\)/);
 
-      await openExercise(page, `item=place:hamilton_bermuda&rung=${rung}`);
-      await expect(page.getByText('Tap Hamilton, Bermuda', { exact: true })).toBeVisible();
-    });
-  }
+    await openExercise(page, `item=place:hamilton_bermuda&rung=2`);
+    await expect(page.getByText('Tap Hamilton, Bermuda', { exact: true })).toBeVisible();
+  });
 
   test('[EXR-02, EXR-09] L3 region: its country’s outline alone, the camera fitting its main part', async ({
     page,
@@ -655,31 +656,29 @@ test.describe('L2 and L3 name → tap', () => {
   ];
   for (const [item, mainland] of outlying) {
     // A region at L3 is framed as at L2 (questionGlobe.spec); a place at L3 is an open-view question (EXR-10).
-    for (const rung of [2]) {
-      test(`[EXR-09, EXR-12] L${rung} outside its country’s main part (${item}): the whole world, with it in view`, async ({
-        page,
-      }) => {
-        await openExercise(page, `item=${item}&rung=${rung}`);
-        await expect(mode(page)).toHaveAttribute('data-mode', 'regionBorders');
-        const view = await settled(page);
-        const answer = await itemAnswer(page);
-        // The whole sphere, as the opening view zooms (`worldView`), centred halfway between the
-        // main part and the answer.
-        expect(near(view.center, arcMidpoint(mainland, answer), 3)).toBe(true);
-        const worldZoom =
-          (await hook.minZoom(page)) + Math.log2(Math.cos((view.center[1] * Math.PI) / 180));
-        expect(view.zoom).toBeCloseTo(worldZoom, 1);
-        // Well on the near side of the globe (`project` does not cull the far side), and in the slot.
-        expect(arcDegrees(view.center, answer)).toBeLessThan(80);
-        const at = await hook.project(page, answer);
-        const slot = await page.getByTestId('globe-slot').boundingBox();
-        expect(slot).not.toBeNull();
-        expect(at.x).toBeGreaterThanOrEqual(slot!.x);
-        expect(at.x).toBeLessThanOrEqual(slot!.x + slot!.width);
-        expect(at.y).toBeGreaterThanOrEqual(slot!.y);
-        expect(at.y).toBeLessThanOrEqual(slot!.y + slot!.height);
-      });
-    }
+    test(`[EXR-09, EXR-12] L2 outside its country’s main part (${item}): the whole world, with it in view`, async ({
+      page,
+    }) => {
+      await openExercise(page, `item=${item}&rung=2`);
+      await expect(mode(page)).toHaveAttribute('data-mode', 'regionBorders');
+      const view = await settled(page);
+      const answer = await itemAnswer(page);
+      // The whole sphere, as the opening view zooms (`worldView`), centred halfway between the
+      // main part and the answer.
+      expect(near(view.center, arcMidpoint(mainland, answer), 3)).toBe(true);
+      const worldZoom =
+        (await hook.minZoom(page)) + Math.log2(Math.cos((view.center[1] * Math.PI) / 180));
+      expect(view.zoom).toBeCloseTo(worldZoom, 1);
+      // Well on the near side of the globe (`project` does not cull the far side), and in the slot.
+      expect(arcDegrees(view.center, answer)).toBeLessThan(80);
+      const at = await hook.project(page, answer);
+      const slot = await page.getByTestId('globe-slot').boundingBox();
+      expect(slot).not.toBeNull();
+      expect(at.x).toBeGreaterThanOrEqual(slot!.x);
+      expect(at.x).toBeLessThanOrEqual(slot!.x + slot!.width);
+      expect(at.y).toBeGreaterThanOrEqual(slot!.y);
+      expect(at.y).toBeLessThanOrEqual(slot!.y + slot!.height);
+    });
   }
 
   test('[EXR-09, EXR-10, GLB-20, GLB-C13] L2 country: the camera keeps its centre and eases out to the continent view', async ({

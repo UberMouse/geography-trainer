@@ -485,8 +485,8 @@ export async function seedFinishedSessionRun(page: Page) {
 /**
  * Saves (SES-C05) the run of a session of 21 questions with 20 answered (15 right) and
  * `country:argentina` the last one to ask (due at L1: `writeOneCountryDueAtL1`). The page must
- * already be on the app's origin, and the session not yet open. `asks` lists only the country
- * still queued, so after its answer a reload finds progress for every item asked.
+ * already be on the app's origin, and the session not yet open. `asks` is left empty: the
+ * app adds a key only when an item is answered, and the queued country is not yet.
  */
 export async function seedRunAtLastQuestion(page: Page) {
   const run = {
@@ -494,7 +494,7 @@ export async function seedRunAtLastQuestion(page: Page) {
     answered: 20,
     graded: 20,
     correct: 15,
-    asks: { 'country:argentina': 0 },
+    asks: {},
     itemTotal: 21,
   };
   await saveSessionRun(page, { run, mastered: [], testable: [] });

@@ -1,3 +1,4 @@
+import { siblingRegionsText } from '../src/pages/drillView';
 import { hook, type LngLat } from './globeHook';
 import {
   progressRow,
@@ -161,7 +162,7 @@ test('[SCR-13, SCR-14] a region with no places has its own page, and its row wai
   const list = page.getByTestId('drill-list');
   const wanChai = list.locator('li[data-item-id="region:china.wan-chai"]');
   await expect(wanChai).toHaveAttribute('data-state', 'locked');
-  await expect(wanChai).toContainText("Opens once you've mastered China's 35 regions with places, 0 so far");
+  await expect(wanChai).toContainText(siblingRegionsText('China', 35, 0));
   await expect(list.locator('li[data-item-id="region:china.guangdong"]')).toHaveAttribute('data-state', 'new');
 
   await wanChai.getByRole('link', { name: 'Wan Chai' }).click();

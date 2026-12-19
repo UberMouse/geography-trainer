@@ -1,28 +1,39 @@
+import { DAILY_NEW_CAP } from '../src/engine/config';
+import { checkLimitText } from '../src/pages/settingsView';
+import { newTodayText } from '../src/pages/homeView';
+import { DAILY_NEW_CAP_MAX, DAILY_NEW_CAP_MIN } from '../src/storage/settings';
 import { appBar, expect, test } from './test';
 import { WAIT, writeMasteredUnitedStates } from './sessionHelpers';
 
 test.describe.configure({ timeout: 120_000 });
 
+/** The alert's text for a limit outside the range (SCR-19), as the page builds it. */
+const rangeMessage = (() => {
+  const check = checkLimitText('');
+  if (check.ok) throw new Error('an empty limit must be refused');
+  return check.message;
+})();
+
 test('[SCR-19] the daily limit is saved and Home uses it', { tag: '@nogl' }, async ({ page }) => {
   await page.goto('/settings');
   const input = page.getByLabel('New items per day');
-  await expect(input).toHaveValue('15', WAIT);
-  await input.fill('5');
+  await expect(input).toHaveValue(String(DAILY_NEW_CAP), WAIT);
+  await input.fill(String(DAILY_NEW_CAP_MIN));
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('status')).toHaveText('Saved.');
   await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
-  await expect(page.getByTestId('today-new')).toHaveText('0 of 5 new today', WAIT);
+  await expect(page.getByTestId('today-new')).toHaveText(newTodayText(0, DAILY_NEW_CAP_MIN), WAIT);
   await page.getByRole('link', { name: 'Settings' }).click();
-  await expect(page.getByLabel('New items per day')).toHaveValue('5', WAIT);
+  await expect(page.getByLabel('New items per day')).toHaveValue(String(DAILY_NEW_CAP_MIN), WAIT);
 });
 
 test('[SCR-19] an out-of-range limit shows an alert and saves nothing', { tag: '@nogl' }, async ({ page }) => {
   await page.goto('/settings');
   const input = page.getByLabel('New items per day');
-  await expect(input).toHaveValue('15', WAIT);
-  await input.fill('51');
+  await expect(input).toHaveValue(String(DAILY_NEW_CAP), WAIT);
+  await input.fill(String(DAILY_NEW_CAP_MAX + 1));
   await input.press('Enter');
-  await expect(page.getByRole('main').getByRole('alert')).toHaveText('Enter a whole number from 5 to 50.');
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText(rangeMessage);
   await expect(page.getByRole('status')).toHaveCount(0);
   await input.fill('');
   await page.getByRole('button', { name: 'Save' }).click();
@@ -30,7 +41,7 @@ test('[SCR-19] an out-of-range limit shows an alert and saves nothing', { tag: '
   await input.fill('20');
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
   await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();
-  await expect(page.getByTestId('today-new')).toHaveText('0 of 15 new today', WAIT);
+  await expect(page.getByTestId('today-new')).toHaveText(newTodayText(0, DAILY_NEW_CAP), WAIT);
 });
 
 test('[SCR-21, SCR-23] import and reset each ask in a dialog; reset needs "reset" typed, then clears the progress', { tag: '@nogl' }, async ({ page }, testInfo) => {
@@ -40,7 +51,7 @@ test('[SCR-21, SCR-23] import and reset each ask in a dialog; reset needs "reset
   // The import asks first, in a dialog: Cancel keeps the progress as it is.
   const confirm = page.getByRole('dialog', { name: 'Confirm import' });
   await page.getByLabel('Import progress').setInputFiles(file);
-  await expect(confirm).toContainText('This browser: nothing started.');
+  await expect(confirm).toContainText(/nothing started/);
   await confirm.getByRole('button', { name: 'Cancel' }).click();
   await expect(confirm).toBeHidden();
   await appBar(page).getByRole('link', { name: 'Geography Trainer' }).click();

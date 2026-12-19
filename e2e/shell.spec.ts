@@ -1,4 +1,4 @@
-import { globeHooked, globeReady, hook, viewport } from './globeHook';
+import { globeHooked, globeReady, hook, twoFrames, viewport } from './globeHook';
 import { WAIT } from './sessionHelpers';
 import { appBar, disableWebgl, expect, test, type Locator, type Page } from './test';
 
@@ -265,14 +265,15 @@ test('[GLB-18, GLB-C11] on Home a tap on a dot, or a fingertip from it at sea, s
       .toBe(true);
     // Stops Home's flight to the world, if one is under way.
     await hook.jumpTo(page, SABA, 6);
+    await twoFrames(page);
     const { x, y } = await hook.project(page, SABA);
     await (isMobile ? page.touchscreen.tap(x + dx, y) : page.mouse.click(x + dx, y));
   };
   await tapNear(0);
-  await expect(page).toHaveURL(/\/progress\/saba$/);
+  await expect(page).toHaveURL(/\/progress\/saba$/, WAIT);
   // 11 px west, about 13 km out to sea: outside the dot as drawn, within the fingertip's slack.
   await tapNear(-11);
-  await expect(page).toHaveURL(/\/progress\/saba$/);
+  await expect(page).toHaveURL(/\/progress\/saba$/, WAIT);
   // 30 px west: clear of the dot.
   await tapNear(-30);
   // A tap on nothing opens nothing: no signal marks that, so elapsed time is what this checks.

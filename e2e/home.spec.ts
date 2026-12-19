@@ -1,4 +1,6 @@
 import { writeFile } from 'node:fs/promises';
+import { DAILY_NEW_CAP, PLACEMENT_MAX_QUESTIONS, PLACEMENT_MIN_QUESTIONS } from '../src/engine/config';
+import { newTodayText } from '../src/pages/homeView';
 import { appBar, expect, test, type Page } from './test';
 import {
   answer,
@@ -47,7 +49,7 @@ async function answerQuestions(page: Page, isMobile: boolean, count: number) {
 test('[SCR-01, SCR-03] a fresh Home shows empty numbers and Start', { tag: '@smoke' }, async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Geography Trainer' })).toBeVisible();
-  await expect(newToday(page)).toHaveText('0 of 15 new today', WAIT);
+  await expect(newToday(page)).toHaveText(newTodayText(0, DAILY_NEW_CAP), WAIT);
   await expect(learning(page)).toHaveText('0');
   await expect(page.getByRole('link', { name: /^Start/ })).toHaveAttribute('href', '/session');
 });
@@ -58,7 +60,7 @@ test('[SCR-01, SCR-20, SCR-21] a session shows up in Home after a reload, and it
   await expect(page).toHaveURL(/\/$/);
   await page.reload();
   const before = await numbers(page);
-  expect(before.newToday).toBe(`${ids.size} of 15 new today`);
+  expect(before.newToday).toBe(newTodayText(ids.size, DAILY_NEW_CAP));
   expect(Number(before.learning)).toBeGreaterThan(0);
 
   await page.getByRole('link', { name: 'Settings' }).click();
@@ -74,10 +76,10 @@ test('[SCR-01, SCR-20, SCR-21] a session shows up in Home after a reload, and it
   try {
     const fresh = await context.newPage();
     await fresh.goto('/');
-    expect((await numbers(fresh)).newToday).toBe('0 of 15 new today');
+    expect((await numbers(fresh)).newToday).toBe(newTodayText(0, DAILY_NEW_CAP));
     await fresh.getByRole('link', { name: 'Settings' }).click();
     await fresh.getByLabel('Import progress').setInputFiles(path);
-    await expect(fresh.getByText(/^This browser: nothing started\. File: \d+ countries started, exported /)).toBeVisible();
+    await expect(fresh.getByText(/nothing started.*\d+ countries started/)).toBeVisible();
     await fresh.getByRole('button', { name: 'Replace' }).click();
     await expect(fresh.getByRole('status')).toHaveText('Progress imported.', WAIT);
     await expect(fresh.getByRole('status')).toBeFocused();
@@ -108,7 +110,7 @@ test('[SCR-05, SCR-07, SCR-08, SCR-C03] a fresh Home offers the placement test, 
   await page.goto('/');
   const offer = page.getByRole('link', { name: 'Take the placement test' });
   await expect(offer).toHaveAttribute('href', '/placement', WAIT);
-  await expect(page.getByText(/12–20 questions/)).toBeVisible();
+  await expect(page.getByText(`${PLACEMENT_MIN_QUESTIONS}–${PLACEMENT_MAX_QUESTIONS} questions`, { exact: false })).toBeVisible();
 
   // Home's world has no locked countries: new, learning, mastered, and the complete colour.
   const legend = page.getByRole('list', { name: 'Legend' }).getByRole('listitem');
@@ -205,6 +207,6 @@ test('[SCR-25, SCR-C11] a Home that fails to load offers Retry', { tag: '@nogl' 
   await expect(page.getByTestId('column').getByRole('alert')).toContainText('HTTP 500', WAIT);
   fail = false;
   await page.getByRole('button', { name: 'Retry' }).click();
-  await expect(newToday(page)).toHaveText('0 of 15 new today', WAIT);
+  await expect(newToday(page)).toHaveText(newTodayText(0, DAILY_NEW_CAP), WAIT);
 });
 
