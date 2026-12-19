@@ -11,6 +11,7 @@ import {
   type Curriculum,
 } from '../engine/curriculum';
 import { usePageTitle } from '../components/usePageTitle';
+import FactCard from '../facts/FactCard';
 import { loadRegions, type RegionsData } from '../data/loaders';
 import { moveCamera, useGlobe } from '../maps/globeContext';
 import {
@@ -193,6 +194,7 @@ function Drill({
       <Title order={1}>
         {name} <span data-testid="drill-state">({STATE_LABELS[self.state]})</span>
       </Title>
+      <FactCard itemId={itemId} />
       {testOutTier && (
         <Anchor component={Link} to={testOutPath(itemId)}>
           {testOutLabel(name, testOutTier)}

@@ -1,5 +1,6 @@
 import { Button, Stack, Text } from '@mantine/core';
 import { useEffect, type ReactNode } from 'react';
+import FactCard from '../facts/FactCard';
 import { isNextKey } from './nextKey';
 import { distanceText, verdictText } from './result';
 import type { ExerciseItem, ExerciseResult } from './types';
@@ -8,7 +9,7 @@ const TONE_COLOUR = { right: 'green', near: 'yellow', wrong: 'red' } as const;
 
 /**
  * The reveal after an answer: the verdict in plain words (`verdictText`), a tap's distance and
- * maptap score, and Next (Space and Enter too, see `isNextKey`). Before the answer (`result` null) only its empty status region is there, so a screen
+ * maptap score, Next (Space and Enter too, see `isNextKey`), and the item's fact card (`FactCard`). Before the answer (`result` null) only its empty status region is there, so a screen
  * reader announces the verdict when it fills in. With `verdict` false the status region holds the distance and score line instead.
  */
 export default function Reveal({
@@ -83,6 +84,7 @@ export default function Reveal({
           Next
         </Button>
       )}
+      {result && <FactCard itemId={item.id} />}
     </Stack>
   );
 }

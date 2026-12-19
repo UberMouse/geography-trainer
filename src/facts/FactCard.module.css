@@ -1,0 +1,17 @@
+/* Labels in a column of their own, values wrapping beside them, so nothing scrolls sideways. */
+.lines {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.lines dt {
+  color: var(--mantine-color-dimmed);
+}
+
+.lines dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
