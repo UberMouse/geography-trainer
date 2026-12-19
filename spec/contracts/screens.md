@@ -233,3 +233,19 @@ result's rating, correctness, time, km and maptap score. The Globe tab's default
 `countryBorders` and its default country `france`; its progress demo fills every feature but each
 third (by id) from a four-colour palette. Lives in `src/pages/Playground.tsx`,
 `ExercisePlayground.tsx` and `GlobePlayground.tsx`.
+
+### SCR-C14 Facts credits
+Up: SCR-27
+
+| Credit | Link |
+|---|---|
+| Wikidata, CC0 | `https://www.wikidata.org/` |
+| CIA World Factbook, public domain, final edition | `https://github.com/factbook/factbook.json` |
+| Wikimedia Commons | `https://commons.wikimedia.org/` |
+| a listed flag's Commons page | `https://commons.wikimedia.org/wiki/File:<commons, spaces as _, URI-encoded>` |
+
+The flags listed are the `flags.json` entries (FCT-C06) whose `licence` matches the CC BY or the
+CC BY-SA pattern of `ALLOWED_LICENCE` (FCT-C05), in the file's order, each as `<name>: <artist or
+"unknown author">, <licence>` with its link. While the list loads it shows nothing; a failed load
+shows its error with a `Retry` button (`LoadStatus`). Lives in `src/pages/Credits.tsx` and
+`src/pages/credits.ts`.

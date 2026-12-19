@@ -87,7 +87,9 @@ so the site itself never contacts maptap. The script never runs maptap's code.
 
 ## PRD-13 Credits and licence terms are kept
 The site credits MapTap.gg for the place list, Natural Earth for the boundaries, and EOX for the
-Sentinel-2 imagery. The imagery licence is non-commercial, so the site stays non-commercial.
+Sentinel-2 imagery. The imagery licence is non-commercial, so the site stays non-commercial. It
+credits Wikidata and the CIA World Factbook for the facts, and Wikimedia Commons for the flags,
+naming each flag's author and licence where its licence asks for that.
 
 ## PRD-14 A static site
 The site is static files with no server of its own. It is deployed to GitHub Pages and works from
@@ -137,3 +139,12 @@ is drawn on the globe in a colour for how far its border is from the hidden one'
 hotter, with a legend, and listed with its distance. A typed name is matched as the name card
 matches it, and a near miss is only ever offered back. The game ends when the hidden country is
 guessed or the learner gives up, and it then shows the country.
+
+## PRD-22 Facts about each country and region
+After a country or region question is answered, the reveal shows a card of facts about it: its
+flag, its capital, and for a country its currency, official languages, industries, top exports and
+natural resources. A country's or region's Progress page shows the same card. The facts are shown,
+never asked: nothing about them is scheduled, saved or exported. They are gathered offline, by a
+script of their own, from Wikidata, Wikimedia Commons and the CIA World Factbook's final edition,
+and committed, so the site never contacts those sources. A fact a place does not have is left out,
+never borrowed from another.

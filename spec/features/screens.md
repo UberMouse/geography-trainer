@@ -549,6 +549,17 @@ Scenario: the Credits page
     And it credits MapTap.gg for the place list, with a link to maptap.gg
     And it credits Natural Earth for the boundaries, public domain, with a link
     And it gives EOX's Sentinel-2 cloudless attribution line in full, with its s2maps.eu link
+    And it credits Wikidata (CC0) for the facts and the CIA World Factbook (public domain, final
+      edition) for industries, exports and natural resources, each with a link
+    And it credits Wikimedia Commons for the flags, with a link
+
+Scenario: flags whose licence asks for credit
+  Given the flags in the facts directory
+  When the learner opens Credits
+  Then every flag under a CC BY or CC BY-SA licence is listed with the place it belongs to, its
+      author, its licence and a link to its Commons page
+    And a public-domain or CC0 flag is not listed
+    And if the flag list fails to load, the rest of the page still shows, with Retry for the list
 ```
 
 ### SCR-28 Credits lists every runtime library
