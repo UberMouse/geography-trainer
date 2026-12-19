@@ -4,23 +4,12 @@ import type { LngLat } from './geo';
 import type { GlobeHandle } from './Globe';
 import type { GlobeMarker, GlobeMode, Reveal } from './globeLayers';
 
-/** The camera calls on the app's one globe. They do nothing while it has no map (no WebGL). */
+/** The camera calls on the app's one globe. They do nothing while it has no map (no WebGL), except `whenStill`, which then runs at once. */
 export type GlobeCamera = GlobeHandle;
 
 /** Make `move` on the globe. */
 export function moveCamera(camera: GlobeCamera, move: CameraMove): void {
-  switch (move.kind) {
-    case 'fit':
-      return camera.fitFeature(move.feature);
-    case 'span':
-      return camera.flyToSpan(move.at, move.km);
-    case 'pair':
-      return camera.fitPoints(move.a, move.b, move.feature);
-    case 'world':
-      return camera.worldView(move.at);
-    case 'zoomOut':
-      return camera.zoomOut(move.km);
-  }
+  camera.move(move);
 }
 
 /**

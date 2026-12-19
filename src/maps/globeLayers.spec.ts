@@ -15,7 +15,6 @@ import {
   borderLines,
   EOX_ATTRIBUTION,
   EOX_TILES,
-  featureAt,
   fittedZoom,
   FOV_DEG,
   greatCircle,
@@ -448,14 +447,6 @@ describe('[GLB-12, GLB-C10] greatCircle', () => {
   it('stays finite between exact antipodes', () => {
     const path = greatCircle([10, 20], [-170, -20]);
     expect(path.flat().every(Number.isFinite)).toBe(true);
-  });
-});
-
-describe('[GLB-18, GLB-C11] featureAt', () => {
-  it('finds the feature holding the point on the sphere, or none', () => {
-    expect(featureAt(frRegions, [1, 46])).toBe('france.a');
-    expect(featureAt(frRegions, [3, 46])).toBe('france.b');
-    expect(featureAt(frRegions, [50, 46])).toBeUndefined();
   });
 });
 

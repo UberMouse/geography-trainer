@@ -4,13 +4,13 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObject } from 'react';
 import { backdropLoader, browserEnv, preloadBackdrop, shouldPreload } from './backdropCache';
-import { featureBounds, NEIGHBOURHOOD_VIEW_KM, pairBounds, spanZoom, unionBounds } from './camera';
-import type { AreaFeature, LngLat } from './geo';
+import { featureBounds, NEIGHBOURHOOD_VIEW_KM, pairBounds, spanZoom, unionBounds, type CameraMove } from './camera';
+import { featureAt, type IdentifiedFeature, type LngLat } from './geo';
 import classes from './Globe.module.css';
+import type { GlobeSettings } from './globeContext';
 import {
   applyLayers,
   BACKDROP_PROTOCOL,
-  featureAt,
   fittedZoom,
   modeLayers,
   OUR_PREFIX,
@@ -21,7 +21,6 @@ import {
   type GlobeMode,
   type LayerSet,
   type ProgressDot,
-  type Reveal,
 } from './globeLayers';
 import {
   DOT_DRAWN_PX,
@@ -54,20 +53,11 @@ import { createHold, holdEnds, type Hold, type HoldSettings } from './hold';
 import { hoverStale, leavesGlobe, type HoverSettings } from './hover';
 
 export interface GlobeHandle {
-  /** Fly to frame the feature's main part. */
-  fitFeature(feature: AreaFeature): void;
-  /** Fly to centre `at`, showing about `km` of ground across the globe's shorter side. */
-  flyToSpan(at: LngLat, km: number): void;
-  /** Fly to frame both points (and `feature`'s main part, when given), never closer than
-   * `NEIGHBOURHOOD_VIEW_KM` across, with room around them for the pins and the name. */
-  fitPoints(a: LngLat, b: LngLat, feature?: AreaFeature): void;
-  /** Fly to the opening view's zoom, the whole sphere, centred on `at` (by default where it starts). */
-  worldView(at?: LngLat): void;
-  /** Stop any flight where it has reached, then ease out, centre kept, to about `km` across the
-   * globe's shorter side; a view already that wide or wider (or at the minimum zoom) does not move. */
-  zoomOut(km: number): void;
-  /** Stop a camera flight where it has reached (and drop one held for the opening jump). */
-  stop(): void;
+  /**
+   * Make a camera move (GLB-C13). One that comes before the opening jump is held and runs after it
+   * (the last one only); a `zoomOut` first stops any flight where it has reached and drops a held move.
+   */
+  move(move: CameraMove): void;
   /** Run `fn` once, after a render frame, when no camera movement is in progress (a drag made
    * before it and its glide included, which wait for their end); returns a function that cancels it. */
   whenStill(fn: () => void): () => void;
@@ -120,20 +110,9 @@ declare global {
   }
 }
 
-export interface GlobeProps {
+/** A globe's settings, with a mode always, and whose they are. */
+export interface GlobeProps extends GlobeSettings {
   mode: GlobeMode;
-  /** Shown over any mode; absent or null shows none. Pass a memoised object: a new one redraws. */
-  reveal?: Reveal | null | undefined;
-  /** HTML markers over any mode. Pass a memoised array: a new one re-adds them. */
-  markers?: GlobeMarker[] | undefined;
-  /** A tap on the globe (not a drag, not the space around it), lng in [-180, 180]. Not in progress mode. */
-  onTap?: ((at: LngLat) => void) | undefined;
-  /** Progress mode: a tap on one of its dots, else inside one of its features, by id; null for a tap on neither. */
-  onSelect?: ((id: string | null) => void) | undefined;
-  /** Progress mode: the dot or feature the mouse is over, by id, or null; reported when it changes. */
-  onHover?: ((id: string | null) => void) | undefined;
-  /** A press held until its ring filled (GLB-C20): the point pressed, lng in [-180, 180]. Not in progress mode. */
-  onHold?: ((at: LngLat) => void) | undefined;
   /** Whose settings these are (the shared globe's); a change of owner forgets what hover last reported. */
   owner?: string | undefined;
   ref?: Ref<GlobeHandle>;
@@ -150,7 +129,7 @@ let backdropPreloadStarted = false;
 /** Map instances created so far, for the test hook's `instanceId`. */
 let instancesCreated = 0;
 
-export const NO_WEBGL = "This browser can't draw the globe: WebGL is off or unsupported.";
+const NO_WEBGL = "This browser can't draw the globe: WebGL is off or unsupported.";
 
 const EMPTY: LayerSet = { sources: {}, layers: [] };
 
@@ -172,6 +151,38 @@ function dotAt(map: maplibregl.Map, point: maplibregl.Point, r: number): string 
     if (px <= r && (!nearest || px < nearest.px)) nearest = { id: String(hit.properties.id), px };
   }
   return nearest?.id;
+}
+
+/**
+ * Where `point` (CSS px in the map) is on the sphere, lng in [-180, 180], or null for the space
+ * around it, which unprojects to a point on its edge: one that, projected back, moves more than
+ * `OFF_GLOBE_PX` (GLB-C11).
+ */
+function globeAt(map: maplibregl.Map, point: maplibregl.PointLike): LngLat | null {
+  const lngLat = map.unproject(point);
+  const here = maplibregl.Point.convert(point);
+  const back = map.project(lngLat);
+  if (Math.hypot(back.x - here.x, back.y - here.y) > OFF_GLOBE_PX) return null;
+  return lngLat.wrap().toArray();
+}
+
+/**
+ * What a progress-mode point hits (GLB-C11): a dot as drawn, which sits over the features, else
+ * the feature it lands in, else, with `slack`, a dot within a fingertip's reach. `at` is `point` on
+ * the sphere.
+ */
+function progressHit(
+  map: maplibregl.Map,
+  point: maplibregl.Point,
+  at: LngLat,
+  features: IdentifiedFeature[],
+  slack: boolean,
+): string | undefined {
+  return (
+    dotAt(map, point, DOT_DRAWN_PX) ??
+    featureAt(features, at) ??
+    (slack ? dotAt(map, point, DOT_SLACK_PX) : undefined)
+  );
 }
 
 /** The zoom that fits the whole sphere in the container as it is now. */
@@ -259,8 +270,31 @@ type Latest = RefObject<{
   onHover: GlobeProps['onHover'];
   onHold: GlobeProps['onHold'];
 }>;
-type CameraState = RefObject<{ opened: boolean; held: ((map: maplibregl.Map) => void) | null }>;
-type ShownMarkers = RefObject<Map<maplibregl.Marker, Omit<MarkerReading, 'lngLat'>>>;
+/** `opened`: the opening jump is done. `held`: the camera call made before it, to run right after it. */
+interface CameraState {
+  opened: boolean;
+  held: ((map: maplibregl.Map) => void) | null;
+}
+type ShownMarker = Omit<MarkerReading, 'lngLat'>;
+type ShownMarkers = RefObject<Map<maplibregl.Marker, ShownMarker>>;
+
+/** Adds each marker to the map and to the test hook's list `shown`; returns the removal of them all. */
+function addMarkers(
+  map: maplibregl.Map,
+  shown: Map<maplibregl.Marker, ShownMarker>,
+  markers: [maplibregl.Marker, ShownMarker][],
+): () => void {
+  for (const [marker, reading] of markers) {
+    shown.set(marker, reading);
+    marker.addTo(map);
+  }
+  return () => {
+    for (const [marker] of markers) {
+      marker.remove();
+      shown.delete(marker);
+    }
+  };
+}
 
 /** A tap on the globe: `onTap` with where, or in progress mode `onSelect` with the dot or feature. */
 function attachTap(map: maplibregl.Map, latest: Latest, heldClick: RefObject<boolean>) {
@@ -270,20 +304,14 @@ function attachTap(map: maplibregl.Map, latest: Latest, heldClick: RefObject<boo
     // A tap on a reveal marker is not a tap on the globe.
     const target = e.originalEvent.target;
     if (target instanceof Element && target.closest('.maplibregl-marker')) return;
-    const back = map.project(e.lngLat);
-    if (Math.hypot(back.x - e.point.x, back.y - e.point.y) > OFF_GLOBE_PX) return;
-    const { lng, lat } = e.lngLat.wrap();
+    const at = globeAt(map, e.point);
+    if (!at) return;
     const { mode: current, onTap: tap, onSelect: select } = latest.current;
     if (current.kind === 'progress') {
-      // A tap on a dot as drawn is the dot's, as it sits over the features. A tap beside it is
-      // the feature's it lands in; only a tap in no feature gets a fingertip's slack to a dot.
-      const id =
-        dotAt(map, e.point, DOT_DRAWN_PX) ??
-        featureAt(current.features, [lng, lat]) ??
-        dotAt(map, e.point, DOT_SLACK_PX);
-      select?.(id ?? null);
+      // Only a tap in no feature gets a fingertip's slack to a dot.
+      select?.(progressHit(map, e.point, at, current.features, true) ?? null);
     } else {
-      tap?.([lng, lat]);
+      tap?.(at);
     }
   });
 }
@@ -310,11 +338,8 @@ function attachHover(map: maplibregl.Map, latest: Latest): { detach: () => void;
   const hit = (e: MapMouseEvent): string | null => {
     const current = latest.current.mode;
     if (current.kind !== 'progress') return null;
-    // The space around the sphere unprojects to a point on its edge: not a hit.
-    const back = map.project(e.lngLat);
-    if (Math.hypot(back.x - e.point.x, back.y - e.point.y) > OFF_GLOBE_PX) return null;
-    const { lng, lat } = e.lngLat.wrap();
-    return dotAt(map, e.point, DOT_DRAWN_PX) ?? featureAt(current.features, [lng, lat]) ?? null;
+    const at = globeAt(map, e.point);
+    return at ? (progressHit(map, e.point, at, current.features, false) ?? null) : null;
   };
   const test = () => {
     frame = 0;
@@ -400,12 +425,12 @@ function attachHold(
     if (e.target instanceof Element && e.target.closest('.maplibregl-marker, .maplibregl-ctrl')) return;
     const rect = container.getBoundingClientRect();
     const point: [number, number] = [e.clientX - rect.left, e.clientY - rect.top];
-    const back = map.project(map.unproject(point));
-    if (Math.hypot(back.x - point[0], back.y - point[1]) > OFF_GLOBE_PX) return;
+    const at = globeAt(map, point);
+    if (!at) return;
     // The ground under the press stays put while the ring fills.
     map.stop();
     origin = rect;
-    hold.start(e.pointerId, e.clientX, e.clientY, map.unproject(point).wrap().toArray());
+    hold.start(e.pointerId, e.clientX, e.clientY, at);
   };
   const onMove = (e: PointerEvent) => hold.move(e.pointerId, e.clientX, e.clientY);
   const onEnd = (e: PointerEvent) => {
@@ -459,7 +484,7 @@ interface FitState {
 function attachFit(
   map: maplibregl.Map,
   container: HTMLElement,
-  camera: CameraState,
+  camera: RefObject<CameraState>,
   state: FitState,
 ) {
   const atFit = (zoom: number) =>
@@ -560,7 +585,7 @@ function attachOpening(
   map: maplibregl.Map,
   ctx: {
     container: HTMLElement;
-    camera: CameraState;
+    camera: RefObject<CameraState>;
     fitState: FitState;
     latest: Latest;
     shownMarkers: ShownMarkers;
@@ -655,13 +680,10 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHover,
   }, [mode, onHold]);
   const applied = useRef({ mode: EMPTY, reveal: EMPTY });
   // The HTML markers now on the map, for the test hook.
-  const shownMarkers = useRef(new Map<maplibregl.Marker, Omit<MarkerReading, 'lngLat'>>());
+  const shownMarkers = useRef(new Map<maplibregl.Marker, ShownMarker>());
   // Camera calls through the handle before the opening jump, which would undo them: the last one
   // is held and runs right after it.
-  const camera = useRef<{ opened: boolean; held: ((map: maplibregl.Map) => void) | null }>({
-    opened: false,
-    held: null,
-  });
+  const camera = useRef<CameraState>({ opened: false, held: null });
 
   useEffect(() => {
     const container = containerRef.current!;
@@ -746,38 +768,30 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHover,
     applyLayers(map, applied.current.reveal, next);
     applied.current.reveal = next;
     if (!reveal?.tap) return;
-    const shown = shownMarkers.current;
-    const added = [
-      // Hidden, not faded, on the far side: a faint pin there looks like it is on the near side.
-      new maplibregl.Marker({ color: REVEAL_TAP_PIN, opacityWhenCovered: '0' }).setLngLat(reveal.tap.at).addTo(map),
-      new maplibregl.Marker({ color: REVEAL_ANSWER_PIN, opacityWhenCovered: '0' }).setLngLat(reveal.tap.answer).addTo(map),
-    ];
-    for (const m of added) shown.set(m, { kind: 'reveal', text: '' });
-    return () =>
-      added.forEach((m) => {
-        m.remove();
-        shown.delete(m);
-      });
+    // Hidden, not faded, on the far side: a faint pin there looks like it is on the near side.
+    const pin = (color: string, at: LngLat) =>
+      new maplibregl.Marker({ color, opacityWhenCovered: '0' }).setLngLat(at);
+    return addMarkers(map, shownMarkers.current, [
+      [pin(REVEAL_TAP_PIN, reveal.tap.at), { kind: 'reveal', text: '' }],
+      [pin(REVEAL_ANSWER_PIN, reveal.tap.answer), { kind: 'reveal', text: '' }],
+    ]);
   }, [reveal, readyMap]);
 
   useEffect(() => {
     const map = readyMap;
     if (!map || !markers?.length) return;
-    const shown = shownMarkers.current;
-    const added = markers.map((m) => {
-      const element = document.createElement('div');
-      element.className = classes.name!;
-      element.textContent = m.text;
-      element.style.maxWidth = `${NAME_MARKER_MAX_WIDTH}px`;
-      const marker = new maplibregl.Marker({ element, anchor: 'top', offset: NAME_MARKER_OFFSET });
-      shown.set(marker, { kind: 'name', text: m.text });
-      return marker.setLngLat(m.at).addTo(map);
-    });
-    return () =>
-      added.forEach((m) => {
-        m.remove();
-        shown.delete(m);
-      });
+    return addMarkers(
+      map,
+      shownMarkers.current,
+      markers.map((m): [maplibregl.Marker, ShownMarker] => {
+        const element = document.createElement('div');
+        element.className = classes.name!;
+        element.textContent = m.text;
+        element.style.maxWidth = `${NAME_MARKER_MAX_WIDTH}px`;
+        const marker = new maplibregl.Marker({ element, anchor: 'top', offset: NAME_MARKER_OFFSET });
+        return [marker.setLngLat(m.at), { kind: 'name', text: m.text }];
+      }),
+    );
   }, [markers, readyMap]);
 
   useImperativeHandle(ref, () => {
@@ -791,34 +805,39 @@ export default function Globe({ mode, reveal, markers, onTap, onSelect, onHover,
       if (camera.current.opened) call(map);
       else camera.current.held = call;
     };
+    const flyTo = (m: CameraMove) => {
+      switch (m.kind) {
+        case 'fit':
+          return move((map) => map.fitBounds(featureBounds(m.feature), { padding: FIT_PADDING }));
+        case 'span':
+          return move((map) => map.flyTo({ center: m.at, zoom: spanZoom(m.km, shortSide(), m.at[1]) }));
+        case 'pair':
+          return move((map) =>
+            map.fitBounds(
+              m.feature ? unionBounds(pairBounds(m.a, m.b), featureBounds(m.feature)) : pairBounds(m.a, m.b),
+              {
+                padding: REVEAL_PADDING,
+                maxZoom: spanZoom(NEIGHBOURHOOD_VIEW_KM, shortSide(), (m.a[1] + m.b[1]) / 2),
+              },
+            ),
+          );
+        case 'world': {
+          // minZoom is the fitted zoom at the equator; the same allowance below it as the opening jump.
+          const at = m.at ?? START;
+          return move((map) => map.flyTo({ center: at, zoom: map.getMinZoom() + latAllowance(at[1]) }));
+        }
+        case 'zoomOut':
+          camera.current.held = null;
+          mapRef.current?.stop();
+          return move((map) => {
+            const lat = map.getCenter().lat;
+            const zoom = Math.max(spanZoom(m.km, shortSide(), lat), map.getMinZoom() + latAllowance(lat));
+            if (zoom < map.getZoom()) map.easeTo({ zoom });
+          });
+      }
+    };
     return {
-      fitFeature: (feature) =>
-        move((map) => map.fitBounds(featureBounds(feature), { padding: FIT_PADDING })),
-      flyToSpan: (at, km) =>
-        move((map) => map.flyTo({ center: at, zoom: spanZoom(km, shortSide(), at[1]) })),
-      fitPoints: (a, b, feature) =>
-        move((map) =>
-          map.fitBounds(feature ? unionBounds(pairBounds(a, b), featureBounds(feature)) : pairBounds(a, b), {
-            padding: REVEAL_PADDING,
-            maxZoom: spanZoom(NEIGHBOURHOOD_VIEW_KM, shortSide(), (a[1] + b[1]) / 2),
-          }),
-        ),
-      // minZoom is the fitted zoom at the equator; the same allowance below it as the opening jump.
-      worldView: (at = START) =>
-        move((map) => map.flyTo({ center: at, zoom: map.getMinZoom() + latAllowance(at[1]) })),
-      zoomOut: (km) => {
-        camera.current.held = null;
-        mapRef.current?.stop();
-        move((map) => {
-          const lat = map.getCenter().lat;
-          const zoom = Math.max(spanZoom(km, shortSide(), lat), map.getMinZoom() + latAllowance(lat));
-          if (zoom < map.getZoom()) map.easeTo({ zoom });
-        });
-      },
-      stop: () => {
-        camera.current.held = null;
-        mapRef.current?.stop();
-      },
+      move: flyTo,
       whenStill: (fn) => {
         const map = mapRef.current;
         if (!map) {

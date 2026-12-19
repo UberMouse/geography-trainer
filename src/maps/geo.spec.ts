@@ -21,13 +21,16 @@ import {
   distanceKm,
   isCut,
   ensureArea,
+  featureAt,
   frameTest,
   mainPart,
   measureTap,
   midpoint,
   nearPoint,
+  prepareBorders,
   targetPoint,
   type AreaFeature,
+  type IdentifiedFeature,
   type LngLat,
 } from './geo';
 
@@ -760,5 +763,36 @@ describe('[GAM-12] a guess is measured border to border', () => {
   it('measures a territory from its own shape', () => {
     expect(km('germany', 'denmark')).toBe(0);
     expect(km('germany', 'greenland')).toBeGreaterThan(1000);
+  });
+});
+
+describe('[GLB-18, GLB-C11] featureAt', () => {
+  const block = (id: string, lng: number): IdentifiedFeature => ({
+    ...poly([
+      [lng, 45],
+      [lng, 47],
+      [lng + 2, 47],
+      [lng + 2, 45],
+      [lng, 45],
+    ]),
+    id,
+  });
+  const blocks = [block('a', 0), block('b', 2)];
+
+  it('finds the first feature holding the point on the sphere, or none', () => {
+    expect(featureAt(blocks, [1, 46])).toBe('a');
+    expect(featureAt(blocks, [3, 46])).toBe('b');
+    expect(featureAt(blocks, [50, 46])).toBeUndefined();
+  });
+});
+
+describe('[GLB-C21] prepareBorders', () => {
+  const box = (lng: number) => poly([[lng, 0], [lng, 2], [lng + 2, 2], [lng + 2, 0], [lng, 0]]);
+
+  it('changes no distance: a measure after it is the one without it', () => {
+    const cold = borderDistanceKm(box(0), box(10));
+    const near = box(0);
+    prepareBorders(near);
+    expect(borderDistanceKm(near, box(10))).toBe(cold);
   });
 });

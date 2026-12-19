@@ -467,6 +467,11 @@ export function answerPoint(feature: AreaFeature): LngLat {
   return point;
 }
 
+/** The id of the first feature that holds `at` on the sphere, if any. */
+export function featureAt(features: IdentifiedFeature[], at: LngLat): string | undefined {
+  return features.find((f) => geoContains(f, at))?.id;
+}
+
 /** Great-circle distance between two points in km. */
 export function distanceKm(a: LngLat, b: LngLat): number {
   return geoDistance(a, b) * EARTH_RADIUS_KM;
@@ -585,6 +590,11 @@ function prepareShape(feature: AreaFeature): PreparedShape {
   const prepared = { chunks, polygons };
   preparedShapes.set(feature, prepared);
   return prepared;
+}
+
+/** Builds and caches `feature`'s edges, which `borderDistanceKm` would on its first measure; no result changes. */
+export function prepareBorders(feature: AreaFeature): void {
+  prepareShape(feature);
 }
 
 /** Whether p, a point on the great circle of the arc a-b (normal n), lies on the shorter arc. */

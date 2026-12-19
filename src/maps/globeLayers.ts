@@ -1,6 +1,6 @@
 // The globe's style and each mode's sources and layers, as plain data. Only types come from
 // MapLibre, so this runs (and is tested) without a browser.
-import { geoContains, geoDistance, geoInterpolate } from 'd3-geo';
+import { geoDistance, geoInterpolate } from 'd3-geo';
 import type {
   Feature,
   FeatureCollection,
@@ -476,11 +476,6 @@ export function greatCircle(a: LngLat, b: LngLat): LngLat[] {
     points.push([unwrapped, lat]);
   }
   return points;
-}
-
-/** The id of the first feature that holds `at` on the sphere, if any. */
-export function featureAt(features: IdentifiedFeature[], at: LngLat): string | undefined {
-  return features.find((f) => geoContains(f, at))?.id;
 }
 
 /** The map's zoom-in limit; `setMinZoom` throws above it. */

@@ -1,8 +1,7 @@
 import { Rating, type Grade } from 'ts-fsrs';
 import { gradeMultipleChoice, gradeName, gradeTap, isPass, maptapScore } from '../engine/grading';
 import type { CountryFeature } from '../data/loaders';
-import { measureTap, type LngLat } from '../maps/geo';
-import { featureAt } from '../maps/globeLayers';
+import { featureAt, measureTap, type LngLat } from '../maps/geo';
 import type { Tier } from '../engine/curriculum';
 import type { ExerciseItem, ExerciseResult } from './types';
 
