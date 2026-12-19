@@ -3,7 +3,7 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import EndHeading from './EndHeading';
 
-describe('[GAM-C08, GAM-05, GAM-17] the end heading', () => {
+describe('[GAM-C08, GAM-05, GAM-16, SES-18, PLC-20] the end heading', () => {
   const html = renderToString(
     <MantineProvider>
       <EndHeading endRef={null}>Found in 2 guesses</EndHeading>

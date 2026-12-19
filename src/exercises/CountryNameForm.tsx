@@ -1,5 +1,5 @@
 import { Button, Group, Stack, Text, TextInput } from '@mantine/core';
-import { useMemo, type FormEvent, type Ref } from 'react';
+import { type FormEvent, type Ref } from 'react';
 import { matchCountryName } from '../engine/countryNames';
 
 /**
@@ -11,6 +11,7 @@ import { matchCountryName } from '../engine/countryNames';
  */
 export default function CountryNameForm({
   countries,
+  names,
   text,
   onText,
   suggested,
@@ -24,6 +25,8 @@ export default function CountryNameForm({
   inputRef,
 }: {
   countries: readonly { id: string; name: string }[];
+  /** The display name of each of `countries`, by id: the page holds it already. */
+  names: ReadonlyMap<string, string>;
   text: string;
   /** The text changed (typed in): the page clears the suggestions and what the last submit said. */
   onText: (value: string) => void;
@@ -38,7 +41,6 @@ export default function CountryNameForm({
   secondary: { label: string; onClick: () => void };
   inputRef?: Ref<HTMLInputElement>;
 }) {
-  const names = useMemo(() => new Map(countries.map((c) => [c.id, c.name])), [countries]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (disabled) return;

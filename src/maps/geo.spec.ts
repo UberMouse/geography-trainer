@@ -795,4 +795,23 @@ describe('[GLB-C21] prepareBorders', () => {
     prepareBorders(near);
     expect(borderDistanceKm(near, box(10))).toBe(cold);
   });
+
+  it('builds the edges once, ahead: a later measure does not read the feature\'s rings again', () => {
+    const feature = box(0);
+    const geometry = feature.geometry as { coordinates: unknown };
+    const rings = geometry.coordinates;
+    let reads = 0;
+    Object.defineProperty(geometry, 'coordinates', {
+      get: () => {
+        reads++;
+        return rings;
+      },
+    });
+    prepareBorders(feature);
+    expect(reads).toBeGreaterThan(0);
+    const built = reads;
+    prepareBorders(feature);
+    borderDistanceKm(feature, box(10));
+    expect(reads).toBe(built);
+  });
 });

@@ -235,6 +235,7 @@ function Runner({ data, onPlayAgain }: { data: GameData; onPlayAgain: () => void
       )}
       <CountryNameForm
         countries={matchable}
+        names={names}
         text={text}
         onText={change}
         suggested={suggested}

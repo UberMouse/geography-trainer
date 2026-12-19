@@ -49,6 +49,7 @@ export default function NameExercise({
       <Text size="lg">Which country is highlighted?</Text>
       <CountryNameForm
         countries={countries}
+        names={nameOf}
         text={text}
         onText={change}
         suggested={suggested}
