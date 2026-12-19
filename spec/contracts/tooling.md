@@ -41,7 +41,9 @@ Up: TLG-14
 
 The expected build is the `revision` of the `chromium-headless-shell` entry in
 `playwright-core/browsers.json`, as installed. The folder has it when it holds
-`chromium_headless_shell-<revision>`. `missingBrowser(browsersJson, entries)` returns the
+`chromium_headless_shell-<revision>`. The folder is `PLAYWRIGHT_BROWSERS_PATH` resolved against the
+working directory, except that `0` means the `.local-browsers` folder beside playwright-core's
+`package.json`. The config skips the check when `process.env.VITEST` is set. `missingBrowser(browsersJson, entries)` returns the
 message, or null when the build is there; it lives in `scripts/e2e-preflight.ts`, which
 `playwright.config.ts` runs before it defines the web server, throwing the message.
 

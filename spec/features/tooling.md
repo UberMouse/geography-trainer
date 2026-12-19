@@ -283,6 +283,16 @@ Scenario: no browsers path, no check
   Given PLAYWRIGHT_BROWSERS_PATH is not set
   When an e2e script runs
   Then Playwright finds its own browsers, as without the check
+
+Scenario: the path 0 names Playwright's own folder
+  Given PLAYWRIGHT_BROWSERS_PATH is 0
+  When an e2e script runs
+  Then the check looks in the .local-browsers folder of the installed Playwright, as Playwright does
+
+Scenario: the unit tests never run the check
+  Given the Playwright config is loaded by the unit tests
+  When PLAYWRIGHT_BROWSERS_PATH names a folder without the expected build
+  Then loading it does not fail, because only an e2e script launches a browser
 ```
 
 ### TLG-15 verify retries a failed e2e test once and names it
