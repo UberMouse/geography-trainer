@@ -114,7 +114,8 @@ newItems(curriculum, progress, opts?): CurriculumItem[]
   1. the items whose progress has a `flaggedAt` (GRD-C07), latest `flaggedAt` first, ties by id;
   2. then the rest by `difficulty` ascending, plus `DEEPER_TIER_ORDER_OFFSET` for a place or a name
      item, and for a region whose country is not `isEarlyCountry` (the item's own `difficulty` is
-     unchanged);
+     unchanged). For detached regions (SCR-C08) with places, cap the resulting sort key at
+     `DEEPER_TIER_ORDER_OFFSET`;
   3. then `countryPlaceCount` of the owning country descending;
   4. then id ascending.
 

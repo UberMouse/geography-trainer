@@ -1,3 +1,6 @@
+import { detachedPolygons } from './detached';
+import { detachedRegions } from '../../src/engine/overseas';
+import { worldProgressFeatures } from '../../src/pages/progressGlobe';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { geoArea, geoContains } from 'd3-geo';
@@ -196,4 +199,40 @@ describe('[DAT-18] city/county pairs are distinct items', () => {
       expect(new Set(names).size).toBe(names.length);
     }
   });
+});
+
+it('[SCR-C08] separates detached regions only on the progress globe', async () => {
+  const { features } = await loadCountries();
+  const world = worldProgressFeatures(features);
+  const parts = world.filter((f) => f.id.startsWith('france.'));
+  expect(detachedPolygons()).toEqual(detachedRegions);
+  expect(parts.some((f) => f.id === 'france.guadeloupe')).toBe(true);
+  const ids = world.map((f) => f.id);
+  expect(ids).toEqual(
+    expect.arrayContaining([
+      ...Object.keys(detachedRegions),
+      'spain.canary-is',
+      'portugal.azores',
+      'ecuador.galapagos',
+      'united-states.hawaii',
+    ]),
+  );
+  expect(ids).not.toContain('japan.tokyo');
+  expect(new Set(ids).size).toBe(features.length + Object.keys(detachedRegions).length);
+  const france = features.find((f) => f.id === 'france')!;
+  const mainland = world.find((f) => f.id === 'france')!;
+  expect(geoContains(mainland, [2.35, 48.86])).toBe(true);
+  for (const point of [
+    [-61.705, 16.01],
+    [-61.2655, 15.9331],
+  ] as LngLat[]) {
+    expect(geoContains(france, point)).toBe(true);
+    expect(geoContains(mainland, point)).toBe(false);
+    expect(
+      geoContains(
+        parts.find((f) => f.id === 'france.guadeloupe')!,
+        point,
+      ),
+    ).toBe(true);
+  }
 });

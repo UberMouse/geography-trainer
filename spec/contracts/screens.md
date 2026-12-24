@@ -118,6 +118,10 @@ Up: SCR-06, SCR-15, SCR-17
 `src/pages/progressGlobe.ts` builds the globe's `progress` mode, `{ kind: 'progress', features,
 fills, dots }`:
 
+- On Home and Progress, `worldProgressFeatures` splits off regions entirely separated from
+  the country's main part by at least `MAIN_PART_GAP_KM`. The data build records their country
+  polygon indices in `src/engine/detached.json`. Each uses its region id, fill and drill route.
+  Countries with no dominant cluster stay intact. Quiz geometry stays intact too.
 - `countriesMode(features, look)`: every country feature, `fills[id] = look(id).fill`, and a dot
   `{ id, at: answerPoint(feature), colour: fill }` for each `pointOnly` country.
 - `drillMode(features, fill, places, dotColour)`: `fills[id] = fill(id)` for each feature whose

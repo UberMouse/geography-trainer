@@ -13,8 +13,7 @@ function LegendEntry({ colour, children }: { colour: string; children: string })
 }
 
 /**
- * What the progress globe's colours mean, for the states it can show: Home's world has no locked
- * countries, the Progress page's drill-downs do.
+ * What the progress globe's colours mean for the states it can show.
  */
 export default function ProgressLegend({ states }: { states: readonly ItemState[] }) {
   return (

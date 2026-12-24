@@ -74,6 +74,23 @@ describe('[DAT-32, CUR-03, CUR-19] curriculum on the committed data', () => {
   const build = (): Curriculum =>
     buildCurriculum(countries, curriculumRegions(countries, places), places);
 
+  it('offers detached regions before ordinary places once countries are mastered', () => {
+    const progress = Object.fromEntries(
+      countries.map(({ id }) => ['country:' + id, mastered('country:' + id)]),
+    );
+    const next = newItems(build(), progress);
+    for (const region of [
+      'france.guadeloupe',
+      'spain.canary-is',
+      'portugal.madeira',
+      'united-states.hawaii',
+    ]) {
+      const index = ids(next).indexOf('region:' + region);
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(index).toBeLessThan(next.findIndex((item) => item.tier === 'place'));
+    }
+  });
+
   it('builds every region of the region files, and puts London before Akron and the US before Tuvalu', () => {
     const c = build();
     const regionItems = [...c.items.values()].filter((i) => i.tier === 'region');

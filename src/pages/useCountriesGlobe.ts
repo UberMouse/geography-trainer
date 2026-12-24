@@ -1,8 +1,9 @@
+import { regionItemId } from '../engine/curriculum';
 import { useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { moveCamera, useGlobe } from '../maps/globeContext';
-import { countriesMode } from './progressGlobe';
-import { lookOrLocked, type CountryLook } from './progressView';
+import { countriesMode, worldProgressFeatures } from './progressGlobe';
+import { itemLook, lookOrLocked, type CountryLook } from './progressView';
 import type { WorldData } from './worldData';
 
 /**
@@ -11,15 +12,23 @@ import type { WorldData } from './worldData';
  */
 export function useCountriesGlobe(data: WorldData, looks: ReadonlyMap<string, CountryLook>) {
   const navigate = useNavigate();
+  const features = useMemo(() => worldProgressFeatures(data.countries.features), [data.countries]);
   const mode = useMemo(
-    () => countriesMode(data.countries.features, lookOrLocked(looks)),
-    [data.countries, looks],
+    () =>
+      countriesMode(features, (id) =>
+        data.curriculum.items.has(regionItemId(id))
+          ? itemLook(data.curriculum, data.progress, regionItemId(id))
+          : lookOrLocked(looks)(id),
+      ),
+    [features, data.curriculum, data.progress, looks],
   );
   const camera = useGlobe({
     mode,
     onSelect: (id) => {
       if (id === null) return;
-      void navigate(`/progress/${id}`);
+      void navigate(
+        id.includes('.') ? '/progress/' + id.split('.')[0] + '/' + id : '/progress/' + id,
+      );
     },
   });
   useEffect(() => {

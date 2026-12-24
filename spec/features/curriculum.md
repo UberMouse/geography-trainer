@@ -433,7 +433,7 @@ Up: PRD-02, PRD-06
 *Why:* maptap asks most about the countries with the most places, so those come first among equals.
 A region or place counts as three bands harder than it is, so new countries keep arriving after
 a gate opens instead of being swamped by the easiest regions. The regions of the eight early
-countries (CUR-21) are the exception: they matter more to maptap than most countries do, so they
+countries (CUR-21) matter more to maptap than most countries do, so they
 count as hard as they are.
 
 ```gherkin
@@ -442,6 +442,7 @@ Scenario: the order of new items
   Then they are ordered by difficulty, lowest first,
     a region's or a place's counting three bands more than its own,
     except a region of an early country (CUR-21), which counts its own
+    And detached regions with places count as at most band 3 once unlocked
     And ties go to the item whose country has more places
     And remaining ties are broken by id
     And a place-type filter changes which items are listed, not their difficulty or country counts

@@ -17,12 +17,7 @@ import { useLoaded } from '../components/useLoaded';
 import { loadWorldData, type WorldData } from './worldData';
 
 const tzOffset = (now: Date) => -now.getTimezoneOffset();
-/**
- * Home's globe shows countries only, and a curriculum country is never locked, so the legend leaves
- * locked out. A feature with no look (not in the curriculum) still falls back to the locked colour
- * (`lookOrLocked`).
- */
-const HOME_LEGEND: ItemState[] = ['new', 'learning', 'mastered'];
+const HOME_LEGEND: ItemState[] = ['locked', 'new', 'learning', 'mastered'];
 
 /** The current time, refreshed every minute and when the tab comes back to the foreground. */
 function useNow(): Date {

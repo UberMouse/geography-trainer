@@ -171,3 +171,18 @@ test(
     await expect(page.getByRole('link', { name: 'Back to China' })).toBeVisible();
   },
 );
+
+test('[SCR-06] detached regions use their own progress and open directly from Home', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/');
+  const { fills } = await progressShowing(page, 'france.guadeloupe');
+  for (const id of ['france.guadeloupe', 'spain.canary-is', 'portugal.azores']) {
+    expect(fills[id]).toBe(LOCKED);
+    expect(fills[id.split('.')[0]!]).not.toBe(LOCKED);
+  }
+  await tapGlobe(page, isMobile, [-61.7, 16.1]);
+  await expect(page).toHaveURL(/\/progress\/france\/france\.guadeloupe$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Guadeloupe', WAIT);
+});

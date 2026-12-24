@@ -136,11 +136,11 @@ test(
       }),
     ).toBeVisible();
 
-    // Home's world has no locked countries: new, learning, mastered, and the complete colour.
+    // Detached regions can still be locked.
     const legend = page.getByRole('list', { name: 'Legend' }).getByRole('listitem');
-    await expect(legend).toHaveCount(4);
-    await expect(legend.first()).toHaveText('New');
-    await expect(legend.filter({ hasText: 'Locked' })).toHaveCount(0);
+    await expect(legend).toHaveCount(5);
+    await expect(legend.nth(1)).toHaveText('New');
+    await expect(legend.filter({ hasText: 'Locked' })).toHaveCount(1);
 
     // Home's own column has no second link to any of them.
     await expect(

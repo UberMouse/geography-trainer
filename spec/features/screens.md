@@ -111,15 +111,21 @@ Scenario: what the offer says
     And it says how many questions the test asks, as its minimum to its maximum
 ```
 
-### SCR-06 Home's globe shows progress by country, and a tap opens a country
+### SCR-06 Home and Progress show countries and detached regions
 Up: PRD-07, PRD-08
 
 ```gherkin
 Scenario: the world by country
   Given Home or the Progress page is open
-  Then the globe fills every country in its progress colour
+  Then the globe fills every country in its progress colour except for detached regions
     And a country too small to see filled is also drawn as a dot in its colour
     And the camera goes to the whole world once the page has loaded
+
+Scenario: a detached region has its own progress
+  Given France is mastered and Guadeloupe is new
+  When the learner opens Home or Progress
+  Then Guadeloupe shows the new colour
+    And tapping Guadeloupe opens its region page
 
 Scenario: tapping a country
   Given Home or the Progress page is open
@@ -138,7 +144,7 @@ Scenario Outline: the legend on each page
     And a last entry gives the colour of a country with everything below it mastered
   Examples:
     | page              | states                              |
-    | Home              | new, learning, mastered (no locked) |
+    | Home              | locked, new, learning, mastered     |
     | the Progress page | locked, new, learning, mastered     |
 ```
 

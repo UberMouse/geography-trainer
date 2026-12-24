@@ -1,3 +1,4 @@
+import { overseasItems } from './overseas';
 // The country -> region -> place tree, which items are unlocked, and the order new items arrive in.
 
 import {
@@ -435,11 +436,17 @@ export function unlockedItems(
 }
 
 function compareNew(curriculum: Curriculum, progress: ProgressMap) {
-  const orderOf = (item: CurriculumItem) =>
-    item.tier === 'country' ||
-    (item.tier === 'region' && isEarlyCountry(curriculum, item.countryId))
-      ? item.difficulty
-      : item.difficulty + DEEPER_TIER_ORDER_OFFSET;
+  const orderOf = (item: CurriculumItem) => {
+    const order =
+      item.tier === 'country' ||
+      (item.tier === 'region' && isEarlyCountry(curriculum, item.countryId))
+        ? item.difficulty
+        : item.difficulty + DEEPER_TIER_ORDER_OFFSET;
+    // Promote detached regions with MapTap places ahead of level-one places after unlocking.
+    return item.children.length && overseasItems.has(item.id)
+      ? Math.min(order, DEEPER_TIER_ORDER_OFFSET)
+      : order;
+  };
   return (a: CurriculumItem, b: CurriculumItem): number => {
     // Flagged for study (CUR-27) first, the latest flag first, ties by id.
     const fa = progress[a.id]?.flaggedAt;
@@ -460,7 +467,7 @@ function compareNew(curriculum: Curriculum, progress: ProgressMap) {
 /** Unlocked items that are still new: no progress yet, or progress that has never been answered
  * (a fresh or placement-seeded item, see `isIntroduced`). Items flagged for study (`flaggedAt`) come
  * first, the latest flag first, ties by id. Then lowest difficulty first (a place's, and a
- * region's outside the early countries (`isEarlyCountry`), counting DEEPER_TIER_ORDER_OFFSET
+ * non-overseas region's outside the early countries (`isEarlyCountry`), counting DEEPER_TIER_ORDER_OFFSET
  * more), then the owning country's place count (descending), then id. */
 export function newItems(
   curriculum: Curriculum,

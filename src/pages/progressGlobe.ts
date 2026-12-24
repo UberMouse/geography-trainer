@@ -1,3 +1,4 @@
+import { detachedRegions } from '../engine/overseas';
 // What Home, Progress and the drill-down pages show on the shared globe, and where they move its
 // camera, as plain data.
 import type { CountryFeature } from '../data/loaders';
@@ -57,4 +58,28 @@ export function drillCamera(country: CountryFeature, region?: AreaFeature): Came
     return { kind: 'span', at: answerPoint(country), km: NEIGHBOURHOOD_VIEW_KM };
   }
   return { kind: 'fit', feature: country };
+}
+
+// Keep the original shared country features intact for quizzes and country hit testing.
+export function worldProgressFeatures(features: CountryFeature[]): CountryFeature[] {
+  return features.flatMap((f): CountryFeature[] => {
+    if (f.geometry.type !== 'MultiPolygon') return [f];
+    const owners = new Map<number, string>();
+    for (const region of f.properties.regions ?? []) {
+      for (const index of detachedRegions[region] ?? []) owners.set(index, region);
+    }
+    if (!owners.size) return [f];
+    const groups = new Map<string, typeof f.geometry.coordinates>();
+    for (const [index, polygon] of f.geometry.coordinates.entries()) {
+      const id = owners.get(index) ?? f.id;
+      const parts = groups.get(id) ?? [];
+      parts.push(polygon);
+      groups.set(id, parts);
+    }
+    return Array.from(groups, ([id, coordinates]) => ({
+      ...f,
+      id,
+      geometry: { type: 'MultiPolygon', coordinates },
+    }));
+  });
 }
